@@ -33,6 +33,25 @@ export type ConPartTone = "ok" | "warn" | "danger" | "info" | "idle" | "teal" | 
 export type ConPart = { key: string; label: string; value: number; tone: ConPartTone; title?: string };
 
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
+
+/** a panel shows at most this many numbers: the page lists them most important first */
+const MAX_COUNTERS = 4;
+const PROBLEM: ConTone[] = ["warn", "danger", "attn"];
+/** the first MAX_COUNTERS numbers; a later one that shows a problem takes the place of the last quiet one, so a problem
+ *  is never cut off */
+function pickCounters(counters: ConCounter[]): ConCounter[] {
+  const shown = counters.slice(0, MAX_COUNTERS);
+  for (const c of counters.slice(MAX_COUNTERS)) {
+    if (!PROBLEM.includes(c.tone ?? "none")) continue;
+    for (let i = shown.length - 1; i >= 0; i--) {
+      if (!PROBLEM.includes(shown[i].tone ?? "none")) {
+        shown[i] = c;
+        break;
+      }
+    }
+  }
+  return shown;
+}
 const fmt = (v: number, decimals = 0) =>
   new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v);
 
@@ -299,18 +318,27 @@ export function ConShare({ title, parts, unit = "", note }: { title: string; par
 }
 
 const GLYPH: Partial<Record<ConPartTone, (p: { size?: number; width?: number }) => JSX.Element>> = { ok: Icon.check, danger: Icon.x, warn: Icon.alert };
+/** a tile in one of these states needs attention; the others (ok, info, teal, idle) are shown only as a count */
+const PROBLEM_TILE: ConPartTone[] = ["warn", "danger", "attn"];
 const MAX_CELLS = 400;
 
 /** every member of a fleet as a tile marked with its state (a tick, a cross, an exclamation mark, hollow for no
  *  reading), named up to 24 tiles and as squares beyond; past 400 the rest are counted, not drawn */
 export function ConCells({ title, cells, meta, wide, empty = "None yet" }: { title: string; cells: ConPart[]; meta?: ReactNode; wide?: boolean; empty?: string }) {
-  const named = cells.length <= 24;
-  const drawn = cells.slice(0, MAX_CELLS);
+  // only the tiles that need attention; the rest are one count (the panel summarises, the page below lists them all)
+  const bad = cells.filter((c) => PROBLEM_TILE.includes(c.tone));
+  const fine = cells.length - bad.length;
+  const named = bad.length <= 24;
+  const drawn = bad.slice(0, MAX_CELLS);
   return (
     <figure className={`t-con__chart${wide ? " is-wide" : ""}`}>
       <Head title={title} meta={meta} />
       {cells.length === 0 ? (
         <div className="t-con__none">{empty}</div>
+      ) : bad.length === 0 ? (
+        <div className="t-con__allok">
+          <Icon.check size={13} width={3} /> No problems
+        </div>
       ) : (
         <ul className={`t-con__cells${named ? "" : " is-dense"}`}>
           {drawn.map((c) => {
@@ -323,7 +351,8 @@ export function ConCells({ title, cells, meta, wide, empty = "None yet" }: { tit
               </li>
             );
           })}
-          {cells.length > MAX_CELLS && <li className="t-con__more">and {fmt(cells.length - MAX_CELLS)} more</li>}
+          {bad.length > MAX_CELLS && <li className="t-con__more">and {fmt(bad.length - MAX_CELLS)} more</li>}
+          {fine > 0 && <li className="t-con__more">+{fmt(fine)} fine</li>}
         </ul>
       )}
     </figure>
@@ -428,6 +457,7 @@ export function Console({
   /** a TOSSI RAN page's console: its data is sample only when TOSSI RAN is (a sample build may use a live RAN) */
   ran?: boolean;
 }) {
+  const shownCounters = pickCounters(counters);
   return (
     <section className={`t-con ${className}`} aria-label={label}>
       <div className="t-con__top">
@@ -447,10 +477,10 @@ export function Console({
           <WallButton />
         </div>
       </div>
-      {counters.length > 0 && (
+      {shownCounters.length > 0 && (
         <div className="t-con__counts">
-          <div className={`t-con__counts-in is-n${Math.min(6, counters.length)}`}>
-            {counters.map((c) => (
+          <div className={`t-con__counts-in is-n${shownCounters.length}`}>
+            {shownCounters.map((c) => (
               <Counter key={c.key} c={c} />
             ))}
           </div>
