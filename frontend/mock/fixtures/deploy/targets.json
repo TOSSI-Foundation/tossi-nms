@@ -1,0 +1,87 @@
+{
+ "targets": [
+  {
+   "name": "10-10-1-111",
+   "address": "10.10.1.111",
+   "user": "",
+   "host": true,
+   "connected": true,
+   "reachable": true,
+   "deployed": true,
+   "record": {
+    "server": "this server",
+    "release": "0.1.0-dev",
+    "fingerprint": "786a81bc3721",
+    "namespace": "tossi-core",
+    "upf_type": "eupf",
+    "upf_mode": "af_xdp",
+    "upf_nic": "auto",
+    "upf_ports": "enp101s0f0,enp101s0f3",
+    "upf_fallback": null,
+    "plmn": "001/01",
+    "slice": {
+     "name": "tossi-slice",
+     "sst": 1,
+     "sd": "010203"
+    },
+    "dnn": "internet",
+    "ue_pool": "10.45.0.0/16",
+    "deployed_at": 1793336826.0190945,
+    "host_upf_verdict": "this server is ready for af_xdp",
+    "subscribers": 3,
+    "steps": [
+     {
+      "step": "target",
+      "result": "already done"
+     },
+     {
+      "step": "kubernetes",
+      "result": "already done"
+     },
+     {
+      "step": "images",
+      "result": "applied"
+     },
+     {
+      "step": "upf-network",
+      "result": "applied"
+     },
+     {
+      "step": "carry",
+      "result": "unchanged"
+     },
+     {
+      "step": "core",
+      "result": "applied"
+     },
+     {
+      "step": "nef",
+      "result": "already done"
+     },
+     {
+      "step": "nms-address",
+      "result": "already done"
+     },
+     {
+      "step": "nms",
+      "result": "already done"
+     },
+     {
+      "step": "network-config",
+      "result": "unchanged"
+     }
+    ]
+   }
+  },
+  {
+   "name": "10-10-1-113",
+   "address": "10.10.1.113",
+   "user": "tossi",
+   "host": false,
+   "connected": true,
+   "reachable": true,
+   "deployed": false,
+   "record": null
+  }
+ ]
+}

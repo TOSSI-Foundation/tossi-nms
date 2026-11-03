@@ -1,0 +1,172 @@
+// TOSSI RAN: the UE simulator, Alarms & events and Logs (components/tossi/ran/ops). Every rule sits under the pages'
+// root (.t-ran-ops), so nothing here reaches another page. Colours are tokens only; log text stays on the terminal
+// tokens, dark in both themes.
+
+.t-ran-ops {
+  /* spacing */
+  .t-ran-gap { margin-bottom: 16px; }
+  .t-ran-gap-top { margin-top: 10px; }
+  .t-ran-cardstack { display: grid; gap: 14px; min-width: 0; }
+  .t-ran-pair {
+    display: grid; gap: 16px; align-items: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  }
+  .t-ran-hint { margin: 0; font-size: 14.5px; line-height: 18px; color: var(--text-muted); }
+  .t-ran-summary { margin: 0; font-size: 14.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .t-ran-path { font-size: 13.5px; word-break: break-all; }
+  .t-ran-using { font-size: 13px; color: var(--text-faint); word-break: break-all; }
+  .t-ran-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+  /* checkbox with its words */
+  .t-ran-check {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer;
+    font-size: 15.5px; color: var(--ink);
+    input { width: 16px; height: 16px; margin: 0; }
+  }
+
+  /* filters */
+  .t-ran-filters { display: grid; gap: 14px; }
+  .t-ran-filters__row {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px;
+    > .t-field { flex: 0 1 240px; min-width: min(100%, 160px); margin: 0; }
+  }
+  .t-ran-filters__grid {
+    display: grid; gap: 12px; align-items: end;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+    > .t-field { margin: 0; min-width: 0; }
+  }
+  .t-ran-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .t-ran-chips__label { font-size: 13px; font-weight: 700; color: var(--text-muted); margin-right: 4px; }
+  // a layer with no data yet: dashed and quieter, and its title says so
+  .t-ran-chip--quiet { border-style: dashed; color: var(--text-muted); }
+  .t-ran-toolbar { padding: 12px 16px; border-bottom: 1px solid var(--divider); }
+
+  /* forms */
+  .t-ran-form {
+    display: grid; gap: 12px; align-items: end;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    > .t-field { margin: 0; min-width: 0; }
+  }
+  .t-ran-form--wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+  .t-ran-form__go { display: flex; align-items: center; min-height: 36px; }
+  .t-ran-form__full { grid-column: 1 / -1; }
+  // a secret shown by its last four digits only, until the operator asks to see it
+  .t-ran-masked { display: flex; align-items: center; color: var(--text-muted); background: var(--surface-muted); user-select: none; }
+  .t-ran-addnote { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+
+  /* tables */
+  .t-ran-rowbtn {
+    margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left;
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+  }
+  .t-table tr.is-selected > td { background: var(--selected-tint); }
+  .t-ran-ues {
+    tbody tr { cursor: pointer; }
+    td:last-child { text-align: right; }
+  }
+  .t-ran-ues__name { font-weight: 700; color: var(--text-link); }
+  .t-ran-rowacts { display: inline-flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
+  .t-ran-tablebox {
+    max-height: 640px; overflow: auto;
+    th { position: sticky; top: 0; z-index: 1; }
+  }
+  .t-ran-telemetry {
+    tbody tr:not(.t-ran-telemetry__json) { cursor: pointer; }
+  }
+  .t-ran-telemetry__time { font-size: 13px; white-space: nowrap; }
+  .t-ran-telemetry__scope { font-size: 14.5px; color: var(--text-muted); white-space: nowrap; }
+  .t-ran-telemetry__summary { font-size: 14.5px; white-space: normal; min-width: 240px; }
+  .t-ran-telemetry__json > td { padding: 0 !important; height: auto; }
+  .t-ran-telemetry__json .t-term { border: 0; border-radius: 0; }
+  .t-ran-telemetry__json .t-term .t-term__body { max-height: 360px; font-size: 13.5px; }
+  .t-ran-layer {
+    display: inline-block; padding: 1px 7px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border); background: var(--surface-muted); color: var(--heading);
+    font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; letter-spacing: 0.02em;
+  }
+  .t-ran-readout {
+    display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 10px;
+    > div { display: flex; gap: 6px; align-items: baseline; }
+    dt { font-size: 13.5px; color: var(--text-muted); }
+    dd { margin: 0; font-weight: 700; color: var(--heading); font-variant-numeric: tabular-nums; }
+  }
+
+  /* alarms */
+  .t-ran-alarms__status { color: var(--text-muted); white-space: nowrap; }
+  .t-ran-alarms__text { white-space: normal; min-width: 260px; font-weight: 600; }
+  .t-ran-alarms__count { margin-left: 8px; color: var(--text-faint); font-weight: 700; }
+  .t-ran-alarms__when { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .t-ran-alarms__cause { white-space: normal; min-width: 150px; color: var(--text-muted); }
+
+  /* log consoles: dark in both themes, the level as text and colour */
+  .t-ran-log .t-term__body { height: 380px; max-height: none; }
+  .t-ran-log--tall .t-term__body { height: min(600px, 70vh); font-size: 13.5px; line-height: 1.55; }
+  .t-ran-log .t-term__body:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .t-ran-log__line { white-space: pre-wrap; word-break: break-all; color: var(--term-fg); }
+  .t-ran-log__line.is-e { color: var(--term-bad); }
+  .t-ran-log__line.is-w { color: var(--term-warn, var(--term-fg)); }
+  .t-ran-log__line.is-d { color: var(--term-dim); }
+  .t-ran-log__time { color: var(--term-dim); }
+  .t-ran-log__layer { color: var(--term-run); font-weight: 700; }
+  .t-ran-log__level { font-weight: 700; }
+  .t-ran-log__dim { color: var(--term-dim); }
+  .t-ran-ok { color: var(--term-ok); font-weight: 600; }
+  .t-ran-bad { color: var(--term-bad); font-weight: 600; }
+
+  /* rfsim gNB processes and the attach command */
+  .t-ran-proc {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-muted);
+  }
+  .t-ran-proc__cmd { font-size: 13.5px; word-break: break-all; min-width: 0; }
+  .t-ran-proc__stop { margin-left: auto; }
+  .t-ran-copy { max-width: min(100%, 440px); cursor: copy; }
+  .t-ran-copy__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  /* a rejected UE: why, the two ways to add its subscriber, and the restart it needs after */
+  .t-ran-reject { justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px 16px; }
+  .t-ran-reject__body {
+    flex: 1 1 420px; min-width: 0; display: grid; gap: 8px;
+    p { margin: 0; line-height: 1.5; }
+  }
+  .t-ran-reject__ways {
+    margin: 0; padding-left: 18px; display: grid; gap: 6px;
+    li { line-height: 1.7; }
+    .t-mono { word-break: break-all; }
+  }
+  .t-ran-err { justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+
+  /* a field the RAN backend would refuse: marked before anything is sent */
+  .t-input[aria-invalid="true"] { border-color: var(--danger-solid); }
+  .t-ran-invalid { color: var(--danger-fg); font-weight: 600; }
+
+  /* the connection diagram: core, gNB cells, UEs; it scrolls sideways on a phone rather than shrinking its text */
+  .t-ran-diag {
+    overflow-x: auto;
+    svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  }
+  .t-ran-diag__node rect { fill: var(--surface-muted); stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .t-ran-diag__node.is-up rect { fill: var(--selected-tint); stroke: var(--selected); stroke-dasharray: none; }
+  .t-ran-diag__label { fill: var(--heading); font-size: 14.5px; font-weight: 800; }
+  .t-ran-diag__sub { fill: var(--text-muted); font-size: 13px; font-family: var(--font-mono); }
+  .t-ran-diag__name { fill: var(--heading); font-size: 13px; font-weight: 800; }
+  .t-ran-diag__n2 { stroke: var(--border-strong); stroke-width: 2; stroke-dasharray: 5 4; }
+  .t-ran-diag__n2.is-up { stroke: var(--selected); stroke-dasharray: none; }
+  .t-ran-diag__link { fill: none; stroke: var(--border-strong); stroke-width: 1.6; stroke-dasharray: 5 4; }
+  .t-ran-diag__link.is-attached { stroke: var(--ok-solid); stroke-dasharray: none; }
+  .t-ran-diag__link.is-attaching { stroke: var(--info-solid); }
+  .t-ran-diag__link.is-failed { stroke: var(--danger-solid); }
+  .t-ran-diag__link.is-sel { stroke-width: 3; }
+  .t-ran-diag__ue {
+    cursor: pointer; outline: none;
+    rect { fill: var(--surface); stroke: var(--border); }
+    &.is-sel rect { fill: var(--selected-tint); stroke: var(--selected); stroke-width: 1.5; }
+    &:hover rect { stroke: var(--border-strong); }
+    &:focus-visible rect { stroke: var(--focus); stroke-width: 2.5; }
+  }
+  .t-ran-diag__mark { fill: var(--idle-solid); }
+  .t-ran-diag__ue.is-attached .t-ran-diag__mark { fill: var(--ok-solid); }
+  .t-ran-diag__ue.is-attaching .t-ran-diag__mark { fill: var(--info-solid); }
+  .t-ran-diag__ue.is-failed .t-ran-diag__mark { fill: var(--danger-solid); }
+  .t-ran-diag__ue.is-stopped .t-ran-diag__mark { fill: none; stroke: var(--idle-solid); stroke-width: 1.5; }
+  .t-ran-diag__glyph { fill: none; stroke: var(--surface); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+}

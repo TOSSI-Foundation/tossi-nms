@@ -1,0 +1,3282 @@
+{
+ "problems": [
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1453",
+   "root": "log:amf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "log:amf",
+   "opened": 1793339710.5061924,
+   "closed": 1793339800.5750303,
+   "consequence_of": [],
+   "occurrences": 11,
+   "first_opened": 1793251916.5623384,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793339710.5061924,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Log amf",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793339710.506206,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 11); last fixed 05:51:40 UTC."
+    },
+    {
+     "at": 1793339710.5063798,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 05:50 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793339770.551851,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved. Parked: no more model time unless it starts to affect the service; next time it is recognised at once"
+    },
+    {
+     "at": 1793339800.5750322,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root log:amf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-113",
+    "address": "10.10.1.113",
+    "stack": "ocudu",
+    "stack_label": "OCUDU"
+   },
+   "id": "INC-1459",
+   "root": "kpi:cells_on_air",
+   "owner": "du",
+   "agent": "du-agent",
+   "status": "needs-you",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "cells_on_air=0.0 (cells reporting scheduler metrics (1 DU(s)))",
+   "opened": 1793338749.76908,
+   "closed": null,
+   "consequence_of": [],
+   "occurrences": 5,
+   "first_opened": 1793259828.871576,
+   "services": [
+    "registration",
+    "pdu-session",
+    "ue-internet",
+    "ran-cu-du"
+   ],
+   "needs": "investigated for 43 min without a fix TossiAN can make",
+   "steps": {
+    "detected": {
+     "at": 1793338749.76908,
+     "agent": "du-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Cells_on_air=0.0 (cells reporting scheduler metrics (1 DU(s)))",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793338749.7690952,
+     "kind": "reopened",
+     "agent": "RAN DU agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 5); last fixed 01:09:35 UTC."
+    },
+    {
+     "at": 1793338749.7692924,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-29 17:02 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793338809.8168101,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['registration', 'pdu-session', 'ue-internet', 'ran-cu-du']); investigated 1 min without a fix TossiAN can make",
+     "ok": false
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-113",
+    "address": "10.10.1.113",
+    "stack": "ocudu",
+    "stack_label": "OCUDU"
+   },
+   "id": "INC-1440",
+   "root": "du-access:1",
+   "owner": "du",
+   "agent": "du-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "du-access:1 FAILED [high, DU scheduler metrics]: phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 87 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
+   "opened": 1793338269.3824446,
+   "closed": 1793338779.7910285,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793241483.7067735,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793338283.9084904,
+     "agent": "du-agent",
+     "lane": "main"
+    },
+    "diagnosed": {
+     "at": 1793338269.3824723,
+     "how": "LLM investigation"
+    },
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 87 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793338269.3824627,
+     "kind": "reopened",
+     "agent": "RAN DU agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 05:29:09 UTC."
+    },
+    {
+     "at": 1793338269.3824723,
+     "kind": "proven",
+     "agent": "RAN DU agent",
+     "title": "Diagnosed",
+     "text": "Cause proven: phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then t"
+    },
+    {
+     "at": 1793338269.3858478,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 05:28 UTC); researched 776 min: phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then t \u2014 checking whether it affect"
+    },
+    {
+     "at": 1793338283.9084904,
+     "kind": "detected",
+     "agent": "RAN DU agent",
+     "title": "Detected",
+     "text": "Detected by the perception cycle."
+    },
+    {
+     "at": 1793338329.4351137,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['ran-cu-du']); investigated 1 min without a fix TossiAN can make \u2014 best lead: phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access pr",
+     "ok": false
+    },
+    {
+     "at": 1793338689.7251453,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved: phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-acces"
+    },
+    {
+     "at": 1793338779.791031,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root du-access:1 no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-113",
+    "address": "10.10.1.113",
+    "stack": "ocudu",
+    "stack_label": "OCUDU"
+   },
+   "id": "INC-1444",
+   "root": "kpi:ul_harq_success",
+   "owner": "du",
+   "agent": "du-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "kpi:ul_harq_success",
+   "opened": 1793338029.1640556,
+   "closed": 1793338179.2905822,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793242074.8991792,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793338029.1640556,
+     "agent": "du-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Kpi ul harq success",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793338029.1640654,
+     "kind": "reopened",
+     "agent": "RAN DU agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 05:25:09 UTC."
+    },
+    {
+     "at": 1793338029.169523,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 05:22 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793338089.2186887,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved. Parked: no more model time unless it starts to affect the service; next time it is recognised at once"
+    },
+    {
+     "at": 1793338179.290584,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root kpi:ul_harq_success no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-113",
+    "address": "10.10.1.113",
+    "stack": "ocudu",
+    "stack_label": "OCUDU"
+   },
+   "id": "INC-1443",
+   "root": "kpi:ul_bler",
+   "owner": "du",
+   "agent": "du-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "kpi:ul_bler",
+   "opened": 1793338029.164042,
+   "closed": 1793338059.1939697,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793242074.8991723,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793338029.164042,
+     "agent": "du-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Kpi ul bler",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793338029.1640518,
+     "kind": "reopened",
+     "agent": "RAN DU agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 05:23:38 UTC."
+    },
+    {
+     "at": 1793338059.193971,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root kpi:ul_bler no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-113",
+    "address": "10.10.1.113",
+    "stack": "ocudu",
+    "stack_label": "OCUDU"
+   },
+   "id": "INC-1445",
+   "root": "kpi:dl_harq_success",
+   "owner": "du",
+   "agent": "du-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "kpi:dl_harq_success",
+   "opened": 1793338029.1640213,
+   "closed": 1793338179.29059,
+   "consequence_of": [],
+   "occurrences": 14,
+   "first_opened": 1793243252.0856707,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793338029.1640213,
+     "agent": "du-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Kpi dl harq success",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793338029.1640353,
+     "kind": "reopened",
+     "agent": "RAN DU agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 14); last fixed 04:27:21 UTC."
+    },
+    {
+     "at": 1793338179.2905908,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root kpi:dl_harq_success no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-113",
+    "address": "10.10.1.113",
+    "stack": "ocudu",
+    "stack_label": "OCUDU"
+   },
+   "id": "INC-1442",
+   "root": "du-harq:1",
+   "owner": "du",
+   "agent": "du-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "du-harq:1",
+   "opened": 1793337788.9432213,
+   "closed": 1793337818.9817176,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793242074.8991497,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793337788.9432213,
+     "agent": "du-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Du harq 1",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793337788.9432356,
+     "kind": "reopened",
+     "agent": "RAN DU agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 05:22:38 UTC."
+    },
+    {
+     "at": 1793337818.9817193,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root du-harq:1 no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1486",
+   "root": "rollouts:smf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "rollouts:smf",
+   "opened": 1793337188.405399,
+   "closed": 1793337188.410842,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793323977.9071379,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793337188.405399,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Rollouts smf",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793337188.4054115,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 05:12:38 UTC."
+    },
+    {
+     "at": 1793337188.410843,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root rollouts:smf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1435",
+   "root": "sbi:ausf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "sbi:ausf",
+   "opened": 1793337128.3377087,
+   "closed": 1793337428.6348283,
+   "consequence_of": [],
+   "occurrences": 17,
+   "first_opened": 1793238923.7447429,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793337128.3377087,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Sbi ausf",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793337128.3377185,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 17); last fixed 03:04:52 UTC."
+    },
+    {
+     "at": 1793337128.343822,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 03:00 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793337188.410618,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it IS the user's service (a UE, its session, its data path, the gNB's N2)); investigated 1 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793337428.6348302,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root sbi:ausf no longer failing (n/a)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1452",
+   "root": "novel-anomaly",
+   "owner": "",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "novel-anomaly",
+   "opened": 1793337025.304922,
+   "closed": 1793337158.3771286,
+   "consequence_of": [],
+   "occurrences": 7,
+   "first_opened": 1793251254.2701313,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793337025.304922,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Novel anomaly",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793337025.3049433,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 7); last fixed 03:36:35 UTC."
+    },
+    {
+     "at": 1793337025.3049576,
+     "kind": "handoff",
+     "agent": "5G Core agent",
+     "title": "Handed over",
+     "text": "Repair handed to the executor: to infra-agent (run INC-1452-a1): "
+    },
+    {
+     "at": 1793337158.37713,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root novel-anomaly no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1493",
+   "root": "eupf-pfcp-association",
+   "owner": "upf",
+   "agent": "tossicore-upf-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "eupf-pfcp-association",
+   "opened": 1793336858.0934255,
+   "closed": 1793336888.1271784,
+   "consequence_of": [],
+   "occurrences": 1,
+   "first_opened": 1793336858.0934255,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793336858.0934255,
+     "agent": "tossicore-upf-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Eupf pfcp association",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793336858.0934343,
+     "kind": "opened",
+     "agent": "UPF agent",
+     "title": "Detected",
+     "text": "Reported failing."
+    },
+    {
+     "at": 1793336888.1271796,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root eupf-pfcp-association no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1324",
+   "root": "nf-ready:smf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:smf",
+   "opened": 1793336798.0262861,
+   "closed": 1793336888.1270416,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5612204,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793336798.0262861,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "SMF was not running",
+   "symptoms": [
+    "ue-service:001010000000001",
+    "pdu:001010000000001"
+   ],
+   "timeline": [
+    {
+     "at": 1793336798.0263047,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 04:30:35 UTC."
+    },
+    {
+     "at": 1793336798.026585,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793336798.0269814,
+     "kind": "symptom",
+     "agent": "Master",
+     "title": "Also caused",
+     "text": "ue-service:001010000000001 (infra-agent) follows from this root"
+    },
+    {
+     "at": 1793336798.0270593,
+     "kind": "symptom",
+     "agent": "Master",
+     "title": "Also caused",
+     "text": "pdu:001010000000001 (infra-agent) follows from this root"
+    },
+    {
+     "at": 1793336858.1026218,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['pdu-session']); investigated 1 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793336888.1270428,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:smf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1432",
+   "root": "host-neighbor-n6",
+   "owner": "infra",
+   "agent": "infra-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "host-neighbor-n6 FAILED [high, host ip neigh + UPF pod ip link]: UPF n6 192.168.250.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:78:18:a2(PERMANENT); UPF's actual n6 MAC is 02:00:5e:f0:8d:88 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+   "opened": 1793336742.527914,
+   "closed": 1793336858.1028154,
+   "consequence_of": [],
+   "occurrences": 18,
+   "first_opened": 1793238773.666453,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793336742.5279415,
+     "agent": "infra-agent",
+     "lane": "sentinel"
+    },
+    "diagnosed": {
+     "at": 1793336742.5279415,
+     "how": "measured directly"
+    },
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "UPF n6 192.168.250.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:78:18:a2(PERMANENT); UPF's actual n6 MAC is 02:00:5e:f0:8d:88 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793336742.5279267,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 18); last fixed 04:40:43 UTC."
+    },
+    {
+     "at": 1793336742.5279415,
+     "kind": "detected",
+     "agent": "Infra agent",
+     "title": "Detected",
+     "text": "Detected by the sentinel (5 s host network check)."
+    },
+    {
+     "at": 1793336742.5279415,
+     "kind": "diagnosed",
+     "agent": "Infra agent",
+     "title": "Diagnosed",
+     "text": "Cause measured directly; no LLM needed."
+    },
+    {
+     "at": 1793336742.5801024,
+     "kind": "references",
+     "agent": "Infra agent",
+     "title": "References",
+     "text": "3 found: TossiAN check, past fix (2).",
+     "refs": [
+      {
+       "id": "R1",
+       "kind": "check",
+       "title": "infra-agent check host-neighbor-n6",
+       "source": "host ip neigh + UPF pod ip link",
+       "quote": "UPF n6 192.168.250.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:78:18:a2(PERMANENT); UPF's actual n6 MAC is 02:00:5e:f0:8d:88 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+       "trust": "measured",
+       "confirmed_before": true
+      },
+      {
+       "id": "R2",
+       "kind": "experience",
+       "title": "Fixed before by fix-upf-neighbor",
+       "source": "learned fix of fact:host-neighbor-n6",
+       "quote": "verified 6 of 6 time(s), last on 2026-10-30 04:32",
+       "trust": "past",
+       "confirmed_before": true
+      },
+      {
+       "id": "R3",
+       "kind": "experience",
+       "title": "Fixed before by fix-upf-neighbor",
+       "source": "learned fix of host-upf-neighbor-stale",
+       "quote": "verified 1 of 1 time(s), last on 2026-10-28 10:39",
+       "trust": "past",
+       "confirmed_before": true
+      }
+     ]
+    },
+    {
+     "at": 1793336768.0034792,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 12 time(s) before (last 2026-10-30 04:34 UTC); researched 35 min: UPF n6 192.168.250.3 is reached on core; host neighbour entries: core:02:00:5e:78:18:a2(PERMANENT); UPF's actual n6 MAC is 02:00:5e:f0:8d:88 \u2014 core hold(s) another MAC: frames go to a NIC that is not \u2014 checking whether it affects"
+    },
+    {
+     "at": 1793336828.0665958,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved: UPF n6 192.168.250.3 is reached on core; host neighbour entries: core:02:00:5e:78:18:a2(PERMANENT); UPF's actual n6 MAC is 02:00:5e:f0:8d:88 \u2014 core hold(s) another MAC"
+    },
+    {
+     "at": 1793336858.1028168,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root host-neighbor-n6 no longer failing (ok)"
+    }
+   ],
+   "references": [
+    {
+     "id": "R1",
+     "kind": "check",
+     "title": "infra-agent check host-neighbor-n6",
+     "source": "host ip neigh + UPF pod ip link",
+     "quote": "UPF n6 192.168.250.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:78:18:a2(PERMANENT); UPF's actual n6 MAC is 02:00:5e:f0:8d:88 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+     "trust": "measured",
+     "confirmed_before": true,
+     "cited": false,
+     "confirmed": false
+    },
+    {
+     "id": "R2",
+     "kind": "experience",
+     "title": "Fixed before by fix-upf-neighbor",
+     "source": "learned fix of fact:host-neighbor-n6",
+     "quote": "verified 6 of 6 time(s), last on 2026-10-30 04:32",
+     "trust": "past",
+     "confirmed_before": true,
+     "cited": false,
+     "confirmed": false
+    },
+    {
+     "id": "R3",
+     "kind": "experience",
+     "title": "Fixed before by fix-upf-neighbor",
+     "source": "learned fix of host-upf-neighbor-stale",
+     "quote": "verified 1 of 1 time(s), last on 2026-10-28 10:39",
+     "trust": "past",
+     "confirmed_before": true,
+     "cited": false,
+     "confirmed": false
+    }
+   ]
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1431",
+   "root": "host-neighbor-n3",
+   "owner": "infra",
+   "agent": "infra-agent",
+   "status": "fixed",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "host-neighbor-n3 FAILED [high, host ip neigh + UPF pod ip link]: UPF n3 192.168.252.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:6b:b7:f6(PERMANENT); UPF's actual n3 MAC is 02:00:5e:18:a8:81 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+   "opened": 1793336742.4812326,
+   "closed": 1793336858.1027904,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793238773.666434,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793336742.4812753,
+     "agent": "infra-agent",
+     "lane": "sentinel"
+    },
+    "diagnosed": {
+     "at": 1793336742.4812753,
+     "how": "measured directly"
+    },
+    "fixed": {
+     "at": 1793336885.90832,
+     "action": "fix-upf-neighbor",
+     "agent": "infra-agent",
+     "how": "LLM",
+     "detail": "fix-upf-neighbor  -> ok=True: UPF neighbour entries already correct (no-op)",
+     "ok": true
+    },
+    "verified": {
+     "at": 1793336858.1027904
+    },
+    "learned": null
+   },
+   "attempts": 2,
+   "time_to_fix_s": 143.4,
+   "verified_after_s": 115.6,
+   "title": "UPF n3 192.168.252.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:6b:b7:f6(PERMANENT); UPF's actual n3 MAC is 02:00:5e:18:a8:81 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793336742.4812453,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 04:40:43 UTC."
+    },
+    {
+     "at": 1793336742.4812753,
+     "kind": "detected",
+     "agent": "Infra agent",
+     "title": "Detected",
+     "text": "Detected by the sentinel (5 s host network check)."
+    },
+    {
+     "at": 1793336742.4812753,
+     "kind": "diagnosed",
+     "agent": "Infra agent",
+     "title": "Diagnosed",
+     "text": "Cause measured directly; no LLM needed."
+    },
+    {
+     "at": 1793336742.554129,
+     "kind": "references",
+     "agent": "Infra agent",
+     "title": "References",
+     "text": "1 found: TossiAN check.",
+     "refs": [
+      {
+       "id": "R1",
+       "kind": "check",
+       "title": "infra-agent check host-neighbor-n3",
+       "source": "host ip neigh + UPF pod ip link",
+       "quote": "UPF n3 192.168.252.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:6b:b7:f6(PERMANENT); UPF's actual n3 MAC is 02:00:5e:18:a8:81 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+       "trust": "measured"
+      }
+     ]
+    },
+    {
+     "at": 1793336767.9892976,
+     "kind": "proven",
+     "agent": "Infra agent",
+     "title": "Diagnosed",
+     "text": "Cause proven: UPF n3 192.168.252.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:6b:b7:f6(PERMANENT); UPF's actual n3 MAC is 02:00:5e:18:a8:81 \u2014 the entry holds another MAC: frames go to a N"
+    },
+    {
+     "at": 1793336858.102792,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root host-neighbor-n3 no longer failing (ok)"
+    },
+    {
+     "at": 1793336885.90832,
+     "kind": "execute",
+     "agent": "Infra agent",
+     "title": "Fix applied",
+     "text": "Ran fix-upf-neighbor (LLM).",
+     "action": "fix-upf-neighbor",
+     "why": "The host neighbour entry for UPF N3 IP 192.168.252.3 on enp179s0f1 holds MAC 02:00:5e:6b:b7:f6, but the UPF's actual N3 MAC is 02:00:5e:18:a8:81. fix-upf-neighbor re-pins the correct neighbour MAC for the UPF's N3 interface, ensuring frames for that IP go to the UPF pod, not the wrong NIC (R1).",
+     "cmd": "UPF neighbour entries already correct (no-op)",
+     "result": "",
+     "ok": true,
+     "how": "LLM",
+     "based_on": [
+      "R1"
+     ]
+    },
+    {
+     "at": 1793336919.3392475,
+     "kind": "execute",
+     "agent": "Infra agent",
+     "title": "Fix applied",
+     "text": "Ran fix-upf-l2-adjacency (LLM).",
+     "action": "fix-upf-l2-adjacency",
+     "why": "The host neighbour entry for UPF N3 IP 192.168.252.3 on enp179s0f1 holds an incorrect MAC (02:00:5e:6b:b7:f6) while the UPF's actual N3 MAC is 02:00:5e:18:a8:81. The root cause is that the UPF macvlan interface on the host does not share the correct MAC with the host NIC enp179s0f1, causing stale ARP/ND entries. fix-upf-l2-adjacency recreates the UPF macvlans on the host NIC with the correct MAC, ",
+     "cmd": "UPF macvlans already share the host's NIC (no-op)",
+     "result": "",
+     "ok": true,
+     "how": "LLM",
+     "based_on": []
+    },
+    {
+     "at": 1793336958.0529807,
+     "kind": "escalate",
+     "agent": "Infra agent",
+     "title": "Needs action",
+     "text": "session 1/10: The fault is that the host neighbour entry for UPF N3 IP 192.168.252.3 on enp179s0f1 holds MAC 02:00:5e:6b:b7:f6, but the UPF's actual N3 MAC is 6",
+     "ok": false
+    }
+   ],
+   "references": [
+    {
+     "id": "R1",
+     "kind": "check",
+     "title": "infra-agent check host-neighbor-n3",
+     "source": "host ip neigh + UPF pod ip link",
+     "quote": "UPF n3 192.168.252.3 is reached on enp179s0f1; host neighbour entries: enp179s0f1:02:00:5e:6b:b7:f6(PERMANENT); UPF's actual n3 MAC is 02:00:5e:18:a8:81 \u2014 the entry holds another MAC: frames go to a NIC that is not the UPF",
+     "trust": "measured",
+     "cited": true,
+     "confirmed": false
+    }
+   ]
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1471",
+   "root": "l2-adjacency-n6",
+   "owner": "",
+   "agent": "infra-agent",
+   "status": "fixed",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "l2-adjacency-n6 FAILED [high, host ip -d link + pod ip -d addr]: the host's UPF n6 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+   "opened": 1793336742.4417257,
+   "closed": 1793337008.2233303,
+   "consequence_of": [],
+   "occurrences": 3,
+   "first_opened": 1793268973.761089,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793336742.4417615,
+     "agent": "infra-agent",
+     "lane": "sentinel"
+    },
+    "diagnosed": {
+     "at": 1793336742.4417615,
+     "how": "measured directly"
+    },
+    "fixed": {
+     "at": 1793336872.4565947,
+     "action": "fix-upf-l2-adjacency",
+     "agent": "infra-agent",
+     "how": "LLM",
+     "detail": "fix-upf-l2-adjacency  -> ok=True: UPF macvlans already share the host's NIC (no-op)",
+     "ok": true
+    },
+    "verified": {
+     "at": 1793337008.2233303
+    },
+    "learned": null
+   },
+   "attempts": 1,
+   "time_to_fix_s": 130.0,
+   "verified_after_s": 265.8,
+   "title": "The host's UPF n6 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793336742.4417343,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 3); last fixed 01:13:36 UTC."
+    },
+    {
+     "at": 1793336742.4417615,
+     "kind": "detected",
+     "agent": "Infra agent",
+     "title": "Detected",
+     "text": "Detected by the sentinel (5 s host network check)."
+    },
+    {
+     "at": 1793336742.4417615,
+     "kind": "diagnosed",
+     "agent": "Infra agent",
+     "title": "Diagnosed",
+     "text": "Cause measured directly; no LLM needed."
+    },
+    {
+     "at": 1793336742.5004299,
+     "kind": "references",
+     "agent": "Infra agent",
+     "title": "References",
+     "text": "1 found: TossiAN check.",
+     "refs": [
+      {
+       "id": "R1",
+       "kind": "check",
+       "title": "infra-agent check l2-adjacency-n6",
+       "source": "host ip -d link + pod ip -d addr",
+       "quote": "the host's UPF n6 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+       "trust": "measured"
+      }
+     ]
+    },
+    {
+     "at": 1793336872.4565947,
+     "kind": "execute",
+     "agent": "Infra agent",
+     "title": "Fix applied",
+     "text": "Ran fix-upf-l2-adjacency (LLM).",
+     "action": "fix-upf-l2-adjacency",
+     "why": "The host's UPF n6 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent. fix-upf-l2-adjacency creates the required macvlan child interfaces on the host NIC (enp179s0f1) for the UPF pod's N6 interface, enabling L2 adjacency between the host and pod interfaces (R1).",
+     "cmd": "UPF macvlans already share the host's NIC (no-op)",
+     "result": "",
+     "ok": true,
+     "how": "LLM",
+     "based_on": [
+      "R1"
+     ]
+    },
+    {
+     "at": 1793336903.890266,
+     "kind": "escalate",
+     "agent": "Infra agent",
+     "title": "Needs action",
+     "text": "session 2/10: The fault is that the host's UPF n6 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exc",
+     "ok": false
+    },
+    {
+     "at": 1793337008.223332,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root l2-adjacency-n6 no longer reported by any agent"
+    }
+   ],
+   "references": [
+    {
+     "id": "R1",
+     "kind": "check",
+     "title": "infra-agent check l2-adjacency-n6",
+     "source": "host ip -d link + pod ip -d addr",
+     "quote": "the host's UPF n6 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+     "trust": "measured",
+     "cited": true,
+     "confirmed": false
+    }
+   ]
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1014",
+   "root": "l2-adjacency-n3",
+   "owner": "",
+   "agent": "infra-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "l2-adjacency-n3 FAILED [high, host ip -d link + pod ip -d addr]: the host's UPF n3 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+   "opened": 1793336742.4177265,
+   "closed": 1793337008.2231593,
+   "consequence_of": [],
+   "occurrences": 5,
+   "first_opened": 1793182533.0318909,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793336742.4177763,
+     "agent": "infra-agent",
+     "lane": "sentinel"
+    },
+    "diagnosed": {
+     "at": 1793336742.4177763,
+     "how": "measured directly"
+    },
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "The host's UPF n3 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793336742.4177399,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 5); last fixed 01:13:36 UTC."
+    },
+    {
+     "at": 1793336742.4177763,
+     "kind": "detected",
+     "agent": "Infra agent",
+     "title": "Detected",
+     "text": "Detected by the sentinel (5 s host network check)."
+    },
+    {
+     "at": 1793336742.4177763,
+     "kind": "diagnosed",
+     "agent": "Infra agent",
+     "title": "Diagnosed",
+     "text": "Cause measured directly; no LLM needed."
+    },
+    {
+     "at": 1793336742.4605074,
+     "kind": "references",
+     "agent": "Infra agent",
+     "title": "References",
+     "text": "1 found: TossiAN check.",
+     "refs": [
+      {
+       "id": "R1",
+       "kind": "check",
+       "title": "infra-agent check l2-adjacency-n3",
+       "source": "host ip -d link + pod ip -d addr",
+       "quote": "the host's UPF n3 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+       "trust": "measured"
+      }
+     ]
+    },
+    {
+     "at": 1793336768.0034575,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 2 time(s) before (last 2026-10-29 02:54 UTC); researched 87 min: the host's UPF n3 subnet is on enp101s0f3v0, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793336828.0665526,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved: the host's UPF n3 subnet is on enp101s0f3v0, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent. Par"
+    },
+    {
+     "at": 1793336888.1268632,
+     "kind": "unparked",
+     "agent": "Master",
+     "title": "Investigating again",
+     "text": "Now AFFECTING the service (it is the first failure of ['ue-internet']) \u2014 investigating again, starting from what was found before"
+    },
+    {
+     "at": 1793337008.223163,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root l2-adjacency-n3 no longer reported by any agent"
+    }
+   ],
+   "references": [
+    {
+     "id": "R1",
+     "kind": "check",
+     "title": "infra-agent check l2-adjacency-n3",
+     "source": "host ip -d link + pod ip -d addr",
+     "quote": "the host's UPF n3 subnet is on enp179s0f1, which is not a macvlan \u2014 a macvlan child (the pod's, parent enp179s0f1) can never exchange frames with its own parent",
+     "trust": "measured",
+     "cited": false,
+     "confirmed": false
+    }
+   ]
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1438",
+   "root": "log:smf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "log:smf",
+   "opened": 1793335273.800554,
+   "closed": 1793335572.380823,
+   "consequence_of": [],
+   "occurrences": 19,
+   "first_opened": 1793241467.9953718,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793335273.800554,
+     "agent": "infra-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Log smf",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793335273.800565,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 19); last fixed 03:43:06 UTC."
+    },
+    {
+     "at": 1793335273.8408654,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 03:41 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793335333.9858487,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved. Parked: no more model time unless it starts to affect the service; next time it is recognised at once"
+    },
+    {
+     "at": 1793335572.3808246,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root log:smf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1470",
+   "root": "ue-journey:001010000000001",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "ue-journey:001010000000001",
+   "opened": 1793335273.800533,
+   "closed": 1793335842.6703138,
+   "consequence_of": [],
+   "occurrences": 20,
+   "first_opened": 1793268398.7955952,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793335273.800533,
+     "agent": "infra-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Ue journey 001010000000001",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793335273.800547,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 20); last fixed 03:46:37 UTC."
+    },
+    {
+     "at": 1793335273.8410203,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 03:46 UTC); researched 17 min: UPF pod is not running or not reachable, causing SMF to fail to establish PFCP connection and fall back to 0.0.0.0 \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793335333.9859579,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it IS the user's service (a UE, its session, its data path, the gNB's N2)); investigated 1 min without a fix TossiAN can make \u2014 best lead: UPF pod is not running or not reachable, causing SMF to fail to establish PFCP connection and fall back to 0.0.0.0",
+     "ok": false
+    },
+    {
+     "at": 1793335807.8370163,
+     "kind": "stuck",
+     "agent": "5G Core agent",
+     "title": "Needs action",
+     "text": "none (-); 12 causes tried and not proven, 12 checks run",
+     "ok": false
+    },
+    {
+     "at": 1793335842.6703155,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root ue-journey:001010000000001 no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1487",
+   "root": "pdu:001010000000001",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "pdu:001010000000001",
+   "opened": 1793335273.8005025,
+   "closed": 1793336918.1505036,
+   "consequence_of": [],
+   "occurrences": 3,
+   "first_opened": 1793324701.4103222,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793335273.8005025,
+     "agent": "infra-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Pdu 001010000000001",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793335273.8005257,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 3); last fixed 03:31:34 UTC."
+    },
+    {
+     "at": 1793335273.8410492,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 03:26 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793335333.985992,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['pdu-session']); investigated 1 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793335572.3736975,
+     "kind": "diagnosing",
+     "agent": "5G Core agent",
+     "title": "Investigating",
+     "text": "Probable cause (not proven yet): The AMF's SBI endpoint stored in the NRF's NfProfile collection is stale or points to a non-responding pod (e.g., due to pod restart or IP change without NRF update)"
+    },
+    {
+     "at": 1793336467.7175257,
+     "kind": "diagnosing",
+     "agent": "5G Core agent",
+     "title": "Investigating",
+     "text": "Probable cause (not proven yet): The SMF attempted to send N1N2Transfer to an AMF instance that is not the one that currently holds the UE context, because the SMF's cached AMF instance ID (8f028760-dd91-5b19-8181-b45e2f446da6) in to (model qwen3-coder-next)"
+    },
+    {
+     "at": 1793336798.0270545,
+     "kind": "attributed",
+     "agent": "Master",
+     "title": "Linked",
+     "text": "pdu:001010000000001 is a consequence of ['nf-ready:smf'] (owner ['cp']) \u2014 no model time is spent on it; the cause's owner heals it"
+    },
+    {
+     "at": 1793336918.1505046,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root pdu:001010000000001 no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1468",
+   "root": "ue-service:001010000000001",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "needs-you",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "UE 001010000000001 is registered (since 2026-10-30T05:08:01.914Z) but has NO session for the DNN(s) it requested ['internet'] (active: none) \u2014 that service is unavailable to the user",
+   "opened": 1793334695.330295,
+   "closed": null,
+   "consequence_of": [],
+   "occurrences": 6,
+   "first_opened": 1793266494.7002428,
+   "services": [],
+   "needs": "investigated for 110 min without a fix TossiAN can make",
+   "steps": {
+    "detected": {
+     "at": 1793334695.330295,
+     "agent": "infra-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "UE 001010000000001 is registered (since 2026-10-30T05:08:01.914Z) but has NO session for the DNN(s) it requested ['internet'] (active: none) \u2014 that service is unavailable to the user",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793334695.3303373,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 6); last fixed 04:08:04 UTC."
+    },
+    {
+     "at": 1793334695.57087,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-29 14:52 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334756.3743358,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it IS the user's service (a UE, its session, its data path, the gNB's N2)); investigated 1 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793336798.0269744,
+     "kind": "attributed",
+     "agent": "Master",
+     "title": "Linked",
+     "text": "ue-service:001010000000001 is a consequence of ['nf-ready:smf'] (owner ['cp']) \u2014 no model time is spent on it; the cause's owner heals it"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1425",
+   "root": "upf-datapath-pod",
+   "owner": "upf",
+   "agent": "tossicore-upf-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "upf-datapath-pod",
+   "opened": 1793333284.1381745,
+   "closed": 1793334635.259755,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793238203.4186618,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333284.1381745,
+     "agent": "tossicore-upf-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Upf datapath pod",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333284.138198,
+     "kind": "reopened",
+     "agent": "UPF agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 03:43:06 UTC."
+    },
+    {
+     "at": 1793333284.1384878,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 03:37 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793333344.436008,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['ue-internet']); investigated 1 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9713745,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved. Parked: no more model time unless it starts to affect the service; next time it is recognised at once"
+    },
+    {
+     "at": 1793334140.6297107,
+     "kind": "unparked",
+     "agent": "Master",
+     "title": "Investigating again",
+     "text": "Now AFFECTING the service (it is the first failure of ['ue-internet']) \u2014 investigating again, starting from what was found before"
+    },
+    {
+     "at": 1793334170.9433813,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['ue-internet']); investigated 14 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334635.2591982,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved. Parked: no more model time unless it starts to affect the service; next time it is recognised at once"
+    },
+    {
+     "at": 1793334635.2597558,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root upf-datapath-pod no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1424",
+   "root": "nf-ready:upf",
+   "owner": "upf",
+   "agent": "tossicore-upf-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:upf",
+   "opened": 1793333284.1381366,
+   "closed": 1793334635.2597337,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793238203.4186428,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333284.1381366,
+     "agent": "tossicore-upf-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "UPF was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333284.1381588,
+     "kind": "reopened",
+     "agent": "UPF agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 01:45:01 UTC."
+    },
+    {
+     "at": 1793333284.1384778,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 00:17 UTC); researched 31 min: pfcp-agent crashes because its configuration file contains an invalid value for the 'conf.Mode' field ('cndp'), which the binary does not recognize as a valid mode \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793333344.4359732,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 1 min without a fix TossiAN can make \u2014 best lead: pfcp-agent crashes because its configuration file contains an invalid value for the 'conf.Mode' field ('cndp'), which the binary does not recognize as a v",
+     "ok": false
+    },
+    {
+     "at": 1793333867.3463771,
+     "kind": "handoff",
+     "agent": "UPF agent",
+     "title": "Handed over",
+     "text": "Repair handed to the executor: to infra-agent (run INC-1424-a1): The UPF ConfigMap is missing or invalid, preventing the UPF pod from being created"
+    },
+    {
+     "at": 1793334288.3572755,
+     "kind": "handoff",
+     "agent": "UPF agent",
+     "title": "Handed over",
+     "text": "Repair handed to the executor: to infra-agent (run INC-1424-a2): The Kubernetes control plane (API server) is unreachable, preventing the UPF pod from reporting readiness and all k8s-managed workloads from functioning"
+    },
+    {
+     "at": 1793334411.116714,
+     "kind": "handoff",
+     "agent": "UPF agent",
+     "title": "Handed over",
+     "text": "Repair handed to the executor: to infra-agent (run INC-1424-a3): The Kubernetes control plane (API server) is unreachable, preventing the UPF pod from reporting readiness and all k8s-managed workloads from functioning"
+    },
+    {
+     "at": 1793334635.2597346,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:upf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1454",
+   "root": "kpi:registration_success_rate",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "kpi:registration_success_rate",
+   "opened": 1793333254.0547397,
+   "closed": 1793334726.0494688,
+   "consequence_of": [],
+   "occurrences": 2,
+   "first_opened": 1793252064.1087701,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333254.0547397,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Kpi registration success rate",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333254.0547504,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 2); last fixed 05:36:54 UTC."
+    },
+    {
+     "at": 1793334170.9434528,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved. Parked: no more model time unless it starts to affect the service; next time it is recognised at once"
+    },
+    {
+     "at": 1793334200.9893084,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:22 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334726.0494697,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root kpi:registration_success_rate no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1328",
+   "root": "nf-ready:webui",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:webui",
+   "opened": 1793333224.0032458,
+   "closed": 1793334726.0494516,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5612545,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333224.0032458,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "WEBUI was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333224.0032556,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:07:33 UTC."
+    },
+    {
+     "at": 1793334140.6296344,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334170.9433234,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:22 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334726.0494535,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:webui no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1327",
+   "root": "nf-ready:upf-adapter",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:upf-adapter",
+   "opened": 1793333224.0031896,
+   "closed": 1793334726.0494602,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5612383,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333224.0031896,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "upf-adapter was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333224.003217,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:07:33 UTC."
+    },
+    {
+     "at": 1793334140.629763,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334170.9433925,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:22 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334726.0494618,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:upf-adapter no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1326",
+   "root": "nf-ready:udr",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:udr",
+   "opened": 1793333163.59788,
+   "closed": 1793334635.2597039,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5612316,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.59788,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "UDR was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5978858,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.6221318,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9713018,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334635.2597046,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:udr no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1325",
+   "root": "nf-ready:udm",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:udm",
+   "opened": 1793333163.5978715,
+   "closed": 1793334635.259679,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.561226,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.5978715,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "UDM was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5978773,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.6221118,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9712846,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334635.2596796,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:udm no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1323",
+   "root": "nf-ready:pcf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:pcf",
+   "opened": 1793333163.5978494,
+   "closed": 1793334635.2596295,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.561215,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.5978494,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "PCF was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5978553,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.6220708,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['pdu-session']); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9712496,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334635.25963,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:pcf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1322",
+   "root": "nf-ready:nssf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:nssf",
+   "opened": 1793333163.5978408,
+   "closed": 1793334635.2596047,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5612082,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.5978408,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "NSSF was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5978465,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.6220431,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9712317,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334635.2596054,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:nssf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1321",
+   "root": "nf-ready:nrf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:nrf",
+   "opened": 1793333163.5978317,
+   "closed": 1793334635.259579,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5612018,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.5978317,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "NRF was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5978377,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.6220193,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9712126,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334635.2595797,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:nrf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1320",
+   "root": "nf-ready:mongodb",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:mongodb",
+   "opened": 1793333163.5978217,
+   "closed": 1793334635.2595522,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5611935,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.5978217,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "mongodb was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5978286,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.6219878,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9711916,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334635.2595532,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:mongodb no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1319",
+   "root": "nf-ready:ausf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:ausf",
+   "opened": 1793333163.59781,
+   "closed": 1793334635.259524,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5611863,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.59781,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "AUSF was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5978174,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.621956,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (a RAN path / core function is failing and no UE is served); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.971169,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334500.5776656,
+     "kind": "handoff",
+     "agent": "5G Core agent",
+     "title": "Handed over",
+     "text": "Repair handed to the executor: to infra-agent (run INC-1319-a1): The AUSF is configured to look for authentication data in the wrong MongoDB database (tossi instead of authentication)"
+    },
+    {
+     "at": 1793334635.2595253,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:ausf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1318",
+   "root": "nf-ready:amf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "nf-ready:amf",
+   "opened": 1793333163.5977864,
+   "closed": 1793334635.2594936,
+   "consequence_of": [],
+   "occurrences": 21,
+   "first_opened": 1793201019.5611746,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793333163.5977864,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "AMF was not running",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793333163.5977967,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 21); last fixed 11:05:33 UTC."
+    },
+    {
+     "at": 1793334079.6218998,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it is the first failure of ['registration']); investigated 15 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793334109.9711125,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 04:21 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793334413.7625124,
+     "kind": "stuck",
+     "agent": "5G Core agent",
+     "title": "Needs action",
+     "text": "none (-); 12 causes tried and not proven, 11 checks run",
+     "ok": false
+    },
+    {
+     "at": 1793334635.2594955,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root nf-ready:amf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1439",
+   "root": "sbi:smf",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "sbi:smf",
+   "opened": 1793331876.724507,
+   "closed": 1793332329.2357237,
+   "consequence_of": [],
+   "occurrences": 15,
+   "first_opened": 1793241467.9953947,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793331876.724507,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Sbi smf",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793331876.724521,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 15); last fixed 03:41:36 UTC."
+    },
+    {
+     "at": 1793331876.7714465,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 03:41 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793331937.021038,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it IS the user's service (a UE, its session, its data path, the gNB's N2)); investigated 1 min without a fix TossiAN can make",
+     "ok": false
+    },
+    {
+     "at": 1793332049.0639393,
+     "kind": "handoff",
+     "agent": "5G Core agent",
+     "title": "Handed over",
+     "text": "Repair handed to the executor: to infra-agent (run INC-1439-a1): The SM context record in the UDR is corrupted or missing - the SMF cannot retrieve the context data needed to process the modify request"
+    },
+    {
+     "at": 1793332329.2357273,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root sbi:smf no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1480",
+   "root": "hop:nat-out",
+   "owner": "infra",
+   "agent": "infra-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "hop:nat-out",
+   "opened": 1793331215.307045,
+   "closed": 1793331455.7943103,
+   "consequence_of": [],
+   "occurrences": 3,
+   "first_opened": 1793286455.0096807,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793331215.307045,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Hop nat out",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793331215.307061,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 3); last fixed 03:10:54 UTC."
+    },
+    {
+     "at": 1793331455.7943118,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root hop:nat-out no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1467",
+   "root": "hop:downlink-into-upf",
+   "owner": "",
+   "agent": "infra-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "hop:downlink-into-upf",
+   "opened": 1793329600.6193535,
+   "closed": 1793329854.2539449,
+   "consequence_of": [],
+   "occurrences": 7,
+   "first_opened": 1793266404.635957,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793329600.6193535,
+     "agent": "infra-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Hop downlink into upf",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793329600.6193824,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 7); last fixed 03:03:52 UTC."
+    },
+    {
+     "at": 1793329600.619387,
+     "kind": "stuck",
+     "agent": "Infra agent",
+     "title": "Needs action",
+     "text": "none (-); 12 causes tried and not proven, 9 checks run",
+     "ok": false
+    },
+    {
+     "at": 1793329613.5598059,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 03:01 UTC); researched 19 min: The bessd forwarding rules are not configured for TEID=1 or the UE's downlink path \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793329673.781093,
+     "kind": "assessed",
+     "agent": "Master",
+     "title": "Affecting the service",
+     "text": "AFFECTING the service (it IS the user's service (a UE, its session, its data path, the gNB's N2)); investigated 1 min without a fix TossiAN can make \u2014 best lead: The bessd forwarding rules are not configured for TEID=1 or the UE's downlink path",
+     "ok": false
+    },
+    {
+     "at": 1793329854.2539463,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root hop:downlink-into-upf no longer reported by any agent"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-113",
+    "address": "10.10.1.113",
+    "stack": "ocudu",
+    "stack_label": "OCUDU"
+   },
+   "id": "INC-1492",
+   "root": "du-late-harqs:1",
+   "owner": "du",
+   "agent": "du-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "du-late-harqs:1",
+   "opened": 1793328649.270557,
+   "closed": 1793328710.6257734,
+   "consequence_of": [],
+   "occurrences": 1,
+   "first_opened": 1793328649.270557,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793328649.270557,
+     "agent": "du-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Du late harqs 1",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793328649.2705636,
+     "kind": "opened",
+     "agent": "RAN DU agent",
+     "title": "Detected",
+     "text": "Reported failing."
+    },
+    {
+     "at": 1793328710.6257744,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root du-late-harqs:1 no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1430",
+   "root": "upf-next-hops",
+   "owner": "infra",
+   "agent": "infra-agent",
+   "status": "cleared",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "upf-next-hops",
+   "opened": 1793328589.2055833,
+   "closed": 1793328619.2487779,
+   "consequence_of": [],
+   "occurrences": 15,
+   "first_opened": 1793238743.647442,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793328589.2055833,
+     "agent": "tossicore-upf-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Upf next hops",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793328589.2056048,
+     "kind": "reopened",
+     "agent": "UPF agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 15); last fixed 01:15:06 UTC."
+    },
+    {
+     "at": 1793328589.218909,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 01:12 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793328619.2487798,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root upf-next-hops no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1472",
+   "root": "upf-gateway-neighbors",
+   "owner": "",
+   "agent": "infra-agent",
+   "status": "fixed",
+   "noise": false,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "upf-gateway-neighbors FAILED [high, UPF pod routes + neighbour table]: the UPF cannot resolve its next hop(s) ['192.168.250.1 on core', '192.168.252.1 on access']: BESS gets no route on that side and no UE packet passes",
+   "opened": 1793328530.1313255,
+   "closed": 1793328619.2490134,
+   "consequence_of": [],
+   "occurrences": 10,
+   "first_opened": 1793270470.9292293,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793328530.13136,
+     "agent": "infra-agent",
+     "lane": "sentinel"
+    },
+    "diagnosed": {
+     "at": 1793328530.13136,
+     "how": "measured directly"
+    },
+    "fixed": {
+     "at": 1793328577.7599297,
+     "action": "fix-upf-gateway-neighbor",
+     "agent": "infra-agent",
+     "how": "LLM",
+     "detail": "fix-upf-gateway-neighbor  -> ok=True: ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -",
+     "ok": true
+    },
+    "verified": {
+     "at": 1793328613.9853249
+    },
+    "learned": null
+   },
+   "attempts": 1,
+   "time_to_fix_s": 47.6,
+   "verified_after_s": 83.9,
+   "title": "The UPF cannot resolve its next hop(s) ['192.168.250.1 on core', '192.168.252.1 on access']: BESS gets no route on that side and no UE packet passes",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793328530.1313355,
+     "kind": "reopened",
+     "agent": "Infra agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 10); last fixed 01:32:27 UTC."
+    },
+    {
+     "at": 1793328530.13136,
+     "kind": "detected",
+     "agent": "Infra agent",
+     "title": "Detected",
+     "text": "Detected by the sentinel (5 s host network check)."
+    },
+    {
+     "at": 1793328530.13136,
+     "kind": "diagnosed",
+     "agent": "Infra agent",
+     "title": "Diagnosed",
+     "text": "Cause measured directly; no LLM needed."
+    },
+    {
+     "at": 1793328577.7599297,
+     "kind": "execute",
+     "agent": "Infra agent",
+     "title": "Fix applied",
+     "text": "Ran fix-upf-gateway-neighbor (LLM).",
+     "action": "fix-upf-gateway-neighbor",
+     "why": "The UPF cannot resolve its next hop(s) ['192.168.250.1 on core', '192.168.252.1 on access'] \u2014 this action pins the gateway MACs inside the UPF pod by reading the host interface MACs for those gateways, which directly resolves the neighbour failure causing BESS to lack routes and drop UE packets (R1).",
+     "cmd": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok; ip neigh replace 192.168.252.1 lladdr 02:00:5e:be:c1:39 dev access nud permanent",
+     "result": "re-check: unresolved none",
+     "ok": true,
+     "how": "LLM",
+     "based_on": [
+      "R1"
+     ]
+    },
+    {
+     "at": 1793328589.2056375,
+     "kind": "proven",
+     "agent": "Infra agent",
+     "title": "Diagnosed",
+     "text": "Cause proven: the UPF cannot resolve its next hop(s) ['192.168.250.1 on core', '192.168.252.1 on access']: BESS gets no route on that side and no UE packet passes"
+    },
+    {
+     "at": 1793328613.9853249,
+     "kind": "auto-heal",
+     "agent": "Infra agent",
+     "title": "Verified",
+     "text": "Check healthy again; no other check regressed.",
+     "confirmed": [
+      {
+       "id": "R1",
+       "kind": "check",
+       "title": "infra-agent check upf-gateway-neighbors",
+       "source": "UPF pod routes + neighbour table",
+       "quote": "the UPF cannot resolve its next hop(s) ['192.168.250.1 on core', '192.168.252.1 on access']: BESS gets no route on that side and no UE packet passes",
+       "trust": "measured"
+      }
+     ]
+    },
+    {
+     "at": 1793328619.2490146,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root upf-gateway-neighbors no longer failing (ok)"
+    }
+   ],
+   "references": []
+  },
+  {
+   "where": {
+    "server": "10-10-1-111",
+    "address": "10.10.1.111",
+    "stack": "tossicore",
+    "stack_label": "TossiCore"
+   },
+   "id": "INC-1489",
+   "root": "kpi:pfcp_failure_rate",
+   "owner": "cp",
+   "agent": "tossicore-cp-agent",
+   "status": "cleared",
+   "noise": true,
+   "parked": false,
+   "degraded": false,
+   "caused_by_change": null,
+   "problem": "kpi:pfcp_failure_rate",
+   "opened": 1793327382.4771166,
+   "closed": 1793327653.412772,
+   "consequence_of": [],
+   "occurrences": 3,
+   "first_opened": 1793324731.4503665,
+   "services": [],
+   "needs": "",
+   "steps": {
+    "detected": {
+     "at": 1793327382.4771166,
+     "agent": "tossicore-cp-agent",
+     "lane": null
+    },
+    "diagnosed": null,
+    "fixed": null,
+    "verified": null,
+    "learned": null
+   },
+   "attempts": 0,
+   "time_to_fix_s": null,
+   "verified_after_s": null,
+   "title": "Kpi pfcp failure rate",
+   "symptoms": [],
+   "timeline": [
+    {
+     "at": 1793327382.4771252,
+     "kind": "reopened",
+     "agent": "5G Core agent",
+     "title": "Back again",
+     "text": "The same problem came back (occurrence 3); last fixed 02:13:37 UTC."
+    },
+    {
+     "at": 1793327382.4895675,
+     "kind": "seen-before",
+     "agent": "Master",
+     "title": "Seen before",
+     "text": "Seen 1 time(s) before (last 2026-10-30 02:10 UTC) \u2014 checking whether it affects the service now"
+    },
+    {
+     "at": 1793327442.7690222,
+     "kind": "parked",
+     "agent": "Master",
+     "title": "Parked \u2014 not affecting",
+     "text": "Not affecting the service (no service names it as its failure and it causes no failing UE-level check). What TossiAN found is saved. Parked: no more model time unless it starts to affect the service; next time it is recognised at once"
+    },
+    {
+     "at": 1793327653.412773,
+     "kind": "resolved",
+     "agent": "Master",
+     "title": "Closed",
+     "text": "Root kpi:pfcp_failure_rate no longer failing (ok)"
+    }
+   ],
+   "references": []
+  }
+ ],
+ "now": 1793341342.4077575
+}

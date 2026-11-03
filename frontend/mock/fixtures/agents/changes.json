@@ -1,0 +1,749 @@
+{
+ "changes": [
+  {
+   "id": "C0236",
+   "ts": 1793336919.357896,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF macvlans already share the host's NIC (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0235",
+   "ts": 1793336885.9276805,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0234",
+   "ts": 1793336872.4776843,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:l2-adjacency-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF macvlans already share the host's NIC (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0233",
+   "ts": 1793335219.8641474,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:18:a8:81 dev access nud permanent -> ok; ip neigh replace 192.168.250.3 lladdr 02:00:5e:f0:8d:88 dev core nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0232",
+   "ts": 1793334973.9379547,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh del 192.168.250.3 dev core -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0231",
+   "ts": 1793334852.8532994,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh del 192.168.250.3 dev core -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0230",
+   "ts": 1793334731.8594937,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh del 192.168.252.3 dev access -> ok; ip neigh del 192.168.250.3 dev core -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0229",
+   "ts": 1793334690.590258,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh del 192.168.252.3 dev access -> ok; ip neigh del 192.168.250.3 dev core -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0228",
+   "ts": 1793333136.8521085,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "host-upf-neighbor-stale",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0227",
+   "ts": 1793333101.566234,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "host-upf-neighbor-stale",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0226",
+   "ts": 1793331518.9692004,
+   "by": "infra-agent",
+   "action": "fix-upf-subnet-route",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF subnet routes already on-link (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0225",
+   "ts": 1793331507.0059335,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF macvlans already share the host's NIC (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0224",
+   "ts": 1793331489.4383476,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0223",
+   "ts": 1793328577.7802851,
+   "by": "infra-agent",
+   "action": "fix-upf-gateway-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok; ip neigh replace 192.168.252.1 lladdr 02:00:5e:be:c1:39 dev access nud permanent -> ok | re-check: unresolved none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0222",
+   "ts": 1793323899.874518,
+   "by": "infra-agent",
+   "action": "fix-upf-gateway-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok; ip neigh replace 192.168.252.1 lladdr 02:00:5e:be:c1:39 dev access nud permanent -> ok | re-check: unresolved none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0221",
+   "ts": 1793322852.6554186,
+   "by": "infra-agent",
+   "action": "fix-upf-gateway-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok; ip neigh replace 192.168.252.1 lladdr 02:00:5e:be:c1:39 dev access nud permanent -> ok | re-check: unresolved none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0220",
+   "ts": 1793322614.9134288,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:l2-adjacency-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF macvlans already share the host's NIC (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0219",
+   "ts": 1793322604.4580903,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:l2-adjacency-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF macvlans already share the host's NIC (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0218",
+   "ts": 1793322178.5060582,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "host-upf-neighbor-stale",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:2d:fd:22 dev access nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0217",
+   "ts": 1793322051.3960748,
+   "by": "infra-agent",
+   "action": "fix-n3-route",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "N3 routes between servers already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0216",
+   "ts": 1793322025.4843616,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0215",
+   "ts": 1793321856.9358144,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.3 lladdr 02:00:5e:ec:a0:22 dev core nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0214",
+   "ts": 1793307875.1613283,
+   "by": "infra-agent",
+   "action": "restart-kubelet",
+   "target": "",
+   "fault": "smf-pfcp-reassociation-loop",
+   "touches": [
+    "node"
+   ],
+   "detail": "restarted kubelet: ",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0213",
+   "ts": 1793303821.1634247,
+   "by": "infra-agent",
+   "action": "restart-kubelet",
+   "target": "",
+   "fault": "smf-pfcp-reassociation-loop",
+   "touches": [
+    "node"
+   ],
+   "detail": "restarted kubelet: ",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0212",
+   "ts": 1793292937.7752934,
+   "by": "infra-agent",
+   "action": "fix-upf-gateway-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok; ip neigh replace 192.168.252.1 lladdr 02:00:5e:be:c1:39 dev access nud permanent -> ok | re-check: unresolved none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0211",
+   "ts": 1793292861.8395655,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0210",
+   "ts": 1793286081.9307306,
+   "by": "infra-agent",
+   "action": "fix-upf-gateway-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok; ip neigh replace 192.168.252.1 lladdr 02:00:5e:be:c1:39 dev access nud permanent -> ok | re-check: unresolved none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0209",
+   "ts": 1793285559.334218,
+   "by": "infra-agent",
+   "action": "fix-upf-xdp-queues",
+   "target": "",
+   "fault": "fact:upf-xdp-queues",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "every AF_XDP port sends its flows to the 1 queue(s) BESS reads (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0208",
+   "ts": 1793285554.3987925,
+   "by": "infra-agent",
+   "action": "fix-upf-gateway-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok | re-check: unresolved none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0207",
+   "ts": 1793285041.0928264,
+   "by": "infra-agent",
+   "action": "restart-kubelet",
+   "target": "",
+   "fault": "fact:bess-uplink:203.0.113.114",
+   "touches": [
+    "node"
+   ],
+   "detail": "restarted kubelet: ",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0206",
+   "ts": 1793285006.1473565,
+   "by": "infra-agent",
+   "action": "fix-upf-xdp-queues",
+   "target": "",
+   "fault": "fact:upf-xdp-queues",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "access: BESS receives nothing on it; core: BESS receives nothing on it; UPF stopped: failed; enp101s0f0 (access): 1 queue(s) set; enp101s0f3 (core): 1 queue(s) set; UPF started: failed | re-check: ports still spreading none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0205",
+   "ts": 1793283872.786026,
+   "by": "infra-agent",
+   "action": "fix-upf-xdp-queues",
+   "target": "",
+   "fault": "fact:upf-xdp-queues",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ethtool -X access equal 1 -> refused: Cannot set RX flow hash configuration: Invalid argument command terminated with exit code 1; ethtool -L access combined 1 -> ok, but BESS receives nothing on access since; ethtool -X core equal 1 -> refused: Cannot set RX flow hash configuration: Invalid argumen",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0204",
+   "ts": 1793271428.1308975,
+   "by": "infra-agent",
+   "action": "fix-upf-gateway-neighbor",
+   "target": "",
+   "fault": "fact:upf-gateway-neighbors",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.250.1 lladdr 02:00:5e:be:c1:39 dev core nud permanent -> ok; ip neigh replace 192.168.252.1 lladdr 02:00:5e:be:c1:39 dev access nud permanent -> ok | re-check: unresolved none",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0203",
+   "ts": 1793267997.4825795,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:05:77:16 dev enp179s0f1 nud permanent -> ok; ip neigh replace 192.168.250.3 lladdr 02:00:5e:01:cd:7c dev enp179s0f1 nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0202",
+   "ts": 1793267992.5647135,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF macvlans already share the host's NIC (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0201",
+   "ts": 1793267991.7895472,
+   "by": "infra-agent",
+   "action": "fix-n3-route",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "N3 routes between servers already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0200",
+   "ts": 1793265491.9871168,
+   "by": "infra-agent",
+   "action": "fix-n3-route",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "N3 routes between servers already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0199",
+   "ts": 1793263481.8048124,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF macvlans already share the host's NIC (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0198",
+   "ts": 1793263457.3745642,
+   "by": "infra-agent",
+   "action": "fix-n3-route",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "N3 routes between servers already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0197",
+   "ts": 1793263287.8925052,
+   "by": "infra-agent",
+   "action": "fix-n3-route",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "N3 routes between servers already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0196",
+   "ts": 1793260740.2699168,
+   "by": "infra-agent",
+   "action": "fix-upf-l2-adjacency",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "host: ip addr del 192.168.252.1/24 dev enp101s0f3; host: ip addr del 192.168.250.1/24 dev enp101s0f3 | re-check: l2-adjacency-n3=ok; l2-adjacency-n6=ok | neighbours: UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0195",
+   "ts": 1793260685.972668,
+   "by": "infra-agent",
+   "action": "fix-n3-route",
+   "target": "",
+   "fault": "fact:host-upf-route-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "N3 routes between servers already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0194",
+   "ts": 1793259567.2783618,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "host-upf-neighbor-stale",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:4c:f2:23 dev access nud permanent -> ok; ip neigh replace 192.168.250.3 lladdr 02:00:5e:42:ed:ea dev core nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0193",
+   "ts": 1793259100.108435,
+   "by": "infra-agent",
+   "action": "mount-upf-config",
+   "target": "",
+   "fault": "upf-pipeline-config-drift",
+   "touches": [
+    "upf"
+   ],
+   "detail": "upf.jsonc from ConfigMap upf mounted over /opt/bess/bessctl/conf/upf.jsonc in UPF tossi-core/upf-0 (1 change(s)); upf-0 restarting so the pipeline rebuilds from it: pod \"upf-0\" deleted from tossi-core namespace (StatefulSet backup /var/lib/tossi-an/upf-sts-backup-tossi-core-1793259099.json)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0192",
+   "ts": 1793258958.2626195,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0191",
+   "ts": 1793258945.5259392,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:b1:df:e7 dev access nud permanent -> ok; ip neigh replace 192.168.250.3 lladdr 02:00:5e:76:b8:c0 dev core nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0190",
+   "ts": 1793258186.918731,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "UPF neighbour entries already correct (no-op)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0189",
+   "ts": 1793258185.6781452,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n6",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:b3:d2:37 dev access nud permanent -> ok; ip neigh replace 192.168.250.3 lladdr 02:00:5e:69:f3:f6 dev core nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0188",
+   "ts": 1793258000.2555106,
+   "by": "infra-agent",
+   "action": "mount-upf-config",
+   "target": "",
+   "fault": "upf-pipeline-config-drift",
+   "touches": [
+    "upf"
+   ],
+   "detail": "upf.jsonc from ConfigMap upf mounted over /opt/bess/bessctl/conf/upf.jsonc in UPF tossi-core/upf-0 (1 change(s)); upf-0 restarting so the pipeline rebuilds from it: pod \"upf-0\" deleted from tossi-core namespace (StatefulSet backup /var/lib/tossi-an/upf-sts-backup-tossi-core-1793258000.json)",
+   "args": {},
+   "undo": null
+  },
+  {
+   "id": "C0187",
+   "ts": 1793257951.9713898,
+   "by": "infra-agent",
+   "action": "fix-upf-neighbor",
+   "target": "",
+   "fault": "fact:host-neighbor-n3",
+   "touches": [
+    "host",
+    "upf"
+   ],
+   "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:48:80:0a dev access nud permanent -> ok; ip neigh replace 192.168.250.3 lladdr 02:00:5e:4d:71:34 dev core nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok",
+   "args": {},
+   "undo": null
+  }
+ ]
+}

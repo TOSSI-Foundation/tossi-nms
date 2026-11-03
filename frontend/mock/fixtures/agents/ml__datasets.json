@@ -1,0 +1,895 @@
+{
+ "datasets": [
+  {
+   "id": "core-kpi",
+   "name": "Core KPI telemetry",
+   "description": "Every reading the core agents take on TossiCore at 10.10.1.111: registrations on the AMF, PDU sessions on the SMF, PFCP and throughput on the UPF, discovery on the NRF.",
+   "source": {
+    "kind": "core",
+    "label": "Core agents",
+    "agents": [
+     "tossicore-cp-agent",
+     "tossicore-upf-agent"
+    ]
+   },
+   "kind": "timeseries",
+   "rows": 4816320,
+   "size_mb": 612,
+   "from": 1785565627,
+   "to": null,
+   "updated": 1793341587,
+   "refresh": "Live, every 15 s",
+   "max_age_s": 3600,
+   "retention": "180 days",
+   "labels": {
+    "coverage": 0.031,
+    "of": "of 1-minute windows",
+    "how": "A window is labelled abnormal when a core incident was open during it and a verified fix confirmed its root cause."
+   },
+   "pii": {
+    "state": "hashed",
+    "text": "SUPIs hashed (SHA-256, with a secret salt TOSSI Agents keep) before anything is stored"
+   },
+   "fields": [
+    {
+     "name": "ts",
+     "type": "timestamp",
+     "desc": "When the agent took the reading"
+    },
+    {
+     "name": "agent",
+     "type": "id",
+     "desc": "The agent that took it"
+    },
+    {
+     "name": "nf",
+     "type": "category",
+     "desc": "Network function: AMF, SMF, UPF, NRF or AUSF"
+    },
+    {
+     "name": "kpi",
+     "type": "id",
+     "desc": "Reading name, as on Core KPIs"
+    },
+    {
+     "name": "value",
+     "type": "number",
+     "desc": "Value of the reading"
+    },
+    {
+     "name": "healthy",
+     "type": "boolean",
+     "desc": "The agent's verdict against its threshold"
+    },
+    {
+     "name": "slice",
+     "type": "id",
+     "desc": "Network slice"
+    },
+    {
+     "name": "supi",
+     "type": "hash",
+     "desc": "Subscriber, on per-UE readings only",
+     "pii": "hashed"
+    },
+    {
+     "name": "incident",
+     "type": "id",
+     "desc": "Incident open on the core at that moment: the label"
+    }
+   ],
+   "sample": [
+    {
+     "ts": 1793341552,
+     "agent": "tossicore-cp-agent",
+     "nf": "AMF",
+     "kpi": "registration_success_rate",
+     "value": 100,
+     "healthy": true,
+     "slice": "default",
+     "supi": null,
+     "incident": null
+    },
+    {
+     "ts": 1793341552,
+     "agent": "tossicore-cp-agent",
+     "nf": "AMF",
+     "kpi": "connected_gnb_count",
+     "value": 1,
+     "healthy": true,
+     "slice": "default",
+     "supi": null,
+     "incident": null
+    },
+    {
+     "ts": 1793341552,
+     "agent": "tossicore-cp-agent",
+     "nf": "SMF",
+     "kpi": "pdu_session_success_rate",
+     "value": 0,
+     "healthy": false,
+     "slice": "default",
+     "supi": "h:7f3a9c21e0b4",
+     "incident": "INC-1468"
+    },
+    {
+     "ts": 1793341547,
+     "agent": "tossicore-upf-agent",
+     "nf": "UPF",
+     "kpi": "active_pfcp_sessions",
+     "value": 0,
+     "healthy": null,
+     "slice": "default",
+     "supi": null,
+     "incident": "INC-1468"
+    },
+    {
+     "ts": 1793337187,
+     "agent": "tossicore-cp-agent",
+     "nf": "NRF",
+     "kpi": "nrf_ausf_discovery_failures",
+     "value": 3,
+     "healthy": false,
+     "slice": "default",
+     "supi": null,
+     "incident": "INC-1435"
+    }
+   ],
+   "used_by": [
+    "RUN-0215"
+   ]
+  },
+  {
+   "id": "ran-du-kpi",
+   "name": "RAN DU telemetry",
+   "description": "One row per second from the DU agent on 10.10.1.113: the cell, uplink and downlink quality, HARQ, fronthaul timing and load of ocudu-du1.",
+   "source": {
+    "kind": "ran",
+    "label": "RAN DU agent",
+    "agents": [
+     "du-agent"
+    ]
+   },
+   "kind": "timeseries",
+   "rows": 6308124,
+   "size_mb": 742,
+   "from": 1786861627,
+   "to": null,
+   "updated": 1793341615,
+   "refresh": "Live, every second",
+   "max_age_s": 3600,
+   "retention": "180 days",
+   "labels": {
+    "coverage": 0.054,
+    "of": "of 10-second windows",
+    "how": "Labelled abnormal while a DU incident (UL BLER, HARQ, Msg3 decode) was open on the cell. Windows with the cell off air are kept but not labelled."
+   },
+   "pii": {
+    "state": "none",
+    "text": "No personal data: cell-level counters only"
+   },
+   "fields": [
+    {
+     "name": "ts",
+     "type": "timestamp",
+     "desc": "Second the DU reported"
+    },
+    {
+     "name": "du",
+     "type": "id",
+     "desc": "DU name"
+    },
+    {
+     "name": "cell",
+     "type": "id",
+     "desc": "Cell, by PCI"
+    },
+    {
+     "name": "cells_on_air",
+     "type": "integer",
+     "desc": "Cells transmitting"
+    },
+    {
+     "name": "ues_connected",
+     "type": "integer",
+     "desc": "UEs with an RRC connection"
+    },
+    {
+     "name": "ul_bler",
+     "type": "number",
+     "desc": "PHY uplink BLER, %"
+    },
+    {
+     "name": "ul_harq_success",
+     "type": "number",
+     "desc": "Uplink HARQ success, %"
+    },
+    {
+     "name": "dl_harq_success",
+     "type": "number",
+     "desc": "Downlink HARQ success, %"
+    },
+    {
+     "name": "ofh_ul_on_time",
+     "type": "number",
+     "desc": "Fronthaul uplink packets on time, %"
+    },
+    {
+     "name": "prb_dl",
+     "type": "number",
+     "desc": "Downlink PRB usage, %"
+    },
+    {
+     "name": "cqi_avg",
+     "type": "number",
+     "desc": "Average CQI"
+    },
+    {
+     "name": "incident",
+     "type": "id",
+     "desc": "DU incident open at that second: the label"
+    }
+   ],
+   "sample": [
+    {
+     "ts": 1793334427,
+     "du": "ocudu-du1",
+     "cell": "pci-1",
+     "cells_on_air": 1,
+     "ues_connected": 2,
+     "ul_bler": 3.1,
+     "ul_harq_success": 98.7,
+     "dl_harq_success": 99.4,
+     "ofh_ul_on_time": 99.9,
+     "prb_dl": 12.6,
+     "cqi_avg": 13,
+     "incident": null
+    },
+    {
+     "ts": 1793338037,
+     "du": "ocudu-du1",
+     "cell": "pci-1",
+     "cells_on_air": 1,
+     "ues_connected": 3,
+     "ul_bler": 24.6,
+     "ul_harq_success": 72,
+     "dl_harq_success": 98.2,
+     "ofh_ul_on_time": 99.6,
+     "prb_dl": 9.8,
+     "cqi_avg": 12.4,
+     "incident": "INC-1443"
+    },
+    {
+     "ts": 1793338427,
+     "du": "ocudu-du1",
+     "cell": "pci-1",
+     "cells_on_air": 1,
+     "ues_connected": 3,
+     "ul_bler": 38.2,
+     "ul_harq_success": 61.4,
+     "dl_harq_success": 97.1,
+     "ofh_ul_on_time": 99.2,
+     "prb_dl": 4.1,
+     "cqi_avg": 11.2,
+     "incident": "INC-1440"
+    },
+    {
+     "ts": 1793338767,
+     "du": "ocudu-du1",
+     "cell": "pci-1",
+     "cells_on_air": 1,
+     "ues_connected": 3,
+     "ul_bler": 2.4,
+     "ul_harq_success": 99.1,
+     "dl_harq_success": 99.5,
+     "ofh_ul_on_time": 99.9,
+     "prb_dl": 14,
+     "cqi_avg": 13.1,
+     "incident": null
+    },
+    {
+     "ts": 1793338927,
+     "du": "ocudu-du1",
+     "cell": "pci-1",
+     "cells_on_air": 0,
+     "ues_connected": null,
+     "ul_bler": null,
+     "ul_harq_success": null,
+     "dl_harq_success": null,
+     "ofh_ul_on_time": null,
+     "prb_dl": null,
+     "cqi_avg": null,
+     "incident": "INC-1459"
+    }
+   ],
+   "used_by": [
+    "RUN-0218",
+    "RUN-0213"
+   ]
+  },
+  {
+   "id": "incident-timelines",
+   "name": "Labelled incident timelines",
+   "description": "Every incident the agents opened on this network, step by step: what was seen, the diagnosis, the fix and its verification. The root cause is the label.",
+   "source": {
+    "kind": "incidents",
+    "label": "Incidents"
+   },
+   "kind": "events",
+   "rows": 18940,
+   "rows_note": "1,286 incidents",
+   "size_mb": 46,
+   "from": 1785565627,
+   "to": null,
+   "updated": 1793339801,
+   "refresh": "When an incident closes",
+   "max_age_s": null,
+   "retention": "Kept",
+   "labels": {
+    "coverage": 0.92,
+    "of": "of incidents have a confirmed root cause",
+    "how": "Confirmed when the agents proved or measured the cause, by a verified fix, or by an operator. Incidents still open stay unlabelled."
+   },
+   "pii": {
+    "state": "hashed",
+    "text": "IMSIs in titles and evidence hashed; lab IP addresses kept"
+   },
+   "fields": [
+    {
+     "name": "incident",
+     "type": "id",
+     "desc": "Incident"
+    },
+    {
+     "name": "at",
+     "type": "timestamp",
+     "desc": "When this step happened"
+    },
+    {
+     "name": "stage",
+     "type": "category",
+     "desc": "Detected, Diagnosed, Fix applied, Verified or Learned"
+    },
+    {
+     "name": "agent",
+     "type": "id",
+     "desc": "Agent that wrote the step"
+    },
+    {
+     "name": "where",
+     "type": "id",
+     "desc": "Server and stack"
+    },
+    {
+     "name": "text",
+     "type": "text",
+     "desc": "What the agent wrote",
+     "pii": "hashed"
+    },
+    {
+     "name": "root_cause",
+     "type": "id",
+     "desc": "Confirmed fault: the label"
+    },
+    {
+     "name": "fix",
+     "type": "id",
+     "desc": "Learned fix used, if any"
+    }
+   ],
+   "sample": [
+    {
+     "incident": "INC-1440",
+     "at": 1793338269,
+     "stage": "Detected",
+     "agent": "du-agent",
+     "where": "10.10.1.113 / OCUDU",
+     "text": "Phones try to attach but the DU cannot decode Msg3: decoded 3, failed 87 in the last 301 s",
+     "root_cause": "du-access:1",
+     "fix": null
+    },
+    {
+     "incident": "INC-1440",
+     "at": 1793338326,
+     "stage": "Diagnosed",
+     "agent": "master",
+     "where": "10.10.1.113 / OCUDU",
+     "text": "Msg3 (PUSCH) fails after a good RACH: uplink timing or PUSCH config on the DU, not the core",
+     "root_cause": "du-access:1",
+     "fix": null
+    },
+    {
+     "incident": "INC-1440",
+     "at": 1793338780,
+     "stage": "Verified",
+     "agent": "master",
+     "where": "10.10.1.113 / OCUDU",
+     "text": "Root du-access:1 no longer reported by any agent: cleared with no fix run",
+     "root_cause": "du-access:1",
+     "fix": null
+    },
+    {
+     "incident": "INC-1471",
+     "at": 1793336872,
+     "stage": "Fix applied",
+     "agent": "infra-agent",
+     "where": "10.10.1.111 / TossiCore",
+     "text": "Ran fix-upf-l2-adjacency: UPF macvlans already share the host's NIC (no-op)",
+     "root_cause": "l2-adjacency-n6",
+     "fix": null
+    },
+    {
+     "incident": "INC-1468",
+     "at": 1793334695,
+     "stage": "Detected",
+     "agent": "tossicore-cp-agent",
+     "where": "10.10.1.111 / TossiCore",
+     "text": "UE h:7f3a9c21e0b4 is registered but has no session for DNN internet",
+     "root_cause": null,
+     "fix": null
+    }
+   ],
+   "used_by": [
+    "RUN-0218",
+    "RUN-0217",
+    "RUN-0216",
+    "RUN-0215",
+    "RUN-0213",
+    "RUN-0212",
+    "RUN-0211"
+   ]
+  },
+  {
+   "id": "change-outcomes",
+   "name": "Change records and outcomes",
+   "description": "Every change the Change Engine ran: what was asked, the plan, and how it ended, committed, rolled back or refused. Teaches the fix planner which plans hold.",
+   "source": {
+    "kind": "changes",
+    "label": "Changes"
+   },
+   "kind": "events",
+   "rows": 412,
+   "size_mb": 8.7,
+   "from": 1782973627,
+   "to": null,
+   "updated": 1793201532,
+   "refresh": "When a change finishes",
+   "max_age_s": null,
+   "retention": "Kept",
+   "labels": {
+    "coverage": 1,
+    "of": "of changes have an outcome",
+    "how": "The Change Engine records how each change ended and whether verification passed."
+   },
+   "pii": {
+    "state": "masked",
+    "text": "Operator names replaced by their role"
+   },
+   "fields": [
+    {
+     "name": "change",
+     "type": "id",
+     "desc": "Change record"
+    },
+    {
+     "name": "created",
+     "type": "timestamp",
+     "desc": "When it was asked for"
+    },
+    {
+     "name": "intent",
+     "type": "text",
+     "desc": "What was asked, in plain words"
+    },
+    {
+     "name": "targets",
+     "type": "id",
+     "desc": "Stacks it touched"
+    },
+    {
+     "name": "policy",
+     "type": "category",
+     "desc": "Safe or disruptive"
+    },
+    {
+     "name": "steps",
+     "type": "integer",
+     "desc": "Steps in the plan"
+    },
+    {
+     "name": "outcome",
+     "type": "category",
+     "desc": "Committed, rolled back, refused or replaced: the label"
+    },
+    {
+     "name": "requested_by",
+     "type": "category",
+     "desc": "Role of the person who asked",
+     "pii": "masked"
+    }
+   ],
+   "sample": [
+    {
+     "change": "CP-1A18323F02A6CCED4C2",
+     "created": 1793201532,
+     "intent": "Point the CU ocudu-cu on server 10.10.1.113 at the AMF of TossiCore on server 10.10.1.111",
+     "targets": "local/ocudu",
+     "policy": "disruptive",
+     "steps": 5,
+     "outcome": "committed",
+     "requested_by": "admin"
+    },
+    {
+     "change": "CP-1A18323729C276C06F0",
+     "created": 1793201500,
+     "intent": "Point the CU ocudu-cu on server 10.10.1.113 at the AMF of TossiCore on server 10.10.1.111",
+     "targets": "local/ocudu",
+     "policy": "disruptive",
+     "steps": 5,
+     "outcome": "replaced",
+     "requested_by": "admin"
+    },
+    {
+     "change": "CP-1A17F2C41D0B8E2A913",
+     "created": 1792564027,
+     "intent": "Raise the UPF's N3 MTU to 1500 on 10.10.1.111",
+     "targets": "local/tossicore",
+     "policy": "disruptive",
+     "steps": 4,
+     "outcome": "rolled back",
+     "requested_by": "operator"
+    },
+    {
+     "change": "CP-1A17E9A07B3C55F0D21",
+     "created": 1792391227,
+     "intent": "Add device group ims-group to slice default",
+     "targets": "local/tossicore",
+     "policy": "safe",
+     "steps": 3,
+     "outcome": "committed",
+     "requested_by": "admin"
+    }
+   ],
+   "used_by": [
+    "RUN-0219",
+    "RUN-0214"
+   ]
+  },
+  {
+   "id": "learned-fixes",
+   "name": "Learned fixes and reuse outcomes",
+   "description": "Each fix the agents verified on an incident in this lab, and every later reuse of it with whether it worked. It keeps the whole history, fixes the agents have since dropped included, so it can hold more than Learned fixes lists today. A fix that stops working is a strong signal for retraining.",
+   "source": {
+    "kind": "journal",
+    "label": "Journal"
+   },
+   "kind": "events",
+   "rows": 2016,
+   "rows_note": "86 fixes · 1,930 reuses",
+   "size_mb": 3.2,
+   "from": 1785565627,
+   "to": null,
+   "updated": 1793335243,
+   "refresh": "When a fix is reused",
+   "max_age_s": null,
+   "retention": "Kept",
+   "labels": {
+    "coverage": 1,
+    "of": "of reuses have a verified outcome",
+    "how": "The agent re-checks the fault after every reuse and records whether it cleared."
+   },
+   "pii": {
+    "state": "none",
+    "text": "No personal data"
+   },
+   "fields": [
+    {
+     "name": "fix",
+     "type": "id",
+     "desc": "Learned fix"
+    },
+    {
+     "name": "fault",
+     "type": "id",
+     "desc": "Fault it fixes"
+    },
+    {
+     "name": "stack",
+     "type": "category",
+     "desc": "Stack"
+    },
+    {
+     "name": "action",
+     "type": "id",
+     "desc": "What the agent ran"
+    },
+    {
+     "name": "at",
+     "type": "timestamp",
+     "desc": "When it was reused"
+    },
+    {
+     "name": "worked",
+     "type": "boolean",
+     "desc": "The fault cleared and stayed cleared: the label"
+    },
+    {
+     "name": "seconds",
+     "type": "integer",
+     "desc": "Detection to verified fix"
+    },
+    {
+     "name": "incident",
+     "type": "id",
+     "desc": "Incident it fixed"
+    }
+   ],
+   "sample": [
+    {
+     "fix": "LF-0027",
+     "fault": "host-neighbor-n6",
+     "stack": "TossiCore",
+     "action": "fix-upf-neighbor",
+     "at": 1793335243,
+     "worked": true,
+     "seconds": 115,
+     "incident": "INC-1432"
+    },
+    {
+     "fix": "LF-0012",
+     "fault": "nf-ready:smf",
+     "stack": "TossiCore",
+     "action": "restart-nf:smf",
+     "at": 1793334635,
+     "worked": true,
+     "seconds": 90,
+     "incident": "INC-1324"
+    },
+    {
+     "fix": "LF-0035",
+     "fault": "kpi:dl_harq_success",
+     "stack": "OCUDU",
+     "action": "restart-du",
+     "at": 1793334441,
+     "worked": true,
+     "seconds": 510,
+     "incident": "INC-1445"
+    },
+    {
+     "fix": "LF-0019",
+     "fault": "nf-ready:upf",
+     "stack": "TossiCore",
+     "action": "restart-nf:upf",
+     "at": 1793324701,
+     "worked": true,
+     "seconds": 1351,
+     "incident": "INC-1424"
+    },
+    {
+     "fix": "LF-0028",
+     "fault": "l2-adjacency-n6",
+     "stack": "TossiCore",
+     "action": "fix-upf-l2-adjacency",
+     "at": 1793322816,
+     "worked": true,
+     "seconds": 266,
+     "incident": "INC-1471"
+    }
+   ],
+   "used_by": [
+    "RUN-0219",
+    "RUN-0217",
+    "RUN-0216",
+    "RUN-0214",
+    "RUN-0212"
+   ]
+  },
+  {
+   "id": "agent-journal",
+   "name": "Agent journal",
+   "description": "What each agent did and why, in its own words: checks, fixes, no-ops and hand-offs. Gives the root-cause model the reasoning behind each step.",
+   "source": {
+    "kind": "journal",
+    "label": "Journal"
+   },
+   "kind": "text",
+   "rows": 52310,
+   "size_mb": 214,
+   "from": 1785565627,
+   "to": null,
+   "updated": 1793341597,
+   "refresh": "Live",
+   "max_age_s": 3600,
+   "retention": "180 days",
+   "labels": {
+    "coverage": 0.18,
+    "of": "of entries linked to an incident",
+    "how": "An entry is linked when it names the fault of an incident that was later confirmed."
+   },
+   "pii": {
+    "state": "hashed",
+    "text": "IMSIs hashed; operator names replaced by their role"
+   },
+   "fields": [
+    {
+     "name": "id",
+     "type": "id",
+     "desc": "Journal entry"
+    },
+    {
+     "name": "ts",
+     "type": "timestamp",
+     "desc": "When it was written"
+    },
+    {
+     "name": "by",
+     "type": "id",
+     "desc": "Agent"
+    },
+    {
+     "name": "action",
+     "type": "id",
+     "desc": "What it ran"
+    },
+    {
+     "name": "fault",
+     "type": "id",
+     "desc": "Fault it was working on: the link to an incident"
+    },
+    {
+     "name": "detail",
+     "type": "text",
+     "desc": "What happened",
+     "pii": "hashed"
+    }
+   ],
+   "sample": [
+    {
+     "id": "C0236",
+     "ts": 1793336919.357896,
+     "by": "infra-agent",
+     "action": "fix-upf-l2-adjacency",
+     "fault": "fact:host-neighbor-n3",
+     "detail": "UPF macvlans already share the host's NIC (no-op)"
+    },
+    {
+     "id": "C0235",
+     "ts": 1793336885.9276805,
+     "by": "infra-agent",
+     "action": "fix-upf-neighbor",
+     "fault": "fact:host-neighbor-n3",
+     "detail": "UPF neighbour entries already correct (no-op)"
+    },
+    {
+     "id": "C0234",
+     "ts": 1793336872.4776843,
+     "by": "infra-agent",
+     "action": "fix-upf-l2-adjacency",
+     "fault": "fact:l2-adjacency-n6",
+     "detail": "UPF macvlans already share the host's NIC (no-op)"
+    },
+    {
+     "id": "C0233",
+     "ts": 1793335219.8641474,
+     "by": "infra-agent",
+     "action": "fix-upf-neighbor",
+     "fault": "fact:host-neighbor-n3",
+     "detail": "ip neigh replace 192.168.252.3 lladdr 02:00:5e:18:a8:81 dev access nud permanent -> ok; ip neigh replace 192.168.250.3 lladdr 02:00:5e:f0:8d:88 dev core nud permanent -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok"
+    },
+    {
+     "id": "C0232",
+     "ts": 1793334973.9379547,
+     "by": "infra-agent",
+     "action": "fix-upf-neighbor",
+     "fault": "fact:host-neighbor-n6",
+     "detail": "ip neigh del 192.168.250.3 dev core -> ok | re-check: host-neighbor-n3=ok; host-neighbor-n6=ok"
+    }
+   ],
+   "used_by": [
+    "RUN-0217",
+    "RUN-0216"
+   ]
+  },
+  {
+   "id": "nf-logs",
+   "name": "Core NF log alarms",
+   "description": "Alarm lines from the AMF, SMF and UPF logs that the control plane agent turned into log alarms, each marked as noise or as a real fault.",
+   "source": {
+    "kind": "core",
+    "label": "Core control plane agent",
+    "agents": [
+     "tossicore-cp-agent"
+    ]
+   },
+   "kind": "text",
+   "rows": 1904500,
+   "size_mb": 781,
+   "from": 1788157627,
+   "to": 1793065147,
+   "updated": 1793065147,
+   "refresh": "Daily",
+   "max_age_s": 172800,
+   "stale_why": "Collection paused: the SMF log format changed in the last TossiCore update and the log parser has not caught up. Runs that use it train on the data collected before the pause.",
+   "retention": "90 days",
+   "labels": {
+    "coverage": 0.064,
+    "of": "of alarms marked noise or real",
+    "how": "Real when the alarm opened an incident that a verified fix closed; noise when it cleared on its own within 5 minutes."
+   },
+   "pii": {
+    "state": "hashed",
+    "text": "IMSIs and SUPIs hashed, SUCIs masked in every message"
+   },
+   "fields": [
+    {
+     "name": "ts",
+     "type": "timestamp",
+     "desc": "Log line time"
+    },
+    {
+     "name": "nf",
+     "type": "category",
+     "desc": "AMF, SMF or UPF"
+    },
+    {
+     "name": "level",
+     "type": "category",
+     "desc": "Log level"
+    },
+    {
+     "name": "message",
+     "type": "text",
+     "desc": "The log line",
+     "pii": "hashed"
+    },
+    {
+     "name": "alarm",
+     "type": "id",
+     "desc": "Alarm it raised"
+    },
+    {
+     "name": "label",
+     "type": "category",
+     "desc": "Noise or real: the label"
+    }
+   ],
+   "sample": [
+    {
+     "ts": 1793056507,
+     "nf": "AMF",
+     "level": "ERROR",
+     "message": "[NGAP] UE context release for imsi-h:7f3a9c21e0b4: cause radioNetwork/user-inactivity",
+     "alarm": "log:amf",
+     "label": "noise"
+    },
+    {
+     "ts": 1793056919,
+     "nf": "AMF",
+     "level": "WARN",
+     "message": "[GMM] Registration reject for imsi-h:c51d0e88a2f7: 5GMM cause #7, 5GS services not allowed",
+     "alarm": "log:amf",
+     "label": "real"
+    },
+    {
+     "ts": 1793047867,
+     "nf": "SMF",
+     "level": "ERROR",
+     "message": "[PFCP] Association setup timed out towards UPF 192.168.252.3:8805 (N4)",
+     "alarm": "log:smf",
+     "label": "real"
+    },
+    {
+     "ts": 1793047962,
+     "nf": "SMF",
+     "level": "WARN",
+     "message": "[SBI] NRF discovery for AUSF took 2.4 s (retry 1 of 3)",
+     "alarm": "log:smf",
+     "label": "noise"
+    }
+   ],
+   "used_by": [
+    "RUN-0211"
+   ]
+  }
+ ]
+}

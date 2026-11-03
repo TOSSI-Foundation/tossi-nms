@@ -1,0 +1,21 @@
+{
+ "ok": true,
+ "main": {
+  "url": "http://10.30.194.6:8084/v1",
+  "model": "qwen3-coder-next",
+  "kind": "local"
+ },
+ "rca": {
+  "url": "http://10.30.194.6:8082/v1",
+  "model": "TelecomGPT-R1-MLX-4bit",
+  "kind": "local"
+ },
+ "activity": {
+  "calls": {
+   "http://10.30.194.6:8084/v1": [],
+   "http://10.30.194.6:8082/v1": []
+  },
+  "investigations": [],
+  "waiting": 0
+ }
+}

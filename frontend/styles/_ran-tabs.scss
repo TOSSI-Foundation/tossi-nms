@@ -1,0 +1,247 @@
+// TOSSI RAN: the RAN tabs of Agents, Servers and Deploy (components/tossi/ran/tabs). Tokens only, so light and dark
+// both hold; terminals stay dark in both themes (--term-*).
+// The tab switch also shows on the main views, so it stays global; every other rule is under .t-ran-tabs, the root
+// of the RAN views (and of the file editor drawer), so none of them reaches the rest of the NMS or the other RAN parts.
+
+.t-ran-tabswitch { margin: 0 0 16px; display: flex; }
+
+.t-ran-tabs {
+  /* the switch under the page head, and the column the RAN view stacks its cards in */
+  .t-ran-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .t-ran-stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; font-size: 15.5px; line-height: 1.5; }
+  .t-ran-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .t-ran-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .t-ran-pair { grid-template-columns: minmax(0, 1fr); } }
+  .t-ran-scroll { overflow-x: auto; min-width: 0; }
+  .t-ran-scroll.is-tall { max-height: 460px; overflow-y: auto; }
+  .t-ran-scroll .t-table td.t-mono { font-size: 13.5px; }
+  .t-ran-detail { white-space: normal; min-width: 220px; font-size: 14.5px; color: var(--text-muted) !important; }
+  .t-ran-break { word-break: break-all; }
+
+  /* messages in place */
+  .t-ran-err { color: var(--danger-fg); font-size: 14.5px; font-weight: 600; word-break: break-word; }
+  .t-ran-ok { color: var(--ok-fg); font-size: 14.5px; font-weight: 600; word-break: break-word; }
+  .t-ran-warn { color: var(--warn-fg); font-size: 14.5px; font-weight: 600; }
+  .t-ran-held { color: var(--warn-fg); font-size: 14.5px; }
+  .t-ran-pre { white-space: pre-wrap; word-break: break-word; }
+  .t-ran-banner {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 16px;
+    border-radius: var(--radius-md); font-weight: 600; font-size: 15.5px; border: 1px solid var(--border);
+    &.is-danger { background: var(--danger-bg); color: var(--danger-fg); border-color: var(--danger-solid); }
+    &.is-info { background: var(--surface); color: var(--ink); }
+  }
+
+  /* forms: fields side by side, wrapping to one column on a phone */
+  .t-ran-fields {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; align-items: end;
+    .t-seg { flex-wrap: wrap; }
+  }
+  .t-ran-fields__go { display: flex; gap: 8px; flex-wrap: wrap; }
+  .t-ran-ask {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    > .t-input { flex: 1 1 260px; width: auto; min-width: 0; }
+  }
+  .t-ran-rowbtns { gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+
+  /* RAN agents */
+  .t-ran-args {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px;
+    > span:not(.t-faint) { background: var(--surface-muted); border-radius: var(--radius-sm); padding: 2px 8px; word-break: break-all; }
+  }
+  .t-ran-pending { display: grid; gap: 10px; font-size: 15.5px; }
+  .t-ran-now {
+    display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap;
+    > b { min-width: 86px; }
+    > b.is-cap { text-transform: capitalize; }
+    > b.is-up { text-transform: uppercase; }
+  }
+  .t-ran-now__what { flex: 1 1 100%; color: var(--text-muted); font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-ran-verdict {
+    background: var(--surface-muted); border-radius: var(--radius-md); padding: 12px 14px;
+    .t-faint { font-size: 13.5px; margin-bottom: 4px; }
+  }
+  .t-ran-chat { display: flex; flex-direction: column; gap: 12px; max-height: 520px; overflow-y: auto; padding-right: 4px; }
+  .t-ran-chat__pair { display: flex; flex-direction: column; gap: 8px; }
+  .t-ran-chat__q {
+    align-self: flex-end; max-width: 85%; background: var(--selected-tint); color: var(--ink);
+    border-radius: var(--radius-lg) var(--radius-lg) 2px var(--radius-lg); padding: 8px 12px; word-break: break-word;
+  }
+  .t-ran-chat__a {
+    align-self: flex-start; width: 100%; max-width: 92%; display: flex; flex-direction: column; gap: 8px;
+    background: var(--surface-muted); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 2px; padding: 10px 12px;
+    summary { cursor: pointer; font-size: 14.5px; }
+  }
+  .t-ran-stages {
+    display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 0; padding: 0; list-style: none;
+    li {
+      font-size: 13px; font-weight: 600; border-radius: 999px; padding: 2px 9px; margin: 0;
+      background: var(--idle-bg); color: var(--idle-fg);
+      & + li::before { content: "›"; margin: 0 6px 0 -2px; color: var(--text-disabled); }
+    }
+    li.is-done { background: var(--ok-bg); color: var(--ok-fg); }
+    li.is-active { background: var(--info-bg); color: var(--info-fg); font-weight: 800; }
+    li.is-waiting { background: var(--attn-bg); color: var(--attn-fg); font-weight: 800; }
+    li.is-failed { background: var(--danger-bg); color: var(--danger-fg); }
+    li.is-skipped { opacity: 0.6; text-decoration: line-through; }
+  }
+  .t-ran-steps {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    > span { font-size: 13.5px; border-radius: var(--radius-sm); padding: 2px 7px; background: var(--surface-muted); color: var(--ink); }
+    > .is-warn { background: var(--warn-bg); color: var(--warn-fg); font-weight: 700; }
+    > .is-danger { background: var(--danger-bg); color: var(--danger-fg); font-weight: 700; }
+    > .is-idle { background: var(--idle-bg); color: var(--idle-fg); font-weight: 700; }
+  }
+  .t-ran-run {
+    border-left: 3px solid var(--border-strong); padding: 8px 12px; background: var(--surface);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0; display: flex; flex-direction: column; gap: 6px;
+    &.is-live { border-left-color: var(--info-solid); }
+  }
+  .t-ran-run__head { flex-wrap: wrap; font-size: 14.5px; .t-faint { font-size: 13px; } }
+  .t-ran-run__task { font-size: 14.5px; color: var(--text-muted); }
+  .t-ran-run__thought { font-size: 14.5px; color: var(--text-muted); font-style: italic; }
+  .t-ran-run__summary { white-space: pre-wrap; font-size: 14.5px; }
+  .t-ran-cycles {
+    details { padding: 10px 16px; border-bottom: 1px solid var(--divider); &:last-child { border-bottom: 0; } }
+    summary { cursor: pointer; font-size: 15.5px; display: list-item; .t-pill { margin-right: 8px; vertical-align: middle; } }
+    details > .t-ran-stack { margin-top: 10px; }
+  }
+  .t-ran-intents {
+    margin: 0; padding: 0 0 0 22px;
+    li { padding: 8px 0; border-bottom: 1px solid var(--divider); &:last-child { border-bottom: 0; } }
+    li::marker { color: var(--text-faint); font-weight: 800; }
+    li > .t-btn, li > .t-ranconfirm { margin-top: 6px; }
+  }
+  .t-ran-intents__text { display: block; }
+  .t-ran-once {
+    display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-md);
+    background: var(--warn-bg); color: var(--ink); border: 1px solid var(--warn-solid);
+    .t-code { word-break: break-all; }
+  }
+
+  /* RAN servers: the network map */
+  .t-ran-map {
+    overflow-x: auto; padding: 8px 0;
+    // at its own size (width and height on the svg), so its text keeps its size; wider than the card, it scrolls
+    svg { display: block; max-width: none; height: auto; }
+  }
+  .t-ran-map__end { fill: var(--text-faint); }
+  .t-ran-map__edge { fill: none; stroke: var(--border-strong); stroke-width: 2; stroke-dasharray: 5 4; }
+  .t-ran-map__edge.is-up { stroke: var(--selected); stroke-dasharray: none; }
+  .t-ran-map__edge-label {
+    font-size: 13px; font-weight: 700; fill: var(--text-muted);
+    stroke: var(--surface); stroke-width: 5px; paint-order: stroke; stroke-linejoin: round;
+  }
+  .t-ran-map__box { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
+  .t-ran-map__box.is-local { stroke: var(--selected); stroke-width: 2; }
+  .t-ran-map__head { fill: var(--sidebar-bg); }
+  .t-ran-map__name { font-size: 16.5px; font-weight: 800; fill: var(--sidebar-text-strong); }
+  .t-ran-map__where { font-size: 13.5px; fill: var(--sidebar-muted); }
+  .t-ran-map__state { font-size: 13px; font-weight: 700; fill: var(--sidebar-text); }
+  .t-ran-map__probe { font-size: 13.5px; fill: var(--text-muted); font-family: var(--font-mono); }
+  .t-ran-map__none { font-size: 13.5px; fill: var(--text-faint); }
+  .t-ran-map__item { fill: var(--idle-bg); stroke: none; }
+  .t-ran-map__item.is-ok { fill: var(--ok-bg); }
+  .t-ran-map__item.is-warn { fill: var(--warn-bg); }
+  .t-ran-map__item.is-danger { fill: var(--danger-bg); }
+  .t-ran-map__item-label { font-size: 13.5px; font-weight: 700; fill: var(--ink); }
+  .t-ran-map__item-state { font-size: 13px; font-weight: 700; fill: var(--text-muted); }
+  .t-ran-map__item-sub { font-size: 13px; fill: var(--text-muted); }
+  .t-ran-map__peer { fill: var(--surface-muted); stroke-width: 1.5; }
+  .t-ran-map__peer.is-core { stroke: var(--info-solid); }
+  .t-ran-map__peer.is-radio { stroke: var(--chart-line); }
+  .t-ran-map__peer-name { font-size: 14.5px; font-weight: 800; fill: var(--ink); }
+  .t-ran-map__peer-sub { font-size: 13px; fill: var(--text-muted); font-family: var(--font-mono); }
+  .t-ran-maplegend {
+    display: flex; gap: 14px; font-size: 13.5px; color: var(--text-muted); flex-wrap: wrap;
+    span { display: inline-flex; align-items: center; gap: 6px; }
+    i { display: inline-block; width: 18px; border-top: 2px dashed var(--border-strong); }
+    i.is-up { border-top: 2px solid var(--selected); }
+  }
+
+  /* RAN stacks */
+  .t-ran-deploy { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .t-ran-deploy { grid-template-columns: minmax(0, 1fr); } }
+  .t-ran-group {
+    ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+    li { margin: 0; }
+    .t-section-title { margin: 4px 6px 6px; }
+  }
+  .t-ran-pick {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 10px; margin: 0;
+    border-radius: var(--radius-md); border: 1px solid transparent; background: transparent; cursor: pointer;
+    font: inherit; font-weight: 600; font-size: 14.5px; color: var(--ink);
+    &:hover { background: var(--surface-hover); }
+    &.is-on { background: var(--selected-tint); border-color: var(--selected); }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  }
+  .t-ran-pick__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* a state mark with a glyph, so it never reads by colour alone */
+  .t-ran-mark {
+    display: inline-grid; place-items: center; flex: 0 0 18px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--idle-bg); color: var(--idle-fg); box-shadow: inset 0 0 0 1.5px var(--idle-solid);
+    &.is-ok { background: var(--ok-solid); color: var(--surface); box-shadow: none; }
+    &.is-bad { background: var(--danger-solid); color: var(--surface); box-shadow: none; }
+    &.is-warn { background: var(--warn-solid); color: var(--surface); box-shadow: none; }
+  }
+  .t-ran-order { display: flex; gap: 6px; flex-wrap: wrap; font-size: 14.5px; font-weight: 600; color: var(--text-muted); align-items: baseline; }
+  .t-ran-files {
+    margin: 0; padding: 0; list-style: none; display: grid; gap: 6px;
+    li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; margin: 0; border-radius: var(--radius-md); background: var(--surface-muted); font-size: 14.5px; flex-wrap: wrap; }
+  }
+  .t-ran-files__name { flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .t-ran-actions { flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+  .t-ran-slot { display: grid; gap: 8px; }
+  .t-ran-slot__label { font-weight: 700; font-size: 15.5px; color: var(--heading); }
+  .t-ran-slot__pick {
+    flex-wrap: wrap; gap: 8px;
+    > select { flex: 1 1 220px; width: auto; }
+    > input { flex: 2 1 260px; width: auto; }
+  }
+  .t-ran-kvrow {
+    gap: 8px;
+    > input:first-child { flex: 0 1 200px; width: auto; min-width: 0; }
+    > input:nth-child(2) { flex: 1 1 auto; width: auto; min-width: 0; }
+  }
+  .t-ran-reqs {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; border-radius: var(--radius-md);
+    b { display: inline-flex; align-items: center; gap: 6px; }
+    &.is-ok { background: var(--ok-bg); b { color: var(--ok-fg); } }
+    &.is-bad { background: var(--danger-bg); b { color: var(--danger-fg); } }
+  }
+  .t-ran-reqs__miss {
+    padding: 2px 9px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+    color: var(--danger-fg); background: var(--surface); border: 1px solid var(--danger-solid);
+  }
+  .t-ran-comps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .t-ran-comp {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--radius-md); cursor: pointer;
+    font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ink);
+    background: var(--surface-muted); border: 1px solid var(--border);
+    &.is-picked { background: var(--selected-tint); border-color: var(--selected); }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  }
+  .t-ran-linkbtn {
+    border: 0; background: none; padding: 0; margin: 0; font: inherit; font-weight: 700; color: var(--text-link); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 2px;
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  }
+  .t-table tr.is-selected td { background: var(--selected-tint); }
+
+  /* job and process logs: the dark terminal, lines marked by what they say */
+  .t-ran-term__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-term .t-term__body.t-ran-term { max-height: 360px; }
+  .t-term .t-term__body.t-ran-term.is-tall { max-height: 420px; height: 420px; }
+  .t-ran-term .t-term__line { padding: 0 4px; border-radius: 3px; }
+  .t-ran-term .t-term__line.is-ok { color: var(--term-ok); font-weight: 600; }
+  .t-ran-term .t-term__line.is-bad { color: var(--term-bad); background: color-mix(in srgb, var(--term-bad) 16%, transparent); font-weight: 700; }
+  .t-ran-term .t-term__line.is-fix { color: var(--term-bad); }
+  .t-ran-term .t-term__line.is-warn { color: var(--attn-bg); }
+  .t-ran-term .t-term__line.is-head { color: var(--term-run); font-weight: 700; }
+  .t-ran-term .t-term__line.is-cmd { color: var(--term-dim); }
+  .t-ran-editor {
+    width: 100%; min-height: 60vh; flex: 1; resize: vertical; padding: 14px; border-radius: var(--radius-md);
+    border: 1px solid var(--term-border); background: var(--term-bg); color: var(--term-fg);
+    font-family: var(--font-mono); font-size: 14.5px; line-height: 1.55; tab-size: 2;
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  }
+}

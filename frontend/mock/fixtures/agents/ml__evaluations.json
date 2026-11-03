@@ -1,0 +1,477 @@
+{
+ "models": [
+  {
+   "id": "tossi-rca",
+   "task": "Root-cause diagnosis",
+   "used_for": "How the master agent and the core, RAN and host agents find the root cause of an incident and pick its fix.",
+   "gates": [
+    {
+     "key": "rca_acc",
+     "label": "Root-cause accuracy",
+     "unit": "%",
+     "op": ">=",
+     "threshold": 88,
+     "suite": "incident-replay"
+    },
+    {
+     "key": "fix_success",
+     "label": "Fix success rate",
+     "unit": "%",
+     "op": ">=",
+     "threshold": 85,
+     "suite": "twin-fixes"
+    },
+    {
+     "key": "false_alarm",
+     "label": "False-alarm rate",
+     "unit": "%",
+     "op": "<=",
+     "threshold": 5,
+     "suite": "quiet-periods"
+    },
+    {
+     "key": "ttd_p50",
+     "label": "Median time to diagnose",
+     "unit": "s",
+     "op": "<=",
+     "threshold": 60,
+     "suite": "incident-replay"
+    },
+    {
+     "key": "latency_p95",
+     "label": "Latency, 95th percentile",
+     "unit": "ms",
+     "op": "<=",
+     "threshold": 2500,
+     "suite": "load"
+    }
+   ],
+   "suites": [
+    {
+     "id": "incident-replay",
+     "name": "Incident replay",
+     "size": 214,
+     "unit": "incidents",
+     "held_out": true,
+     "detail": "Labelled incidents from this lab (core 97, RAN 71, host 46), replayed step by step. Never used for training."
+    },
+    {
+     "id": "twin-fixes",
+     "name": "Fix replay on the lab twin",
+     "size": 96,
+     "unit": "fixes",
+     "held_out": true,
+     "detail": "The fix each version picks is applied to a twin of TossiCore and OCUDU. It counts when the fault clears and stays cleared for 10 minutes."
+    },
+    {
+     "id": "quiet-periods",
+     "name": "Quiet periods",
+     "size": 2016,
+     "unit": "5-minute windows",
+     "held_out": true,
+     "detail": "Seven days of healthy telemetry with no incident open: any diagnosis raised there is a false alarm."
+    },
+    {
+     "id": "load",
+     "name": "Load test",
+     "size": 400,
+     "unit": "requests",
+     "held_out": false,
+     "detail": "Eight diagnoses at once on 10.30.194.6, the agents' model server."
+    }
+   ],
+   "domains": {
+    "core": 97,
+    "ran": 71,
+    "infra": 46
+   },
+   "versions": [
+    {
+     "version": "v4",
+     "run": "RUN-0216",
+     "base": "TelecomGPT-R1-MLX-4bit",
+     "state": "candidate",
+     "trained": 1793125027,
+     "evaluated": 1793126827,
+     "results": {
+      "rca_acc": 92.5,
+      "fix_success": 90.6,
+      "false_alarm": 2.7,
+      "ttd_p50": 33,
+      "latency_p95": 2460
+     },
+     "by_domain": {
+      "core": 93.8,
+      "ran": 90.1,
+      "infra": 93.5
+     }
+    },
+    {
+     "version": "v3",
+     "run": "RUN-0212",
+     "base": "TelecomGPT-R1-MLX-4bit",
+     "state": "deployed",
+     "trained": 1791965887,
+     "evaluated": 1791967627,
+     "deployed": 1792045627,
+     "results": {
+      "rca_acc": 89.7,
+      "fix_success": 87.5,
+      "false_alarm": 3.9,
+      "ttd_p50": 41,
+      "latency_p95": 2280
+     },
+     "by_domain": {
+      "core": 92.8,
+      "ran": 84.5,
+      "infra": 91.3
+     }
+    },
+    {
+     "version": "v2",
+     "run": "RUN-0198",
+     "base": "TelecomGPT-R1-MLX-4bit",
+     "state": "retired",
+     "trained": 1790058427,
+     "evaluated": 1790060227,
+     "retired": 1792045627,
+     "results": {
+      "rca_acc": 88.3,
+      "fix_success": 85.4,
+      "false_alarm": 4.6,
+      "ttd_p50": 57,
+      "latency_p95": 2310
+     },
+     "by_domain": {
+      "core": 91.8,
+      "ran": 81.7,
+      "infra": 91.3
+     }
+    },
+    {
+     "version": "base",
+     "label": "TelecomGPT-R1, not fine-tuned",
+     "run": null,
+     "base": "TelecomGPT-R1-MLX-4bit",
+     "state": "baseline",
+     "evaluated": 1790058427,
+     "results": {
+      "rca_acc": 71,
+      "fix_success": 63.5,
+      "false_alarm": 9.8,
+      "ttd_p50": 94,
+      "latency_p95": 1840
+     },
+     "by_domain": {
+      "core": 76.3,
+      "ran": 62,
+      "infra": 73.9
+     }
+    }
+   ],
+   "decision": {
+    "version": "v4",
+    "replaces": "v3",
+    "state": "awaiting-approval",
+    "since": 1793126827,
+    "note": "The agents switch to v4 within a minute. v3 is kept, so you can roll back from this page."
+   },
+   "training": [
+    {
+     "run": "RUN-0217",
+     "version": "v5"
+    }
+   ]
+  },
+  {
+   "id": "tossi-anomaly-ran",
+   "task": "Anomaly detection — RAN UL BLER",
+   "used_for": "When the DU agent opens an incident: it watches each cell's uplink quality (UL BLER, HARQ, PUSCH SNR) and flags a cell that degrades before a threshold alarm fires.",
+   "gates": [
+    {
+     "key": "f1",
+     "label": "F1 on labelled windows",
+     "unit": "",
+     "op": ">=",
+     "threshold": 0.85,
+     "suite": "ran-windows"
+    },
+    {
+     "key": "false_alarm",
+     "label": "False-alarm rate",
+     "unit": "%",
+     "op": "<=",
+     "threshold": 2,
+     "suite": "ran-quiet"
+    },
+    {
+     "key": "ttd_p50",
+     "label": "Median time to detect",
+     "unit": "s",
+     "op": "<=",
+     "threshold": 30,
+     "suite": "ran-windows"
+    }
+   ],
+   "suites": [
+    {
+     "id": "ran-windows",
+     "name": "Labelled DU windows since the upgrade",
+     "size": 860,
+     "unit": "10-second windows",
+     "held_out": true,
+     "detail": "Windows recorded on ocudu-du1 since its upgrade to 0.9.2 on 10.10.1.113, half of them with a DU incident open. v3 was trained before the upgrade and is scored on them again."
+    },
+    {
+     "id": "ran-quiet",
+     "name": "Quiet periods since the upgrade",
+     "size": 576,
+     "unit": "5-minute windows",
+     "held_out": true,
+     "detail": "Two days of healthy DU telemetry after the upgrade: any anomaly raised there is a false alarm."
+    }
+   ],
+   "domains": {},
+   "versions": [
+    {
+     "version": "v3",
+     "run": "RUN-0204",
+     "base": "TCN autoencoder",
+     "state": "deployed",
+     "trained": 1791836467,
+     "evaluated": 1793306227,
+     "deployed": 1791857467,
+     "results": {
+      "f1": 0.79,
+      "false_alarm": 1.9,
+      "ttd_p50": 22
+     },
+     "by_domain": {}
+    }
+   ],
+   "decision": null,
+   "training": [
+    {
+     "run": "RUN-0218",
+     "version": "v4"
+    }
+   ]
+  },
+  {
+   "id": "tossi-anomaly-core",
+   "task": "Anomaly detection — Core registration",
+   "used_for": "When the core agents open an incident: it watches AMF registrations, SMF PDU sessions and NRF discovery and flags them when they drift from normal, before a threshold alarm fires.",
+   "gates": [
+    {
+     "key": "f1",
+     "label": "F1 on labelled windows",
+     "unit": "",
+     "op": ">=",
+     "threshold": 0.85,
+     "suite": "core-windows"
+    },
+    {
+     "key": "false_alarm",
+     "label": "False-alarm rate",
+     "unit": "%",
+     "op": "<=",
+     "threshold": 2,
+     "suite": "core-quiet"
+    },
+    {
+     "key": "ttd_p50",
+     "label": "Median time to detect",
+     "unit": "s",
+     "op": "<=",
+     "threshold": 120,
+     "suite": "core-windows"
+    }
+   ],
+   "suites": [
+    {
+     "id": "core-windows",
+     "name": "Labelled core windows",
+     "size": 1440,
+     "unit": "1-minute windows",
+     "held_out": true,
+     "detail": "One-minute windows of core KPIs from the last 30 days, half of them with a core incident open, kept out of training."
+    },
+    {
+     "id": "core-quiet",
+     "name": "Quiet periods",
+     "size": 2016,
+     "unit": "5-minute windows",
+     "held_out": true,
+     "detail": "Seven days of healthy core telemetry with no incident open: any anomaly raised there is a false alarm."
+    }
+   ],
+   "domains": {},
+   "versions": [
+    {
+     "version": "v7",
+     "run": "RUN-0215",
+     "base": "TCN autoencoder",
+     "state": "deployed",
+     "trained": 1792990267,
+     "evaluated": 1792991467,
+     "deployed": 1793012467,
+     "results": {
+      "f1": 0.93,
+      "false_alarm": 1.2,
+      "ttd_p50": 74
+     },
+     "by_domain": {}
+    },
+    {
+     "version": "v6",
+     "run": "RUN-0207",
+     "base": "TCN autoencoder",
+     "state": "retired",
+     "trained": 1792382467,
+     "evaluated": 1792383667,
+     "deployed": 1792404667,
+     "retired": 1793012467,
+     "results": {
+      "f1": 0.9,
+      "false_alarm": 1.6,
+      "ttd_p50": 88
+     },
+     "by_domain": {}
+    }
+   ],
+   "decision": null,
+   "training": []
+  },
+  {
+   "id": "tossi-noise",
+   "task": "Alarm noise filter",
+   "used_for": "Which log alarms from the AMF, SMF and UPF count as incidents: those it calls noise are set aside, outside every incident count; Alarms lists the open ones apart, never as active. A real fault it calls noise is easy to miss, so that gate comes first.",
+   "gates": [
+    {
+     "key": "missed_real",
+     "label": "Real faults called noise",
+     "unit": "%",
+     "op": "<=",
+     "threshold": 1,
+     "suite": "noise-replay"
+    },
+    {
+     "key": "f1",
+     "label": "F1, noise vs real",
+     "unit": "",
+     "op": ">=",
+     "threshold": 0.88,
+     "suite": "noise-replay"
+    },
+    {
+     "key": "noise_cut",
+     "label": "Noise kept out",
+     "unit": "%",
+     "op": ">=",
+     "threshold": 70,
+     "suite": "noise-replay"
+    }
+   ],
+   "suites": [
+    {
+     "id": "noise-replay",
+     "name": "Labelled log alarms",
+     "size": 6400,
+     "unit": "alarms",
+     "held_out": true,
+     "detail": "Log alarms from the AMF, SMF and UPF, each marked noise or real (real when a verified fix closed the incident it opened), kept out of training."
+    }
+   ],
+   "domains": {},
+   "versions": [
+    {
+     "version": "v1",
+     "run": "RUN-0211",
+     "base": "MiniLM-L6 encoder",
+     "state": "deployed",
+     "trained": 1791702247,
+     "evaluated": 1791703447,
+     "deployed": 1791789847,
+     "results": {
+      "missed_real": 0.6,
+      "f1": 0.91,
+      "noise_cut": 78
+     },
+     "by_domain": {}
+    }
+   ],
+   "decision": null,
+   "training": []
+  },
+  {
+   "id": "tossi-fixplan",
+   "task": "Fix planner",
+   "used_for": "How the agents fix a fault no learned fix covers: it writes the step-by-step plan the Change Engine runs, which still waits for an admin when the change is risky.",
+   "gates": [
+    {
+     "key": "plan_valid",
+     "label": "Plans that pass the twin check",
+     "unit": "%",
+     "op": ">=",
+     "threshold": 80,
+     "suite": "twin-plans"
+    },
+    {
+     "key": "rolled_back",
+     "label": "Plans rolled back after they ran",
+     "unit": "%",
+     "op": "<=",
+     "threshold": 10,
+     "suite": "twin-plans"
+    }
+   ],
+   "suites": [
+    {
+     "id": "twin-plans",
+     "name": "Plan replay on the lab twin",
+     "size": 120,
+     "unit": "faults",
+     "held_out": true,
+     "detail": "Each version plans fixes for faults a twin of TossiCore and OCUDU reproduces. A plan counts when the twin check passes it and the fault clears."
+    }
+   ],
+   "domains": {},
+   "versions": [
+    {
+     "version": "v1",
+     "run": "RUN-0190",
+     "base": "qwen3-coder-next",
+     "state": "deployed",
+     "trained": 1790661627,
+     "evaluated": 1790663427,
+     "deployed": 1790750427,
+     "results": {
+      "plan_valid": 81.5,
+      "rolled_back": 8.3
+     },
+     "by_domain": {}
+    },
+    {
+     "version": "base",
+     "label": "qwen3-coder-next, not fine-tuned",
+     "run": null,
+     "base": "qwen3-coder-next",
+     "state": "baseline",
+     "evaluated": 1790663427,
+     "results": {
+      "plan_valid": 64,
+      "rolled_back": 21
+     },
+     "by_domain": {}
+    }
+   ],
+   "decision": null,
+   "training": [
+    {
+     "run": "RUN-0219",
+     "version": "v2"
+    }
+   ]
+  }
+ ]
+}

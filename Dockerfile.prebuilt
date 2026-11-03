@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+#
+# TOSSI NMS image from an already built binary (`CGO_ENABLED=0 go build -tags ui`
+# with the frontend in backend/ui/frontend_files). Same runtime as Dockerfile:
+# the chart runs /opt/webui-run.sh -> `webconsole -cfg /home/webuicfg.yaml`.
+FROM alpine:3.22
+RUN apk add --no-cache ca-certificates tzdata
+COPY webconsole /usr/local/bin/webconsole
+EXPOSE 5000 5001
+CMD ["webconsole", "-cfg", "/home/webuicfg.yaml"]

@@ -1,0 +1,265 @@
+{
+ "kpis": {
+  "infra-agent-10-10-1-113": {
+   "kpis": {
+    "node_ready": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "1 node(s) Ready"
+    }
+   },
+   "service_active": null,
+   "ts": 1793341340.983681
+  },
+  "du-agent": {
+   "kpis": {
+    "cells_on_air": {
+     "value": 0.0,
+     "healthy": false,
+     "detail": "cells reporting scheduler metrics (1 DU(s))"
+    },
+    "ues_connected": {
+     "value": null,
+     "healthy": null,
+     "detail": "no cell on air"
+    },
+    "dl_throughput_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "DL bitrate, all UEs, all DUs (Mbit/s)"
+    },
+    "ul_throughput_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "UL bitrate, all UEs, all DUs (Mbit/s)"
+    },
+    "dl_harq_success": {
+     "value": null,
+     "healthy": null,
+     "detail": "no DL HARQ traffic"
+    },
+    "ul_harq_success": {
+     "value": null,
+     "healthy": null,
+     "detail": "no UL traffic"
+    },
+    "late_harqs": {
+     "value": null,
+     "healthy": null,
+     "detail": "no cell on air"
+    },
+    "ul_bler": {
+     "value": null,
+     "healthy": null,
+     "detail": "PHY UL BLER (<= 10%)"
+    },
+    "ofh_ul_on_time": {
+     "value": null,
+     "healthy": null,
+     "detail": "no split-7.2 DU reporting fronthaul"
+    },
+    "du_cpu_percent": {
+     "value": null,
+     "healthy": null,
+     "detail": "DU processes CPU usage (%, all DUs)"
+    }
+   },
+   "service_active": false,
+   "ts": 1793341341.2140563
+  },
+  "infra-agent": {
+   "kpis": {
+    "node_ready": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "1 node(s) Ready"
+    },
+    "n4_association_stable": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "0 PFCP Association Request(s) sent by the SMF in 30s ('recovery timestamp changed' x0; stable below 2)"
+    },
+    "amf_serving": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "failing: none"
+    },
+    "upf_routes_ok": {
+     "value": null,
+     "healthy": null,
+     "detail": "no UPF facts since routectl restarted yet"
+    },
+    "upf_stable": {
+     "value": null,
+     "healthy": null,
+     "detail": "bessd restarted < 60 s ago"
+    },
+    "ue_sessions_ok": {
+     "value": null,
+     "healthy": null,
+     "detail": "no fresh per-session BESS facts"
+    },
+    "nrf_profiles_ok": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "all 9 NRF registrations point at a live pod or service"
+    },
+    "dead_peers_cleared": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "no NF called a dead address in 10 min"
+    },
+    "smf_instance_one": {
+     "value": 0.0,
+     "healthy": false,
+     "detail": "SMF initialised as smfCount 11"
+    },
+    "upf_config_applied": {
+     "value": null,
+     "healthy": null,
+     "detail": "no fresh UPF pipeline-config fact since the change"
+    },
+    "upf_subnet_route_ok": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "host reaches UPF subnets on-link: ok"
+    },
+    "upf_l2_adjacency_ok": {
+     "value": null,
+     "healthy": null,
+     "detail": "UPF macvlans share the host's NIC: cannot evaluate"
+    },
+    "upf_l2_neighbors_ok": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "host neighbour MACs for UPF N3/N6: ok"
+    },
+    "ue_pool_route_ok": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "host route UE pool -> UPF N6: ok"
+    },
+    "ue_pool_nat_ok": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "NAT for the UE pool: ok"
+    },
+    "ip_forward_ok": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "host IP forwarding: ok"
+    }
+   },
+   "service_active": true,
+   "ts": 1793341333.2467394
+  },
+  "cu-agent": {
+   "kpis": {
+    "amf_connected": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "every CU-CP's NGAP association to the AMF (1 CU-CP)"
+    },
+    "rrc_setup_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "idle \u2014 no RRC setup attempts in the last 15 min"
+    },
+    "pdu_session_setup_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "idle \u2014 no PDU session setup completed in the last 15 min"
+    },
+    "rrc_connected_ues": {
+     "value": null,
+     "healthy": null,
+     "detail": "RRC-connected UEs (mean, all CUs, all DUs)"
+    },
+    "handover_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "no handovers"
+    },
+    "pdcp_dl_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "CU-UP PDCP downlink throughput (Mbit/s, all CUs)"
+    },
+    "pdcp_ul_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "CU-UP PDCP uplink throughput (Mbit/s, all CUs)"
+    },
+    "cu_cpu_percent": {
+     "value": 8.38935673236847,
+     "healthy": true,
+     "detail": "CU processes CPU usage (%, all CUs)"
+    }
+   },
+   "service_active": false,
+   "ts": 1793341328.909385
+  },
+  "tossicore-cp-agent": {
+   "kpis": {
+    "registration_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "idle \u2014 no registration attempts in the last 15m"
+    },
+    "connected_gnb_count": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "gNBs with a live N2 SCTP association to the AMF"
+    },
+    "pdu_session_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "idle \u2014 no PDU session establishments in the last 15m"
+    },
+    "pfcp_failure_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "N4/PFCP non-success msgs/s"
+    },
+    "nrf_ausf_discovery_failures": {
+     "value": 0.0,
+     "healthy": true,
+     "detail": "failed NRF register/discovery responses/s"
+    },
+    "n4_association_stable": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "0 PFCP Association Request(s) sent by the SMF in 30s ('recovery timestamp changed' x0; stable below 2)"
+    },
+    "nwdaf_nf_load": {
+     "value": 0.0,
+     "healthy": true,
+     "detail": "highest NF load (NWDAF NF_LOAD): AMF 0% (peak 0%)"
+    },
+    "nwdaf_slice_load": {
+     "value": 33.0,
+     "healthy": true,
+     "detail": "fullest slice (NWDAF SLICE_LOAD_LEVEL): 1/010203 at 33 % of the PDU sessions it is sized for"
+    }
+   },
+   "service_active": true,
+   "ts": 1793341336.8022733
+  },
+  "tossicore-upf-agent": {
+   "kpis": {
+    "active_pfcp_sessions": {
+     "value": null,
+     "healthy": null,
+     "detail": "active PFCP sessions (established - deleted)"
+    },
+    "upf_throughput_bps": {
+     "value": null,
+     "healthy": null,
+     "detail": "UPF throughput bps"
+    }
+   },
+   "service_active": true,
+   "ts": 1793341341.1674416
+  }
+ }
+}

@@ -1,0 +1,225 @@
+// TOSSI RAN: RAN overview, Cells and UEs (components/tossi/ran/net). Tokens only, so both themes work.
+// Every rule is under .t-ran-net, the root of those pages (and of the handover drawer and the UE KPIs on
+// the UE simulator), so none of them reaches the rest of the NMS or the other RAN parts.
+
+.t-ran-net {
+  /* headings inside a page */
+  .t-ran-h2 { margin: 0; padding: 0; font-size: 18px; line-height: 24px; font-weight: 700; color: var(--heading); }
+  .t-ran-h3 { margin: 0 0 8px; padding: 0; font-size: 15.5px; line-height: 20px; font-weight: 700; color: var(--heading); }
+  .t-ran-hint { font-size: 14.5px; }
+  .t-ran-stale { margin-bottom: 16px; }
+  // an endpoint or a path has no spaces: it breaks where it must rather than past the card's edge
+  .t-ran-wrap { overflow-wrap: anywhere; }
+  // how a group of numbers is made (window, sums, weights), above the charts it is about
+  .t-ran-chartsnote { margin: 0; color: var(--text-muted); }
+  // what a form's commands do, before its fields
+  .t-ran-formlead { margin: 0 0 12px; max-width: 76ch; color: var(--text-muted); }
+  .t-ran-h3__link { margin-left: 10px; font-size: 14.5px; font-weight: 500; }
+  .t-ran-flow__lead { margin: 0 0 8px; font-size: 14.5px; line-height: 18px; color: var(--text-muted); }
+
+  /* a value that needs a look: danger text with an alert mark */
+  .t-ran-bad {
+    display: inline-flex; align-items: center; gap: 3px; color: var(--danger-fg); font-weight: 700;
+    > svg { flex: 0 0 auto; }
+  }
+
+  /* chart cards */
+  .t-ran-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 12px; }
+  .t-ran-charts--ue { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+  // the RAN overview's four charts: one column, two by two, or four in a row on a wide screen (never three and one)
+  .t-ran-charts--wide { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1100px) { .t-ran-charts--wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1900px) { .t-ran-charts--wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .t-ran-chart {
+    margin: 0; min-width: 0; padding: 10px 12px 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  }
+  .t-ran-chart__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; }
+  .t-ran-chart__title { flex: 1 1 auto; font-size: 14.5px; line-height: 20px; font-weight: 700; color: var(--heading); }
+  .t-ran-chart__unit { font-weight: 500; color: var(--text-faint); }
+  .t-ran-chart__note { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
+  .t-ran-chart__warnkey { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--warn-solid); }
+  .t-ran-chart__none { padding: 26px 8px; text-align: center; font-size: 14.5px; color: var(--text-faint); }
+
+  /* bars of one report */
+  .t-ran-bars { display: flex; align-items: flex-end; gap: 3px; height: 130px; }
+  .t-ran-bars__col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+  .t-ran-bars__bar { width: 100%; min-height: 0; border-radius: 4px 4px 0 0; }
+  .t-ran-bars__bar.is-warn { background: var(--warn-solid); }
+  .t-ran-bars__v, .t-ran-bars__l {
+    max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap;
+    font-family: var(--font-mono); font-size: 12.5px; line-height: 12px; color: var(--text-faint);
+  }
+  .t-ran-bars__l { color: var(--text-muted); }
+
+  /* headline tiles */
+  .t-ran-tiles {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none;
+    > li {
+      margin: 0; padding: 8px 12px 9px; min-width: 0;
+      background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--border-strong); border-radius: var(--radius-md);
+    }
+    > li.is-bad { border-top-color: var(--danger-solid); }
+  }
+  .t-ran-tiles__label { display: block; font-size: 13.5px; line-height: 16px; font-weight: 600; color: var(--text-muted); }
+  .t-ran-tiles__value { display: block; margin-top: 2px; font-size: 22px; line-height: 28px; font-weight: 700; color: var(--heading); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .t-ran-tiles__unit { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+
+  /* label / value facts (a gNB, the scheduler counters) */
+  .t-ran-facts {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 8px; margin: 0 0 14px;
+    > div { min-width: 0; padding: 8px 12px; background: var(--surface-muted); border-radius: var(--radius-md); }
+    dt { font-size: 13.5px; line-height: 16px; font-weight: 600; color: var(--text-muted); }
+    dd { margin: 2px 0 0; font-size: 13.5px; line-height: 18px; font-weight: 600; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  .t-ran-facts--counters {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); margin: 0;
+    dd { font-size: 16.5px; line-height: 20px; font-weight: 700; white-space: normal; font-variant-numeric: tabular-nums; }
+    > div.is-bad { background: var(--danger-bg); }
+  }
+  .t-ran-gnbcell { margin-top: 14px; }
+  .t-ran-gnbcell .t-ran-h3 .t-muted { font-weight: 500; }
+
+  /* two cards side by side, one under the other on a narrow screen */
+  .t-ran-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
+
+  /* lists inside a card: alarms, processes and links */
+  .t-ran-list {
+    margin: 0; padding: 0; list-style: none;
+    > li { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--divider); }
+    > li:first-child { padding-top: 0; }
+    > li:last-child { border-bottom: 0; padding-bottom: 0; }
+  }
+  .t-ran-list__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  .t-ran-list__title { font-size: 14.5px; line-height: 20px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .t-ran-list__sub { font-size: 13px; line-height: 18px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-ran-list__end { flex: 0 0 auto; font-size: 13px; }
+
+  /* the UE list: a sortable table that scrolls sideways inside its card */
+  .t-ran-scroll {
+    overflow-x: auto; margin: -16px; // the table runs to the card's edges
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  }
+  .t-ran-uelist {
+    th, td { white-space: nowrap; }
+    tbody tr.is-selected td { background: var(--selected-tint); }
+  }
+  .t-ran-sort {
+    all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; color: inherit;
+    &.is-on { color: var(--heading); font-weight: 700; }
+    &:hover { color: var(--heading); }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+  }
+  .t-ran-rnti {
+    all: unset; cursor: pointer; font-weight: 700; color: var(--text-link);
+    &:hover { text-decoration: underline; }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+  }
+
+  /* the cell picker when there are many cells */
+  .t-ran-cellpick { margin: 0; min-width: min(100%, 220px); }
+
+  /* forms: cell administration, slice policy, handover */
+  .t-ran-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+  .t-ran-form--narrow { grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
+  .t-ran-form .t-field { margin: 0; }
+  .t-ran-formnote { margin: 10px 0 0; padding: 0; font-size: 14.5px; color: var(--warn-fg); }
+  .t-ran-formnote.is-quiet { color: var(--text-muted); }
+  .t-ran-actions { flex-wrap: wrap; margin-top: 14px; }
+  .t-ran-reply { margin-top: 14px; .t-mono { font-size: 13.5px; overflow-wrap: anywhere; } }
+
+  /* UE boxes */
+  .t-ran-ues { display: grid; gap: 12px; }
+  .t-ran-ues__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .t-ran-ues__head .t-ran-h2 { margin-right: 4px; font-size: 17.5px; }
+  .t-ran-ues__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+  .t-ran-uebox {
+    all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+    padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+    &:hover { border-color: var(--border-strong); }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    &.is-bad { border-color: var(--danger-solid); }
+    &.is-open { border-color: var(--selected); background: var(--selected-tint); box-shadow: inset 0 0 0 1px var(--selected); }
+    &.is-left { .t-ran-uebox__rnti, .t-ran-uebox__facts { color: var(--text-faint); } }
+  }
+  .t-ran-uebox__top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .t-ran-uebox__rnti { flex: 1 1 auto; font-size: 16.5px; font-weight: 700; color: var(--heading); }
+  .t-ran-uebox__flag { display: inline-flex; align-items: center; gap: 3px; font-size: 13.5px; font-weight: 700; color: var(--danger-fg); white-space: nowrap; }
+  .t-ran-uebox__sub { font-size: 13px; line-height: 18px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-ran-uebox__facts {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; font-variant-numeric: tabular-nums; color: var(--ink);
+    > span { min-width: 0; display: flex; flex-direction: column; }
+    > span.is-bad .t-ran-uebox__v { color: var(--danger-fg); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    // an early mark (low CQI or SNR): warning text and the same alert glyph, never colour alone
+    > span.is-weak .t-ran-uebox__v { color: var(--warn-fg); }
+    .t-ran-uebox__v > svg { vertical-align: -1px; margin-right: 2px; }
+  }
+  .t-ran-uebox__k { font-size: 13px; line-height: 14px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-faint); }
+  .t-ran-uebox__v { font-size: 13.5px; line-height: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* the open UE: call flow and logs side by side, then its KPIs */
+  .t-ran-ues__panel { scroll-margin-top: 16px; }
+  .t-ran-ues__panelhead { flex-wrap: wrap; min-width: 0; .t-card__title { font-size: 17.5px; } }
+  .t-ran-ues__split {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 18px; align-items: start;
+    > div { min-width: 0; }
+  }
+  .t-ran-ues__kpis { display: grid; gap: 12px; justify-items: start; margin-top: 18px; > section { justify-self: stretch; } }
+
+  /* call flow ladder */
+  .t-ran-flow__bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .t-ran-flow__key { display: inline-block; width: 14px; border-top: 3px solid; &.is-dashed { border-top-style: dashed; } }
+  .t-chipbtn:not(.is-on) .t-ran-flow__key { opacity: 0.35; }
+  .t-ran-flow__count { flex: 1 1 auto; font-size: 13.5px; color: var(--text-faint); }
+  .t-ran-flow__none { padding: 20px 8px; text-align: center; font-size: 14.5px; color: var(--text-muted); }
+  .t-ran-flow__frame {
+    max-height: 560px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+    svg { display: block; width: 100%; }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  }
+  .t-ran-flow__lane { fill: var(--selected-tint); stroke: var(--border-strong); }
+  .t-ran-flow__lanename { fill: var(--heading); font-size: 13.5px; font-weight: 700; }
+  .t-ran-flow__life { stroke: var(--border); stroke-dasharray: 3 3; }
+  .t-ran-flow__time { fill: var(--text-faint); font-family: var(--font-mono); font-size: 12.5px; }
+  .t-ran-flow__msg { fill: var(--ink); font-size: 13px; font-weight: 600; }
+  .t-ran-flow__ev { cursor: pointer; &:hover .t-ran-flow__msg { text-decoration: underline; } }
+  .t-ran-flow__ev.is-picked { .t-ran-flow__msg, .t-ran-flow__notetext { text-decoration: underline; font-weight: 800; } }
+  .t-ran-flow__note { fill: var(--surface-muted); stroke: var(--border); }
+  .t-ran-flow__notetext { fill: var(--ink); font-size: 13px; font-weight: 700; }
+  .t-ran-flow__ev.is-ok { .t-ran-flow__note { fill: var(--ok-bg); stroke: none; } .t-ran-flow__notetext { fill: var(--ok-fg); } }
+  .t-ran-flow__ev.is-bad { .t-ran-flow__note { fill: var(--danger-bg); stroke: none; } .t-ran-flow__notetext { fill: var(--danger-fg); } }
+  .t-ran-flow__pick { margin: 10px 0 0; }
+  .t-ran-flow__line { margin-top: 8px; padding: 8px 10px; font-size: 13px; background: var(--surface-muted); border-radius: var(--radius-md); overflow-wrap: anywhere; }
+
+  /* one UE's log lines: a terminal, dark in both themes */
+  .t-ran-uelog__bar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-bottom: 8px;
+    .t-input { flex: 1 1 200px; max-width: 300px; min-width: 0; }
+  }
+  .t-ran-uelog__count { font-size: 13px; }
+  .t-term .t-term__body.t-ran-uelog__body { height: 520px; max-height: 520px; font-size: 13.5px; &:focus-visible { outline: 2px solid var(--term-run); outline-offset: -2px; } }
+  .t-ran-uelog__line { white-space: pre-wrap; word-break: break-all; }
+  .t-ran-uelog__line.is-e { color: var(--term-bad); font-weight: 500; }
+  .t-ran-uelog__line.is-w { color: var(--warn-solid); }
+  .t-ran-uelog__line.is-i { color: var(--term-fg); }
+  .t-ran-uelog__line.is-d { color: var(--term-dim); }
+  .t-ran-uelog__layer { color: var(--term-run); white-space: pre; }
+  .t-ran-uelog__src { margin-top: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
+  .t-ran-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14.5px; font-weight: 600; color: var(--text-muted); input { margin: 0; } }
+
+  /* one UE's radio KPIs */
+  .t-ran-uekpi { display: grid; gap: 14px; }
+  .t-ran-uekpi__head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .t-ran-uekpi__title { flex: 1 1 180px; font-size: 16.5px; font-weight: 700; color: var(--heading); .t-mono { font-size: 14.5px; font-weight: 500; } }
+  .t-ran-uekpi__stats {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none;
+    > li { margin: 0; padding: 8px 12px; min-width: 0; background: var(--surface-muted); border-top: 3px solid var(--border-strong); border-radius: var(--radius-md); }
+  }
+  .t-ran-uekpi__last { display: block; font-size: 24px; line-height: 28px; font-weight: 700; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .t-ran-uekpi__range { display: block; font-size: 13.5px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .t-ran-uebox { transition: none; }
+  }
+}

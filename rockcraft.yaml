@@ -1,0 +1,63 @@
+name: tossi-nms
+base: ubuntu@24.04
+version: "2.0.0"
+summary: TOSSI NMS
+description: |
+  Network Management System for the TossiCore 5G network.
+license: Apache-2.0
+platforms:
+  amd64:
+
+services:
+  nms:
+    command: webconsole [ -cfg /config/webuicfg.yaml ]
+    override: replace
+    startup: enabled
+
+parts:
+  nms:
+    plugin: nil
+    source: ./frontend
+    stage-snaps:
+      - node/20/stable
+    build-snaps:
+      - node/20/stable
+    override-build: |
+      craftctl default
+      npm ci
+      npm run build
+
+      mkdir -p ${CRAFT_PART_INSTALL}/app
+      cp -r out/* ${CRAFT_PART_INSTALL}/app/
+    stage:
+      - app
+    prime:
+      - -app
+  webui:
+    after:
+      - nms
+    plugin: go
+    source: ./backend
+    source-type: local
+    build-snaps:
+      - go/1.24/stable
+    go-buildtags:
+      - ui
+    stage-packages:
+      - libc6_libs
+      - base-files_lib
+    organize:
+      bin/cmd: bin/webui
+    override-build: |
+      rm -rf ${CRAFT_PART_BUILD}/ui/frontend_files/*
+      cp -r ${CRAFT_STAGE}/app/* ${CRAFT_PART_BUILD}/ui/frontend_files
+      craftctl default
+  version:
+    plugin: nil
+    override-build: |
+      mkdir -p ${CRAFT_PART_INSTALL}/etc/
+      echo ${CRAFT_PROJECT_VERSION} > ${CRAFT_PART_INSTALL}/etc/workload-version
+    organize:
+      "*": etc/
+    stage:
+      - etc/

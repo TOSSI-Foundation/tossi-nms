@@ -1,0 +1,62 @@
+{
+ "status": {
+  "10-10-1-113/ocudu": {
+   "state": "bound",
+   "why": "",
+   "instances": [
+    "cu-agent",
+    "du-agent",
+    "infra-agent-10-10-1-113"
+   ]
+  },
+  "10-10-1-111/tossicore": {
+   "state": "bound",
+   "why": "",
+   "instances": [
+    "tossicore-cp-agent",
+    "tossicore-upf-agent",
+    "infra-agent"
+   ]
+  }
+ },
+ "errors": {},
+ "at": 1793341624.9119399,
+ "instances": {
+  "cu-agent": {
+   "server": "10-10-1-113",
+   "stack": "ocudu",
+   "role": "cu-agent",
+   "deploy": "cu-agent"
+  },
+  "du-agent": {
+   "server": "10-10-1-113",
+   "stack": "ocudu",
+   "role": "du-agent",
+   "deploy": "du-agent"
+  },
+  "infra-agent-10-10-1-113": {
+   "server": "10-10-1-113",
+   "stack": "ocudu",
+   "role": "infra-agent",
+   "deploy": "infra-agent-10-10-1-113"
+  },
+  "tossicore-cp-agent": {
+   "server": "10-10-1-111",
+   "stack": "tossicore",
+   "role": "tossicore-cp-agent",
+   "deploy": "tossicore-cp-agent"
+  },
+  "tossicore-upf-agent": {
+   "server": "10-10-1-111",
+   "stack": "tossicore",
+   "role": "tossicore-upf-agent",
+   "deploy": "tossicore-upf-agent"
+  },
+  "infra-agent": {
+   "server": "10-10-1-111",
+   "stack": "tossicore",
+   "role": "infra-agent",
+   "deploy": "infra-agent"
+  }
+ }
+}

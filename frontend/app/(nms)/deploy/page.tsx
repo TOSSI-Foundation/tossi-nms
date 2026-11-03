@@ -1,0 +1,2026 @@
+"use client";
+
+import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/utils/auth";
+import { standing, useAgents } from "@/utils/agents/hooks";
+import { isAgentsStack } from "@/utils/agents/live";
+import type { Site } from "@/utils/agents/types";
+import { getNetworkSlices } from "@/utils/networkSliceOperations";
+import { getDeviceGroups } from "@/utils/deviceGroupOperations";
+import { queryKeys } from "@/utils/queryKeys";
+import { apiGetAllSubscribersIds } from "@/utils/subscriberOperations";
+import type { DeviceGroup, NetworkSlice } from "@/components/types";
+import { Card, CardHead, Drawer, Field, Kv, PageHead, Pill, Term, ago, stampZ } from "@/components/tossi/ui";
+import { Icon } from "@/components/tossi/Icon";
+import { ConCells, ConShare, Console, type ConCounter, type ConPartTone } from "@/components/tossi/console/Console";
+import { ConfirmAction, ConfirmBox } from "@/components/tossi/ran/Confirm";
+import { RanStacks } from "@/components/tossi/ran/tabs/RanStacks";
+import { RanTabSwitch, useRanTab } from "@/components/tossi/ran/tabs/RanTab";
+import {
+  FALLBACK,
+  checkDeploy,
+  getDeployOptions,
+  getDeployStatus,
+  getTargets,
+  getWorkloads,
+  imsiPlus,
+  onPlmn,
+  removeDeploy,
+  startDeploy,
+  toAnswers,
+  type DeployCheck,
+  type DeployDnn,
+  type DeployOptions,
+  type DeployQos,
+  type DeployRequest,
+  type DeployStatus,
+  type DeployTarget,
+  type LiveNf,
+  type Sim,
+  type UpfMode,
+  type UpfType,
+  UPF_TYPE_MODES,
+  EUPF_MODE_LABEL,
+  withUpfType,
+} from "@/utils/deploy";
+
+const SUB = "Deploy TossiCore in six steps.";
+const STEPS = ["Server", "Network", "Subscribers", "Data networks", "User plane", "Review"] as const;
+
+// the deploy agent names each step ("core: TossiCore network functions"): the UI shows the words only
+const plain = (w: string) => {
+  const t = w.replace(/^[a-z0-9-]+: /, "");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const hex32 = (s: string) => /^[0-9a-fA-F]{32}$/.test(s);
+const imsiOk = (s: string) => /^\d{15}$/.test(s);
+// a PLMN as operators write it, MCC-MNC ("001-01"), whether it comes as the deploy record has it ("001/01") or "00101"
+const plmnText = (p: unknown) => String(p ?? "").replace(/^(\d{3})[/-]?(\d{2,3})$/, "$1-$2") || "—";
+
+// A UE pool as the network it names: 203.0.113.8/16 names 203.0.0.0/16 (its host bits are set). null: not IPv4 CIDR.
+type Pool = { base: number; prefix: number; net: string; hostBits: boolean; size: number; private: boolean; doc: boolean };
+function poolOf(s: string): Pool | null {
+  const m = s.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/);
+  if (!m) return null;
+  const o = m.slice(1, 5).map(Number);
+  const prefix = Number(m[5]);
+  if (o.some((x) => x > 255) || prefix < 1 || prefix > 32) return null;
+  const ip = (((o[0] << 24) >>> 0) + (o[1] << 16) + (o[2] << 8) + o[3]) >>> 0;
+  const mask = (p: number) => (0xffffffff << (32 - p)) >>> 0;
+  const base = (ip & mask(prefix)) >>> 0;
+  // inside a reserved block: as long as the block's prefix, and the same network bits
+  const within = (a: number, b: number, p: number) => prefix >= p && (base & mask(p)) >>> 0 === (((a << 24) >>> 0) + (b << 16)) >>> 0;
+  return {
+    base,
+    prefix,
+    net: `${[base >>> 24, (base >>> 16) & 255, (base >>> 8) & 255, base & 255].join(".")}/${prefix}`,
+    hostBits: base !== ip,
+    // addresses a UE can get: the network and broadcast addresses are not given out
+    size: prefix >= 31 ? 0 : 2 ** (32 - prefix) - 2,
+    // RFC 1918, and the carriers' shared space (RFC 6598): neither is routed on the internet
+    private: within(10, 0, 8) || within(172, 16, 12) || within(192, 168, 16) || within(100, 64, 10),
+    // the documentation ranges (RFC 5737): 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24
+    doc: [[192, 0, 2], [198, 51, 100], [203, 0, 113]].some(([a, b, c]) => prefix >= 24 && (base & mask(24)) >>> 0 === (((a << 24) >>> 0) + (b << 16) + (c << 8)) >>> 0),
+  };
+}
+const overlap = (a: Pool, b: Pool) => {
+  const p = Math.min(a.prefix, b.prefix);
+  const m = (0xffffffff << (32 - p)) >>> 0;
+  return (a.base & m) >>> 0 === (b.base & m) >>> 0;
+};
+/** what a UE pool needs before the deploy agent is asked (error) and what is worth knowing about it (warnings) */
+function poolNotes(s: string): { error?: string; warn: string[] } {
+  const p = poolOf(s);
+  if (!p) return { error: "must be an IPv4 network, such as 10.45.0.0/16", warn: [] };
+  if (p.prefix < 8 || p.prefix > 30) return { error: "must be between /8 and /30", warn: [] };
+  const warn: string[] = [];
+  if (p.hostBits) warn.push(`${s} has host bits set: the network it names is ${p.net}. Write ${p.net}, or the smaller pool you meant.`);
+  if (p.doc) warn.push(`${p.net} is a documentation range (RFC 5737): fine in a lab, never routed on the internet.`);
+  else if (!p.private)
+    warn.push(`${p.net} is public address space, not a private range: UE traffic would leave with addresses that belong to someone else. Unless you own it, use 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.`);
+  if (p.prefix > 24) warn.push(`A /${p.prefix} gives ${p.size} UE addresses.`);
+  return { warn };
+}
+// A server named after its address (10-10-1-113) needs the address shown once only.
+const sameAddr = (t: { name: string; address?: string }) => !!t.address && t.name.replace(/-/g, ".") === t.address;
+
+function simError(s: Sim, plmn: string): string {
+  if (!imsiOk(s.imsi)) return "The IMSI must be 15 digits.";
+  if (!s.imsi.startsWith(plmn)) return `The IMSI must start with your PLMN (${plmn}).`;
+  if (!hex32(s.key)) return "The key (K) must be 32 hexadecimal characters.";
+  if (!hex32(s.opc)) return "The OPc must be 32 hexadecimal characters.";
+  return "";
+}
+
+function SimFields({ sim, onChange, label, plmn = "00101" }: { sim: Sim; onChange: (s: Sim) => void; label?: string; plmn?: string }) {
+  return (
+    <div className="t-deploy-fields" style={{ gridTemplateColumns: "1fr 1.4fr 1.4fr", gap: 10 }}>
+      <Field label={label ? `${label} · IMSI` : "IMSI"}>
+        <input className="t-input t-mono" inputMode="numeric" maxLength={15} placeholder={(plmn + "0000000001").slice(0, 15)} value={sim.imsi} onChange={(e) => onChange({ ...sim, imsi: e.target.value.replace(/\D/g, "") })} />
+      </Field>
+      <Field label="Key (K)">
+        <input className="t-input t-mono" maxLength={32} placeholder="32 hex characters" value={sim.key} onChange={(e) => onChange({ ...sim, key: e.target.value.trim() })} />
+      </Field>
+      <Field label="OPc">
+        <input className="t-input t-mono" maxLength={32} placeholder="32 hex characters" value={sim.opc} onChange={(e) => onChange({ ...sim, opc: e.target.value.trim() })} />
+      </Field>
+    </div>
+  );
+}
+
+function Count({ value, onChange, max, label }: { value: number; onChange: (n: number) => void; max: number; label: string }) {
+  const clamp = (n: number) => Math.max(0, Math.min(max, n));
+  return (
+    <span className="t-count-step">
+      <button type="button" aria-label={`Fewer SIMs: ${label}`} onClick={() => onChange(clamp(value - 1))} disabled={value <= 0}>
+        −
+      </button>
+      <input inputMode="numeric" aria-label={`How many SIMs: ${label}`} value={value} onChange={(e) => onChange(clamp(Number(e.target.value.replace(/\D/g, "")) || 0))} />
+      <button type="button" aria-label={`More SIMs: ${label}`} onClick={() => onChange(clamp(value + 1))} disabled={value >= max}>
+        +
+      </button>
+    </span>
+  );
+}
+
+// what kind of datapath each user-plane mode is, at a glance (beside what it needs from the server)
+const UPF_MODE_TAG: Record<string, Record<string, string>> = {
+  bess: { af_packet: "Kernel sockets · any NIC", af_xdp: "XDP sockets · two whole NICs", dpdk: "Kernel bypass · SR-IOV VFs",
+    cndp: "AF_XDP + hugepages · two whole NICs" },
+  eupf: { af_xdp: "XDP in the NIC driver", af_packet: "Generic XDP · any NIC" },
+};
+
+const VERDICT: Record<string, { cls: string; word: string }> = {
+  ready: { cls: "t-banner--ok", word: "Ready." },
+  prepare: { cls: "t-banner--warn", word: "Ready after preparation." },
+  incompatible: { cls: "t-banner--down", word: "Not compatible." },
+};
+
+// the deploy agent's log as a terminal: the time muted, a running step in TOSSI teal, a finished one green, a stop pink
+// `stale`: the deploy agent's status stopped answering, so the lines are the last it sent, not the run now
+function DeployTerminal({ lines, title, live, stopped = false, stale = false }: { lines: string[]; title: string; live: boolean; stopped?: boolean; stale?: boolean }) {
+  const ref = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [lines.length]);
+  return (
+    <div className="t-term">
+      <div className="t-term__head">
+        <span>{title}</span>
+        {/* the lines' times come from the deploy agent's clock, which need not be in this browser's zone */}
+        <span className="t-term__state">{stale ? "last known" : live ? "running" : stopped ? "stopped" : "finished"} · times on the agent&apos;s clock</span>
+      </div>
+      <pre ref={ref} className="t-term__body">
+        {lines.map((l, i) => {
+          const m = l.match(/^(\d\d:\d\d:\d\d)\s?(.*)$/);
+          const text = m ? m[2] : l;
+          const kind = /stopped|failed|error|not ready|cannot/i.test(text) ? "bad" : /: done|already in place|ready|deployed/i.test(text) ? "ok" : /…\s*$/.test(text) ? "run" : "";
+          return (
+            <div key={i} className={`t-term__line${kind ? ` is-${kind}` : ""}`}>
+              {m && <span className="t-term__time">{m[1]}</span>}
+              {text}
+            </div>
+          );
+        })}
+      </pre>
+    </div>
+  );
+}
+
+// what was filled in, kept in this browser so a deploy can be repeated after leaving the page; SIM keys are never kept
+const DRAFT = "tossi-deploy-draft";
+type Draft = { req: DeployRequest; ownPlmn: boolean; firstImsi: string; ownCount: number; target: string; step: number };
+function loadDraft(): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT) || "null");
+    return d && d.req ? (d as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+// SIM keys never leave the form: a kept draft has the IMSIs only
+const keyless = (d: Draft): Draft => ({ ...d, req: { ...d.req, subscribers: { ...d.req.subscribers, extra: d.req.subscribers.extra.map((x) => ({ imsi: x.imsi, key: "", opc: "" })) } } });
+
+// Each deploy is a window of its own: its form, its server, and (once it ran) its progress. "Start a new deploy" opens a
+// new window; the earlier ones stay a click away, as they were left.
+const WINDOWS = "tossi-deploy-windows";
+type Win = { id: string; draft: Draft | null; ran: boolean };
+type Wins = { list: Win[]; active: string };
+function loadWins(): Wins {
+  try {
+    const w = JSON.parse(localStorage.getItem(WINDOWS) || "null");
+    if (w && Array.isArray(w.list) && w.list.length && w.list.some((x: Win) => x.id === w.active)) return w as Wins;
+  } catch {
+    // nothing kept
+  }
+  const d = loadDraft();                                 // the single form an earlier NMS kept: window 1
+  return { list: [{ id: "1", draft: d, ran: !!d }], active: "1" };
+}
+function saveWins(w: Wins): void {
+  try {
+    localStorage.setItem(WINDOWS, JSON.stringify({ ...w, list: w.list.map((x) => ({ ...x, draft: x.draft && keyless(x.draft) })) }));
+    localStorage.removeItem(DRAFT);
+  } catch {
+    // no storage (private window): the windows last as long as the page
+  }
+}
+
+// what each part of the core is, in a few words
+const NF_INFO: Record<string, [string, string, string]> = {
+  amf: ["AMF", "access and mobility", "Control plane"],
+  smf: ["SMF", "sessions", "Control plane"],
+  ausf: ["AUSF", "authentication", "Control plane"],
+  udm: ["UDM", "subscriber data", "Control plane"],
+  udr: ["UDR", "data repository", "Control plane"],
+  pcf: ["PCF", "policy", "Control plane"],
+  nssf: ["NSSF", "slice selection", "Control plane"],
+  nrf: ["NRF", "function registry", "Control plane"],
+  nef: ["NEF", "network exposure", "Control plane"],
+  nwdaf: ["NWDAF", "network data analytics", "Control plane"],
+  upf: ["UPF", "user plane", "User plane"],
+  eupf: ["eUPF", "user plane (eBPF/XDP)", "User plane"],
+  webui: ["Core NMS", "the core's own configuration", "Management"],
+  mongodb: ["MongoDB", "the core's database (a replica set)", "Data"],
+  "mongodb-arbiter": ["MongoDB arbiter", "database quorum", "Data"],
+  "kafka-controller": ["Kafka", "event bus", "Data"],
+};
+const GROUPS = ["Control plane", "User plane", "Data", "Management", "Other"];
+// the user plane a deploy record names, in words ("eUPF, Native XDP", "BESS, AF_PACKET")
+const upfOf = (rec: Record<string, unknown>): string => {
+  const mode = String(rec.upf_mode ?? "");
+  // a record from before the user plane had a type: AF_XDP then meant the eUPF (as withUpfType and the form's prefill)
+  const type = String(rec.upf_type || (mode === "af_xdp" ? "eupf" : "bess"));
+  return mode ? `${type === "eupf" ? "eUPF" : "BESS"}, ${(type === "eupf" && EUPF_MODE_LABEL[mode as UpfMode]) || mode.toUpperCase()}` : "";
+};
+const sims = (n: number) => `${n} SIM${n === 1 ? "" : "s"}`;
+// a bit rate in Mbit/s: whole, as the form takes it, or with the decimals a finer limit in the core has
+const mbit = (n: number) => String(Math.round(n * 1000) / 1000);
+// a data network's QoS in a line, as the review lists it
+const qosText = (q: DeployQos) => `5QI ${q.five_qi} · ARP ${q.arp} · ${mbit(q.downlink_mbps)}/${mbit(q.uplink_mbps)} Mbit/s down/up`;
+// a device group's bit-rate unit, in Mbit/s
+const PER_MBIT: Record<string, number> = { bps: 1e-6, kbps: 1e-3, mbps: 1, gbps: 1e3 };
+// what a server already runs, in a line: a deploy there applies TossiCore again, and changes the server under any other
+// stack TOSSI Agents found there (as on a server with no core yet). `known`: as for notHere
+const deployedHere = (t: DeployTarget, sites: Site[], known: boolean) => {
+  const rec = (t.record ?? {}) as Record<string, unknown>;
+  const at = typeof rec.deployed_at === "number" ? ago(new Date(rec.deployed_at * 1000).toISOString()) : "";
+  const what = [upfOf(rec), rec.subscribers !== undefined && sims(Number(rec.subscribers)), at && `deployed ${at}`].filter(Boolean).join(" · ");
+  const also = alsoOn(t, sites);
+  const them = also.length === 1 ? "it" : "them";
+  return `TossiCore runs here${what ? `: ${what}` : ""}. A deploy applies it again.${also.length ? ` ${also.join(", ")} ${also.length === 1 ? "runs" : "run"} here too: a deploy changes this server under ${them}.` : ""}${known ? "" : ` ${UNLISTED}`}`;
+};
+// a server as TOSSI Agents found it
+const siteOf = (t: DeployTarget | undefined, sites: Site[]) => t && sites.find((x) => (t.host ? x.host : !x.host && ((x.key ?? x.id) === t.name || x.address === t.address)));
+const isCoreStack = (id?: string) => id === "tossicore" || id === "sdcore";
+// what else runs on a server, as TOSSI Agents found it there (the core itself and the agents' own stack aside): a deploy
+// changes that server under it (its network for the UPF, and Kubernetes where it is missing)
+const alsoOn = (t: DeployTarget | undefined, sites: Site[]): string[] =>
+  (siteOf(t, sites)?.stacks ?? []).filter((k) => !isAgentsStack(k.id) && !isCoreStack(k.id) && k.count !== 0).map((k) => k.name);
+// a core TOSSI Agents find on a server the deploy agent has no record of deploying there (put there another way, or its
+// record lost): it may serve UEs, and a deploy there replaces it, though the deploy agent's answers say no core
+type FoundCore = { name: string; text: string };
+const coreFound = (t: DeployTarget | undefined, sites: Site[]): FoundCore | null => {
+  if (!t || t.deployed) return null;
+  const k = (siteOf(t, sites)?.stacks ?? []).find((x) => isCoreStack(x.id) && x.count !== 0);
+  return k ? { name: k.name, text: `${k.name}${k.count ? ` (${k.running ?? 0} of ${k.count} workloads running)` : ""}` } : null;
+};
+// `known`: TOSSI Agents' servers listing was read; without it what else runs there is not known, never "nothing" (the
+// stacks named are then only the ones they watch)
+const UNLISTED = "Whether anything else runs here is not known: TOSSI Agents have not listed it.";
+const notHere = (t: DeployTarget, sites: Site[], known: boolean): string => {
+  const also = alsoOn(t, sites);
+  const core = coreFound(t, sites);
+  if (core)
+    return `The deploy agent has no record of a core here, but TOSSI Agents find ${core.text}: a deploy replaces it.${also.length ? ` ${also.join(", ")} ${also.length === 1 ? "runs" : "run"} here too.` : ""}${known ? "" : ` ${UNLISTED}`}`;
+  return also.length
+    ? `No core yet, but ${also.join(", ")} ${also.length === 1 ? "runs" : "run"} here: a deploy changes this server under ${also.length === 1 ? "it" : "them"}.${known ? "" : ` ${UNLISTED}`}`
+    : known
+      ? "Nothing deployed yet: nothing is interrupted."
+      : `No core yet. ${UNLISTED}`;
+};
+const nfState = (n: LiveNf): "ok" | "warn" | "bad" =>
+  n.reason || n.phase === "Failed" ? "bad" : n.phase === "Running" && n.ready === n.containers ? "ok" : "warn";
+// one network function, all its replicas (pods) together: a replica set (MongoDB) or a scaled NF is one box
+type NfRow = { nf: string; pods: LiveNf[]; state: "ok" | "warn" | "bad" };
+function byNf(nfs: LiveNf[]): NfRow[] {
+  const m = new Map<string, LiveNf[]>();
+  for (const n of nfs) m.set(n.nf, [...(m.get(n.nf) ?? []), n]);
+  return Array.from(m.entries()).map(([nf, pods]) => {
+    const st = pods.map(nfState);
+    return { nf, pods, state: st.includes("bad") ? "bad" : st.includes("warn") ? "warn" : "ok" };
+  });
+}
+function upFor(since?: string | null): string {
+  const t = since ? new Date(since).getTime() : NaN;
+  if (!Number.isFinite(t)) return "";
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  return m < 60 ? `up ${m} min` : m < 2880 ? `up ${Math.round(m / 60)} h` : `up ${Math.round(m / 1440)} d`;
+}
+
+// one deployed core, live: every network function with its state, restarts, uptime and version, and what was deployed
+function CoreDrawer({ t, onClose }: { t: DeployTarget | null; onClose: () => void }) {
+  const q = useQuery({ queryKey: ["deploy", "workloads", t?.name], queryFn: () => getWorkloads(t!.name), enabled: !!t, refetchInterval: 5000, retry: false });
+  const nfs = byNf(q.data?.nfs ?? []);
+  const up = nfs.filter((n) => n.state === "ok").length;
+  // the read failed after one that worked: what shows is that last reading, not the state now
+  const stale = !!q.data && q.isError;
+  const rec = (t?.record ?? {}) as Record<string, unknown>;
+  const sl = (rec.slice ?? {}) as { name?: string; sst?: number; sd?: string };
+  const at = typeof rec.deployed_at === "number" ? new Date(rec.deployed_at * 1000) : null;
+  const ports = String(rec.upf_ports ?? "").split(",").filter(Boolean).join(", ") || (rec.upf_nic && rec.upf_nic !== "auto" ? String(rec.upf_nic) : "");
+  const byGroup = GROUPS.map((g) => [g, nfs.filter((n) => (NF_INFO[n.nf]?.[2] ?? "Other") === g)] as const).filter(([, l]) => l.length);
+  return (
+    <Drawer
+      open={!!t}
+      onClose={onClose}
+      wide
+      tone="core"
+      title={<>TossiCore on {t?.name}</>}
+      head={
+        <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          {q.data?.ok && (
+            <Pill tone={!stale && nfs.length && up === nfs.length ? "ok" : "warn"} dot={false}>
+              {stale ? "Last known: " : ""}
+              {up} of {nfs.length} running
+            </Pill>
+          )}
+          {q.data?.namespace && <span className="t-mono t-faint">namespace {q.data.namespace}</span>}
+        </div>
+      }
+    >
+      <div style={{ display: "grid", gap: 18 }}>
+        {Object.keys(rec).length > 0 && (
+          <section className="t-box" style={{ padding: "12px 16px" }}>
+            <div className="t-nfgroup__title">What was deployed</div>
+            <Kv
+              rows={[
+                ["PLMN", plmnText(rec.plmn)],
+                ["Slice", sl.name ? `${sl.name} · SST ${sl.sst} · SD ${sl.sd}` : "—"],
+                ["Data network", `${rec.dnn ?? "—"} · UE pool ${rec.ue_pool ?? "—"}`],
+                ["Subscribers", sims(Number(rec.subscribers ?? 0))],
+                // the ports the UPF took ("auto" is how they were picked, not a port)
+                ["User plane", `${upfOf(rec) || "—"}${ports ? ` on ${ports}` : ""}${(rec.upf_fallback as { wanted?: string } | null)?.wanted ? ` (${(rec.upf_fallback as { wanted: string }).wanted} could not run: ${(rec.upf_fallback as { why: string }).why})` : ""}`],
+                ["Deployed", at ? stampZ(at) : "—"],
+              ]}
+            />
+          </section>
+        )}
+        {q.isLoading && <div className="t-muted">Reading the network functions on {t?.name} …</div>}
+        {(q.isError || (q.data && !q.data.ok)) && (
+          <div className="t-banner t-banner--down">
+            Could not read the network functions on {t?.name}: {q.isError ? (q.error as Error).message : q.data?.why}
+            {stale && ` What shows below is the last reading, from ${stampZ(q.dataUpdatedAt)}, not the state now.`}
+          </div>
+        )}
+        {byGroup.map(([g, list]) => (
+          <section key={g}>
+            <div className="t-nfgroup__title">{g}</div>
+            <div className="t-nfgrid">
+              {list.map((g) => {
+                const [label, what] = NF_INFO[g.nf] ?? [g.nf, ""];
+                const one = g.pods.length === 1 ? g.pods[0] : null;
+                const bad = g.pods.find((p) => nfState(p) !== "ok");
+                const running = g.pods.filter((p) => nfState(p) === "ok").length;
+                const restarts = g.pods.reduce((a, p) => a + p.restarts, 0);
+                // the youngest replica's uptime: when the NF last (re)started anywhere
+                const since = g.pods.map((p) => p.since).filter(Boolean).sort().slice(-1)[0];
+                const versions = Array.from(new Set(g.pods.map((p) => p.version).filter(Boolean)));
+                return (
+                  <div key={g.nf} className={`t-nf is-${g.state}`} title={g.pods.map((p) => p.pod).join("\n")}>
+                    <div className="t-nf__name">{label}</div>
+                    {what && <div className="t-nf__what">{what}</div>}
+                    <div className="t-nf__state">
+                      {g.state === "ok" ? "Running" : bad?.reason || bad?.phase || "Starting"}
+                      {one ? (one.containers > 1 ? ` · ${one.ready}/${one.containers} ready` : "") : ` · ${running} of ${g.pods.length} replicas`}
+                    </div>
+                    <div className="t-nf__meta">
+                      {[upFor(since), `${restarts} restart${restarts === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}
+                    </div>
+                    {versions.length > 0 && <div className="t-nf__ver t-mono">{versions.join(", ")}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </Drawer>
+  );
+}
+
+const NF_TONE: Record<NfRow["state"], ConPartTone> = { ok: "ok", warn: "warn", bad: "danger" };
+// a step of the last deploy: changed this time (teal), already in place (green), or stopped (red)
+const stepTone = (result: string): ConPartTone =>
+  /fail|error|stop/i.test(result) ? "danger" : /already|unchanged/i.test(result) ? "ok" : /applied|changed|done/i.test(result) ? "teal" : "idle";
+const planTone = (status: string): ConPartTone => (status === "done" ? "ok" : status === "not-configured" ? "danger" : "idle");
+const ACRONYM = /^(upf|nms|nef|ran|amf|smf|dnn)$/;
+// the deploy agent's step ids that say little on their own, by a short name (the plan's titles say the rest)
+const STEP_WORD: Record<string, string> = { target: "Server inventory", carry: "Subscriber carry-over", core: "Core functions" };
+const stepName = (step: string) =>
+  STEP_WORD[step] ??
+  step
+    .split("-")
+    .map((w, i) => (ACRONYM.test(w) ? w.toUpperCase() : i ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+const sinceOf = (s: number): { value: number; unit: string } =>
+  s < 3600 ? { value: Math.floor(s / 60), unit: "min" } : s < 172800 ? { value: Math.floor(s / 3600), unit: "h" } : { value: Math.floor(s / 86400), unit: "d" };
+
+// the deployed core at a glance, on the page console: its network functions live, what was deployed, and how the
+// last deploy went step by step. The network functions are the same reading as the core's drawer and the Overview.
+// `found`: the cores TOSSI Agents find on servers where the deploy agent has none on record ("TossiCore (15 of 15
+// workloads running) on this server"), which a deploy there replaces
+// `stale`: the status read failed after one that worked, so a deploy shown running is as the deploy agent last reported it
+function DeployConsole({ tlist, target, st, found = [], stale = false }: { tlist: DeployTarget[]; target: string; st?: DeployStatus; found?: string[]; stale?: boolean }) {
+  const core = tlist.find((t) => t.deployed && t.name === target) ?? tlist.find((t) => t.deployed) ?? null;
+  const work = useQuery({ queryKey: ["deploy", "workloads", core?.name], queryFn: () => getWorkloads(core!.name), enabled: !!core, refetchInterval: 15000, retry: false });
+  const pods = work.data?.ok ? work.data.nfs : [];
+  const rows = byNf(pods);
+  const nfUp = rows.filter((n) => n.state === "ok").length;
+  const nfBad = rows.filter((n) => n.state === "bad").length;
+  const podState = (k: "ok" | "warn" | "bad") => pods.filter((n) => nfState(n) === k).length;
+  const restarts = pods.reduce((a, p) => a + p.restarts, 0);
+  const rec = (core?.record ?? {}) as Record<string, unknown>;
+  const sl = (rec.slice ?? {}) as { name?: string; sst?: number; sd?: string };
+  const upf = upfOf(rec);
+  const at = typeof rec.deployed_at === "number" ? rec.deployed_at * 1000 : null;
+  const since = at ? sinceOf(Math.max(0, (Date.now() - at) / 1000)) : null;
+  const steps = Array.isArray(rec.steps) ? (rec.steps as { step: string; result: string }[]) : [];
+  const where = (t: DeployTarget) => (t.host ? "this server" : t.name);
+  const running = !!st?.running;
+  const ready = tlist.filter((t) => t.host || (t.connected && t.reachable !== false)).length;
+  const deployed = tlist.filter((t) => t.deployed).length;
+  // not read now (the deploy agent cannot read them, or does not answer): what shows is last known, not the state now
+  const unread = !!core && (work.isError || work.data?.ok === false);
+  // the last deploy on the core's own server stopped part-way (the deploy agent's status there says how it ended; the
+  // record keeps what was deployed)
+  const stopped = !running && !!core && core.name === target && st?.last?.ok === false;
+  const stoppedAt = st?.last?.stopped_at ? ` at ${/^[a-z0-9-]+$/.test(st.last.stopped_at) ? stepName(st.last.stopped_at) : st.last.stopped_at}` : "";
+  const title = running
+    ? `${stale ? "Last known: deploying" : "Deploying"} TossiCore on ${tlist.find((t) => t.name === target)?.host ? "this server" : target}`
+    : !core
+      ? st?.last?.ok === false
+        ? "The last deploy stopped"
+        : found.length
+          ? "No core deployed by this NMS, but TOSSI Agents find one"
+          : "No core deployed yet"
+      : unread
+        ? `TossiCore on ${where(core)}: its network functions cannot be read`
+        : stopped
+          ? `TossiCore on ${where(core)}: the last deploy stopped${stoppedAt}`
+          : !rows.length
+          ? work.isPending
+            ? `Reading TossiCore on ${where(core)}`
+            : `TossiCore on ${where(core)}: no network function is running`
+          : nfBad
+            ? `TossiCore on ${where(core)}: ${nfBad} function${nfBad === 1 ? "" : "s"} failing`
+            : nfUp < rows.length
+              ? `TossiCore on ${where(core)}: ${rows.length - nfUp} starting`
+              : `TossiCore is running on ${where(core)}`;
+  const sub = core
+    ? [rec.plmn && `PLMN ${plmnText(rec.plmn)}`, sl.name && `slice ${sl.name} (SST ${sl.sst}, SD ${sl.sd})`, rec.dnn && `data network ${rec.dnn}`, upf && `user plane ${upf}`, at && `deployed ${ago(new Date(at).toISOString())}`]
+        .filter(Boolean)
+        .join(" · ")
+    : found.length
+      ? `TOSSI Agents find ${found.join(" and ")}, which the deploy agent has no record of deploying: a deploy there replaces it.`
+      : "Pick a server below and deploy with the defaults; every field has a working one.";
+  const counters: ConCounter[] = [
+    { key: "nf", label: "core functions up", value: rows.length ? nfUp : null, of: rows.length || null, tone: nfBad ? "danger" : nfUp < rows.length ? "warn" : "none", stale: unread && rows.length > 0 },
+    { key: "restarts", label: "pod restarts", value: work.data?.ok ? restarts : null, tone: restarts ? "warn" : "none", stale: unread && !!work.data?.ok, title: "Restarts of every pod of the core since it was created" },
+    { key: "sims", label: "SIMs at the last deploy", value: core ? Number(rec.subscribers ?? 0) : null, href: "/subscribers", title: "The SIMs the core had when the last deploy finished; the Subscribers page has them now" },
+    { key: "servers", label: "servers reachable", value: ready, of: tlist.length, tone: ready < tlist.length ? "warn" : "none", href: "/servers", title: "Servers TossiCore can be deployed on" },
+    // with the cores TOSSI Agents find where the deploy agent has none on record
+    { key: "cores", label: deployed + found.length === 1 ? "server runs a core" : "servers run a core", value: deployed + found.length, of: tlist.length, title: found.length ? `${found.length} not deployed by this NMS` : undefined },
+    { key: "since", label: stopped ? "since what runs was deployed" : "since the last deploy", value: since?.value ?? null, unit: since?.unit },
+  ];
+  // the steps of the deploy running now, or of the last one where it stopped part-way: the record's steps are those of
+  // the earlier deploy that made what runs, every one applied or in place
+  const stoppedHere = !running && st?.last?.ok === false && (!core || core.name === target);
+  const stepCells =
+    (running || stoppedHere) && (st?.plan ?? []).length > 0 ? (
+      <ConCells
+        title={running ? "This deploy, step by step" : "The last deploy, step by step"}
+        meta={`${st!.plan!.filter((p) => p.status === "done").length} of ${st!.plan!.length} done${running ? (stale ? " · last known" : "") : ` · stopped${stoppedAt}`}`}
+        cells={st!.plan!.map((p) => {
+          const at = !running && p.step === st?.last?.stopped_at;
+          const tone: ConPartTone = at ? "danger" : planTone(p.status);
+          return { key: p.step, label: stepName(p.step), value: 1, tone, title: `${p.title}: ${at ? "stopped here" : p.status}` };
+        })}
+      />
+    ) : steps.length > 0 ? (
+      <ConCells
+        title={stopped ? "The deploy that runs, step by step" : "Last deploy, step by step"}
+        meta={`${steps.filter((x) => stepTone(x.result) === "teal").length} applied · ${steps.filter((x) => stepTone(x.result) === "ok").length} already in place`}
+        cells={steps.map((x) => ({ key: x.step, label: stepName(x.step), value: 1, tone: stepTone(x.result), title: `${st?.plan?.find((p) => p.step === x.step)?.title ?? stepName(x.step)}: ${x.result}` }))}
+      />
+    ) : null;
+  return (
+    <Console label="Deployment at a glance" className="t-con-deploy" title={title} sub={sub} side={rec.release ? `Release ${rec.release}` : undefined} counters={counters}>
+      {/* no chart row at all before anything is deployed or run */}
+      {core || stepCells ? (
+        <>
+          {core && (
+            <>
+              <ConCells
+                title="Network functions"
+                meta={rows.length ? `${nfUp} of ${rows.length} running${unread ? " · last known" : ""}` : unread ? "could not be read" : work.isPending ? "reading" : "none running"}
+                empty={work.isError || work.data?.ok === false ? "Could not be read" : work.isPending ? "Reading" : "No network function found"}
+                cells={rows.map((r) => {
+                  const [label, what] = NF_INFO[r.nf] ?? [r.nf, ""];
+                  const ok = r.pods.filter((p) => nfState(p) === "ok").length;
+                  return { key: r.nf, label, value: 1, tone: NF_TONE[r.state], title: `${label}${what ? `, ${what}` : ""}: ${ok} of ${r.pods.length} running` };
+                })}
+              />
+              <ConShare
+                title="Pods"
+                unit="pods"
+                parts={[
+                  { key: "ok", label: "running", value: podState("ok"), tone: "ok" },
+                  { key: "warn", label: "starting", value: podState("warn"), tone: "warn" },
+                  { key: "bad", label: "failing", value: podState("bad"), tone: "danger" },
+                ]}
+              />
+            </>
+          )}
+          {stepCells}
+        </>
+      ) : null}
+    </Console>
+  );
+}
+
+function DeployView() {
+  const [ran, setRan] = useRanTab();
+  const tabs = <RanTabSwitch ran={ran} onChange={setRan} main="TossiCore" label="RAN stacks" />;
+  const { user } = useAuth();
+  const isAdmin = user?.role === 1;
+  // the deploy agent's questions, read once; while that read fails (the agent not answering when the page opened, or a
+  // tab switch's read failing) asked again every 15 s, so the page notices by itself when the agent answers again.
+  // Both reads keep their last failure while they are asked again (standing): a retry goes back to "pending", and one a
+  // hung agent never answers takes its 15 s, so the console, the banner and Deploy's reason would blink to "Reading"
+  const opts = standing(["deploy", "options"], useQuery<DeployOptions, Error>({ queryKey: ["deploy", "options"], queryFn: getDeployOptions, retry: false, refetchInterval: (q) => (q.state.status === "error" ? 15000 : false) }));
+  const targets = standing(["deploy", "targets"], useQuery<DeployTarget[], Error>({ queryKey: ["deploy", "targets"], queryFn: getTargets, retry: false, refetchInterval: 10000 }));
+  const [target, setTarget] = useState("");
+  // every 2 s while a deploy runs here, 5 s while one runs on another server (it holds this one until it ends), else
+  // 15 s, so a deploy started from another browser shows here too
+  const status = useQuery({
+    queryKey: ["deploy", "status", target],
+    queryFn: () => getDeployStatus(target),
+    enabled: !!target,
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.running ? 2000 : q.state.data?.busy_on ? 5000 : 15000),
+  });
+  const connected = opts.isSuccess;
+  const o: DeployOptions = opts.data ?? FALLBACK;
+  // where TossiCore goes: this server unless another one is picked
+  const tlist: DeployTarget[] = targets.data ?? [];
+  // a window kept from an earlier visit can name a server the deploy agent no longer lists: that window has no server
+  // until one is picked, never another one in its place, so what shows is what every call names
+  const gone = target && targets.data && !tlist.some((t) => t.name === target) ? target : "";
+  const tgt = gone ? undefined : tlist.find((t) => t.name === target) ?? tlist.find((t) => t.host);
+  const tname = tgt ? tgt.name : gone || "this server";
+  const unreached = !!tgt && !tgt.host && !tgt.connected;
+
+  const [step, setStepRaw] = useState(0);
+  const [seen, setSeen] = useState<Set<number>>(() => new Set([0]));
+  // the SIMs the core already has (IMSIs only, never a key), read on the Subscribers and Review steps: a deploy keeps
+  // them and adds the ones chosen here
+  const haveSims = useQuery({
+    queryKey: ["deploy", "have-sims", tgt?.name],
+    queryFn: () => apiGetAllSubscribersIds(user?.authToken ?? ""),
+    enabled: !!tgt?.host && !!tgt?.deployed && (step === 2 || step === 5),
+    retry: false,
+  });
+  const haveN = haveSims.data?.length ?? Number((tgt?.record as Record<string, unknown> | null | undefined)?.subscribers ?? 0);
+  // the TACs the running core serves: the deploy writes its TAC into the core's slice (gNB inventory reads it there) and
+  // its record keeps none. null: not known (nothing deployed there, or the slices not read)
+  const slicesQ = useQuery<NetworkSlice[], Error>({
+    queryKey: [queryKeys.networkSlices, user?.authToken ?? ""],
+    queryFn: () => getNetworkSlices(user?.authToken ?? ""),
+    enabled: !!user?.authToken && !!tgt?.deployed,
+    retry: false,
+  });
+  const runSlice = String(((tgt?.record ?? {}) as { slice?: { name?: string } }).slice?.name ?? "");
+  const runTacs = useMemo<number[] | null>(() => {
+    if (!tgt?.deployed || !slicesQ.data) return null;
+    const mine = slicesQ.data.filter((s) => (s["slice-name"] || s.name) === runSlice);
+    const tacs = (mine.length ? mine : slicesQ.data).flatMap((s) => (s["site-info"]?.gNodeBs ?? []).map((g) => Number(g.tac)));
+    return Array.from(new Set(tacs.filter((n) => Number.isInteger(n))));
+  }, [tgt?.deployed, slicesQ.data, runSlice]);
+  // the QoS the running core gives its data network (5QI, ARP, AMBR): the deploy writes it into that data network's
+  // device group and its record keeps none, so it is read there, as Subscribers reads it. null: not known
+  const groupsQ = useQuery<DeviceGroup[], Error>({
+    queryKey: [queryKeys.deviceGroups, "all", user?.authToken ?? ""],
+    queryFn: () => getDeviceGroups(user?.authToken ?? ""),
+    enabled: !!user?.authToken && !!tgt?.deployed,
+    retry: false,
+  });
+  const runDnn = String(((tgt?.record ?? {}) as { dnn?: string }).dnn ?? "");
+  const runQos = useMemo<DeployQos | null>(() => {
+    if (!tgt?.deployed || !groupsQ.data || !runDnn) return null;
+    const mine = groupsQ.data.filter((g) => g["ip-domain-expanded"]?.dnn === runDnn);
+    const q = (mine.find((g) => g["network-slice"] === runSlice) ?? mine[0])?.["ip-domain-expanded"]?.["ue-dnn-qos"];
+    const per = PER_MBIT[String(q?.["bitrate-unit"] ?? "").toLowerCase()];
+    if (!q?.["traffic-class"] || per === undefined) return null;
+    const v = {
+      five_qi: Number(q["traffic-class"].qci),
+      arp: Number(q["traffic-class"].arp),
+      uplink_mbps: Number(q["dnn-mbr-uplink"]) * per,
+      downlink_mbps: Number(q["dnn-mbr-downlink"]) * per,
+    };
+    return Object.values(v).every((n) => Number.isFinite(n)) ? v : null;
+  }, [tgt?.deployed, groupsQ.data, runDnn, runSlice]);
+  // what else runs on each server, as TOSSI Agents found it: a deploy there changes the server under it. Only their
+  // servers listing (it needs their operator token) names everything that runs there
+  const agentsQ = useAgents();
+  const sites = agentsQ.data?.sites ?? [];
+  const sitesKnown = !!agentsQ.data?.serversFull;
+  const sitesWhy = agentsQ.data
+    ? "this NMS reads only the stacks TOSSI Agents watch, as it has no agents operator token"
+    : agentsQ.isPending
+      ? "TOSSI Agents have not answered yet"
+      : "TOSSI Agents are not answering";
+  const setStep = (i: number) => {
+    setStepRaw(i);
+    setSeen((v) => new Set(v).add(i));
+  };
+  const [req, setReq] = useState<DeployRequest>(FALLBACK.defaults);
+  const [ownPlmn, setOwnPlmn] = useState(false);
+  const [first, setFirst] = useState<Sim>({ imsi: "", key: "", opc: "" });
+  const [ownCount, setOwnCount] = useState(0);
+  const [check, setCheck] = useState<DeployCheck | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [checkErr, setCheckErr] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [sent, setSent] = useState("");
+  const [sendErr, setSendErr] = useState("");
+  const [sending, setSending] = useState(false);
+  const progressRef = useRef<HTMLDivElement>(null);
+  const [follow, setFollow] = useState(false);
+  const [removal, setRemoval] = useState<string[] | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeMsg, setRemoveMsg] = useState("");
+  const [removeErr, setRemoveErr] = useState("");
+  // Destroy asks for the server's name to be typed, then Continue, then Yes: a core serving UEs never goes on one
+  // stray click or a held Enter
+  const [typed, setTyped] = useState("");
+  const [destroyArmed, setDestroyArmed] = useState(false);
+
+  useEffect(() => {
+    if (!target && tgt) setTarget(tgt.name);
+  }, [target, tgt]);
+
+  const pickTarget = (name: string) => {
+    setTarget(name);
+    setCheck(null);
+    setConsent(false);
+    setSent("");
+    setSendErr("");
+    setRemoval(null);
+    setRemoveMsg("");
+    setRemoveErr("");
+  };
+
+  // the windows: what was filled in each comes back; a window with nothing kept starts from the agent's defaults
+  const restored = useRef(false);
+  // the parts of this window's form the operator changed ("plmn", "tac", "upf", "dnns" for the networks chosen,
+  // "dnns.ue_pool" and "dnns.qos" for a network's pool or QoS): what runs on the server, when it is read only after
+  // they were changed (the deploy agent not answering when the page opened), goes onto the other parts only, so a change
+  // prepared meanwhile is never put back to what runs without a word (the review shows both)
+  const touched = useRef<Set<string>>(new Set());
+  const [wins, setWins] = useState<Wins | null>(null);
+  const [wasRestored, setWasRestored] = useState(false);
+  const win = wins?.list.find((w) => w.id === wins.active) ?? null;
+  const show = (d: Draft | null) => {
+    restored.current = !!d;
+    touched.current = new Set();
+    setWasRestored(!!d);
+    setReq(d ? withUpfType(d.req) : opts.data?.defaults ?? FALLBACK.defaults);
+    setOwnPlmn(d ? d.ownPlmn : false);
+    setFirst({ imsi: d ? d.firstImsi : "", key: "", opc: "" });
+    setOwnCount(d ? d.ownCount : 0);
+    setTarget(d?.target ?? "");
+    const at = d ? Math.min(Math.max(d.step, 0), STEPS.length - 1) : 0;
+    setStep(at);
+    setSeen(new Set(Array.from({ length: at + 1 }, (_, i) => i)));
+    setCheck(null);
+    setConsent(false);
+    setSent("");
+    setSendErr("");
+    setRemoval(null);
+    setRemoveMsg("");
+    setRemoveErr("");
+  };
+  useEffect(() => {
+    const w = loadWins();
+    setWins(w);
+    show(w.list.find((x) => x.id === w.active)?.draft ?? null);
+    // once, on mount; the agent's defaults (opts.data) arrive later and have the effect below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // ... onto a form nothing was changed in yet (it holds the fallback defaults it started with): questions that arrive
+  // late, the agent having not answered when the page opened, never reset what was prepared meanwhile
+  useEffect(() => {
+    const d = opts.data?.defaults;
+    if (d && !restored.current) setReq((q) => (q === FALLBACK.defaults ? d : q));
+  }, [opts.data]);
+  // a new form for a server TossiCore already runs on starts from what is deployed there, not the defaults
+  // (operator 2026-10-29: "if my core is deployed ... it should show those data"); a kept form is never overwritten.
+  // Once per window and server, so a window opened with "Start a new deploy" starts from what runs there too
+  const fillKey = wins && tgt ? `${wins.active}:${tgt.name}` : "";
+  const prefilled = useRef("");
+  useEffect(() => {
+    if (!fillKey || restored.current || !opts.data || !tgt?.deployed || prefilled.current === fillKey) return;
+    const r = (tgt.record ?? {}) as Record<string, unknown>;
+    const [, mcc, mnc] = String(r.plmn ?? "").match(/^(\d{3})[/-]?(\d{2,3})$/) ?? [];
+    prefilled.current = fillKey;
+    const d = opts.data.defaults;
+    // ... onto the parts the operator has not changed here
+    const kept = touched.current;
+    const plmnToo = !!(mcc && mnc) && !kept.has("plmn");
+    const upfToo = !!r.upf_mode && !kept.has("upf");
+    const dnnToo = !!r.dnn && !kept.has("dnns") && !kept.has("dnns.ue_pool");
+    setReq((q) => ({
+      ...q,
+      ...(plmnToo ? { plmn: { mcc, mnc } } : {}),
+      ...(upfToo ? { upf: { type: (r.upf_type as UpfType) || (r.upf_mode === "af_xdp" ? "eupf" : "bess"), mode: r.upf_mode as UpfMode } } : {}),
+      dnns: q.dnns.map((x, i) => (i === 0 && dnnToo ? { ...x, name: String(r.dnn), ue_pool: String(r.ue_pool ?? x.ue_pool) } : x)),
+    }));
+    if (plmnToo && (mcc !== d.plmn.mcc || mnc !== d.plmn.mnc)) setOwnPlmn(true);
+  }, [tgt, opts.data, fillKey]);
+  // ... with the TAC it serves, once its slice is read (the deploy record keeps no TAC)
+  const tacFilled = useRef("");
+  useEffect(() => {
+    if (!fillKey || restored.current || !opts.data || !tgt?.deployed || !runTacs?.length || tacFilled.current === fillKey) return;
+    tacFilled.current = fillKey;
+    if (touched.current.has("tac")) return;
+    setReq((q) => ({ ...q, tac: runTacs[0] }));
+    setCheck(null);
+  }, [tgt, opts.data, runTacs, fillKey]);
+  // ... and with the QoS of its data network, once its device group is read (the record keeps no QoS either), so a
+  // redeploy keeps it unless it is changed here. A value the form cannot take stays as it is: the review shows both
+  const qosFilled = useRef("");
+  useEffect(() => {
+    if (!fillKey || restored.current || !opts.data || !tgt?.deployed || !runQos || qosFilled.current === fillKey) return;
+    qosFilled.current = fillKey;
+    if (touched.current.has("dnns.qos")) return;
+    const whole = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi;
+    const fiveQis = opts.data.five_qi.map((x) => x.v);
+    setReq((q) => ({
+      ...q,
+      dnns: q.dnns.map((x, i) =>
+        i === 0 && x.name === runDnn
+          ? {
+              ...x,
+              qos: {
+                five_qi: fiveQis.includes(runQos.five_qi) ? runQos.five_qi : x.qos.five_qi,
+                arp: whole(runQos.arp, 1, 15) ? runQos.arp : x.qos.arp,
+                uplink_mbps: whole(runQos.uplink_mbps, 1, 999999) ? runQos.uplink_mbps : x.qos.uplink_mbps,
+                downlink_mbps: whole(runQos.downlink_mbps, 1, 999999) ? runQos.downlink_mbps : x.qos.downlink_mbps,
+              },
+            }
+          : x,
+      ),
+    }));
+    setCheck(null);
+  }, [tgt, opts.data, runQos, runDnn, fillKey]);
+  // the open window keeps what is in its form
+  useEffect(() => {
+    if (!wins) return;
+    const draft: Draft = { req, ownPlmn, firstImsi: first.imsi, ownCount, target, step };
+    const next = { ...wins, list: wins.list.map((w) => (w.id === wins.active ? { ...w, draft } : w)) };
+    saveWins(next);
+    setWins(next);
+    // wins is left out: this effect writes it (it is read at the render the form changed in, so it is current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [req, ownPlmn, first.imsi, ownCount, target, step]);
+  const openWin = (id: string) => {
+    if (!wins || id === wins.active) return;
+    const next = { ...wins, active: id };
+    saveWins(next);
+    setWins(next);
+    show(next.list.find((w) => w.id === id)?.draft ?? null);
+  };
+  // a new window, the earlier ones kept as they are
+  const startOver = () => {
+    if (!wins) return;
+    const id = String(Math.max(0, ...wins.list.map((w) => Number(w.id) || 0)) + 1);
+    const next = { list: [...wins.list, { id, draft: null, ran: false }], active: id };
+    saveWins(next);
+    setWins(next);
+    show(null);
+  };
+  const closeWin = (id: string) => {
+    if (!wins || wins.list.length < 2) return;
+    const list = wins.list.filter((w) => w.id !== id);
+    const active = id === wins.active ? list[list.length - 1].id : wins.active;
+    const next = { list, active };
+    saveWins(next);
+    setWins(next);
+    if (id === wins.active) show(list[list.length - 1].draft);
+  };
+
+  const plmn = req.plmn.mcc + req.plmn.mnc;
+  // `what`: the parts changed, as touched keeps them (the keys set, unless a call names finer ones)
+  const set = (p: Partial<DeployRequest>, what: string[] = Object.keys(p)) => {
+    what.forEach((k) => touched.current.add(k));
+    setReq((r) => ({ ...r, ...p }));
+    setCheck(null);
+    setConsent(false);
+  };
+  const subs = req.subscribers;
+  const setSubs = (p: Partial<DeployRequest["subscribers"]>) => set({ subscribers: { ...subs, ...p } });
+  const countOf = (id: string) => subs.sets.find((x) => x.preset === id)?.count ?? 0;
+  const setCount = (id: string, n: number) => setSubs({ sets: o.presets.map((p) => ({ preset: p.id, count: p.id === id ? n : countOf(p.id) })).filter((x) => x.count > 0) });
+  const own = ownCount > 0 ? { first, count: ownCount } : null;
+  const answers = toAnswers(req, own, o.presets);
+
+  // every block of SIMs that will be added, in order
+  const ranges = [
+    ...o.presets.map((p) => ({ id: p.id, label: p.label, first: onPlmn(p.imsi, plmn), count: countOf(p.id), key: p.key, opc: p.opc, own: false })),
+    { id: "own", label: "My SIMs", first: first.imsi, count: ownCount, key: first.key, opc: first.opc, own: true },
+    ...subs.extra.map((x, i) => ({ id: `extra${i}`, label: `SIM ${i + 1} with its own keys`, first: x.imsi, count: 1, key: x.key, opc: x.opc, own: true })),
+  ].filter((r) => r.count > 0);
+  const total = ranges.reduce((n, r) => n + r.count, 0);
+  // chosen blocks that take IMSIs the core already has (the deploy writes those SIMs with the key and OPc chosen here)
+  const have = useMemo(() => (haveSims.data ?? []).map((x) => x.ueId.replace(/^imsi-/, "")).filter(imsiOk), [haveSims.data]);
+  const retaken = ranges.flatMap((r) => {
+    if (!imsiOk(r.first) || !have.length) return [];
+    const a = BigInt(r.first);
+    const b = a + BigInt(r.count - 1);
+    const hit = have.filter((i) => BigInt(i) >= a && BigInt(i) <= b);
+    return hit.length ? [{ r, hit }] : [];
+  });
+  const retakenNotes = retaken.map(({ r, hit }) => (
+    <div key={`again-${r.id}`} className="t-banner t-banner--warn">
+      <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+      <span>
+        <b>{r.label}: </b>
+        {hit.length === 1 ? `${hit[0]} is` : `${hit.length} of these IMSIs are`} already in the core. The deploy writes {hit.length === 1 ? "it" : "them"} with
+        the key and OPc chosen here: a SIM programmed with other keys stops working.
+      </span>
+    </div>
+  ));
+
+  // quick checks while typing, per step; the deploy agent's own check is the final word
+  const stepErrors = useMemo(() => {
+    const net: string[] = [];
+    const sims: string[] = [];
+    const nets: string[] = [];
+    if (!/^\d{3}$/.test(req.plmn.mcc)) net.push("The MCC must be 3 digits.");
+    if (!/^\d{2,3}$/.test(req.plmn.mnc)) net.push("The MNC must be 2 or 3 digits.");
+    if (!(Number.isInteger(req.tac) && req.tac >= 1 && req.tac <= 16777215)) net.push("The TAC must be a number from 1 to 16777215.");
+    for (const r of ranges) {
+      if (r.own) {
+        const m = simError({ imsi: r.first, key: r.key, opc: r.opc }, plmn);
+        if (m) sims.push(`${r.label}: ${m}`);
+      }
+      if (r.count > 1 && imsiOk(r.first) && !imsiPlus(r.first, r.count - 1)) sims.push(`${r.label}: the IMSIs run past 15 digits; start from a lower IMSI.`);
+    }
+    if (total > o.max_subscribers) sims.push(`At most ${o.max_subscribers} SIMs in one deploy (now ${total}).`);
+    const spans = ranges.filter((r) => imsiOk(r.first)).map((r) => ({ r, a: BigInt(r.first), b: BigInt(r.first) + BigInt(r.count - 1) }));
+    for (let i = 0; i < spans.length; i++)
+      for (let j = i + 1; j < spans.length; j++)
+        if (spans[i].a <= spans[j].b && spans[j].a <= spans[i].b) sims.push(`${spans[i].r.label} and ${spans[j].r.label} share IMSIs. Change a starting IMSI or a count.`);
+    if (!req.dnns.length) nets.push("Choose a data network.");
+    for (const d of req.dnns) {
+      const pe = poolNotes(d.ue_pool).error;
+      if (pe) nets.push(`${d.name}: the UE address pool ${pe}.`);
+      if (!(d.qos.arp >= 1 && d.qos.arp <= 15)) nets.push(`${d.name}: the priority (ARP) must be 1 to 15.`);
+      if (!(d.qos.uplink_mbps >= 1 && d.qos.downlink_mbps >= 1)) nets.push(`${d.name}: the max upload and download must be at least 1 Mbit/s.`);
+    }
+    const pools = req.dnns.map((d) => ({ d, p: poolOf(d.ue_pool) }));
+    for (let i = 0; i < pools.length; i++)
+      for (let j = i + 1; j < pools.length; j++) {
+        const a = pools[i], b = pools[j];
+        if (a.p && b.p && overlap(a.p, b.p)) nets.push(`${a.d.name} and ${b.d.name} share UE addresses: each data network needs a pool of its own.`);
+      }
+    return [net, sims, nets];
+    // ranges and total are rebuilt on every render from exactly these
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [req, first, ownCount, plmn, o]);
+  const errors = useMemo(() => stepErrors.flat(), [stepErrors]);
+
+  const runCheck = async () => {
+    setCheckErr("");
+    if (!connected || !tgt) return;
+    setChecking(true);
+    try {
+      setCheck(await checkDeploy(answers, target));
+    } catch (e) {
+      setCheckErr((e as Error).message);
+    }
+    setChecking(false);
+  };
+
+  // the agent checks the server when the user plane or the review is opened
+  useEffect(() => {
+    if ((step === 4 || step === 5) && connected && !!tgt && !check && !checking && errors.length === 0) runCheck();
+    // every change to the answers or the server clears check, so runCheck reads current answers; checking is left
+    // out so a check that failed is not retried in a loop
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, connected, check, errors.length, tgt?.name]);
+
+  const deploy = async () => {
+    setSendErr("");
+    setSending(true);
+    try {
+      const r = await startDeploy(answers, consent, target);
+      if (wins) {
+        const next = { ...wins, list: wins.list.map((w) => (w.id === wins.active ? { ...w, ran: true } : w)) };
+        saveWins(next);
+        setWins(next);
+      }
+      setSent(`The deploy on ${tname} has started${r.subscribers ? ` with ${r.subscribers} SIM${r.subscribers === 1 ? "" : "s"}` : ""}. Progress shows below.`);
+      setFollow(true);
+      status.refetch();
+      targets.refetch();
+    } catch (e) {
+      setSendErr((e as Error).message);
+    }
+    setSending(false);
+  };
+
+  // Remove: first what would go (nothing changes), then the operator's yes
+  const [removeOn, setRemoveOn] = useState("");
+  const [nfsOf, setNfsOf] = useState("");
+  const destroyId = useId();
+  // the button that opened the destroy box: focus goes back to it when the box is cancelled
+  const removeBtn = useRef<HTMLElement | null>(null);
+  const askRemove = async (name: string = target) => {
+    removeBtn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRemoveErr("");
+    setRemoveMsg("");
+    setTyped("");
+    setDestroyArmed(false);
+    setRemoveOn(name);
+    try {
+      setRemoval((await removeDeploy(name, false)).would_remove ?? []);
+    } catch (e) {
+      setRemoveErr((e as Error).message);
+    }
+  };
+  const doRemove = async () => {
+    setRemoving(true);
+    setRemoveErr("");
+    try {
+      await removeDeploy(removeOn, true);
+      setRemoval(null);
+      setRemoveMsg(`TossiCore was removed from ${removeOn}.`);
+    } catch (e) {
+      setRemoveErr((e as Error).message);
+    }
+    setRemoving(false);
+    status.refetch();
+    targets.refetch();
+  };
+  const cancelRemove = () => {
+    setRemoval(null);
+    setTimeout(() => {
+      if (removeBtn.current?.isConnected) removeBtn.current.focus();
+    }, 0);
+  };
+
+  // What Destroy does, before anything is done: the service lost, what the deploy agent removes (its own dry run) and
+  // what stays. The server's name typed in full opens the shared confirm; Esc backs out at any point.
+  const removeDeployed = tlist.some((t) => t.name === removeOn && t.deployed);
+  // a core TOSSI Agents find there that the deploy agent has no record of serves UEs too
+  const serving = removeDeployed || !!coreFound(tlist.find((t) => t.name === removeOn), sites);
+  const confirmBox = removal && (
+    <div
+      className="t-box t-destroy"
+      role="group"
+      aria-labelledby={`${destroyId}-q`}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !removing) {
+          e.stopPropagation();
+          cancelRemove();
+        }
+      }}
+    >
+      <b id={`${destroyId}-q`}>Destroy TossiCore on {removeOn}</b>
+      <dl className="t-destroy__what">
+        <dt>Service</dt>
+        <dd>
+          {serving
+            ? "Every UE on this core loses service at once: no registration, no data, until TossiCore is deployed there again."
+            : "No core serves UEs there: this removes what a stopped deploy left behind."}
+        </dd>
+        <dt>Removed</dt>
+        <dd>
+          {removal.length === 0 ? (
+            "Nothing the deploy agent installed is left there."
+          ) : (
+            <ul>
+              {removal.map((w) => (
+                <li key={w}>{plain(w)}</li>
+              ))}
+            </ul>
+          )}
+        </dd>
+        <dt>Stays</dt>
+        <dd>Kubernetes, this NMS and TOSSI Agents. The deploy agent saves the subscribers it added to a backup file first.</dd>
+      </dl>
+      <Field label={`Type ${removeOn} to go on`}>
+        <input
+          className="t-input t-mono"
+          autoFocus
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={`${destroyId}-q`}
+          value={typed}
+          disabled={removing || destroyArmed}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && typed.trim() === removeOn) setDestroyArmed(true);
+          }}
+        />
+      </Field>
+      {destroyArmed ? (
+        <ConfirmBox
+          question={`Destroy TossiCore on ${removeOn} now?`}
+          detail="The NMS cannot undo this: to bring the core back, deploy it again."
+          yes={`Yes, destroy it on ${removeOn}`}
+          busy={removing}
+          onYes={doRemove}
+          onCancel={cancelRemove}
+        />
+      ) : (
+        <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+          <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={typed.trim() !== removeOn} onClick={() => setDestroyArmed(true)}>
+            Continue
+          </button>
+          <button type="button" className="t-btn t-btn--sm" onClick={cancelRemove}>
+            Cancel
+          </button>
+          {typed.trim() !== removeOn && (
+            <span className="t-faint" style={{ fontSize: 14.5 }}>
+              Continue turns on once the name matches.
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  const dnn = req.dnns[0];
+  const dnnOn = (name: string) => req.dnns.some((d) => d.name === name);
+  // tick or untick a data network; at least one stays
+  const pickDnn = (name: string) => {
+    if (dnnOn(name)) {
+      if (req.dnns.length > 1) set({ dnns: req.dnns.filter((d) => d.name !== name) });
+      return;
+    }
+    const t = o.dnns.find((d) => d.name === name);
+    if (!t || t.tbd) return;                          // a planned (To be done) network is never picked
+    set({ dnns: [...req.dnns, { name: t.name, ue_pool: t.ue_pool, qos: { ...t.qos } }] });
+  };
+  const setDnnOf = (name: string, p: Partial<DeployDnn>) => set({ dnns: req.dnns.map((d) => (d.name === name ? { ...d, ...p } : d)) }, Object.keys(p).map((k) => `dnns.${k}`));
+
+  const mode = check?.upf_modes?.[req.upf.mode];
+  // a step's own problems: its fields, or for the user plane a mode this server cannot run
+  const problemsOf = (i: number): string[] =>
+    i === 0
+      ? unreached ? [`TOSSI Agents have not reached ${tname} yet.`] : []
+      : i < 4 ? stepErrors[i - 1] : i === 4 && mode?.verdict === "incompatible" && !check?.upf_fallback ? [`${tname} cannot run the chosen user plane mode.`] : [];
+  // a step is red only when something in it is wrong: one passed over keeps its working defaults
+  const stepState = (i: number): "ok" | "bad" | "todo" => {
+    if (i === step || i === STEPS.length - 1) return "todo";
+    if (problemsOf(i).length) return "bad";
+    return seen.has(i) || i < step ? "ok" : "todo";
+  };
+  const stepTitle = (i: number) => (stepState(i) === "bad" ? problemsOf(i).join(" ") : undefined);
+  const needsGateway = !!check?.network?.needs?.includes("core_gateway");
+  // the status read failed after one that worked: a deploy shown running is as the deploy agent last reported it (it may
+  // have ended or stopped since); Deploy and Destroy stay off until the agent says it ended
+  const stStale = !!status.data && status.isError;
+  // one deploy at a time: one running on another server holds this one until it ends
+  const busyElsewhere = status.data?.busy_on && status.data.busy_on !== target ? status.data.busy_on : null;
+  // the server a deploy runs on now, as the deploy agent says: its core is not destroyed under that deploy
+  const deployingOn = status.data?.running ? target : status.data?.busy_on || null;
+  const hostSteps = check?.host_steps ?? [];
+  // a wanted step the agent cannot do yet would stop the deploy half-way: say so instead
+  const missing = (check?.plan ?? []).filter((s) => s.status === "not-configured");
+  // why the deploy agent's check says "not yet", in its own words (problems, the host network, the user plane)
+  const blockedBy = check && !check.ok
+    ? [...(check.problems ?? []), check.network && !check.network.ok ? check.network.why : "",
+       check.upf?.verdict === "incompatible" && !check.upf_fallback ? check.upf.summary : ""].filter((x): x is string => !!x)
+    : [];
+  // no server named: the deploy agent has not listed its servers, so what runs where, and so the impact, is not known,
+  // and a deploy sent now would name none (the agent would pick one itself)
+  const noServer = !tgt;
+  const blocked = !connected || noServer || !isAdmin || unreached || errors.length > 0 || !check || !check.ok || missing.length > 0 || (hostSteps.length > 0 && !consent) || !!status.data?.running || !!busyElsewhere;
+  // why Deploy is off, on its button: the first reason that holds
+  const whyOff = (
+    [
+      [!connected, opts.isPending ? "Reading the deploy agent's questions" : "The deploy agent is not answering this NMS"],
+      [!!gone, `${gone} is no longer one of the deploy agent's servers: pick a server`],
+      [noServer, targets.data ? "Pick a server on the Server step first" : "The deploy agent has not listed its servers: no server is named, and what runs there is not known"],
+      [unreached, `TOSSI Agents have not reached ${tname} yet`],
+      [!isAdmin, "Only admins can deploy"],
+      [!!status.data?.running, stStale ? `The deploy agent last reported a deploy running on ${tname}, and has not answered since` : `A deploy is running on ${tname}`],
+      [!!busyElsewhere, `A deploy is running on ${busyElsewhere}`],
+      [errors.length > 0, "Fix what is listed above first"],
+      [!check, checking ? "The deploy agent is checking this deploy" : "The deploy agent has not checked this deploy: press Check again"],
+      [!!check && !check.ok, "The deploy agent's check found what is listed above"],
+      [missing.length > 0, "The deploy agent cannot do every step yet"],
+      [hostSteps.length > 0 && !consent, "Allow the server changes first"],
+    ] as [boolean, string][]
+  ).find(([off]) => off)?.[1];
+  const st = status.data;
+  // On a server where TossiCore runs: each setting now and after this deploy (the deploy record keeps no TAC).
+  const runRec = (tgt?.deployed ? tgt.record ?? {} : {}) as Record<string, unknown>;
+  // a user-plane mode in the chosen UPF's words: the eUPF's AF_XDP is Native XDP and its AF_PACKET Generic XDP
+  const modeName = (m: string) => (req.upf.type === "eupf" && EUPF_MODE_LABEL[m as UpfMode]) || o.upf_modes.find((x) => x.mode === m)?.label || m.toUpperCase();
+  // the mode the deploy runs: the one chosen, or the deploy agent's fallback when this server cannot run it
+  const runMode = check?.upf_fallback ? check.upf_fallback.mode || "af_packet" : req.upf.mode;
+  const upfNext = `${req.upf.type === "eupf" ? "eUPF" : "BESS"}, ${modeName(runMode)}`;
+  const diffRows: [string, string, string][] = tgt?.deployed
+    ? [
+        ["PLMN", plmnText(runRec.plmn), `${req.plmn.mcc}-${req.plmn.mnc}`],
+        // the TAC from the core's slice, once it is read
+        ...(runTacs ? ([["TAC", runTacs.join(", ") || "none", String(req.tac)]] as [string, string, string][]) : []),
+        ["Data network", `${runRec.dnn ?? "—"} · ${runRec.ue_pool ?? "—"}`, dnn ? `${dnn.name} · ${dnn.ue_pool}` : "—"],
+        // the QoS from the data network's device group, once it is read
+        ...(runQos ? ([["QoS", qosText(runQos), dnn ? qosText(dnn.qos) : "—"]] as [string, string, string][]) : []),
+        ["User plane", upfOf(runRec) || "—", upfNext],
+        ["Subscribers", sims(haveN), total ? `${sims(haveN + total)} (${total} added)` : sims(haveN)],
+      ]
+    : [];
+  const changes = (k: string) => diffRows.some(([n, a, b]) => n === k && a !== b);
+  // what the deploy does to service, said before Deploy is pressed: a running core may restart, a changed PLMN shuts
+  // out the SIMs programmed for the old one, a UPF that changes mode stops all data while it does
+  const impact: { key: string; tone: "ok" | "warn" | "bad"; text: ReactNode }[] = [];
+  const also = alsoOn(tgt, sites);
+  // a core TOSSI Agents find there that the deploy agent has no record of: what it runs is not compared here
+  const found = coreFound(tgt, sites);
+  // ... and every such core, for the console
+  const foundCores = tlist.flatMap((t) => {
+    const f = coreFound(t, sites);
+    return f ? [`${f.text} on ${t.host ? "this server" : t.name}`] : [];
+  });
+  // the other stacks there, for a redeploy: the steps that run again change the server under them too. Without TOSSI
+  // Agents' servers listing what else runs there is not known (the stacks named are only those they watch), and the
+  // review and the confirm say so, as for a server with no core yet
+  const alsoToo = also.length
+    ? `${also.join(", ")} ${also.length === 1 ? "runs" : "run"} on ${tname} too: the deploy changes the server under ${also.length === 1 ? "it" : "them"} (its network for the UPF), which can interrupt ${also.length === 1 ? "it" : "them"}.${sitesKnown ? "" : ` Whether anything else runs there is not known (${sitesWhy}).`}`
+    : sitesKnown
+      ? ""
+      : `What else runs on ${tname} is not known (${sitesWhy}): the deploy changes the server under whatever runs there (its network for the UPF), which can interrupt it.`;
+  if (!targets.data) impact.push({ key: "new", tone: "warn", text: "The deploy agent has not answered yet: what runs on the server, and so the impact, is not known." });
+  else if (gone) impact.push({ key: "new", tone: "warn", text: `${gone} is no longer one of the deploy agent's servers, so what runs there, and the impact, is not known. Pick a server on the Server step.` });
+  else if (found)
+    impact.push({
+      key: "new",
+      tone: "bad",
+      text: (
+        <>
+          TOSSI Agents find {found.text} on {tname}, but the deploy agent has no record of deploying it, so what it runs now (its PLMN, TAC, data
+          network and QoS) is not compared here. The deploy replaces it: its network functions can restart, so every UE on it can drop, and its UEs
+          stay off if this deploy&apos;s PLMN, TAC or data network differ from its own.{alsoToo && ` ${alsoToo}`} Check what it runs first, and deploy
+          in a <Term t="Maintenance window">maintenance window</Term>.
+        </>
+      ),
+    });
+  else if (!tgt?.deployed && also.length)
+    impact.push({
+      key: "new",
+      tone: "warn",
+      text: (
+        <>
+          TossiCore does not run on {tname} yet, but {also.join(", ")} {also.length === 1 ? "does" : "do"}. The deploy changes the server itself (its
+          network for the UPF, and Kubernetes where it is missing: see What the deploy does), which can interrupt {also.length === 1 ? "it" : "them"}.
+          {sitesKnown ? "" : ` Whether anything else runs there is not known (${sitesWhy}).`} Deploy in a <Term t="Maintenance window">maintenance window</Term>.
+        </>
+      ),
+    });
+  else if (!tgt?.deployed && !sitesKnown)
+    impact.push({
+      key: "new",
+      tone: "warn",
+      text: (
+        <>
+          {tname} has no TossiCore yet ({sitesWhy}). The deploy changes its network and Kubernetes, which may interrupt what runs there: use a{" "}
+          <Term t="Maintenance window">maintenance window</Term>.
+        </>
+      ),
+    });
+  else if (!tgt?.deployed) impact.push({ key: "new", tone: "ok", text: `Nothing runs on ${tname} yet, so no service is interrupted.` });
+  else
+    impact.push({
+      key: "rerun",
+      tone: "warn",
+      text: (
+        <>
+          TossiCore already runs on {tname}. The steps marked &ldquo;will run&rdquo; apply it again: its network functions can restart, so
+          connected UEs may drop and register again.{alsoToo && ` ${alsoToo}`} Deploy in a <Term t="Maintenance window">maintenance window</Term>.
+        </>
+      ),
+    });
+  // a user plane of another type or mode replaces the running one, however the agent's check words it
+  if (changes("User plane"))
+    impact.push({
+      key: "upf",
+      tone: "bad",
+      text: `The user plane changes${upfOf(runRec) ? ` from ${upfOf(runRec)}` : ""} to ${upfNext}${check?.upf_fallback ? ` (${tname} cannot run ${modeName(check.upf_fallback.wanted || req.upf.mode)})` : ""}: the running UPF stops, and no UE has data until the new one is up.`,
+    });
+  else if (/stop the running UPF/i.test(check?.upf_modes?.[runMode]?.summary ?? "")) impact.push({ key: "upf", tone: "bad", text: "The deploy stops the running UPF to change its mode: no UE has data until the new UPF is up." });
+  if (changes("PLMN")) impact.push({ key: "plmn", tone: "bad", text: `The PLMN changes from ${plmnText(runRec.plmn)} to ${req.plmn.mcc}-${req.plmn.mnc}: SIMs programmed for the old PLMN stop registering.` });
+  // the AMF takes a gNB only in a TAC the core's slice has, and the deploy writes its TAC there
+  const tacGone = (runTacs ?? []).filter((x) => x !== req.tac);
+  if (tacGone.length)
+    impact.push({ key: "tac", tone: "bad", text: `The TAC changes from ${(runTacs ?? []).join(", ")} to ${req.tac}: a gNB set up for TAC ${tacGone.join(" or ")} fails NG Setup and carries no UEs until it is set to ${req.tac}.` });
+  else if (tgt?.deployed && slicesQ.isError)
+    impact.push({ key: "tac", tone: "warn", text: "The TAC the core serves now could not be read (gNB inventory shows it): a TAC other than your gNBs' stops them connecting." });
+  // a UE asks for its data network by name: one set up for the old name has no data once the core serves another
+  if (changes("Data network") && dnn && runDnn && dnn.name !== runDnn)
+    impact.push({
+      key: "dnn",
+      tone: "bad",
+      text: `The data network changes from ${runDnn} to ${dnn.name}: a UE set up to use ${runDnn} gets no data until it is set to ${dnn.name}, and the others get addresses from ${dnn.ue_pool} when they reconnect.`,
+    });
+  else if (changes("Data network")) impact.push({ key: "dnn", tone: "warn", text: `The data network changes: UEs get addresses from ${dnn?.ue_pool} when they reconnect.` });
+  // the deploy writes its QoS over the one the core gives now
+  if (changes("QoS") && runQos && dnn)
+    impact.push({ key: "qos", tone: "warn", text: `The QoS changes from ${qosText(runQos)} to ${qosText(dnn.qos)}: each UE gets the new priority and bit-rate limit from its next session.` });
+  else if (tgt?.deployed && groupsQ.isError && dnn)
+    impact.push({ key: "qos", tone: "warn", text: `The QoS the core gives ${runDnn || dnn.name} now could not be read: this deploy sets ${qosText(dnn.qos)} in its place.` });
+  if (hostSteps.length) impact.push({ key: "host", tone: "warn", text: `The deploy agent changes ${tname} itself first (listed below), once you allow it.` });
+  // a deploy that can interrupt service asks first (the shared confirm), saying what it does: over a running core, the
+  // restart and each outage the review lists; on a server where other stacks run, or where what runs is not known, what
+  // it changes under them
+  const askKnown = tgt?.deployed
+    ? {
+        q: `Deploy over the core that runs on ${tname} now?`,
+        d: ["Its network functions can restart: connected UEs may drop and register again.", alsoToo, ...impact.filter((x) => x.tone === "bad" && typeof x.text === "string").map((x) => x.text as string)].filter(Boolean).join(" "),
+      }
+    : also.length
+      ? {
+          q: `Deploy TossiCore on ${tname} now?`,
+          d: `${also.join(", ")} ${also.length === 1 ? "runs" : "run"} there: the deploy changes the server itself (its network for the UPF, and Kubernetes where it is missing), which can interrupt ${also.length === 1 ? "it" : "them"}.${sitesKnown ? "" : ` Whether anything else runs there is not known (${sitesWhy}).`}`,
+        }
+      : !sitesKnown
+        ? {
+            q: `Deploy TossiCore on ${tname} now?`,
+            d: `What else runs on ${tname} is not known (${sitesWhy}): the deploy changes the server itself (its network for the UPF, and Kubernetes where it is missing), which can interrupt whatever runs there.`,
+          }
+        : null;
+  // over a core TOSSI Agents find that the deploy agent has no record of, it asks as over its own, saying what is not known
+  const ask = found
+    ? {
+        q: `Deploy over the ${found.name} that runs on ${tname} now?`,
+        d: `TOSSI Agents find ${found.text} there, but the deploy agent has no record of it, so what it runs is not compared here. The deploy replaces it: every UE on it can drop, and its UEs stay off if this deploy's PLMN, TAC or data network differ from its own.${alsoToo ? ` ${alsoToo}` : ""}`,
+      }
+    : askKnown;
+  // a deploy that starts on the server while its Destroy box is open closes the box
+  useEffect(() => {
+    if (removal && !removing && deployingOn && deployingOn === removeOn) setRemoval(null);
+  }, [removal, removing, deployingOn, removeOn]);
+  useEffect(() => {
+    if (follow && progressRef.current) {
+      progressRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      setFollow(false);
+    }
+  }, [follow, st?.running, st?.lines.length]);
+
+  if (ran) return <RanStacks tabs={tabs} />;
+  return (
+    <>
+      <PageHead
+        title="Deploy"
+        sub={SUB}
+        actions={
+          <button className="t-btn" onClick={startOver} title="A new deploy in a window of its own, from what runs on the server (else the defaults): this one stays as it is">
+            <Icon.plus size={16} /> Start a new deploy
+          </button>
+        }
+      />
+
+      {tabs}
+      {targets.isSuccess ? (
+        <DeployConsole tlist={tlist} target={target} st={status.data} found={foundCores} stale={stStale} />
+      ) : targets.isError ? (
+        <Console label="Deployment at a glance" className="t-con-deploy" title="The deploy agent is not answering" sub={(targets.error as Error).message} counters={[]} />
+      ) : null}
+
+      {tlist.some((t) => t.deployed) && (
+        <Card className="t-deploycard" style={{ marginBottom: 16 }}>
+          <CardHead title="Running" meta="TossiCore deployed by this NMS" />
+          <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
+            {tlist
+              .filter((t) => t.deployed)
+              .map((t) => (
+                <div key={t.name} style={{ display: "grid", gap: 10 }}>
+                  <div className="t-row" style={{ gap: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
+                    <button type="button" className="t-runrow" onClick={() => setNfsOf(t.name)} title="Its network functions, live">
+                      <span>
+                        <b>TossiCore on {t.name}</b>
+                        {t.host && <span className="t-faint"> · this server</span>}
+                        {t.address && !sameAddr(t) && <span className="t-mono t-faint"> · {t.address}</span>}
+                      </span>
+                      <span className="t-runrow__go">
+                        Network functions <Icon.chevronRight size={15} />
+                      </span>
+                    </button>
+                    {isAdmin && (
+                      <button
+                        className="t-btn t-btn--danger t-btn--sm"
+                        disabled={removing || (!!removal && removeOn === t.name) || deployingOn === t.name}
+                        title={deployingOn === t.name ? `A deploy is running on ${t.name}: Destroy turns on when it ends` : undefined}
+                        onClick={() => askRemove(t.name)}
+                      >
+                        <Icon.x size={15} /> Destroy
+                      </button>
+                    )}
+                  </div>
+                  {removal && removeOn === t.name && confirmBox}
+                </div>
+              ))}
+            {removeErr && removeDeployed && <div className="t-banner t-banner--down" role="alert">{removeErr}</div>}
+          </div>
+        </Card>
+      )}
+
+      <CoreDrawer t={tlist.find((t) => t.name === nfsOf) ?? null} onClose={() => setNfsOf("")} />
+
+      {wins && wins.list.length > 1 && (
+        <div className="t-wintabs" role="tablist" aria-label="Deploys">
+          {wins.list.map((w, i) => {
+            const on = w.id === wins.active;
+            const tn = w.draft?.target || "";
+            const state = on && st?.running ? "deploying" : w.ran ? (tlist.find((t) => t.name === tn)?.deployed ? "deployed" : "ran") : "new";
+            return (
+              <div key={w.id} className={`t-wintab${on ? " is-on" : ""}`}>
+                <button type="button" role="tab" aria-selected={on} className="t-wintab__btn" onClick={() => openWin(w.id)}>
+                  <span className="t-wintab__n">{i + 1}</span>
+                  <span className="t-wintab__name">{tn || "New deploy"}</span>
+                  <span className="t-wintab__state">{state}</span>
+                </button>
+                <button type="button" className="t-wintab__x" aria-label={`Close deploy ${i + 1}`} title="Close this window (nothing is removed from the server)" onClick={() => closeWin(w.id)}>
+                  <Icon.x size={13} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {busyElsewhere && (
+        <div className="t-banner" style={{ marginBottom: 16 }}>
+          <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+          A deploy is running on {busyElsewhere}. This one can start when it ends.
+        </div>
+      )}
+
+      {!isAdmin && (
+        <div className="t-banner" style={{ marginBottom: 16 }}>
+          <Icon.shield size={18} style={{ flex: "0 0 auto" }} />
+          Only admins can deploy or destroy a core. You can go through the steps.
+        </div>
+      )}
+
+      {wasRestored && (
+        <div className="t-banner" style={{ marginBottom: 16 }}>
+          <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+          What you filled in before is back. Keys of your own SIMs are never kept: enter them again if you use them.
+        </div>
+      )}
+
+      {opts.isError && (
+        <div className="t-banner" style={{ marginBottom: 16 }}>
+          <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+          The deploy agent is not answering this NMS{opts.data ? " now" : ""}. You can prepare the deploy here; the Deploy button works once the agent answers.
+        </div>
+      )}
+
+      {removeMsg && (
+        <div className="t-banner t-banner--ok" style={{ marginBottom: 16 }}>
+          {removeMsg}
+        </div>
+      )}
+
+      <div className="t-wizard">
+        <ol className="t-wizard__steps">
+          {STEPS.map((s, i) => (
+            <li key={s}>
+              <button className={`t-wizard__step${i === step ? " is-on" : ""} is-${stepState(i)}`} aria-current={i === step ? "step" : undefined} onClick={() => setStep(i)} title={stepTitle(i)}>
+                <span className="t-wizard__n">{stepState(i) === "ok" ? <Icon.check size={13} width={3} /> : stepState(i) === "bad" ? "!" : i + 1}</span>
+                {s}
+              </button>
+            </li>
+          ))}
+        </ol>
+
+        <Card>
+          {step === 0 && (
+            <>
+              <CardHead title="Server" meta="Where TossiCore runs: the next steps are checked against it" />
+              <div className="t-card__body" style={{ display: "grid", gap: 16 }}>
+                {connected && tlist.length > 0 && (
+                  <div style={{ display: "grid", gap: 10 }}>
+                    <div className="t-section-title" style={{ margin: 0 }}>Server</div>
+                    <div className="t-choices">
+                      {tlist.map((t) => (
+                        <button key={t.name} className={`t-choice${t.name === tgt?.name ? " is-on" : ""}`} disabled={!t.host && !t.connected} onClick={() => pickTarget(t.name)}>
+                          <b>
+                            <span className="t-mono">{t.name}</span>
+                            {t.host && <span className="t-faint" style={{ fontWeight: 500 }}> · this server</span>}
+                          </b>
+                          {t.address && !sameAddr(t) && <span className="t-mono">{t.address}</span>}
+                          <span>
+                            {!t.host && !t.connected
+                              ? "Not reached yet. TOSSI Agents reach it once its SSH key is in."
+                              : `${t.deployed ? deployedHere(t, sites, sitesKnown) : notHere(t, sites, sitesKnown)}${!t.host && t.reachable === false ? " Not reachable now." : ""}`}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="t-muted" style={{ fontSize: 14.5 }}>
+                      To deploy on another server, add it on the{" "}
+                      <Link href="/servers">
+                        Servers
+                      </Link>{" "}
+                      page first.
+                    </div>
+                  </div>
+                )}
+
+                {!connected && <div className="t-muted" style={{ fontSize: 14.5 }}>The servers show here once the deploy agent answers.</div>}
+                {gone && (
+                  <div className="t-banner t-banner--warn">
+                    <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                    <span>
+                      This deploy was for <span className="t-mono">{gone}</span>, which is no longer one of the deploy agent&apos;s servers. Pick a server: nothing is
+                      checked or deployed until you do.
+                    </span>
+                  </div>
+                )}
+                {connected && !targets.data && (
+                  <div className="t-muted" style={{ fontSize: 14.5 }}>
+                    {targets.isError ? `The deploy agent has not listed its servers (${(targets.error as Error).message}): they show here, and Deploy turns on, once it does.` : "Reading the servers…"}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {step === 1 && (
+            <>
+              <CardHead title="Network" meta={<>The identity of your network: its <Term t="PLMN" /> and <Term t="TAC" /></>} />
+              <div className="t-card__body" style={{ display: "grid", gap: 16 }}>
+                <div className="t-choices">
+                  <button className={`t-choice${!ownPlmn ? " is-on" : ""}`} onClick={() => { setOwnPlmn(false); set({ plmn: o.defaults.plmn }); }}>
+                    <b>Test network · {o.defaults.plmn.mcc}-{o.defaults.plmn.mnc}</b>
+                    <span>The standard test PLMN. Works with test SIMs. Recommended for labs.</span>
+                  </button>
+                  <button className={`t-choice${ownPlmn ? " is-on" : ""}`} onClick={() => setOwnPlmn(true)}>
+                    <b>My own PLMN</b>
+                    <span>Use the MCC and MNC your SIMs are programmed with.</span>
+                  </button>
+                </div>
+                {ownPlmn && (
+                  <div className="t-deploy-fields" style={{ gridTemplateColumns: "160px 160px", gap: 12 }}>
+                    <Field label="MCC" hint="3 digits">
+                      <input className="t-input t-mono" maxLength={3} value={req.plmn.mcc} onChange={(e) => set({ plmn: { ...req.plmn, mcc: e.target.value.replace(/\D/g, "") } })} />
+                    </Field>
+                    <Field label="MNC" hint="2 or 3 digits">
+                      <input className="t-input t-mono" maxLength={3} value={req.plmn.mnc} onChange={(e) => set({ plmn: { ...req.plmn, mnc: e.target.value.replace(/\D/g, "") } })} />
+                    </Field>
+                  </div>
+                )}
+                <div className="t-deploy-fields" style={{ gridTemplateColumns: "280px 1fr", gap: 12, alignItems: "start" }}>
+                  <Field label="TAC (tracking area code)" hint={runTacs?.length ? `The core serves TAC ${runTacs.join(", ")} now. Must match your gNBs.` : "Default 1. Must match your gNBs."}>
+                    <input className="t-input t-mono" inputMode="numeric" value={req.tac || ""} onChange={(e) => set({ tac: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+                  </Field>
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <CardHead title="Subscribers" meta={<>The <Term t="SIM">SIMs</Term> allowed on your network, each with its <Term t="IMSI" />, <Term t="Ki">key (K)</Term> and <Term t="OPc" /></>} />
+              <div className="t-card__body" style={{ display: "grid", gap: 16 }}>
+                {tgt?.deployed && (
+                  <div className="t-box" style={{ padding: "12px 16px", display: "grid", gap: 8 }}>
+                    <b>
+                      Already in the core on {tname}: {haveN} SIM{haveN === 1 ? "" : "s"}
+                    </b>
+                    <span className="t-muted" style={{ fontSize: 14.5 }}>
+                      A new deploy keeps them. The SIMs you choose below are added to them.
+                    </span>
+                    {(haveSims.data ?? []).length > 0 && (
+                      <div className="t-row" style={{ gap: 6, flexWrap: "wrap" }}>
+                        {(haveSims.data ?? []).map((s) => (
+                          <code key={s.ueId} className="t-tag t-mono">{s.ueId.replace(/^imsi-/, "")}</code>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div className="t-choices">
+                  {o.presets.map((p) => (
+                    <div key={p.id} className={`t-choice t-simcard${countOf(p.id) > 0 ? " is-on" : ""}`}>
+                      <b>{p.label}</b>
+                      <span className="t-simcard__kv">
+                        <i>IMSI from</i> <code>{onPlmn(p.imsi, plmn)}</code>
+                        <i>K</i> <code>{p.key}</code>
+                        <i>OPc</i> <code>{p.opc}</code>
+                      </span>
+                      <Count value={countOf(p.id)} max={o.max_subscribers} label={p.label} onChange={(n) => setCount(p.id, n)} />
+                    </div>
+                  ))}
+                  <div className={`t-choice t-simcard${ownCount > 0 ? " is-on" : ""}`}>
+                    <b>My SIMs</b>
+                    <span>Your own IMSI, key and OPc, as printed with your SIM cards.</span>
+                    <Count value={ownCount} max={o.max_subscribers} label="My SIMs" onChange={(n) => { setOwnCount(n); setCheck(null); }} />
+                  </div>
+                </div>
+
+                {subs.sets.length > 0 && (
+                  <div className="t-banner t-banner--warn">
+                    <Icon.shield size={18} style={{ flex: "0 0 auto" }} />
+                    Test SIM keys are public. Any SIM programmed with them can join, so use them only in a lab.
+                  </div>
+                )}
+                {retakenNotes}
+
+                {ranges
+                  .filter((r) => !r.id.startsWith("extra"))
+                  .map((r) => (
+                    <div key={r.id} className="t-box" style={{ display: "grid", gap: 12, padding: 16 }}>
+                      <div style={{ fontWeight: 600 }}>
+                        {r.label} · {r.count} SIM{r.count === 1 ? "" : "s"}
+                      </div>
+                      {r.own && <SimFields sim={first} onChange={(s) => { setFirst(s); setCheck(null); }} label="First SIM" plmn={plmn} />}
+                      <Kv
+                        rows={[
+                          ["IMSIs", imsiOk(r.first) ? (r.count > 1 ? `${r.first} to ${imsiPlus(r.first, r.count - 1) || "…"}` : r.first) : "Enter the first IMSI"],
+                          ...(r.own ? [] : ([["K", r.key], ["OPc", r.opc]] as [string, string][])),
+                          ...(r.count > 1 ? ([["Keys", `The same key and OPc for all ${r.count} SIMs`]] as [string, string][]) : []),
+                        ]}
+                      />
+                    </div>
+                  ))}
+
+                <div style={{ display: "grid", gap: 10 }}>
+                  <div className="t-row" style={{ justifyContent: "space-between" }}>
+                    <div>
+                      <div style={{ fontWeight: 600 }}>SIMs with their own keys</div>
+                      <div className="t-muted" style={{ fontSize: 14.5 }}>Optional, up to {o.max_custom}. Add SIMs that do not follow a block above, one by one.</div>
+                    </div>
+                    <button className="t-btn t-btn--sm" onClick={() => setSubs({ extra: [...subs.extra, { imsi: "", key: "", opc: "" }] })} disabled={subs.extra.length >= o.max_custom}>
+                      <Icon.plus size={15} /> Add SIM
+                    </button>
+                  </div>
+                  {subs.extra.map((x, i) => (
+                    <div key={i} className="t-row" style={{ gap: 10, alignItems: "end" }}>
+                      <div style={{ flex: 1 }}>
+                        <SimFields sim={x} label={`SIM ${i + 1}`} plmn={plmn} onChange={(n) => setSubs({ extra: subs.extra.map((y, k) => (k === i ? n : y)) })} />
+                      </div>
+                      <button className="t-btn t-btn--ghost t-btn--sm" aria-label={`Remove SIM ${i + 1}`} onClick={() => setSubs({ extra: subs.extra.filter((_, k) => k !== i) })} style={{ marginBottom: 6 }}>
+                        <Icon.x size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="t-simtotal">
+                  {total === 0
+                    ? haveN > 0
+                      ? `No new SIMs chosen. The ${haveN} already in the core stay.`
+                      : "No SIMs yet. You can deploy without any and add them later on the Subscribers page."
+                    : `${total} SIM${total === 1 ? "" : "s"} will be added${haveN > 0 ? ` to the ${haveN} already in the core` : ""}.`}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 3 && dnn && (
+            <>
+              <CardHead title="Data networks" meta={<>Where your devices connect (<Term t="DNN" />), their addresses (<Term t="UE pool" />) and speed (<Term t="AMBR" />, <Term t="5QI" />, <Term t="ARP" />)</>} />
+              <div className="t-card__body" style={{ display: "grid", gap: 16 }}>
+                <div className="t-choices">
+                  {o.dnns.map((d) => (
+                    <button key={d.name} className={`t-choice${dnnOn(d.name) ? " is-on" : ""}${d.tbd ? " is-tbd" : ""}`} disabled={d.tbd}
+                      title={d.tbd ? "To be done: TossiCore does not serve this data network yet" : undefined} onClick={() => pickDnn(d.name)}>
+                      <b>
+                        {d.label} <span className="t-mono" style={{ fontWeight: 500 }}>({d.name})</span>
+                      </b>
+                      {d.tbd && <span className="t-choice__tag">TBD</span>}
+                      <span>{d.tbd ? "To be done: not in TossiCore yet." : d.name === "internet" ? "Phone data. Recommended." : d.name === "ims" ? "Needs an IMS core." : "For dedicated devices."}</span>
+                      <span style={{ fontWeight: 600, color: dnnOn(d.name) ? "var(--ink)" : "var(--text-faint)" }}>{d.tbd ? "Not available" : dnnOn(d.name) ? "Included" : "Not included"}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="t-muted" style={{ fontSize: 14.5 }}>Pick one or more. Each network gets its own address pool and speed.</div>
+                {!o.multi_dnn && req.dnns.length > 1 && (
+                  <div className="t-banner t-banner--warn">
+                    <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                    <span>
+                      The deploy agent connected to this NMS sets up one data network today, so this deploy sets up <b>{dnn.name}</b>. Add the
+                      others ({req.dnns.slice(1).map((d) => d.name).join(", ")}) once the agent handles several.
+                    </span>
+                  </div>
+                )}
+                {req.dnns.map((x) => (
+                  <div key={x.name} className="t-box" style={{ display: "grid", gap: 12, padding: 16 }}>
+                    <div style={{ fontWeight: 600 }}>
+                      Data network <span className="t-mono">{x.name}</span>
+                    </div>
+                    <div className="t-deploy-fields" style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                      <Field label="UE address pool" hint="Addresses given to devices, /24 or larger">
+                        <input className="t-input t-mono" value={x.ue_pool} onChange={(e) => setDnnOf(x.name, { ue_pool: e.target.value.trim() })} />
+                      </Field>
+                      <Field label="QoS class (5QI)">
+                        <select className="t-input" value={x.qos.five_qi} onChange={(e) => setDnnOf(x.name, { qos: { ...x.qos, five_qi: Number(e.target.value) } })}>
+                          {o.five_qi.map((q) => (
+                            <option key={q.v} value={q.v}>
+                              {q.t}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    </div>
+                    <div className="t-deploy-fields" style={{ gridTemplateColumns: "0.8fr 1fr 1fr", gap: 12 }}>
+                      <Field label="Priority (ARP)" hint="1 is highest">
+                        <input className="t-input" inputMode="numeric" maxLength={2} value={x.qos.arp || ""} onChange={(e) => setDnnOf(x.name, { qos: { ...x.qos, arp: Math.min(15, Number(e.target.value.replace(/\D/g, "")) || 0) } })} />
+                      </Field>
+                      <Field label="Max upload (AMBR)" hint="Mbit/s per device">
+                        <input className="t-input" inputMode="numeric" maxLength={6} value={x.qos.uplink_mbps || ""} onChange={(e) => setDnnOf(x.name, { qos: { ...x.qos, uplink_mbps: Number(e.target.value.replace(/\D/g, "")) || 0 } })} />
+                      </Field>
+                      <Field label="Max download (AMBR)" hint="Mbit/s per device">
+                        <input className="t-input" inputMode="numeric" maxLength={6} value={x.qos.downlink_mbps || ""} onChange={(e) => setDnnOf(x.name, { qos: { ...x.qos, downlink_mbps: Number(e.target.value.replace(/\D/g, "")) || 0 } })} />
+                      </Field>
+                    </div>
+                    {poolNotes(x.ue_pool).warn.map((w) => (
+                      <div key={w} className="t-banner t-banner--warn">
+                        <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                        <span>{w}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === 4 && (
+            <>
+              <CardHead title="User plane" meta={<>How the <Term t="UPF" /> moves your traffic</>} />
+              <div className="t-card__body" style={{ display: "grid", gap: 16 }}>
+                <div className="t-choices">
+                  {([
+                    ["bess", "BESS UPF", "The TossiCore UPF: AF_PACKET, AF_XDP, DPDK or CNDP packet I/O."],
+                    ["eupf", "eUPF", "eBPF/XDP user plane in the kernel: native XDP (an XDP-capable NIC) or generic XDP."],
+                  ] as [UpfType, string, string][]).map(([t, label, what]) => (
+                    <button key={t} className={`t-choice t-choice--rich${req.upf.type === t ? " is-on" : ""}`} aria-pressed={req.upf.type === t}
+                      onClick={() => set({ upf: { type: t, mode: UPF_TYPE_MODES[t].includes(req.upf.mode) ? req.upf.mode : UPF_TYPE_MODES[t][0] } })}>
+                      <span className="t-choice__mark" aria-hidden><Icon.check size={13} /></span>
+                      <b>
+                        {label}
+                        {t === "bess" && <span className="t-faint" style={{ fontWeight: 500 }}> · default</span>}
+                      </b>
+                      <span>{what}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="t-choices">
+                  {o.upf_modes.filter((m) => UPF_TYPE_MODES[req.upf.type].includes(m.mode)).map((m) => {
+                    const v = check?.upf_modes?.[m.mode]?.verdict;
+                    return (
+                      <button key={m.mode} className={`t-choice t-choice--rich${req.upf.mode === m.mode ? " is-on" : ""}`} aria-pressed={req.upf.mode === m.mode}
+                        onClick={() => set({ upf: { type: req.upf.type, mode: m.mode as UpfMode } })}>
+                        <span className="t-choice__mark" aria-hidden><Icon.check size={13} /></span>
+                        <b>
+                          {modeName(m.mode)}
+                          {m.mode === "af_packet" && req.upf.type === "bess" && <span className="t-faint" style={{ fontWeight: 500 }}> · default</span>}
+                        </b>
+                        {UPF_MODE_TAG[req.upf.type]?.[m.mode] && <span className="t-choice__tag">{UPF_MODE_TAG[req.upf.type][m.mode]}</span>}
+                        <span>{m.needs}</span>
+                        {v && <span className={`t-verdict t-verdict--${v}`}>{v === "ready" ? `Ready on ${tname}` : v === "prepare" ? "Ready after preparation" : `Not on ${tname}`}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="t-box" style={{ padding: 16, display: "grid", gap: 10 }}>
+                  <div className="t-row" style={{ justifyContent: "space-between" }}>
+                    <b>
+                      Can {tname} run {req.upf.type === "eupf" ? "the eUPF" : "BESS"} with {modeName(req.upf.mode)}?
+                    </b>
+                    <button className="t-btn t-btn--sm" disabled={!connected || !tgt || checking || errors.length > 0} onClick={runCheck}>
+                      <Icon.search size={15} /> {checking ? "Checking" : "Check again"}
+                    </button>
+                  </div>
+                  {!connected && <div className="t-muted" style={{ fontSize: 14.5 }}>The deploy agent checks the server once it answers.</div>}
+                  {checkErr && <div className="t-banner t-banner--down">{checkErr}</div>}
+                  {mode && (
+                    <div className={`t-banner ${VERDICT[mode.verdict]?.cls ?? ""}`}>
+                      <span>
+                        <b>{VERDICT[mode.verdict]?.word} </b>
+                        {mode.summary}
+                        {mode.ports?.length ? ` Ports: ${mode.ports.join(", ")}.` : ""}
+                      </span>
+                    </div>
+                  )}
+                  {check?.upf_fallback && (
+                    <div className="t-banner t-banner--warn">
+                      <span>
+                        <b>The deploy agent will use {modeName(check.upf_fallback.mode || "af_packet")}. </b>
+                        It runs on any server, on the network port {tname} already has. Fix what is named above and deploy again to get{" "}
+                        {modeName(check.upf_fallback.wanted)}.
+                      </span>
+                    </div>
+                  )}
+                  {check?.network && !check.network.ok && check.network.why && <div className="t-banner t-banner--down">{check.network.why}</div>}
+                  {check?.network?.warn && <div className="t-muted" style={{ fontSize: 14.5 }}>{check.network.warn}</div>}
+                  {mode?.verdict === "incompatible" && req.upf.mode !== "af_packet" && (
+                    <div>
+                      <button className="t-btn t-btn--primary t-btn--sm" onClick={() => set({ upf: { type: req.upf.type, mode: "af_packet" } })}>
+                        Use {modeName("af_packet")} instead
+                      </button>
+                    </div>
+                  )}
+                  {needsGateway && (
+                    <Field label="Router on the core link (N6 next hop)" hint="The UPF takes whole network ports, so its core port sends to this router.">
+                      <input className="t-input t-mono" placeholder="10.0.50.1" value={req.core_gateway} onChange={(e) => set({ core_gateway: e.target.value.trim() })} />
+                    </Field>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 5 && (
+            <>
+              <CardHead title="Review" meta="What will be deployed" />
+              <div className="t-card__body" style={{ display: "grid", gap: 16 }}>
+                <Kv
+                  rows={[
+                    ["PLMN", `${req.plmn.mcc}-${req.plmn.mnc}`],
+                    ["TAC", `${req.tac}`],
+                    ["Subscribers", total ? `${total} SIM${total === 1 ? "" : "s"}${haveN ? `, added to the ${haveN} in the core` : ""}` : haveN ? `None added: the ${haveN} in the core stay` : "None now; add them later"],
+                    ...ranges.map((r): [string, string] => [r.label, `${r.count} · ${imsiOk(r.first) ? (r.count > 1 ? `${r.first} to ${imsiPlus(r.first, r.count - 1)}` : r.first) : "—"}`]),
+                    ...req.dnns.map((x, i): [string, string] => [`Data network ${x.name}`, `${x.ue_pool} · 5QI ${x.qos.five_qi} · ARP ${x.qos.arp} · ${x.qos.downlink_mbps}/${x.qos.uplink_mbps} Mbit/s down/up${!o.multi_dnn && i > 0 ? " (not in this deploy yet)" : ""}`]),
+                    ["User plane", `${req.upf.type === "eupf" ? "eUPF" : "BESS"} · ${modeName(req.upf.mode)}${check?.upf_fallback ? ` — ${modeName(check.upf_fallback.mode || "af_packet")} on ${tname}` : ""}`],
+                    ["Runs on", tgt ? `${tgt.name}${tgt.host ? " (this server)" : ""}${tgt.address && !sameAddr(tgt) ? ` · ${tgt.address}` : ""}` : gone ? `${gone}: no longer one of the deploy agent's servers` : targets.data ? "No server picked yet" : "Not known yet: the deploy agent has not listed its servers"],
+                  ]}
+                />
+
+                {diffRows.length > 0 && (
+                  <div>
+                    <div className="t-section-title">Changes from what runs on {tname} now</div>
+                    <div className="t-box" style={{ padding: 0, overflowX: "auto" }}>
+                      <table className="t-table t-deploy-diff">
+                        <thead>
+                          <tr>
+                            <th scope="col">Setting</th>
+                            <th scope="col">Runs now</th>
+                            <th scope="col">After this deploy</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {diffRows.map(([k, a, b]) => (
+                            <tr key={k} className={a !== b ? "is-changed" : undefined}>
+                              <th scope="row">{k}</th>
+                              <td>{a}</td>
+                              <td>
+                                {b}
+                                {a !== b && <span className="t-deploy-diff__tag">changes</span>}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <div className="t-section-title">Impact on service</div>
+                  <ul className="t-deploy-impact">
+                    {impact.map((x) => (
+                      <li key={x.key} className={`is-${x.tone}`}>
+                        {x.tone === "ok" ? <Icon.check size={16} /> : x.tone === "bad" ? <Icon.x size={16} /> : <Icon.info size={16} />}
+                        <span>{x.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {(dnn ? poolNotes(dnn.ue_pool).warn : []).map((w) => (
+                  <div key={`pool-${w}`} className="t-banner t-banner--warn">
+                    <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                    <span>{w}</span>
+                  </div>
+                ))}
+
+                {checking && <div className="t-muted">The deploy agent is checking this deploy…</div>}
+                {checkErr && <div className="t-banner t-banner--down">{checkErr}</div>}
+
+                {check && check.problems.length > 0 && (
+                  <div className="t-banner t-banner--warn" style={{ alignItems: "flex-start" }}>
+                    <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                    <span>
+                      <b>The deploy agent found:</b>
+                      {check.problems.map((p) => (
+                        <span key={p} style={{ display: "block" }}>{p}</span>
+                      ))}
+                    </span>
+                  </div>
+                )}
+
+                {(check?.plan ?? []).length > 0 && (
+                  <div>
+                    <div className="t-section-title">What the deploy does</div>
+                    <div style={{ display: "grid", gap: 6 }}>
+                      {check!.plan!.map((s) => (
+                        <div key={s.step} className="t-row" style={{ gap: 10, fontSize: 15.5 }}>
+                          <span style={{ flex: 1 }}>{s.title}</span>
+                          <span className="t-faint" style={{ fontSize: 13 }}>
+                            {s.status === "done" ? "already done" : s.status === "will-run" ? "will run" : s.status === "compare" ? "only what differs" : s.status === "not-configured" ? "not set up in the agent yet" : s.status === "not-wanted" ? "not needed" : s.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {retakenNotes}
+
+                {missing.length > 0 && (
+                  <div className="t-banner t-banner--warn" style={{ alignItems: "flex-start" }}>
+                    <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                    <span>
+                      <b>The deploy agent cannot do this deploy yet.</b> It has no install step for: {missing.map((s) => s.title).join("; ")}. Deploy turns on once the agent can do every step.
+                    </span>
+                  </div>
+                )}
+
+                {check && !check.ok && blockedBy.length > 0 && (
+                  <div className="t-banner t-banner--warn" style={{ alignItems: "flex-start" }}>
+                    <span>
+                      <b>Deploy is off until this is answered. </b>
+                      {blockedBy.join(" ")}
+                    </span>
+                  </div>
+                )}
+
+                {hostSteps.length > 0 && (
+                  <div className={`t-consent${consent ? " is-on" : ""}`}>
+                    <div className="t-consent__head">
+                      <Icon.shield size={18} />
+                      <b>The deploy agent needs to change {tname} first</b>
+                    </div>
+                    <ol className="t-consent__steps">
+                      {hostSteps.map((h) => (
+                        <li key={h}>{h}</li>
+                      ))}
+                    </ol>
+                    <label className="t-consent__ok">
+                      <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+                      <span>
+                        <b>Let the agent make these changes</b>
+                        <span>{consent ? "The agent makes these changes when you press Deploy." : "Deploy stays off until this is ticked."}</span>
+                      </span>
+                    </label>
+                  </div>
+                )}
+
+                {errors.length > 0 && (
+                  <div className="t-banner t-banner--warn" style={{ alignItems: "flex-start" }}>
+                    <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                    <span>
+                      <b>Fix these first:</b>
+                      {errors.map((e) => (
+                        <span key={e} style={{ display: "block" }}>{e}</span>
+                      ))}
+                    </span>
+                  </div>
+                )}
+                <div className="t-muted" style={{ fontSize: 14.5, display: "flex", gap: 8, alignItems: "flex-start" }}>
+                  <Icon.info size={16} style={{ flex: "0 0 auto", marginTop: 2 }} />
+                  TOSSI Agents start watching the deployed core as soon as it is up.
+                </div>
+                {sendErr && <div className="t-banner t-banner--down" role="alert">{sendErr}</div>}
+                {sent && <div className="t-banner t-banner--ok" role="status">{sent}</div>}
+              </div>
+            </>
+          )}
+
+          <div className="t-wizard__foot">
+            <button className="t-btn" disabled={step === 0} onClick={() => setStep(step - 1)}>
+              <Icon.chevronLeft size={16} /> Back
+            </button>
+            {step < STEPS.length - 1 ? (
+              <button className="t-btn t-btn--primary" onClick={() => setStep(step + 1)}>
+                Next <Icon.chevronRight size={16} />
+              </button>
+            ) : (
+              <span className="t-row" style={{ gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                {connected && (
+                  <button className="t-btn" disabled={!tgt || checking || errors.length > 0} onClick={runCheck}>
+                    <Icon.search size={15} /> Check again
+                  </button>
+                )}
+                {ask && !blocked ? (
+                  // it can interrupt service: asked first, with what it does
+                  <ConfirmAction
+                    className="t-btn t-btn--primary"
+                    icon={<Icon.play size={16} />}
+                    label={sending ? "Starting" : "Deploy"}
+                    disabled={sending}
+                    danger={impact.some((x) => x.tone === "bad")}
+                    question={ask.q}
+                    detail={ask.d}
+                    yes={`Yes, deploy on ${tname}`}
+                    onConfirm={deploy}
+                  />
+                ) : (
+                  <button className="t-btn t-btn--primary" disabled={blocked || sending} title={whyOff} onClick={deploy}>
+                    <Icon.play size={16} /> {sending ? "Starting" : "Deploy"}
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {/* this window's deploy, one running on its server right now, or how the last one there stopped */}
+      {st && (win?.ran || st.running || st.last?.ok === false) && (st.running || st.deployed || st.lines.length > 0 || st.last?.ok === false) && (
+        <div ref={progressRef} style={{ scrollMarginTop: 16, marginTop: 16 }}>
+        <Card className="t-deploycard" bar={st.last?.ok === false && !st.running ? "rose" : "sea"}>
+          <CardHead
+            title={st.running ? "Deploying" : st.last?.ok === false ? "The last deploy stopped" : st.deployed ? `Deploy on ${tname}` : "Deploy"}
+            meta={st.running ? (stStale ? "Last known" : "In progress") : st.last?.stopped_at ? `Stopped at ${/^[a-z0-9-]+$/.test(st.last.stopped_at) ? stepName(st.last.stopped_at) : st.last.stopped_at}` : undefined}
+            actions={
+              // a deployed core is destroyed from Running; here only what a stopped run left behind
+              isAdmin && !st.running && !st.deployed && st.last?.ok === false && !removal ? (
+                <button className="t-btn t-btn--sm" onClick={() => askRemove(target)}>
+                  <Icon.x size={15} /> Remove what it left
+                </button>
+              ) : undefined
+            }
+          />
+          <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
+            {stStale && st.running && (
+              <div className="t-banner t-banner--warn" role="status">
+                <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                <span>
+                  No answer from the deploy agent since {stampZ(status.dataUpdatedAt)} ({(status.error as Error).message.replace(/\.$/, "")}). This is its last
+                  report; it updates when the agent answers.
+                </span>
+              </div>
+            )}
+            {!st.running && st.deployed && st.last?.ok !== false && (
+              <div className="t-deployed">
+                <div className="t-deployed__title">TossiCore is deployed</div>
+                <div className="t-deployed__sub">
+                  on {tname}
+                  {st.record && typeof (st.record as Record<string, unknown>).subscribers === "number" && ` · ${sims((st.record as Record<string, unknown>).subscribers as number)}`} ·{" "}
+                  <button type="button" className="t-linkbtn" onClick={() => setNfsOf(target)}>
+                    see its network functions live
+                  </button>
+                </div>
+              </div>
+            )}
+            {(st.plan ?? []).length > 0 && (
+              <div style={{ display: "grid", gap: 6 }}>
+                {st.plan!.map((s) => (
+                  <div key={s.step} className="t-deploystep">
+                    <span className={`t-deploystep__mark is-${s.status === "done" ? "done" : s.status === "not-configured" ? "failed" : "todo"}`}>
+                      {s.status === "done" ? <Icon.check size={14} width={2.8} /> : null}
+                    </span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ fontWeight: 600 }}>{s.title}</span>
+                      {s.detail && <span className="t-muted" style={{ display: "block", fontSize: 14.5 }}>{s.detail}</span>}
+                    </span>
+                    <span className="t-faint" style={{ fontSize: 13 }}>
+                      {s.status === "done" ? "done" : s.status === "will-run" ? "to do" : s.status === "compare" ? "only what differs" : s.status === "not-configured" ? "not set up in the agent yet" : s.status === "not-wanted" ? "not needed" : s.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {st.lines.length > 0 && <DeployTerminal lines={st.lines} live={st.running && !stStale} stopped={st.last?.ok === false} stale={stStale && st.running} title={`deploy agent · ${tname}`} />}
+            {!st.running && st.last?.ok === false && st.last.why && <div className="t-banner t-banner--down">{st.last.why}</div>}
+            {removal && removeOn === target && !tlist.some((t) => t.name === target && t.deployed) && confirmBox}
+            {removeErr && !removeDeployed && <div className="t-banner t-banner--down" role="alert">{removeErr}</div>}
+          </div>
+        </Card>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ?view=ran (the RAN tab) is read with useSearchParams, which needs a Suspense boundary
+export default function DeployPage() {
+  return (
+    <Suspense fallback={null}>
+      <DeployView />
+    </Suspense>
+  );
+}

@@ -1,0 +1,492 @@
+"use client";
+
+import { Suspense, useState } from "react";
+import Link from "next/link";
+import { ALL_SITES, onSite, useAgents, useSite } from "@/utils/agents/hooks";
+import type { Agent, AgentsSnapshot, Domain, JournalEntry, KpiReading, PartUnread } from "@/utils/agents/types";
+import { Card, CardHead, Drawer, Kv, PageHead, Pill, Term, ago, stampZ, useNow, AgentsOffline } from "@/components/tossi/ui";
+import { AgentGlyph, AgentStatePill, AgentsReading, CheckMark, DOMAIN_LABEL, IncidentPill, actionWords, isRestart, lastKnownTitle } from "@/components/tossi/agentsUi";
+import { MlStale } from "@/components/tossi/ml/MlUi";
+import { Icon } from "@/components/tossi/Icon";
+import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPart } from "@/components/tossi/console/Console";
+import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
+import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
+import { RanTabSwitch, useRanTab } from "@/components/tossi/ran/tabs/RanTab";
+
+const SUB = (
+  <>
+    Every <Term t="TOSSI Agents">agent</Term>, what it watches and how it is doing.
+  </>
+);
+
+const COLS: { domain: Domain; title: string; sub: string }[] = [
+  { domain: "core", title: "Core", sub: "5G core network functions" },
+  { domain: "ran", title: "RAN", sub: "Radio access: CU and DU" },
+  { domain: "infra", title: "Infrastructure", sub: "Servers, Kubernetes, network" },
+];
+
+// failing checks first, then the rest
+const ordered = (c: KpiReading[]) => [...c].sort((a, b) => Number(a.healthy !== false) - Number(b.healthy !== false));
+
+// a reading as the KPI pages show it: a check reads OK or Failing, a number keeps its unit, and a failing number still
+// shows its value
+function readingValue(r: KpiReading) {
+  const f = formatReading(r);
+  if (f.check) return f.check === "ok" ? "OK" : "Failing";
+  const v = `${f.text}${f.unit ? ` ${f.unit}` : ""}`;
+  return r.healthy === false ? `${v} · failing` : v;
+}
+
+// a silent agent's checks are its last report, and read so: nothing reads them now
+function Health({ checks, silent }: { checks: KpiReading[]; silent?: boolean }) {
+  if (!checks.length) return null;
+  const ok = checks.filter((c) => c.healthy === true).length;
+  const bad = checks.filter((c) => c.healthy === false).length;
+  const none = checks.length - ok - bad;
+  const word = bad ? `${bad} failing` : none ? `${none} with no reading yet` : "All checks healthy";
+  return (
+    <div className={`t-agent__health${silent ? " is-stale" : ""}`}>
+      <div className="t-agent__healthline">
+        <span style={{ color: bad ? "var(--danger-fg)" : undefined }}>{silent ? `Last known: ${word[0].toLowerCase()}${word.slice(1)}` : word}</span>
+        <span>
+          {ok}/{checks.length} OK
+        </span>
+      </div>
+      <div className="t-segs">
+        {ordered(checks).map((c, k) => (
+          <span key={k} className={c.healthy === true ? "is-ok" : c.healthy === false ? "is-bad" : ""} title={`${readingLabel(c.name)}: ${readingValue(c)}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AgentCard({ a, onOpen, master }: { a: Agent; onOpen: () => void; master?: boolean }) {
+  const checks = a.checks ?? [];
+  const top = ordered(checks).slice(0, master ? 0 : 3);
+  return (
+    <button className={`t-agent t-dom--${a.domain}${master ? " t-agent--master" : ""}`} onClick={onOpen}>
+      <div className="t-agent__band">
+        <AgentGlyph domain={a.domain} size={master ? 48 : 42} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="t-agent__name">{a.name}</div>
+          <div className="t-agent__where">{a.target}</div>
+        </div>
+      </div>
+      <div className="t-agent__body">
+        <div className="t-row" style={{ gap: 8 }} title={a.lastSeen ? `Last report ${stampZ(a.lastSeen)}` : undefined}>
+          <AgentStatePill state={a.state} lastSeen={a.lastSeen} />
+        </div>
+        <div className="t-agent__role">{a.role}</div>
+        <Health checks={checks} silent={a.state === "unreachable"} />
+        {top.length > 0 && (
+          <div style={{ display: "grid", gap: 5 }}>
+            {top.map((r) => (
+              <div key={r.name} className="t-agent__reading" title={r.detail}>
+                <CheckMark healthy={r.healthy} />
+                <span>{readingLabel(r.name)}</span>
+                <b style={{ color: r.healthy === false ? "var(--danger-fg)" : undefined }}>{readingValue(r)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="t-agent__foot">
+        <Icon.clock size={14} stroke="var(--text-faint)" />
+        <span title={a.lastAction ? stampZ(a.lastAction.at) : undefined}>{a.lastAction ? `${a.lastAction.text} · ${ago(a.lastAction.at)}` : "No actions yet"}</span>
+        {(a.openIncidents ?? 0) > 0 && (
+          <span className="t-pill t-pill--warn no-dot">
+            {a.openIncidents} open {a.openIncidents === 1 ? "incident" : "incidents"}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+const STATE: Record<Agent["state"], { label: string; tone: ConPart["tone"] }> = {
+  watching: { label: "watching", tone: "ok" },
+  working: { label: "working", tone: "info" },
+  "needs-you": { label: "waiting for you", tone: "attn" },
+  unreachable: { label: "not reporting", tone: "warn" },
+};
+
+// What each agent repaired in the last 24 hours: its journal actions that changed something, as the Journal counts them
+// (one that found nothing to change, or failed, is no repair). Not from incidents: an incident keeps only its latest
+// occurrence, so a problem the agents repaired every hour would count once, or not at all once it last cleared alone.
+const repairsOf = (journal: JournalEntry[], now = Date.now()) => {
+  const n = new Map<string, number>();
+  for (const j of journal) if (j.actorKind === "agent" && j.result === "ok" && !j.noop && now - Date.parse(j.at) < 86_400_000) n.set(j.actor, (n.get(j.actor) ?? 0) + 1);
+  return n;
+};
+
+// the agent network at a glance: who reports, what they are doing, how their checks stand and what they repaired in the
+// last 24 hours
+function AgentsConsole({ here, journal, live, journalUnread, site }: { here: Agent[]; journal: JournalEntry[]; live: boolean; journalUnread?: PartUnread; site?: string }) {
+  const n = here.length;
+  const count = (s: Agent["state"]) => here.filter((a) => a.state === s).length;
+  const silent = count("unreachable");
+  const reporting = n - silent;
+  const needs = count("needs-you");
+  const checks = here.flatMap((a) => a.checks ?? []);
+  const ok = checks.filter((c) => c.healthy === true).length;
+  const bad = checks.filter((c) => c.healthy === false).length;
+  const rep = repairsOf(journal);
+  const repairs = (a: Agent) => rep.get(a.name) ?? 0;
+  const fixes = here.reduce((t, a) => t + repairs(a), 0);
+  const open = here.reduce((t, a) => t + (a.openIncidents ?? 0), 0);
+  const lastSeen = here
+    .map((a) => a.lastSeen)
+    .filter((x): x is string => !!x)
+    .sort()
+    .slice(-1)[0];
+  // The master agent sends no report of its own (it answers for TOSSI Agents), so it never reads silent: no agent is
+  // reporting once every agent that reports is silent, as the Overview judges it
+  const reporters = here.filter((a) => a.domain !== "master");
+  const allSilent = reporters.length > 0 && reporters.every((a) => a.state === "unreachable");
+  // every number is the last report once the agents stop answering, or once none of them reports
+  const stale = !live || allSilent;
+  // once TOSSI Agents stop answering, the headline is what they said last, never the state now
+  const title = lastKnownTitle(
+    n === 0
+      ? "No agents on this site"
+      : allSilent
+        ? live
+          ? `${reporters.length < n ? "Only the master agent is reporting" : "No agent is reporting"}: what the agents show is last known`
+          : "No agent was reporting"
+        : needs
+          ? `${plural(needs, "agent")} waiting for you`
+          : silent
+            ? `${silent} of ${n} agents not reporting`
+            : `${n === 1 ? "The agent is" : `All ${n} agents are`} reporting${checks.length ? (bad ? `, ${plural(bad, "check")} failing` : ", every check healthy") : ""}`,
+    live,
+  );
+  const counters: ConCounter[] = [
+    {
+      key: "rep",
+      label: "agents reporting",
+      value: reporting,
+      of: n,
+      tone: n ? (reporting === 0 || allSilent ? "danger" : silent ? "warn" : "none") : "none",
+      stale: !live,
+      title: "An agent with no report for 3 min is not reporting; the master agent answers for TOSSI Agents and sends no report of its own",
+    },
+    { key: "work", label: "working now", value: count("working"), stale },
+    { key: "needs", label: needs === 1 ? "waits for you" : "wait for you", value: needs, tone: needs ? "attn" : "none", stale, href: "/changes#approvals", title: "Agents with a request waiting for an admin" },
+    { key: "checks", label: "checks passing", value: ok, of: checks.length, tone: bad ? "warn" : "none", stale, title: bad ? `${bad} failing` : undefined },
+    {
+      key: "fixed",
+      label: "repairs in 24 h",
+      // counted from the journal: last known once it does not come, not known when it never came
+      value: journalUnread && !journalUnread.since ? null : fixes,
+      stale: stale || !!journalUnread,
+      href: "/changes?view=history",
+      title: `The agents' actions that changed something on the network in the last 24 hours, as the Journal counts them: one that found nothing to change, or failed, is not counted${
+        journalUnread ? `. TOSSI Agents' journal is not read now (${journalUnread.why})` : ""
+      }`,
+    },
+    { key: "open", label: "open incidents", value: open, tone: open ? "warn" : "none", stale, href: "/incidents" },
+  ];
+  const states = (Object.keys(STATE) as Agent["state"][]).filter((s) => count(s) > 0);
+  const busiest = here.filter((a) => repairs(a) > 0).sort((a, b) => repairs(b) - repairs(a)).slice(0, 6);
+  const most = Math.max(1, ...busiest.map(repairs));
+  return (
+    <Console
+      label="Agents at a glance"
+      title={title}
+      side={!live ? "TOSSI Agents not answering" : lastSeen ? `Last report ${ago(lastSeen)}` : "No report yet"}
+      sub={site ? `Showing the agents on ${site} only, as picked in the top bar.` : undefined}
+      counters={counters}
+    >
+      <ConCells
+        title="Agents"
+        meta={states.map((s) => `${count(s)} ${STATE[s].label}`).join(" · ")}
+        cells={here.map((a) => ({
+          key: a.id,
+          label: a.name,
+          value: 1,
+          tone: STATE[a.state].tone,
+          title: `${a.name}: ${STATE[a.state].label}${a.lastSeen ? ` · reported ${ago(a.lastSeen)}` : ""}`,
+        }))}
+      />
+      <ConMeters
+        title="Repairs in the last 24 hours"
+        meta={<span>{`${fixes} ${fixes === 1 ? "repair" : "repairs"} in all`}</span>}
+        rows={busiest.map((a) => ({ key: a.id, label: a.name, value: repairs(a), max: most, tone: "teal" }))}
+        empty={journalUnread && !journalUnread.since ? "Not known: TOSSI Agents' journal could not be read" : "No agent repaired anything in the last 24 hours"}
+      />
+      <ConShare
+        title="Checks"
+        unit="checks"
+        parts={[
+          { key: "ok", label: "passing", value: ok, tone: "ok" },
+          { key: "bad", label: "failing", value: bad, tone: "danger" },
+          { key: "none", label: "no reading yet", value: checks.length - ok - bad, tone: "idle" },
+        ]}
+      />
+    </Console>
+  );
+}
+
+// what the agents may do without asking and what waits for an admin, from what they report (their repair limits and
+// their requests); nothing here is configured in the NMS
+function Policy({ data, site }: { data: AgentsSnapshot; site: string }) {
+  const p = data.policy;
+  // the agents' requests name no server: all of them count, as the Changes page lists them
+  const requests = data.approvals ?? [];
+  const waitingReq = requests.filter((r) => !r.decision).length;
+  const expired = requests.filter((r) => r.decision === "expired").length;
+  // the changes and the journal follow the site, as on the Changes and Journal pages these counts link to
+  const changes = data.changes.filter((c) => onSite(c.target, site));
+  const waitingChg = changes.filter((c) => c.status === "awaiting-approval").length;
+  const expiredChg = changes.filter((c) => c.status === "expired" && c.lapsed !== "run").length;
+  // what they did on their own in the last 24 hours, from the journal
+  const day = data.journal.filter((j) => j.actorKind === "agent" && (onSite(j.target, site) || (!!j.server && onSite(j.server, site))) && Date.now() - Date.parse(j.at) < 86_400_000);
+  const restarts = day.filter(isRestart).length;
+  const where = site === ALL_SITES ? "" : ` on ${site}`;
+  return (
+    <Card bar="steel">
+      <CardHead title="What the agents may do on their own" />
+      <div className="t-card__body">
+        <ul className="t-agent-policy">
+          <li>
+            <b>Alone:</b> known repairs, restarts included{p?.maxRepairs ? `, up to ${p.maxRepairs} at once` : ""}.{" "}
+            <Link href="/changes?view=history">Journal</Link>
+            {day.length ? `: ${plural(day.length, "action")}${where} in 24 h (${plural(restarts, "restart")})` : ""}
+            {p ? ` · ${p.running} running now` : ""}.
+          </li>
+          <li>
+            <b>After an admin approves:</b> risky changes (<Link href="/changes">Changes</Link>
+            {waitingChg ? `: ${waitingChg} waiting` : ""}
+            {expiredChg ? `, ${expiredChg} expired` : ""}) and requests like a new SIM (<Link href="/changes#approvals">{waitingReq} waiting</Link>
+            {expired ? `, ${expired} expired` : ""}).
+          </li>
+          <li>
+            <b>In a change:</b> only what it lists.
+          </li>
+        </ul>
+        <div className="t-faint" style={{ fontSize: 14.5, marginTop: 8 }}>
+          No pause switch here. RAN agents have their own.
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function AgentsView() {
+  const now = useNow(1000);
+  const [ran, setRan] = useRanTab();
+  const tabs = <RanTabSwitch ran={ran} onChange={setRan} main="TOSSI Agents" label="RAN agents" />;
+  const q = useAgents();
+  const { data } = q;
+  const { site } = useSite();
+  const [open, setOpen] = useState<Agent | null>(null);
+  if (ran) return <RanAgents tabs={tabs} />;
+  if (!data)
+    return (
+      <>
+        <PageHead title="Agents" sub={SUB} />
+        {tabs}
+        {q.isPending ? <AgentsReading /> : <AgentsOffline what="agents" bar="navy" />}
+      </>
+    );
+
+  const here = data.agents.filter((a) => a.domain === "master" || onSite(a.target, site));
+  const masters = here.filter((a) => a.domain === "master");
+  const reporting = here.filter((a) => a.state !== "unreachable").length;
+  // the drawer follows the latest snapshot, not the agent as it was when it opened
+  const cur = open ? data.agents.find((a) => a.id === open.id) ?? open : null;
+  const mine = cur ? data.journal.filter((j) => j.actor === cur.name) : [];
+  // the journal's last answer is last known; one that never came is not known (never "0" or "no actions")
+  const jUnread = data.journalUnread;
+  const jNone = !!jUnread && !jUnread.since;
+  const asks = cur ? (data.approvals ?? []).filter((r) => r.agent === cur.name) : [];
+
+  return (
+    <>
+      <PageHead title="Agents" sub={SUB} />
+      {tabs}
+      <AgentsConsole here={here} journal={data.journal} live={q.status === "success"} journalUnread={data.journalUnread} site={site === ALL_SITES ? undefined : site} />
+      <MlStale q={q} what="agents" />
+
+      <Card>
+        <CardHead title="Agent network" meta={`${here.length} agents · ${reporting} reporting`} />
+        <div className="t-agentnet">
+          <div className="t-agentnet__top" style={{ gap: 14, flexWrap: "wrap" }}>
+            {masters.map((a) => (
+              <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />
+            ))}
+          </div>
+          <div className="t-agentnet__trunk" />
+          <div className="t-agentnet__bus" />
+          <div className="t-agentnet__cols">
+            {COLS.map((c) => {
+              const list = here.filter((a) => a.domain === c.domain);
+              const stacks = Array.from(new Set(list.map((a) => a.stack).filter(Boolean)));
+              return (
+                <div key={c.domain} className={`t-agentcol t-dom--${c.domain}`}>
+                  <div className="t-agentcol__drop" />
+                  <div className="t-agentcol__head">
+                    <AgentGlyph domain={c.domain} size={34} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="t-agentcol__title">{c.title}</div>
+                      <div className="t-agentcol__sub">{stacks.length ? stacks.join(" · ") : c.sub}</div>
+                    </div>
+                    <span className="t-agentcol__count">{list.length}</span>
+                  </div>
+                  <div className="t-agentcol__list">
+                    {list.map((a) => (
+                      <AgentCard key={a.id} a={a} onOpen={() => setOpen(a)} />
+                    ))}
+                    {list.length === 0 && <div className="t-agentcol__empty">No {c.title} agents on this site.</div>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
+
+      <div style={{ marginTop: 16 }}>
+        <Policy data={data} site={site} />
+      </div>
+
+      <Drawer
+        open={!!cur}
+        onClose={() => setOpen(null)}
+        tone={cur?.domain}
+        title={
+          cur && (
+            <span className="t-row" style={{ gap: 12 }}>
+              <AgentGlyph domain={cur.domain} size={38} />
+              {cur.name}
+            </span>
+          )
+        }
+        head={
+          cur && (
+            <span className="t-row" style={{ gap: 8 }}>
+              <AgentStatePill state={cur.state} lastSeen={cur.lastSeen} />
+              <span className="t-tag">{DOMAIN_LABEL[cur.domain]}</span>
+            </span>
+          )
+        }
+      >
+        {cur && (
+          <>
+            {q.status !== "success" && (
+              <div className="t-banner t-banner--warn" role="status">
+                <Icon.alert size={17} />
+                <span>
+                  TOSSI Agents are not answering this NMS{q.dataUpdatedAt ? ` (last answer ${ago(new Date(q.dataUpdatedAt).toISOString(), now)})` : ""}: this agent is as they
+                  last reported it. Its state, checks and actions may have changed since.
+                </span>
+              </div>
+            )}
+            {cur.state === "unreachable" && (
+              <div className="t-banner t-banner--warn">
+                <Icon.alert size={17} />
+                <span>
+                  Not reporting for {cur.lastSeen ? ago(cur.lastSeen, now).replace(/ ago$/, "") : "a while"}; checks below are last known. Check its{" "}
+                  <Link href={cur.server ? `/servers?id=${encodeURIComponent(cur.server)}` : "/servers"}>server</Link>.
+                </span>
+              </div>
+            )}
+            <div className="t-muted" style={{ fontSize: 15.5, lineHeight: 1.55 }}>
+              {cur.role}
+            </div>
+            <Kv
+              rows={[
+                ["Looks after", <span key="t" className="t-mono">{cur.target}</span>],
+                ["Server", cur.server ? <Link key="s" href={`/servers?id=${encodeURIComponent(cur.server)}`} className="t-mono">{cur.server}</Link> : "—"],
+                ["Last report", cur.lastSeen ? `${stampZ(cur.lastSeen)} (${ago(cur.lastSeen, now)})` : "None yet"],
+                ["Repairs in 24 h", jNone ? "Not known: TOSSI Agents' journal could not be read" : `${repairsOf(data.journal, now).get(cur.name) ?? 0}${jUnread ? " (last known)" : ""}`],
+                ["Last action", cur.lastAction ? `${cur.lastAction.text} (${ago(cur.lastAction.at, now)})` : "None"],
+              ]}
+            />
+            {(cur.checks ?? []).length > 0 && (
+              <div>
+                <div className="t-section-title">Checks it runs{cur.state === "unreachable" ? " · last known" : ""}</div>
+                <div style={{ display: "grid", gap: 6 }}>
+                  {ordered(cur.checks ?? []).map((r) => (
+                    <div key={r.name} className={`t-box${r.healthy === false ? " is-bad" : ""}`} style={{ padding: "8px 12px" }}>
+                      <div className="t-agent__reading" style={{ fontSize: 15.5 }}>
+                        <CheckMark healthy={r.healthy} />
+                        <span>{readingLabel(r.name)}</span>
+                        <b style={{ color: r.healthy === false ? "var(--danger-fg)" : undefined }}>{readingValue(r)}</b>
+                      </div>
+                      {r.detail && <div className="t-muted" style={{ fontSize: 14.5, marginTop: 3, paddingLeft: 16, lineHeight: 1.45 }}>{r.detail}</div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {asks.length > 0 && (
+              <div>
+                <div className="t-section-title">Its requests for an admin</div>
+                {asks.slice(0, 6).map((r) => (
+                  <div key={r.id} className="t-row" style={{ padding: "6px 0", fontSize: 15.5, gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>{r.request}</span>
+                    <Pill tone={!r.decision ? "rose" : r.decision === "expired" ? "warn" : r.decision === "approved" ? "ok" : "idle"} dot={false}>
+                      {!r.decision ? "Waiting" : r.decision === "expired" ? "Expired" : r.decision[0].toUpperCase() + r.decision.slice(1)}
+                    </Pill>
+                    <span className="t-faint" title={stampZ(r.decidedAt ?? r.at)}>
+                      {ago(r.decidedAt ?? r.at, now)}
+                    </span>
+                  </div>
+                ))}
+                <Link href="/changes#approvals" style={{ fontSize: 14.5 }}>
+                  All requests
+                </Link>
+              </div>
+            )}
+            <div>
+              <div className="t-section-title">Recent actions{jUnread && !jNone ? " · last known" : ""}</div>
+              {mine.length === 0 && <div className="t-muted" style={{ fontSize: 15.5 }}>{jNone ? "Not known: TOSSI Agents' journal could not be read." : "No recent actions."}</div>}
+              {mine.slice(0, 12).map((j, i) => (
+                <div key={j.id ?? i} className="t-row" style={{ padding: "8px 0", borderTop: i ? "1px solid var(--divider)" : undefined, fontSize: 15.5 }}>
+                  <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }} title={j.detail}>
+                    {j.key ? actionWords(j.key, { failed: j.result !== "ok", noop: j.noop }) : j.action}
+                  </span>
+                  {j.result !== "ok" ? <Pill tone="danger">{j.partly ? "Partly failed" : "Failed"}</Pill> : j.noop ? <Pill tone="idle" dot={false}>Nothing to change</Pill> : null}
+                  <span className="t-faint" style={{ whiteSpace: "nowrap" }} title={stampZ(j.at)}>
+                    {ago(j.at, now)}
+                  </span>
+                </div>
+              ))}
+              {mine.length > 0 && (
+                <Link href={`/changes?view=history&find=${encodeURIComponent(cur.name)}`} style={{ fontSize: 14.5 }}>
+                  {mine.length > 12 ? `All ${mine.length} in the journal` : "See them in the journal"}
+                </Link>
+              )}
+            </div>
+            <div>
+              <div className="t-section-title">Incidents it worked on</div>
+              {data.incidents.filter((i) => i.agent === cur.name).length === 0 && <div className="t-muted" style={{ fontSize: 15.5 }}>None.</div>}
+              {data.incidents
+                .filter((i) => i.agent === cur.name)
+                .sort((a, b) => Number(a.status === "fixed") - Number(b.status === "fixed"))
+                .map((i) => (
+                  <Link key={i.id} href={`/incidents?id=${i.id}`} className="t-row" style={{ padding: "8px 0", fontSize: 15.5, color: "var(--ink)", fontWeight: 600 }}>
+                    <span style={{ flex: 1 }}>{i.title}</span>
+                    <IncidentPill status={i.status} cleared={i.cleared} parked={i.parked} />
+                  </Link>
+                ))}
+            </div>
+          </>
+        )}
+      </Drawer>
+    </>
+  );
+}
+
+// ?view=ran (the RAN tab) is read with useSearchParams, which needs a Suspense boundary
+export default function AgentsPage() {
+  return (
+    <Suspense fallback={null}>
+      <AgentsView />
+    </Suspense>
+  );
+}

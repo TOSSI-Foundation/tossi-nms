@@ -1,0 +1,8 @@
+{
+ "ok": true,
+ "would_remove": [
+  "core: TossiCore network functions",
+  "upf-network: The UPF's host network (interfaces, gateways, UE-pool route, NAT)",
+  "network-config: PLMN, slice, device group and subscribers in the NMS"
+ ]
+}

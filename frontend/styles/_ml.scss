@@ -1,0 +1,1104 @@
+/* ML Training pages: training runs, datasets, evaluations.
+   Same rules as the rest of the NMS: flat surfaces, dividers inside cards, teal for progress and chart lines,
+   status colours for status only, mono for identifiers. Every class here starts with t-ml-. */
+
+/* ------------------------------------------------------------ shared */
+
+/* a wide table scrolls inside its card instead of widening the page. It is the size container the tables below query
+   to drop or fold columns, so from 1024 px up nothing scrolls. When a table still does not fit, its scrollbar is drawn
+   (not an overlay that hides until you scroll), so the hidden columns are never a secret. */
+.t-ml-scroll {
+  container: ml-table / inline-size;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar {
+    height: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--surface-muted);
+  }
+  &::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--border-strong);
+  }
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .t-ml-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) var(--surface-muted);
+  }
+}
+
+/* a framed list or table inside a drawer: one border, rows split by dividers */
+.t-ml-frame {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.t-ml-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 40px 16px;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.t-ml-r {
+  text-align: right !important;
+}
+
+.t-ml-value {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.t-ml-sub {
+  margin-top: 2px;
+  line-height: 18px;
+}
+
+/* screen-reader text */
+.t-ml-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the version the agents use now: marked in teal, the "where you are" colour */
+.t-tag.t-ml-deployed {
+  border-color: var(--selected);
+  background: var(--selected-tint);
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------ tables */
+
+/* the first cell of a clickable row is a real link (new tab, copy link), so the row is reachable by keyboard */
+.t-skin .t-ml-rowlink {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  height: auto;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.12s ease;
+  &:hover,
+  &:active {
+    background: transparent;
+    color: var(--text-link);
+    text-decoration: none;
+  }
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.t-ml-table tbody tr.is-clickable:hover .t-ml-rowlink {
+  color: var(--text-link);
+}
+.t-ml-table td {
+  vertical-align: top;
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+
+/* tables that only show values: no row hover */
+.t-table.t-ml-table--static tbody tr:hover td {
+  background: transparent;
+}
+.t-table.t-ml-table--static td {
+  height: 40px;
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+
+/* ------------------------------------------------------------ stale banner (TOSSI Agents stopped answering) */
+
+.t-ml-banner {
+  margin: 0 0 16px;
+}
+.t-ml-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------ progress and small marks */
+
+/* meter tracks are a neutral line, so the full scale stays visible on any surface and on a hovered row; the fill is teal */
+.t-ml-progress {
+  width: 140px;
+  max-width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  overflow: hidden;
+  > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--selected);
+  }
+  &--wide {
+    width: 100%;
+    height: 6px;
+  }
+}
+
+.t-ml-share {
+  display: inline-block;
+  width: 48px;
+  height: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: var(--border-strong);
+  overflow: hidden;
+  > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--chart-line);
+  }
+}
+
+.t-ml-spark {
+  display: block;
+  polyline {
+    fill: none;
+    stroke: var(--chart-line);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+}
+
+.t-ml-status,
+.t-ml-model {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  .t-cell-sub {
+    margin-top: 0;
+  }
+}
+
+/* a running run that stopped reporting: a status, so in the warning colour */
+.t-ml-silent {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--warn-fg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* identifiers never break at their hyphens: "TelecomGPT-R1-MLX-4bit" stays one token */
+.t-ml-ident {
+  white-space: nowrap;
+}
+
+.t-ml-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.t-ml-source__ico {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------ line chart */
+
+.t-ml-chart {
+  position: relative;
+  min-width: 0;
+}
+.t-ml-chart--empty {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  font-size: 14.5px;
+  color: var(--text-faint);
+}
+/* one row high even when empty, so a chart with a legend and one without, side by side, keep their axes level */
+.t-ml-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-height: 16px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.t-ml-chart__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+  svg {
+    flex: 0 0 auto;
+  }
+}
+.t-ml-chart__plot {
+  position: relative;
+  border-radius: var(--radius-sm);
+  touch-action: pan-y;
+  > svg {
+    display: block;
+    overflow: visible;
+  }
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.t-ml-line {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  &--quiet {
+    stroke: var(--text-faint);
+    stroke-width: 1.5;
+  }
+}
+.t-ml-grid {
+  stroke: var(--divider);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.t-ml-threshold {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  shape-rendering: crispEdges;
+}
+.t-ml-tick {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-faint);
+  &--gate {
+    fill: var(--text-muted);
+    font-weight: 500;
+  }
+}
+.t-ml-endlabel {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text-muted);
+}
+.t-ml-dot {
+  fill: var(--chart-line);
+  stroke: var(--surface);
+  stroke-width: 2;
+  &--quiet {
+    fill: var(--text-faint);
+  }
+}
+.t-ml-cross {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+/* the hover readout is an overlay, so it may carry the overlay shadow */
+.t-ml-tip {
+  position: absolute;
+  z-index: 2;
+  min-width: 156px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: none;
+  font-size: 13px;
+  line-height: 16px;
+}
+.t-ml-tip__head {
+  margin-bottom: 4px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.t-ml-tip__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  & + & {
+    margin-top: 2px;
+  }
+  b {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  span {
+    color: var(--text-muted);
+  }
+}
+
+/* ------------------------------------------------------------ training runs drawer */
+
+.t-ml-runprog {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.t-ml-runprog__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 15.5px;
+  line-height: 20px;
+}
+.t-ml-runprog__left {
+  margin-left: auto;
+}
+.t-ml-runprog__pct {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* an admin has to act on what this run made */
+.t-ml-needs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: 15.5px;
+  line-height: 20px;
+  .t-pill {
+    flex: 0 0 auto;
+  }
+}
+
+.t-ml-charts {
+  align-items: start;
+  > section {
+    min-width: 0;
+  }
+  .t-section-title {
+    margin-bottom: 6px;
+  }
+}
+
+.t-ml-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.t-skin .t-ml-hyper {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  margin: 0 !important;
+  border-top: 1px solid var(--divider);
+  > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--divider);
+    min-width: 0;
+  }
+  dt,
+  dd {
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 14.5px;
+    line-height: 18px;
+  }
+  dt {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  dd {
+    color: var(--ink);
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ------------------------------------------------------------ datasets drawer */
+
+.t-ml-fieldpii {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--ok-fg);
+  white-space: nowrap;
+}
+
+.t-table.t-ml-sample {
+  th,
+  td {
+    white-space: nowrap;
+  }
+  th.t-mono {
+    font-family: var(--font-mono) !important;
+    font-weight: 500 !important;
+  }
+  td {
+    font-size: 14.5px;
+  }
+  .t-ml-sample__text {
+    white-space: normal;
+    min-width: 280px;
+    max-width: 420px;
+  }
+}
+
+.t-skin a.t-ml-list__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--divider);
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.12s ease;
+  &:last-child {
+    border-bottom: 0;
+  }
+  &:hover {
+    background: var(--surface-hover);
+    text-decoration: none;
+  }
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  > svg {
+    flex: 0 0 auto;
+    color: var(--text-faint);
+  }
+}
+.t-ml-list__title {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+/* ------------------------------------------------------------ evaluations */
+
+.t-ml-model-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: -4px 0 16px;
+}
+.t-ml-model-head__name {
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--heading);
+}
+.t-ml-model-head__text {
+  flex-basis: 100%;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* the version a model's agents use now: since when, what it replaced, and Roll back */
+.t-ml-inuse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: -4px 0 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--ink);
+  > svg {
+    flex: 0 0 auto;
+    color: var(--ok-fg);
+  }
+  &.is-none > svg {
+    color: var(--text-faint);
+  }
+  &.is-failing {
+    border-color: var(--warn-fg);
+    > svg {
+      color: var(--warn-fg);
+    }
+  }
+  /* an armed Roll back asks on a row of its own */
+  > .t-ranconfirm {
+    flex-basis: 100%;
+  }
+}
+.t-ml-inuse__text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.t-ml-inuse__warn {
+  font-weight: 600;
+}
+/* five models' names do not fit a phone: the picker scrolls sideways instead of clipping */
+.t-ml-modelpick {
+  max-width: 100%;
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+
+/* the decision an admin owes: a plain card that carries the filled amber pill */
+.t-ml-decision__body {
+  display: grid;
+  gap: 16px;
+}
+.t-ml-decision__text {
+  max-width: 80ch;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--ink);
+}
+.t-ml-deltas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 12px 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+.t-ml-delta {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-width: 0;
+}
+.t-ml-delta__label {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.t-ml-delta__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--text-muted);
+  svg {
+    color: var(--text-faint);
+  }
+  b {
+    font-size: 17.5px;
+    font-weight: 600;
+    line-height: 24px;
+    color: var(--ink);
+  }
+}
+.t-ml-delta__sub {
+  font-size: 14.5px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.t-ml-decision__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--divider);
+}
+.t-ml-decision__why {
+  margin-right: auto;
+  font-size: 14.5px;
+  line-height: 18px;
+}
+
+/* gate matrix: gates down, versions across; the candidate's column is shaded */
+.t-table.t-ml-matrix {
+  thead th {
+    height: auto;
+    padding: 10px 12px !important;
+    vertical-align: top;
+    min-width: 150px;
+    &:first-child {
+      min-width: 240px;
+    }
+  }
+  tbody th,
+  tfoot th {
+    height: 56px;
+    padding: 10px 12px 10px 16px !important;
+    background: var(--surface);
+    border-bottom: 1px solid var(--divider) !important;
+    font-size: 15.5px !important;
+    font-weight: 500 !important;
+    color: var(--ink) !important;
+    white-space: normal;
+    vertical-align: middle;
+  }
+  tfoot th {
+    font-weight: 600 !important;
+  }
+  tfoot th,
+  tfoot td {
+    border-top: 1px solid var(--border) !important;
+    border-bottom: 0 !important;
+  }
+  td.is-cand,
+  th.is-cand,
+  tbody tr:hover td.is-cand {
+    background: var(--surface-muted);
+  }
+  tbody tr:hover td {
+    background: transparent;
+  }
+  tbody tr:hover td.is-cand {
+    background: var(--surface-muted);
+  }
+}
+.t-ml-matrix__note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--divider);
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--text-muted);
+  > svg {
+    flex: 0 0 auto;
+  }
+}
+
+.t-ml-vhead {
+  display: grid;
+  gap: 4px;
+}
+.t-ml-vhead__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 24px;
+}
+.t-ml-vhead__name {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
+  &.t-mono {
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+}
+.t-ml-vhead__state {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.t-ml-vhead__sub {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  .t-mono {
+    font-size: 13px;
+  }
+}
+
+.t-ml-gate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+  &.is-fail {
+    color: var(--danger-fg);
+  }
+}
+.t-ml-gate__delta {
+  margin-top: 2px;
+  padding-left: 21px;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+tfoot .t-ml-gate__delta {
+  padding-left: 0;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+
+/* accuracy by domain: one row per domain, the version in use (hollow) against the other (teal) on one scale */
+.t-ml-db {
+  container: ml-db / inline-size;
+  display: grid;
+  gap: 14px;
+}
+.t-ml-db__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.t-ml-db__key {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--chart-line);
+  &--cur {
+    background: var(--surface);
+    border: 2px solid var(--text-faint);
+  }
+  &--gate {
+    width: 14px;
+    height: 0;
+    border-radius: 0;
+    background: none;
+    border-top: 1px dashed var(--text-muted);
+  }
+}
+.t-ml-db__row,
+.t-ml-db__axis {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 124px;
+  align-items: center;
+  gap: 16px;
+}
+.t-ml-db__label {
+  display: grid;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+  .t-cell-sub {
+    margin-top: 0;
+    font-weight: 500;
+  }
+}
+.t-ml-db__track {
+  position: relative;
+  height: 28px;
+}
+.t-ml-db__grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--divider);
+}
+.t-ml-db__gate {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 0;
+  border-left: 1px dashed var(--text-muted);
+}
+.t-ml-db__bar {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--border-strong);
+}
+.t-ml-db__dot {
+  position: absolute;
+  top: 50%;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--chart-line);
+  box-shadow: 0 0 0 2px var(--surface);
+  /* the version in use: a ring, drawn over the other dot */
+  &--cur {
+    z-index: 1;
+    background: var(--surface);
+    border: 2px solid var(--text-faint);
+  }
+}
+/* two values a dot's width apart: the ring a little above, the teal dot a little below, so both show */
+.t-ml-db__row.is-close {
+  .t-ml-db__dot {
+    margin-top: -3px;
+  }
+  .t-ml-db__dot--cur {
+    margin-top: -9px;
+  }
+}
+.t-ml-db__values {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: 15.5px;
+  line-height: 20px;
+  svg {
+    color: var(--text-faint);
+  }
+  b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+}
+.t-ml-db__ticks {
+  position: relative;
+  height: 16px;
+  margin-top: -6px;
+  span {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 13px;
+    line-height: 16px;
+    color: var(--text-faint);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* a narrow card: the values move up beside the domain, and the track takes the full width under them */
+@container ml-db (max-width: 520px) {
+  .t-ml-db__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "label values"
+      "track track";
+    row-gap: 4px;
+  }
+  .t-ml-db__label {
+    grid-area: label;
+  }
+  .t-ml-db__values {
+    grid-area: values;
+    align-self: start;
+  }
+  .t-ml-db__track {
+    grid-area: track;
+  }
+  .t-ml-db__axis {
+    grid-template-columns: minmax(0, 1fr);
+    > span {
+      display: none;
+    }
+  }
+}
+/* a track under about 300 px labels only every other tick */
+@container ml-db (min-width: 521px) and (max-width: 567px) {
+  .t-ml-db__ticks .is-minor {
+    display: none;
+  }
+}
+@container ml-db (max-width: 299px) {
+  .t-ml-db__ticks .is-minor {
+    display: none;
+  }
+}
+
+/* the evaluations page's bottom pair: side by side while the accuracy track has room, stacked below that */
+.t-ml-evalstack {
+  container: ml-page / inline-size;
+}
+.t-ml-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+  > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+@container ml-page (max-width: 1000px) {
+  .t-ml-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.t-ml-suite {
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--divider);
+  &:last-child {
+    border-bottom: 0;
+  }
+  .t-cell-sub {
+    margin-top: 0;
+  }
+}
+.t-ml-suite__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.t-ml-suite__text {
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------ narrow screens and motion */
+
+@media (max-width: 760px) {
+  .t-skin .t-ml-hyper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .t-ml-runprog__left {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-skin .t-ml-rowlink,
+  .t-skin a.t-ml-list__row {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------ fixes found on screen */
+
+/* a drawer section holding a wide table or log scrolls inside itself, never widening the drawer */
+.t-ml-section {
+  min-width: 0;
+}
+.t-drawer__body > .t-kv {
+  min-width: 0;
+}
+
+/* Narrower tables keep what an operator acts on and drop what the drawer repeats. Container widths: the card's
+   inside at 1440 px is 1126 px, at 1024 px 710 px (with the sidebar open).
+   Runs: the base model goes first; then the model a run made folds under its status, with its "Needs you" or
+   "In use" mark; then the loss sparkline. Datasets: personal data folds under the name and "used by" goes.
+   Evaluations: the version columns size to their content and their dates drop to a second line. */
+.t-ml-model--folded,
+.t-ml-folded {
+  display: none;
+}
+.t-ml-table .t-ml-col-labels {
+  min-width: 150px;
+  max-width: 190px;
+}
+@container ml-table (max-width: 1060px) {
+  .t-ml-table .t-ml-col-base {
+    display: none;
+  }
+}
+@container ml-table (max-width: 920px) {
+  .t-ml-table .t-ml-col-model {
+    display: none;
+  }
+  .t-ml-model--folded {
+    display: grid;
+    margin-top: 2px;
+  }
+}
+@container ml-table (max-width: 760px) {
+  .t-ml-table .t-ml-col-loss {
+    display: none;
+  }
+}
+@container ml-table (max-width: 960px) {
+  .t-ml-table :is(.t-ml-col-pii, .t-ml-col-used) {
+    display: none;
+  }
+  .t-ml-folded {
+    display: block;
+    margin-top: 6px;
+  }
+  .t-ml-table .t-ml-col-labels {
+    min-width: 136px;
+  }
+}
+@container ml-table (max-width: 940px) {
+  .t-table.t-ml-matrix thead th {
+    min-width: 0;
+    &:first-child {
+      min-width: 180px;
+    }
+  }
+  .t-ml-vhead__sub {
+    white-space: normal;
+  }
+  .t-ml-vhead__when {
+    display: block;
+  }
+  .t-ml-vhead__sep {
+    display: none;
+  }
+}
+
+/* identifiers keep the mono weight when they are links */
+.t-skin a.t-mono {
+  font-weight: 500;
+}

@@ -1,0 +1,160 @@
+{
+ "id": "CP-1A182CF873504D9D185",
+ "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+ "operator": "operator",
+ "state": "question",
+ "replaced_by": null,
+ "verdict": "clarify",
+ "policy": "restart",
+ "targets": [
+  "local/ocudu"
+ ],
+ "executor": "infra-agent-10-10-1-113",
+ "created_at": 1793196001.077042,
+ "updated_at": 1793196016.8454444,
+ "txn": null,
+ "attempts": 0,
+ "needs": "answer",
+ "plan": {
+  "changes": [
+   {
+    "cites": [],
+    "what": "update HelmRelease-ocudu-split ocudu/ocudu (local/ocudu)",
+    "ref": "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu",
+    "reason": "Point the CU ocudu-cu at the TossiCore AMF 10.10.1.111"
+   }
+  ],
+  "executor": "infra-agent-10-10-1-113",
+  "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+  "approval": [],
+  "impact": {
+   "excused": [],
+   "notes": [
+    "enp175s0f1: 2 VF(s) set up, recreated at every boot"
+   ],
+   "est_duration_s": 30.0,
+   "nfs": [],
+   "disruption": "none",
+   "disturbed": [],
+   "dependents": [],
+   "resources": [
+    "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu",
+    "local/ocudu|host:SriovVfs::enp175s0f1"
+   ],
+   "restarts": [],
+   "ues": []
+  },
+  "id": "CP-1A182CF873504D9D185",
+  "verdict": "clarify",
+  "operator": "operator",
+  "preconditions": [
+   {
+    "id": "host:hugepages:ocudu-du",
+    "detail": "hugepages-1Gi: pod requests 4Gi, node allocatable 24Gi; host pages: hugepages-1048576kB 24 total / 24 free, hugepages-2048kB 0 total / 0 free",
+    "needs_operator": "",
+    "inform": false,
+    "fix": false,
+    "met": true
+   },
+   {
+    "id": "host:cpu-manager:ocudu-du",
+    "detail": "kubelet cpuManagerPolicy=none, reservedSystemCPUs=-, topologyManagerPolicy=none \u2014 the NF's real-time threads get no exclusive CPUs",
+    "needs_operator": "kubelet cpuManagerPolicy=none, reservedSystemCPUs=-, topologyManagerPolicy=none \u2014 the NF's real-time threads get no exclusive CPUs",
+    "inform": false,
+    "fix": false,
+    "met": false
+   },
+   {
+    "id": "host:cpu-isolation:ocudu-du",
+    "detail": "pod QoS is Burstable \u2014 only a Guaranteed pod gets exclusive CPUs",
+    "needs_operator": "pod QoS is Burstable \u2014 only a Guaranteed pod gets exclusive CPUs",
+    "inform": false,
+    "fix": false,
+    "met": false
+   },
+   {
+    "id": "host:cpu-governor:ocudu-du",
+    "detail": "governors: 40 CPU(s) performance",
+    "needs_operator": "",
+    "inform": false,
+    "fix": false,
+    "met": true
+   },
+   {
+    "id": "host:vfio:ocudu-du",
+    "detail": "['0000:af:0a.0', '0000:af:0a.1'] bound to vfio-pci",
+    "needs_operator": "",
+    "inform": false,
+    "fix": false,
+    "met": true
+   },
+   {
+    "id": "host:ptp:ocudu-du",
+    "detail": "ptp4l on enp175s0f1: last offsets [6, 7, 7, 5, 5] ns, locked (port SLAVE); phc2sys runs (last [-3, -8, -8] ns)",
+    "needs_operator": "",
+    "inform": true,
+    "fix": false,
+    "met": true
+   },
+   {
+    "id": "host:sriov:enp175s0f1",
+    "detail": "enp175s0f1's VFs differ from the DU's recipe: TossiAN sets them first",
+    "needs_operator": "",
+    "inform": false,
+    "fix": true,
+    "met": false
+   }
+  ],
+  "notes": [],
+  "questions": [
+   {
+    "id": "accept-risks",
+    "kind": "choice",
+    "risks": [
+     "host:cpu-manager:ocudu-du",
+     "host:cpu-isolation:ocudu-du"
+    ],
+    "options": [
+     "accept",
+     "cancel"
+    ],
+    "text": "Recommended for this radio but not met: cpu-manager: kubelet cpuManagerPolicy=none, reservedSystemCPUs=-, topologyManagerPolicy=none \u2014 the NF's real-time threads get no exclusive CPUs; cpu-isolation: pod QoS is Burstable \u2014 only a Guaranteed pod gets exclusive CPUs. It can run without them, with a risk of late or lost samples. Accept the risk?"
+   }
+  ],
+  "targets": [
+   "local/ocudu"
+  ],
+  "stages": [
+   {
+    "changes": [
+     "local/ocudu|host:SriovVfs::enp175s0f1"
+    ],
+    "canary": false,
+    "verify": [
+     "SriovVfs enp175s0f1 holds the new configuration (held 10 s within 60 s)",
+     "SriovVfs enp175s0f1 holds the new configuration (held 10 s within 120 s)"
+    ],
+    "n": 0.0,
+    "policy": "restart"
+   },
+   {
+    "changes": [
+     "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+    ],
+    "canary": false,
+    "verify": [
+     "HelmRelease-ocudu-split ocudu holds the new configuration (held 10 s within 60 s)"
+    ],
+    "n": 1.0,
+    "policy": "restart"
+   }
+  ],
+  "created_at": 1793196001.077042,
+  "expires_at": 1793196901.077042,
+  "fingerprint": "47511ecf6dc808bbf7ec1026e35a1cb72d98b1bae0cca4bbd2748040e416d84d",
+  "refusal": {},
+  "policy": "restart",
+  "received_at": 1793196016.8454444
+ },
+ "transactions": []
+}

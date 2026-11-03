@@ -1,0 +1,57 @@
+{
+ "_note": "Sample NMS configuration. The slice, DNN, UE pool and QoS are the ones the sample deploy made (deploy/targets.json); the SIM keys are dummy test values.",
+ "accounts": [
+  {"username": "admin", "role": 1},
+  {"username": "operator", "role": 0}
+ ],
+ "network-slice": {
+  "tossi-slice": {
+   "name": "tossi-slice",
+   "slice-name": "tossi-slice",
+   "slice-id": {"sst": "1", "sd": "010203"},
+   "site-device-group": ["internet-group", "ims-group"],
+   "site-info": {
+    "site-name": "demo-site",
+    "plmn": {"mcc": "001", "mnc": "01"},
+    "gNodeBs": [{"name": "gnb-demo-1", "tac": 1}],
+    "upf": {"upf-name": "upf", "upf-port": "8805"}
+   },
+   "application-filtering-rules": [
+    {"rule-name": "allow-all", "priority": 250, "action": "permit", "endpoint": "0.0.0.0/0",
+     "app-mbr-uplink": 2000, "app-mbr-downlink": 10000, "bitrate-unit": "Mbps",
+     "traffic-class": {"name": "platinum", "qci": 9, "arp": 6, "pdb": 300, "pelr": 6}}
+   ]
+  }
+ },
+ "device-group": {
+  "internet-group": {
+   "group-name": "internet-group",
+   "network-slice": "tossi-slice",
+   "imsis": ["001010000000001", "001010000000002", "001010000000003", "001010000000004", "001010000000005"],
+   "site-info": "demo-site",
+   "ip-domain-name": "internet-pool",
+   "ip-domain-expanded": {
+    "dnn": "internet", "ue-ip-pool": "10.45.0.0/16", "dns-primary": "8.8.8.8", "dns-secondary": "1.1.1.1", "mtu": 1460,
+    "ue-dnn-qos": {"dnn-mbr-uplink": 200, "dnn-mbr-downlink": 1000, "bitrate-unit": "Mbps",
+                   "traffic-class": {"name": "platinum", "qci": 9, "arp": 6, "pdb": 300, "pelr": 6}}
+   }
+  },
+  "ims-group": {
+   "group-name": "ims-group",
+   "network-slice": "tossi-slice",
+   "imsis": [],
+   "site-info": "demo-site",
+   "ip-domain-name": "ims-pool",
+   "ip-domain-expanded": {
+    "dnn": "ims", "ue-ip-pool": "10.46.0.0/16", "dns-primary": "8.8.8.8", "mtu": 1400,
+    "ue-dnn-qos": {"dnn-mbr-uplink": 500, "dnn-mbr-downlink": 500, "bitrate-unit": "Mbps",
+                   "traffic-class": {"name": "ims-signalling", "qci": 5, "arp": 1, "pdb": 100, "pelr": 6}}
+   }
+  }
+ },
+ "gnb": [{"name": "gnb-demo-1", "tac": 1}, {"name": "gnb-demo-2", "tac": 2}],
+ "upf": [{"hostname": "upf", "port": "8805"}],
+ "subscribers": ["001010000000001", "001010000000002", "001010000000003", "001010000000004", "001010000000005", "001010000000007"],
+ "subscriber_key": "00112233445566778899aabbccddeeff",
+ "subscriber_opc": "ffeeddccbbaa99887766554433221100"
+}

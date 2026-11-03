@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import "node_modules/vanilla-framework";
+@include vanilla;
+
+@include vf-p-icon-close;
+@include vf-p-icon-connected;
+@include vf-p-icon-profile;
+@include vf-p-icon-user-group;
+@include vf-p-icon-submit-bug;
+@include vf-p-icon-show;
+@include vf-p-icon-edit;
+@include vf-p-icon-delete;
+@include vf-p-icon-restart;
+@include vf-p-icon-log-out;
+
+@import "../styles/tossi";

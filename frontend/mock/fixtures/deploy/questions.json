@@ -1,0 +1,208 @@
+{
+ "schema": [
+  {
+   "id": "plmn",
+   "group": "basic",
+   "ask": "Network code (PLMN: MCC + MNC)",
+   "default": "00101",
+   "help": "5 or 6 digits. 00101 is the test network every lab SIM uses.",
+   "type": "digits",
+   "len": [
+    5,
+    6
+   ]
+  },
+  {
+   "id": "subscribers",
+   "group": "basic",
+   "ask": "Subscribers (SIMs allowed on this network)",
+   "type": "subscribers",
+   "default": {
+    "blocks": [],
+    "custom": [],
+    "preset": null
+   },
+   "help": "A block of SIMs (first IMSI + K + OPc + how many, up to 5000 \u2014 the IMSI's last digits count up), up to 5 SIMs with their own keys, the TossiCore test SIM, or none (add them later in the NMS)."
+  },
+  {
+   "id": "upf_type",
+   "group": "basic",
+   "ask": "User plane",
+   "default": "bess",
+   "type": "choice",
+   "options": [
+    {
+     "value": "bess",
+     "label": "BESS UPF \u2014 four packet-I/O modes"
+    },
+    {
+     "value": "eupf",
+     "label": "eUPF \u2014 eBPF/XDP user plane in the kernel"
+    }
+   ],
+   "help": "Which user-plane function TossiCore runs. The mode below is checked on the server before anything is installed."
+  },
+  {
+   "id": "upf_mode",
+   "group": "basic",
+   "ask": "User-plane mode",
+   "default": "af_packet",
+   "type": "choice",
+   "options": [
+    {
+     "value": "af_packet",
+     "label": "AF_PACKET \u2014 works on any server (recommended); eUPF: generic XDP"
+    },
+    {
+     "value": "af_xdp",
+     "label": "AF_XDP \u2014 faster; needs two spare NICs with native XDP"
+    },
+    {
+     "value": "dpdk",
+     "label": "DPDK \u2014 fastest; needs a spare NIC, IOMMU, vfio-pci, hugepages (BESS)"
+    },
+    {
+     "value": "cndp",
+     "label": "CNDP \u2014 AF_XDP with hugepages; needs two XDP-capable NICs (BESS)"
+    }
+   ],
+   "help": "BESS: all four. eUPF: AF_XDP (native XDP) or AF_PACKET (generic XDP, any NIC)."
+  },
+  {
+   "id": "ran",
+   "group": "basic",
+   "ask": "Will you connect a RAN (CU / DU) to this core?",
+   "default": "no",
+   "type": "choice",
+   "options": [
+    {
+     "value": "no",
+     "label": "No \u2014 core only"
+    },
+    {
+     "value": "yes",
+     "label": "Yes \u2014 also install the CU and DU agents that manage it"
+    }
+   ]
+  },
+  {
+   "id": "core_gateway",
+   "group": "when-needed",
+   "ask": "Router on the core NIC's link (the UPF's N6 next hop)",
+   "default": "",
+   "type": "ipv4",
+   "help": "Only asked when the UPF takes whole NICs: its core port then sends to a router on that link."
+  },
+  {
+   "id": "tac",
+   "group": "advanced",
+   "ask": "Tracking area code (TAC)",
+   "default": 1,
+   "type": "int",
+   "range": [
+    1,
+    16777215
+   ]
+  },
+  {
+   "id": "dnn",
+   "group": "advanced",
+   "ask": "Data network (DNN / APN)",
+   "default": "internet",
+   "type": "choice+text",
+   "options": [
+    {
+     "value": "internet",
+     "label": "internet \u2014 phone data (recommended)"
+    },
+    {
+     "value": "ims",
+     "label": "ims \u2014 voice over 5G (needs an IMS core)"
+    }
+   ]
+  },
+  {
+   "id": "ue_pool",
+   "group": "advanced",
+   "ask": "Address pool for phones",
+   "default": "10.45.0.0/16",
+   "type": "cidr"
+  },
+  {
+   "id": "five_qi",
+   "group": "advanced",
+   "ask": "Default QoS class (5QI)",
+   "default": 9,
+   "type": "choice",
+   "options": [
+    {
+     "value": 5,
+     "label": "5 \u2014 IMS signalling"
+    },
+    {
+     "value": 6,
+     "label": "6 \u2014 video, TCP (buffered)"
+    },
+    {
+     "value": 7,
+     "label": "7 \u2014 voice, video (live), gaming"
+    },
+    {
+     "value": 8,
+     "label": "8 \u2014 video, TCP (premium)"
+    },
+    {
+     "value": 9,
+     "label": "9 \u2014 default internet (best effort)"
+    }
+   ]
+  },
+  {
+   "id": "arp",
+   "group": "advanced",
+   "ask": "Priority (ARP, 1 = highest)",
+   "default": 6,
+   "type": "int",
+   "range": [
+    1,
+    15
+   ]
+  },
+  {
+   "id": "ambr_dl_mbps",
+   "group": "advanced",
+   "ask": "Maximum download per phone (Mbit/s)",
+   "default": 1000,
+   "type": "int",
+   "range": [
+    1,
+    100000
+   ]
+  },
+  {
+   "id": "ambr_ul_mbps",
+   "group": "advanced",
+   "ask": "Maximum upload per phone (Mbit/s)",
+   "default": 200,
+   "type": "int",
+   "range": [
+    1,
+    100000
+   ]
+  }
+ ],
+ "presets": [
+  {
+   "id": "tossicore",
+   "label": "TossiCore test SIM",
+   "imsi": "001010000000004"
+  },
+  {
+   "id": "oai",
+   "label": "OAI test SIM",
+   "imsi": "001010000000002"
+  }
+ ],
+ "max_subscribers": 5000,
+ "max_custom": 5
+}

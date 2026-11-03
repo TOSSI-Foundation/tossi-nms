@@ -1,0 +1,74 @@
+{
+ "id": "CP-1A182DB52CF4862D6E6",
+ "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+ "operator": "operator",
+ "state": "planned",
+ "replaced_by": null,
+ "verdict": "ok",
+ "policy": "restart",
+ "targets": [
+  "local/ocudu"
+ ],
+ "executor": "infra-agent-10-10-1-113",
+ "created_at": 1793196774.0953724,
+ "updated_at": 1793196788.7836492,
+ "txn": null,
+ "attempts": 0,
+ "needs": "",
+ "plan": {
+  "operator": "operator",
+  "questions": [],
+  "created_at": 1793196774.0953724,
+  "fingerprint": "e4230740b6f7e0ae6f694085713888bb126677317274eccdf3997459fcb2e5c0",
+  "executor": "infra-agent-10-10-1-113",
+  "refusal": {},
+  "impact": {
+   "restarts": [],
+   "est_duration_s": 10.0,
+   "nfs": [],
+   "ues": [],
+   "resources": [
+    "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+   ],
+   "disruption": "none",
+   "dependents": [],
+   "excused": [],
+   "disturbed": [],
+   "notes": []
+  },
+  "policy": "restart",
+  "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+  "verdict": "ok",
+  "targets": [
+   "local/ocudu"
+  ],
+  "approval": [],
+  "preconditions": [],
+  "stages": [
+   {
+    "canary": false,
+    "n": 0.0,
+    "changes": [
+     "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+    ],
+    "policy": "restart",
+    "verify": [
+     "HelmRelease-ocudu-split ocudu holds the new configuration (held 10 s within 60 s)"
+    ]
+   }
+  ],
+  "expires_at": 1793197674.0953724,
+  "changes": [
+   {
+    "cites": [],
+    "reason": "Point the CU ocudu-cu at the TossiCore AMF 10.10.1.111",
+    "what": "update HelmRelease-ocudu-split ocudu/ocudu (local/ocudu)",
+    "ref": "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+   }
+  ],
+  "id": "CP-1A182DB52CF4862D6E6",
+  "notes": [],
+  "received_at": 1793196788.7836492
+ },
+ "transactions": []
+}

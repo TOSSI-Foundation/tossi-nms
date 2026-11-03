@@ -1,0 +1,209 @@
+// TOSSI design tokens, taken from the logo: TOSSI navy (#265778, the swan's
+// line work and the ring) leads for chrome and actions, TOSSI teal (#317b86,
+// the ring top and radio arcs) marks where you are and draws data. Mint, pink
+// and orange stay inside the logo. Surfaces are flat and neutral; status
+// colours are used for status only. Light and dark are two independent sets
+// with the same names: change one without touching the other.
+
+@mixin tossi-light {
+  color-scheme: light;
+
+  /* ground and surfaces */
+  --app-bg: #f4f6f8;
+  --surface: #ffffff;
+  --surface-muted: #f1f4f7;
+  --surface-hover: #f1f4f7;
+  --input-bg: #ffffff;
+
+  /* lines */
+  --border: #b3bfca; /* = --border-strong: lines and box edges read clearly on white */
+  --divider: #e6ebf0;
+  --border-strong: #b3bfca;
+  --input-border: #7b8895;
+
+  /* text */
+  --ink: #17222d;
+  --heading: #14324a;
+  --text-muted: #4d5b68;
+  --text-faint: #5c6a77;
+  --text-disabled: #98a3ae;
+  --text-link: #265778;
+
+  /* navy: actions, links, focus */
+  --primary: #265778;
+  --primary-hover: #1e4a68;
+  --primary-active: #183d57;
+  --on-primary: #ffffff;
+  --focus: #265778;
+
+  /* teal: where you are (active nav, tabs, selection, current step) and data */
+  --selected: #317b86;
+  --selected-tint: #e6f1f2;
+
+  /* sidebar: the logo's navy */
+  --sidebar-bg: #14324a;
+  --sidebar-edge: #14324a;
+  --sidebar-divider: rgba(255, 255, 255, 0.1);
+  --sidebar-text: #d3dee8;
+  --sidebar-text-strong: #ffffff;
+  --sidebar-muted: #9db3c5;
+  --sidebar-hover: #1d3d57;
+  --sidebar-active-bg: #24475f;
+  --sidebar-indicator: #6cc3c9;
+  --sidebar-badge-bg: #2d4b63;
+  --sidebar-focus: #9fd8dc;
+
+  --topbar-bg: var(--surface);
+
+  /* status: fg on bg for pills and banners, solid for dots, edges and bars */
+  --ok-fg: #2a7139;
+  --ok-bg: #e7f4e6;
+  --ok-solid: #2f8a46;
+  --warn-fg: #8a5a06;
+  --warn-bg: #fdf2d8;
+  --warn-solid: #b07a0c;
+  --danger-fg: #b3202a;
+  --danger-bg: #fde8ea;
+  --danger-solid: #c7303a;
+  --danger-strong: #b3202a;
+  --info-fg: #1e4f7e;
+  --info-bg: #e6eff8;
+  --info-solid: #265778;
+  --idle-fg: #46586a;
+  --idle-bg: #edf1f5;
+  --idle-solid: #7d8a97;
+  /* an operator has to act: filled, so it never reads as a plain warning */
+  --attn-fg: #3b2a00;
+  --attn-bg: #f2c463;
+
+  /* chart lines */
+  --chart-line: #317b86;
+  /* series in fixed order (downlink, uplink, a third): checked for colour-blind separation on white */
+  --series-1: #00829b;
+  --series-2: #c4572a;
+  --series-3: #7d5ab0;
+
+  /* elevation: overlays only */
+  --shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-overlay: 0 8px 24px rgba(16, 24, 40, 0.14);
+  --overlay: rgba(13, 30, 42, 0.6);
+
+  /* Vanilla's own hover/active fills and high-contrast border */
+  --vf-color-background-hover: #f1f4f7;
+  --vf-color-background-active: #e6ebf0;
+  --vf-color-border-high-contrast: #7b8895;
+}
+
+@mixin tossi-dark {
+  color-scheme: dark;
+
+  /* ground and surfaces: one night-navy family */
+  --app-bg: #0d1722;
+  --surface: #142130;
+  --surface-muted: #1a2a3b;
+  --surface-hover: #1a2a3b;
+  --input-bg: #0f1a26;
+
+  --border: #3b4f64; /* = --border-strong */
+  --divider: #1f2d3d;
+  --border-strong: #3b4f64;
+  --input-border: #5f7489;
+
+  --ink: #e2e9f0;
+  --heading: #f1f5f9;
+  --text-muted: #a8b6c4;
+  --text-faint: #8b9bab;
+  --text-disabled: #5d6c7b;
+  --text-link: #8dbbe0;
+
+  --primary: #2b6488;
+  --primary-hover: #336f94;
+  --primary-active: #245777;
+  --on-primary: #ffffff;
+  --focus: #8dbbe0;
+
+  --selected: #5fb3b8;
+  --selected-tint: #163039;
+
+  --sidebar-bg: #11263a;
+  --sidebar-edge: #1b3247;
+  --sidebar-divider: #1b3247;
+  --sidebar-text: #c5d1dc;
+  --sidebar-text-strong: #ffffff;
+  --sidebar-muted: #8597a8;
+  --sidebar-hover: #172f45;
+  --sidebar-active-bg: #1d3a52;
+  --sidebar-indicator: #5fb3b8;
+  --sidebar-badge-bg: #2a4560;
+  --sidebar-focus: #8dbbe0;
+
+  --topbar-bg: var(--surface);
+
+  --ok-fg: #8ad69a;
+  --ok-bg: #163323;
+  --ok-solid: #5fbf7b;
+  --warn-fg: #e8a54b;
+  --warn-bg: #352c15;
+  --warn-solid: #e0a63a;
+  --danger-fg: #ff9592;
+  --danger-bg: #3d1f27;
+  --danger-solid: #f0726f;
+  --danger-strong: #c7303a;
+  --info-fg: #a1cbf2;
+  --info-bg: #183049;
+  --info-solid: #8dbbe0;
+  --idle-fg: #c0ccd7;
+  --idle-bg: #223142;
+  --idle-solid: #74889b;
+  --attn-fg: #3b2a00;
+  --attn-bg: #f2c463;
+
+  --chart-line: #5fb3b8;
+  /* checked on the night surface and on the console navy */
+  --series-1: #22a0aa;
+  --series-2: #d9773a;
+  --series-3: #9b7fd4;
+
+  --shadow-raised: none;
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --overlay: rgba(3, 8, 14, 0.72);
+
+  --vf-color-background-hover: #1a2a3b;
+  --vf-color-background-active: #213345;
+  --vf-color-border-high-contrast: #5f7489;
+}
+
+:root {
+  @include tossi-light;
+
+  /* shared by both themes */
+  --font-sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;   /* the previous TOSSI NMS's font */
+  --font-mono: "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 64px;
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E");
+
+  /* terminal output stays dark in both themes */
+  --term-bg: #0d1117;
+  --term-head: #161b22;
+  --term-border: #30363d;
+  --term-fg: #d1d9e0;
+  --term-dim: #8b949e;
+  --term-warn: #e3b341;
+  --term-run: #6cc3c9;
+  --term-ok: #56d364;
+  --term-bad: #ff7b72;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    @include tossi-dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  @include tossi-dark;
+}

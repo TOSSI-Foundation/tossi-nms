@@ -1,0 +1,156 @@
+@use "tokens";
+
+/* agents pages (Agents, Incidents, Changes, Intent, Journal): what the shared styles in styles/tossi.scss and the
+   shared console in styles/_console.scss do not cover */
+
+/* a pill with a title: the wrapper carries the hover text without changing the pill */
+.t-sevtag { display: inline-flex; }
+
+/* incidents: a problem that keeps coming back, the incidents it is linked to, a timeline entry's own words */
+.t-inc-recur {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: color-mix(in srgb, var(--warn-fg) 30%, transparent);
+}
+.t-inc-rel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  &:hover { text-decoration: underline; }
+}
+.t-tl__text {
+  font-size: 15.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.t-linkplain {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* agents: a silent agent's checks are its last report, faded as last known readings are elsewhere */
+.t-agent__health.is-stale .t-segs { opacity: 0.45; }
+.t-agent__health.is-stale + div .t-agent__reading { color: var(--text-faint); }
+
+/* changes: a change read in full, its run log, and the key to its statuses */
+.t-chg-sec {
+  display: grid;
+  gap: 8px;
+  > .t-section-title { margin: 0; }
+}
+.t-chg-ask {
+  display: grid;
+  gap: 6px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  p { margin: 0; }
+}
+.t-chg-param {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  font-size: 14.5px;
+}
+.t-chg-sub {
+  margin: 4px 0;
+  font-size: 14.5px;
+  color: var(--text-muted);
+}
+.t-chg-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* what must hold before a change applies, each with its result and what happens when it does not */
+.t-chg-checks {
+  padding-left: 0;
+  list-style: none;
+  li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    > svg,
+    > span:first-child { margin-top: 3px; }
+  }
+}
+.t-chg-note {
+  display: block;
+  font-size: 14.5px;
+  color: var(--text-muted);
+}
+.t-chg-run {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15.5px;
+  li {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+}
+.t-chg-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--divider);
+  font-size: 14.5px;
+  color: var(--text-muted);
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+/* agents: what they may do on their own */
+.t-agent-policy {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 15.5px;
+  line-height: 1.55;
+  b { font-weight: 600; }
+}
+
+/* intent: what happens after one is sent */
+.t-intent-steps {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding-left: 20px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* journal: the search box, a restart that stands out, an entry's details */
+.t-jrn-find {
+  flex: 1 1 260px;
+  min-width: 200px;
+  max-width: 420px;
+}
+.t-jrn-restart {
+  margin-left: 8px;
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+}
+.t-jrn-more > td { background: var(--surface-muted); }
+.t-jrn-more .t-kv { margin: 0; }

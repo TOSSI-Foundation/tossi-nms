@@ -1,0 +1,97 @@
+{
+ "id": "CP-1A18323729C276C06F0",
+ "intent": "Point the CU ocudu-cu on server 10.10.1.113 at the AMF of TossiCore on server 10.10.1.111 by updating its N2 target from 10.10.1.115:38412 to 10.10.1.111:38412.\nExactly these changes, confirmed by the operator:\n- ocudu-cu: cu_cp.amf.addrs: 10.10.1.115 -> 10.10.1.111\nKeep as it is (already so): ocudu-cu cu_cp.amf.port 38412\nChange nothing else: do not add, scale, create or delete anything that is not listed above.\n(The operator's own words: \"Connect the CU on server three to TossiCore on server one: point the CU at the AMF\")",
+ "operator": "operator",
+ "state": "replaced",
+ "replaced_by": "CP-1A18323F02A6CCED4C2",
+ "verdict": "clarify",
+ "policy": "disruptive",
+ "targets": [
+  "local/ocudu"
+ ],
+ "executor": "infra-agent-10-10-1-113",
+ "created_at": 1793201500.8288481,
+ "updated_at": 1793201518.3720117,
+ "txn": null,
+ "attempts": 0,
+ "needs": "",
+ "plan": {
+  "notes": [],
+  "expires_at": 1793202400.8288481,
+  "questions": [
+   {
+    "text": "This change causes active sessions to drop for about 90 s (ocudu-cu restarts with the new configuration). Accept it?",
+    "options": [
+     "accept",
+     "cancel"
+    ],
+    "id": "accept-disruption",
+    "kind": "choice"
+   }
+  ],
+  "fingerprint": "0f234b36bcf6a3e30be40105f4c053ae27da3fe7f4f09f4f81cffabf62cf29ce",
+  "id": "CP-1A18323729C276C06F0",
+  "intent": "Point the CU ocudu-cu on server 10.10.1.113 at the AMF of TossiCore on server 10.10.1.111 by updating its N2 target from 10.10.1.115:38412 to 10.10.1.111:38412.\nExactly these changes, confirmed by the operator:\n- ocudu-cu: cu_cp.amf.addrs: 10.10.1.115 -> 10.10.1.111\nKeep as it is (already so): ocudu-cu cu_cp.amf.port 38412\nChange nothing else: do not add, scale, create or delete anything that is not listed above.\n(The operator's own words: \"Connect the CU on server three to TossiCore on server one: point the CU at the AMF\")",
+  "preconditions": [],
+  "stages": [
+   {
+    "n": 0.0,
+    "canary": false,
+    "policy": "disruptive",
+    "changes": [
+     "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+    ],
+    "verify": [
+     "HelmRelease-ocudu-split ocudu holds the new configuration (held 10 s within 60 s)",
+     "nf-ready:ocudu-cu is ok (held 30 s within 150 s)",
+     "cu-f1c:ocudu-cu is ok (held 30 s within 150 s)",
+     "cu-n2:ocudu-cu is ok (held 30 s within 150 s)"
+    ]
+   }
+  ],
+  "changes": [
+   {
+    "cites": [],
+    "reason": "Point the CU ocudu-cu on server 10.10.1.113 at the AMF of TossiCore on server 10.10.1.111 by updating its N2 target from 10.10.1.115:38412 to 10.10.1.111:38412.",
+    "what": "update HelmRelease-ocudu-split ocudu/ocudu (local/ocudu)",
+    "ref": "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+   }
+  ],
+  "created_at": 1793201500.8288481,
+  "refusal": {},
+  "policy": "disruptive",
+  "operator": "operator",
+  "impact": {
+   "disturbed": [
+    "hop:",
+    "pdu:"
+   ],
+   "notes": [
+    "ocudu-cu restarts with the new configuration"
+   ],
+   "dependents": [],
+   "excused": [],
+   "nfs": [
+    "ocudu-cu"
+   ],
+   "ues": [],
+   "disruption": "sessions-dropped",
+   "est_duration_s": 90.0,
+   "resources": [
+    "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+   ],
+   "restarts": [
+    "ocudu-cu"
+   ]
+  },
+  "approval": [],
+  "executor": "infra-agent-10-10-1-113",
+  "verdict": "clarify",
+  "targets": [
+   "local/ocudu"
+  ],
+  "received_at": 1793201518.3720117,
+  "superseded_by": "CP-1A18323F02A6CCED4C2"
+ },
+ "transactions": []
+}

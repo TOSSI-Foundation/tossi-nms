@@ -1,0 +1,108 @@
+@use "tokens";
+
+/* page consoles: system pages (only what the shared console in styles/_console.scss does not cover) */
+
+/* Deploy: a core has some fifteen network functions and ten deploy steps, all with short names, so their tiles are
+   narrower than the shared ones and more fit on a row */
+.t-con-deploy .t-con__cells { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+
+/* system pages beyond their consoles */
+
+/* Deploy, Destroy: what it does to service, what goes and what stays, then the typed name and the shared confirm */
+.t-destroy {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  padding: 16px;
+  border-color: var(--danger-solid);
+}
+.t-destroy__what {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 20px;
+  dt { color: var(--text-muted); font-weight: 600; font-size: 14.5px; }
+  dd { margin: 0; color: var(--ink); }
+  ul { margin: 0; padding-left: 18px; }
+  li { margin: 0 0 2px; }
+}
+@media (max-width: 560px) {
+  .t-destroy__what { grid-template-columns: 1fr; gap: 2px; dd { margin-bottom: 8px; } }
+}
+
+/* Deploy, review: each setting now and after this deploy; a changed one is marked in words, not colour alone */
+.t-deploy-diff {
+  th[scope="row"] { color: var(--text-muted) !important; font-weight: 600 !important; background: transparent; border-bottom: 1px solid var(--divider) !important; }
+  tr.is-changed td:last-child { font-weight: 600; }
+}
+.t-deploy-diff__tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* Servers on a phone: two server boxes a row whatever the fleet (the page sets up to five columns, for wider screens),
+   without the LAN bus and the drops, which line up with those columns only; each box keeps its state ("Down for 5 min")
+   and cause */
+@media (max-width: 560px) {
+  .t-topo--row .t-topo__row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; margin-top: 14px; }
+  .t-topo--row .t-topo__trunk,
+  .t-topo--row .t-topo__bus,
+  .t-topo--row .t-topo__drop,
+  .t-topo--row .t-topo__gap { display: none; }
+}
+
+/* Users: what each role can do, under the accounts */
+.t-roles {
+  margin-top: 24px;
+  padding: 14px 16px;
+  .t-kv { grid-template-columns: 72px minmax(0, 1fr); }
+}
+
+/* Glossary: the term a link asked for (Find opens /glossary#term-PCI), marked among the terms of its row */
+.t-gloss > div.is-asked {
+  margin: -6px -10px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  background: var(--info-bg);
+  box-shadow: inset 0 0 0 1px var(--info-solid);
+}
+
+/* sign-in and set-up: a password typed with Caps Lock on is the commonest failed sign-in */
+.t-capslock {
+  margin: -6px 0 14px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--warn-fg);
+}
+
+/* Deploy, review: the deploy's impact on service, one line each, its icon saying how serious */
+.t-deploy-impact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 20px;
+    color: var(--ink);
+  }
+  li > svg { flex: 0 0 auto; margin-top: 2px; }
+  li.is-ok > svg { color: var(--ok-fg); }
+  li.is-warn > svg { color: var(--warn-fg); }
+  li.is-bad > svg { color: var(--danger-fg); }
+}

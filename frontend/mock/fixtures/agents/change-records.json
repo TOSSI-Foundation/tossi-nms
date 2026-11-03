@@ -1,0 +1,173 @@
+{
+ "changes": [
+  {
+   "id": "CP-1A18323F02A6CCED4C2",
+   "intent": "Point the CU ocudu-cu on server 10.10.1.113 at the AMF of TossiCore on server 10.10.1.111 by updating its N2 target from 10.10.1.115:38412 to 10.10.1.111:38412.\nExactly these changes, confirmed by the operator:\n- ocudu-cu: cu_cp.amf.addrs: 10.10.1.115 -> 10.10.1.111\nKeep as it is (already so): ocudu-cu cu_cp.amf.port 38412\nChange nothing else: do not add, scale, create or delete anything that is not listed above.\n(The operator's own words: \"Connect the CU on server three to TossiCore on server one: point the CU at the AMF\")",
+   "operator": "operator",
+   "state": "committed",
+   "replaced_by": null,
+   "verdict": "ok",
+   "policy": "disruptive",
+   "targets": [
+    "local/ocudu"
+   ],
+   "executor": "infra-agent-10-10-1-113",
+   "created_at": 1793201532.9701455,
+   "updated_at": 1793201608.5225956,
+   "txn": {
+    "plan_id": "CP-1A18323F02A6CCED4C2",
+    "events": [
+     {
+      "seq": 1.0,
+      "text": "execute CP-1A18323F02A6CCED4C2",
+      "at": 1793201550.4611013,
+      "kind": "received"
+     },
+     {
+      "seq": 2.0,
+      "text": "",
+      "from": "received",
+      "kind": "state",
+      "at": 1793201550.7339017,
+      "to": "leased"
+     },
+     {
+      "seq": 3.0,
+      "text": "83 fact(s) ok before the change",
+      "at": 1793201550.7400343,
+      "kind": "baseline"
+     },
+     {
+      "seq": 4.0,
+      "text": "stage 1/1: update HelmRelease-ocudu-split ocudu/ocudu (local/ocudu)",
+      "from": "leased",
+      "kind": "state",
+      "at": 1793201550.746812,
+      "to": "applying"
+     },
+     {
+      "seq": 5.0,
+      "text": "HelmRelease-ocudu-split ocudu/ocudu (local/ocudu) version 20",
+      "at": 1793201550.9595644,
+      "kind": "snapshot",
+      "ref": "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+     },
+     {
+      "seq": 6.0,
+      "text": "update HelmRelease-ocudu-split ocudu/ocudu (local/ocudu): helm upgrade -> revision 21",
+      "at": 1793201552.2785473,
+      "kind": "applied",
+      "ref": "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+     },
+     {
+      "seq": 7.0,
+      "text": "checking: HelmRelease-ocudu-split ocudu holds the new configuration (held 10 s within 60 s); nf-ready:ocudu-cu is ok (held 30 s within 150 s); cu-f1c:ocudu-cu is ok (held 30 s within 150 s); cu-n2:ocudu-cu is ok (held 30 s within 150 s)",
+      "from": "applying",
+      "kind": "state",
+      "at": 1793201552.284289,
+      "to": "verifying"
+     },
+     {
+      "seq": 8.0,
+      "text": "stage 1: 4 expectation(s) held (56s)",
+      "at": 1793201608.5153747,
+      "kind": "stage-verified"
+     },
+     {
+      "seq": 9.0,
+      "text": "1 stage(s) verified",
+      "from": "verifying",
+      "kind": "state",
+      "at": 1793201608.5225956,
+      "to": "committed"
+     }
+    ],
+    "approved_by": "",
+    "state": "committed",
+    "stage": 0.0,
+    "applied": 1.0,
+    "updated_at": 1793201608.5225956,
+    "created_at": 1793201550.461083,
+    "id": "TX-1A18324347DF2CB852E",
+    "executor": "infra-agent-10-10-1-113",
+    "error": null
+   },
+   "attempts": 1,
+   "needs": ""
+  },
+  {
+   "id": "CP-1A18323729C276C06F0",
+   "intent": "Point the CU ocudu-cu on server 10.10.1.113 at the AMF of TossiCore on server 10.10.1.111 by updating its N2 target from 10.10.1.115:38412 to 10.10.1.111:38412.\nExactly these changes, confirmed by the operator:\n- ocudu-cu: cu_cp.amf.addrs: 10.10.1.115 -> 10.10.1.111\nKeep as it is (already so): ocudu-cu cu_cp.amf.port 38412\nChange nothing else: do not add, scale, create or delete anything that is not listed above.\n(The operator's own words: \"Connect the CU on server three to TossiCore on server one: point the CU at the AMF\")",
+   "operator": "operator",
+   "state": "replaced",
+   "replaced_by": "CP-1A18323F02A6CCED4C2",
+   "verdict": "clarify",
+   "policy": "disruptive",
+   "targets": [
+    "local/ocudu"
+   ],
+   "executor": "infra-agent-10-10-1-113",
+   "created_at": 1793201500.8288481,
+   "updated_at": 1793201518.3720117,
+   "txn": null,
+   "attempts": 0,
+   "needs": ""
+  },
+  {
+   "id": "CP-1A1831BB06210FE9978",
+   "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+   "operator": "operator",
+   "state": "question",
+   "replaced_by": null,
+   "verdict": "clarify",
+   "policy": "disruptive",
+   "targets": [
+    "local/ocudu"
+   ],
+   "executor": "infra-agent-10-10-1-113",
+   "created_at": 1793200992.3543048,
+   "updated_at": 1793201010.3726397,
+   "txn": null,
+   "attempts": 0,
+   "needs": "answer"
+  },
+  {
+   "id": "CP-1A182DB52CF4862D6E6",
+   "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+   "operator": "operator",
+   "state": "planned",
+   "replaced_by": null,
+   "verdict": "ok",
+   "policy": "restart",
+   "targets": [
+    "local/ocudu"
+   ],
+   "executor": "infra-agent-10-10-1-113",
+   "created_at": 1793196774.0953724,
+   "updated_at": 1793196788.7836492,
+   "txn": null,
+   "attempts": 0,
+   "needs": ""
+  },
+  {
+   "id": "CP-1A182CF873504D9D185",
+   "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+   "operator": "operator",
+   "state": "question",
+   "replaced_by": null,
+   "verdict": "clarify",
+   "policy": "restart",
+   "targets": [
+    "local/ocudu"
+   ],
+   "executor": "infra-agent-10-10-1-113",
+   "created_at": 1793196001.077042,
+   "updated_at": 1793196016.8454444,
+   "txn": null,
+   "attempts": 0,
+   "needs": "answer"
+  }
+ ],
+ "open": 3,
+ "needs_operator": 2
+}

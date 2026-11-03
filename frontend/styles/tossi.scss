@@ -1,0 +1,5126 @@
+@use "tokens";
+@use "console";
+@use "overview";
+@use "ml";
+@use "con-net";
+@use "con-agents";
+@use "con-ml";
+@use "con-system";
+@use "ran";
+@use "ran-net";
+@use "ran-ops";
+@use "ran-tabs";
+@use "help";
+
+/* Nunito, the previous TOSSI NMS's font (self-hosted, OFL: public/fonts/Nunito-LICENSE.txt) */
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito";
+  src: url("/fonts/nunito-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+
+/* TOSSI NMS styles: flat neutral surfaces, TOSSI navy for the chrome and for
+   actions, TOSSI teal for "where you are" and for data, status colours for
+   status only. Fonts: Manrope for text, Roboto Mono for identifiers. */
+
+/* ---------------------------------------------------------------- base */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--app-bg);
+  color: var(--ink);
+}
+
+body,
+.t-skin,
+body > div:has(> .p-modal),
+body > div:has(> .p-modal) :is(p, input, select, textarea, button, label, table),
+.t-skin p,
+.t-skin input,
+.t-skin select,
+.t-skin textarea,
+.t-skin button,
+.t-skin label,
+.t-skin table {
+  font-family: var(--font-sans) !important;
+}
+.t-skin h1,
+.t-skin h2,
+.t-skin h3,
+.t-skin h4,
+body > div:has(> .p-modal) :is(h1, h2, h3, h4) {
+  font-family: var(--font-sans) !important;
+  font-weight: 700 !important;
+  color: var(--heading);
+}
+/* Vanilla's bold is 550; bold text is 700, as in the previous NMS */
+.t-skin :is(b, strong) {
+  font-weight: 700;
+}
+
+body {
+  font-size: 15.5px;
+  font-weight: 500;            /* Nunito's 400 reads thin on screens (the previous NMS used 500) */
+  line-height: 22px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.t-skin a {
+  color: var(--text-link);
+  font-weight: 500;
+  text-decoration: none;
+}
+/* links inside running text are underlined so they don't rely on colour alone */
+.t-skin a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.t-skin a:hover {
+  text-decoration: underline;
+}
+
+.t-mono,
+.t-skin code,
+.t-skin pre {
+  font-family: var(--font-mono) !important;
+  font-weight: 500;
+}
+.t-mono {
+  font-size: 14.5px;
+}
+.t-skin :is(input, textarea, p, b, strong).t-mono {
+  font-family: var(--font-mono) !important;
+  font-weight: 500;
+}
+.t-num {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.t-app, .t-auth) button {
+  color: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* t-fade: only the drawer mask uses it, at 150ms */
+@keyframes t-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes t-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The bar/role props on cards and nav groups no longer change colour; these
+   keep the --card-* variables resolving for the rules that still read them. */
+.t-card {
+  --card-line: var(--border);
+  --card-title: var(--heading);
+  --card-tint: var(--surface);
+  --card-coat: transparent;
+}
+.t-nav__group {
+  --card-line: var(--sidebar-divider);
+  --card-title: var(--sidebar-text);
+  --card-tint: transparent;
+  --card-coat: transparent;
+}
+
+/* --------------------------------------------------------------- shell */
+
+.t-app {
+  display: flex;
+  min-height: 100vh;
+  background: var(--app-bg);
+}
+
+.t-sidebar-wrap {
+  width: var(--sidebar-w);
+  flex: 0 0 var(--sidebar-w);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-edge);
+  z-index: 20;
+  transition: width 0.2s ease, flex-basis 0.2s ease;
+  &.is-collapsed {
+    width: var(--sidebar-w-collapsed);
+    flex-basis: var(--sidebar-w-collapsed);
+  }
+}
+.t-sidebar {
+  width: 100%;
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 12px;
+  color: var(--sidebar-text);
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* its own thin scrollbar in sidebar colours, not the page's grey one */
+  scrollbar-width: thin;
+  scrollbar-color: var(--sidebar-badge-bg) transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--sidebar-badge-bg);
+  }
+}
+
+/* brand row: 8px sidebar padding + 44px = 52px, so its divider lines up with
+   the top bar's bottom border; the 36px logo sits centred at y=26 */
+.t-sidebar__top {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 7px 16px;
+  border-bottom: 1px solid var(--sidebar-divider);
+  margin-bottom: 8px;
+}
+.t-sidebar.is-collapsed .t-sidebar__top {
+  height: auto;
+  flex-direction: column;
+  padding: 0 0 12px;
+}
+.t-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none !important;
+}
+/* the logo as drawn, on a thin white edge so its navy ring stays visible on the navy sidebar */
+.t-brand__logo {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 2px;
+  display: block;
+  object-fit: contain;
+}
+.t-brand__text {
+  min-width: 0;
+}
+.t-brand__name {
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--sidebar-text-strong);
+}
+.t-brand__sub {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--sidebar-muted);
+  white-space: nowrap;
+}
+
+/* scoped to the sidebar so it outranks Vanilla's button[aria-expanded="true"] fill */
+.t-sidebar .t-collapse {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--sidebar-divider);
+  background: transparent;
+  color: var(--sidebar-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  &:hover,
+  &:active {
+    background-color: var(--sidebar-hover);
+    border-color: var(--sidebar-divider);
+    color: var(--sidebar-text-strong);
+  }
+}
+
+/* Nav sections: a header button that folds the section, then its items. The
+   header sits on the item grid: chevron in the icon column, label in the text
+   column, a folded section's badge sum where the item badges sit. */
+.t-nav__group + .t-nav__group {
+  margin-top: 12px;
+}
+.t-sidebar.is-collapsed .t-nav__group + .t-nav__group {
+  margin-top: 0;
+}
+.t-sidebar .t-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  > li {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  &[hidden] {
+    display: none;
+  }
+}
+.t-sidebar .t-nav__head {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: calc(100% - 16px);
+  min-height: 28px;
+  margin: 0 8px 2px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--sidebar-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: visible;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  &:hover {
+    background-color: var(--sidebar-hover);
+    color: var(--sidebar-text-strong);
+  }
+  /* the section holding the current page stays open, so its header does nothing */
+  &[aria-disabled="true"] {
+    cursor: default;
+    &:hover {
+      background-color: transparent;
+      color: var(--sidebar-muted);
+    }
+  }
+}
+.t-nav__chev {
+  width: 22px;
+  height: 16px;
+  flex: 0 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  svg {
+    transition: transform 0.12s ease;
+  }
+}
+.t-nav__head[aria-expanded="false"] .t-nav__chev svg {
+  transform: rotate(-90deg);
+}
+/* locked open (it holds the current page): the chevron dims so it does not look foldable */
+.t-nav__head[aria-disabled="true"] .t-nav__chev {
+  opacity: 0.4;
+}
+.t-nav__headtext {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Before React has read the saved nav state (.is-ready), the first paint of a hard load
+   shows it from the attributes Sidebar's inline script put on <html>: a folded section's
+   list is already hidden, unless it holds the current page. Ids as in Sidebar.tsx. */
+@each $id in core, ran, agents, ml, system {
+  html[data-nav-folded~="#{$id}"] .t-sidebar-wrap:not(.is-ready) .t-nav__group[data-nav-section="#{$id}"]:not([data-holds-page]) {
+    > .t-nav__list {
+      display: none;
+    }
+    .t-nav__chev svg {
+      transform: rotate(-90deg);
+    }
+  }
+}
+/* saved icon-only: the sidebar keeps the narrow width from the start, its full-width
+   contents unseen until the icon-only nav replaces them */
+html[data-nav-collapsed] .t-sidebar-wrap:not(.is-ready) {
+  width: var(--sidebar-w-collapsed);
+  flex-basis: var(--sidebar-w-collapsed);
+  > .t-sidebar {
+    visibility: hidden;
+  }
+}
+/* collapsed to icons, folding is ignored; a short divider keeps the sections apart */
+.t-nav__sep {
+  height: 0;
+  margin: 12px 16px;
+  border-top: 1px solid var(--sidebar-divider);
+}
+.t-nav__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  margin: 0 8px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--sidebar-text) !important;
+  white-space: nowrap;
+  text-decoration: none !important;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  &:hover {
+    background-color: var(--sidebar-hover);
+  }
+  &.is-active {
+    background-color: var(--sidebar-active-bg);
+    color: var(--sidebar-text-strong) !important;
+    font-weight: 600;
+    &::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      border-radius: 0 2px 2px 0;
+      background: var(--sidebar-indicator);
+    }
+  }
+}
+.t-nav__icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.t-nav__text {
+  flex: 1;
+  min-width: 0;
+}
+.t-sidebar.is-collapsed .t-nav__item {
+  justify-content: center;
+  margin-left: 12px;
+  margin-right: 12px;
+  padding: 0;
+}
+.t-nav__badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--sidebar-badge-bg);
+  color: var(--sidebar-text-strong);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.t-sidebar.is-collapsed .t-nav__badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+}
+.t-sidebar__foot {
+  margin-top: auto;
+  padding: 8px 8px 0;
+  border-top: 1px solid var(--sidebar-divider);
+}
+/* stacked on the nav item grid: icon at x=21, label at x=50 */
+.t-sidebar__links {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: var(--radius-md);
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 18px;
+    color: var(--sidebar-muted) !important;
+    white-space: nowrap;
+    text-decoration: none !important;
+    transition: background-color 0.12s ease, color 0.12s ease;
+    &:hover {
+      background-color: var(--sidebar-hover);
+      color: var(--sidebar-text-strong) !important;
+    }
+    svg {
+      flex: 0 0 16px;
+      margin: 0 3px;
+    }
+  }
+}
+.t-sidebar.is-collapsed .t-sidebar__links {
+  flex-direction: column;
+  align-items: stretch;
+  a {
+    justify-content: center;
+    margin: 0 4px;
+    padding: 0;
+  }
+}
+.t-sidebar__sign {
+  margin-top: 2px;
+  padding: 0 10px 0 42px;
+  border-radius: var(--radius-md);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 28px;
+  color: var(--sidebar-muted) !important;
+  transition: color 0.12s ease;
+  &:hover {
+    color: var(--sidebar-text-strong) !important;
+  }
+}
+
+.t-sidebar a:focus-visible,
+.t-sidebar button:focus-visible {
+  outline: 2px solid var(--sidebar-focus);
+  outline-offset: 2px;
+}
+/* keep a focused item's outline above its neighbours */
+.t-sidebar .t-nav__item:focus-visible,
+.t-sidebar .t-nav__head:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-sidebar-wrap,
+  .t-nav__item,
+  .t-sidebar .t-nav__head,
+  .t-nav__chev svg,
+  .t-collapse,
+  .t-sidebar__links a,
+  .t-sidebar__sign {
+    transition: none;
+  }
+}
+
+.t-main {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+.t-page {
+  padding: 16px 32px 48px;
+  max-width: 1520px;
+}
+
+/* ---------------------------------------------------------- top bar */
+
+/* A full-width strip: out to the sidebar on the left and to the viewport edge
+   on the right (.t-main clips the overflow); the items stay on the page grid. */
+.t-topbar {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 52px;
+  margin: -16px calc(-32px - 100vw) 0 -32px;
+  padding: 0 calc(32px + 100vw) 0 32px;
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--border);
+}
+.t-topbtn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  position: relative;
+  margin: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+button.t-topbtn:hover,
+.t-topbtn.is-open {
+  color: var(--ink);
+  background: var(--surface-hover);
+  border-color: transparent;
+}
+/* the site selector is a control, so it is outlined */
+.t-topbar > :first-child .t-topbtn,
+.t-auth__theme .t-topbtn {
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--border-strong);
+  &:hover,
+  &.is-open {
+    background: var(--surface-hover);
+    border-color: var(--input-border);
+  }
+}
+.t-topbtn__dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.t-avatar {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.t-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: 340px;
+  padding: 4px 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  overflow: hidden;
+  text-align: left;
+  cursor: default;
+  color: var(--ink);
+}
+.t-popover__head {
+  padding: 8px 12px 4px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.t-popover__item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--ink) !important;
+  font-size: 15.5px;
+  font-weight: 500 !important;
+  line-height: 20px;
+  text-align: left;
+  text-decoration: none !important;
+  cursor: pointer;
+  margin: 0;
+  transition: background-color 0.12s ease;
+  &:hover {
+    background: var(--surface-hover);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+}
+.t-popover__item > span + svg:last-child {
+  flex: 0 0 auto;
+  color: var(--selected);
+}
+.t-popover__note {
+  padding: 8px 12px;
+  font-size: 14.5px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------- page header */
+
+/* Tall enough for a title and a two-line subtitle, so content starts at the
+   same height on every page. */
+.t-pagehead {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 112px;
+  margin: 0;
+  padding: 24px 0 16px;
+  flex-wrap: wrap;
+}
+.t-pagehead .t-pagehead__title {
+  font-family: var(--font-sans) !important;
+  font-size: 24px;
+  font-weight: 600 !important;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+  color: var(--heading);
+  margin: 0;
+  padding: 0;
+}
+.t-pagehead__sub {
+  margin-top: 4px;
+  max-width: 72ch;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+/* centred on the title line (32px buttons on a 28px line) */
+.t-pagehead__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: -2px;
+}
+.t-pagehead__actions .p-button {
+  margin: 0 !important;
+}
+
+/* ---------------------------------------------------------- components */
+
+/* Panel: one flat definition; the bar= variants all look the same. */
+.t-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+  overflow: hidden;
+}
+/* a failed deploy keeps a red top edge */
+.t-card.t-deploycard.t-card--rose {
+  border-top: 3px solid var(--danger-solid);
+}
+.t-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--divider);
+}
+.t-card__title {
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--heading);
+}
+.t-card__meta {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.t-card__body {
+  padding: 16px;
+}
+
+.t-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+}
+a.t-box {
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+  &:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+/* The agent drawer's checks: one framed list, a failing check marked by a red edge */
+.t-box.is-bad {
+  border-color: var(--danger-solid);
+}
+.t-drawer :has(> .t-box + .t-box):not(:has(> :not(.t-box))) {
+  gap: 0 !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  > .t-box {
+    border: 0;
+    border-bottom: 1px solid var(--divider);
+    border-radius: 0;
+    &:last-child {
+      border-bottom: 0;
+    }
+    &.is-bad {
+      box-shadow: inset 3px 0 0 var(--danger-solid);
+    }
+  }
+}
+
+/* A card body that holds only boxes is a list: the boxes become its rows,
+   split by dividers. A box among form fields stays a box. */
+.t-card__body:has(> .t-box):not(:has(> :not(.t-box))) {
+  padding: 0;
+  gap: 0 !important;
+  > .t-box {
+    border: 0;
+    border-bottom: 1px solid var(--divider);
+    border-radius: 0;
+    padding: 12px 16px;
+    background: transparent;
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+  > a.t-box:hover {
+    background: var(--surface-hover);
+    border-color: var(--divider);
+  }
+  > a.t-box:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.t-grid {
+  display: grid;
+  gap: 16px;
+}
+.t-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  .t-grid--2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .t-page {
+    padding: 12px 16px 40px;
+  }
+  .t-topbar {
+    margin: -12px calc(-16px - 100vw) 0 -16px;
+    padding: 0 calc(16px + 100vw) 0 16px;
+  }
+}
+
+/* Stat tile: icon and label on the first line, the value and sub-line under
+   them at the left edge. The text wrapper is unwrapped into the grid. */
+.t-stat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+  align-content: start;
+  padding: 16px;
+  > div {
+    display: contents;
+  }
+}
+.t-stat__icon {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  color: var(--text-muted);
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+.t-stat__label {
+  grid-column: 2;
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+.t-stat__value {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.t-stat__sub {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.t-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+/* A KPI group is a plain heading over its tiles, not tiles inside a card. */
+.t-card:has(> .t-card__body > .t-kpi) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  > .t-card__head {
+    min-height: 0;
+    padding: 0 0 8px;
+    border-bottom: 0;
+  }
+  .t-card__title {
+    font-size: 17.5px;
+    line-height: 24px;
+  }
+  > .t-card__body {
+    padding: 0;
+  }
+}
+.t-kpi__label {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.t-kpi__value {
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 32px;
+}
+.t-kpi__unit {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-faint);
+  margin-left: 4px;
+}
+.t-kpi__src {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-faint);
+}
+
+/* Status pill: status fg on its bg, no outline. */
+.t-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--idle-bg);
+  color: var(--idle-fg);
+  border: 1px solid transparent;
+  svg {
+    flex: 0 0 auto;
+  }
+  &--ok {
+    background: var(--ok-bg);
+    color: var(--ok-fg);
+  }
+  &--warn {
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+  }
+  &--danger {
+    background: var(--danger-bg);
+    color: var(--danger-fg);
+  }
+  &--info {
+    background: var(--info-bg);
+    color: var(--info-fg);
+  }
+  /* a fact about TOSSI, not a status */
+  &--brand {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--heading);
+  }
+  /* an operator has to act: filled, never confused with a plain warning */
+  &--rose {
+    background: var(--attn-bg);
+    color: var(--attn-fg);
+  }
+}
+
+.t-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.t-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  margin: 0;
+  line-height: 20px;
+  text-decoration: none !important;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  &:hover {
+    background: var(--surface-hover);
+    border-color: var(--input-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  &--primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary) !important;
+    &:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+    &:active {
+      background: var(--primary-active);
+      border-color: var(--primary-active);
+    }
+  }
+  &--danger {
+    color: var(--danger-fg);
+    &:hover {
+      background: var(--danger-bg);
+      border-color: var(--danger-solid);
+    }
+  }
+  &--ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+    &:hover {
+      background: var(--surface-muted);
+      border-color: transparent;
+      color: var(--ink);
+    }
+  }
+  &--sm {
+    min-height: 28px;
+    padding: 0 10px;
+    font-size: 14.5px;
+    line-height: 18px;
+  }
+  &:disabled,
+  &.is-disabled,
+  &:disabled:hover {
+    background: var(--surface-muted);
+    border-color: var(--border);
+    color: var(--text-disabled) !important;
+    cursor: not-allowed;
+    opacity: 1;
+  }
+}
+.t-skin a.t-btn {
+  font-weight: 500;
+}
+
+/* Segmented control: a muted track; the chosen option is a raised white key. */
+.t-seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+.t-seg__opt {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-muted);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  &:hover {
+    background: transparent;
+    color: var(--ink);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 0;
+  }
+  &.is-active,
+  &.is-active:hover {
+    color: var(--ink);
+    font-weight: 600;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--input-border);
+  }
+}
+.t-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.t-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  font-variant-numeric: tabular-nums;
+  margin: 0 !important;
+  th {
+    height: 36px;
+    text-align: left;
+    font-family: var(--font-sans) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    line-height: 16px;
+    color: var(--text-muted) !important;
+    padding: 0 12px !important;
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border) !important;
+    border-top: none !important;
+    white-space: nowrap;
+    vertical-align: middle;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+  }
+  td {
+    height: 44px;
+    padding: 10px 12px !important;
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--ink);
+    border-bottom: 1px solid var(--divider) !important;
+    border-top: none !important;
+    vertical-align: middle;
+  }
+  /* line the outer columns up with the card head */
+  th:first-child,
+  td:first-child {
+    padding-left: 16px !important;
+  }
+  th:last-child,
+  td:last-child {
+    padding-right: 16px !important;
+  }
+  tr:last-child td {
+    border-bottom: none !important;
+  }
+  .t-mono {
+    font-size: 14.5px;
+  }
+  tbody tr.is-clickable {
+    cursor: pointer;
+  }
+  tbody tr:hover td {
+    background: var(--surface-hover);
+  }
+}
+.t-cell-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+.t-cell-sub {
+  font-size: 14.5px;
+  line-height: 18px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.t-empty {
+  text-align: center;
+  padding: 40px 16px;
+  font-size: 14.5px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.t-empty__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 8px;
+  color: var(--text-faint);
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+.t-empty__title {
+  font-family: var(--font-sans);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-topbtn,
+  .t-popover__item,
+  a.t-box,
+  .t-btn,
+  .t-seg__opt {
+    transition: none;
+  }
+}
+.t-banner {
+  --banner-fg: var(--info-fg);
+  --banner-bg: var(--info-bg);
+  --banner-solid: var(--info-solid);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 20px;
+  background: var(--banner-bg);
+  color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--banner-fg) 25%, transparent);
+  border-left: 3px solid var(--banner-solid);
+  > svg {
+    flex: 0 0 auto;
+    color: var(--banner-fg);
+  }
+  a {
+    text-decoration: underline;
+  }
+  &--ok {
+    --banner-fg: var(--ok-fg);
+    --banner-bg: var(--ok-bg);
+    --banner-solid: var(--ok-solid);
+  }
+  &--warn {
+    --banner-fg: var(--warn-fg);
+    --banner-bg: var(--warn-bg);
+    --banner-solid: var(--warn-solid);
+  }
+  /* --rose is the add-inventory error, so it is the danger pair like --down */
+  &--down,
+  &--rose {
+    --banner-fg: var(--danger-fg);
+    --banner-bg: var(--danger-bg);
+    --banner-solid: var(--danger-solid);
+  }
+}
+
+.t-kv {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 9px 14px;
+  margin: 0 !important;
+  dt,
+  dd {
+    line-height: 20px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  dt {
+    font-size: 14.5px !important;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+  dd {
+    font-size: 15.5px !important;
+    color: var(--ink);
+    font-weight: 500;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.t-code {
+  font-family: var(--font-mono) !important;
+  font-size: 14.5px;
+  line-height: 18px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  white-space: pre;
+  /* the copy button sits on the muted fill, so its hover goes to the surface */
+  .t-btn--ghost:hover {
+    background-color: var(--surface);
+  }
+}
+
+.t-stepper {
+  display: flex;
+  align-items: flex-start;
+}
+.t-step {
+  flex: 1;
+  position: relative;
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-faint);
+  &::before {
+    content: "";
+    position: absolute;
+    top: 13px;
+    left: calc(-50% + 16px);
+    right: calc(50% + 16px);
+    height: 2px;
+    background: var(--border);
+  }
+  &:first-child::before {
+    display: none;
+  }
+  &.is-done,
+  &.is-current {
+    color: var(--ink);
+  }
+  &.is-current {
+    font-weight: 600;
+  }
+  &.is-failed {
+    color: var(--danger-fg);
+  }
+  &.is-done::before,
+  &.is-current::before {
+    background: var(--selected);
+  }
+}
+.t-step__dot {
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 7px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  color: var(--text-faint);
+}
+/* the check is drawn in --surface so it stays legible on teal in both themes */
+.t-step.is-done .t-step__dot {
+  background: var(--selected);
+  border-color: var(--selected);
+  color: var(--surface);
+}
+.t-step.is-current .t-step__dot {
+  background: var(--selected-tint);
+  border-color: var(--selected);
+  color: var(--selected);
+}
+.t-step.is-failed .t-step__dot {
+  background: var(--danger-bg);
+  border-color: var(--danger-solid);
+  color: var(--danger-fg);
+}
+
+.t-timeline {
+  position: relative;
+  padding-left: 26px;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background: var(--border);
+  }
+}
+.t-tl {
+  position: relative;
+  padding-bottom: 18px;
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+/* tone "brand" (the default) is progress, so teal; "rose" is "Waiting" on an operator */
+.t-tl__dot {
+  --dot: var(--selected);
+  position: absolute;
+  left: -24px;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--dot);
+}
+.t-tl__dot--ok {
+  --dot: var(--ok-solid);
+}
+.t-tl__dot--warn,
+.t-tl__dot--rose {
+  --dot: var(--warn-solid);
+}
+.t-tl__dot--danger {
+  --dot: var(--danger-solid);
+}
+.t-tl__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.t-tl__title {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ink);
+}
+.t-tl__time {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.t-tl__body {
+  margin-top: 6px;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--text-muted);
+  display: grid;
+  gap: 7px;
+}
+.t-tl__row {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.t-tl__key {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+.t-drawer-mask {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  z-index: 60;
+  animation: t-fade 0.15s ease-out;
+}
+.t-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(720px, 94vw);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-overlay);
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+}
+.t-drawer__head {
+  padding: 16px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--divider);
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.t-drawer__title {
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 24px;
+  color: var(--heading);
+}
+.t-drawer__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px 28px;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.t-drawer__foot {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  background: var(--surface);
+}
+.t-section-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--heading);
+  margin-bottom: 10px;
+}
+
+.t-agent-glyph {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--heading);
+}
+
+.t-input {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 36px;
+  border: 1px solid var(--input-border) !important;
+  background-color: var(--input-bg) !important;
+  color: var(--ink) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 7px 10px !important;
+  font-size: 15.5px !important;
+  font-weight: 500 !important;
+  line-height: 20px !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  transition: border-color 0.12s ease;
+  &:hover:not(:disabled):not(:focus) {
+    border-color: var(--text-muted) !important;
+  }
+  &:focus {
+    outline: none;
+    border-color: var(--focus) !important;
+    box-shadow: 0 0 0 1px var(--focus) !important;
+  }
+  &:disabled {
+    background-color: var(--surface-muted) !important;
+    border-color: var(--border) !important;
+    color: var(--text-faint) !important;
+    cursor: not-allowed;
+  }
+}
+
+.t-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  width: 100% !important;
+  max-width: none !important;
+}
+.t-field__label {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ink);
+}
+.t-field__hint {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-muted);
+  a {
+    text-decoration: underline;
+  }
+}
+
+.t-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  margin: 0;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+  &:hover {
+    background-color: var(--surface-hover);
+    border-color: var(--border-strong);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  &.is-active {
+    background-color: var(--selected-tint);
+    border-color: var(--selected);
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+/* Vanilla's button:hover / :active / :disabled:hover would repaint the track, so each state is set here */
+.t-switch {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  flex: 0 0 44px;
+  border-radius: 999px;
+  border: none;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+  &,
+  &:hover,
+  &:active,
+  &:disabled:hover {
+    background-color: var(--input-border);
+  }
+  &:hover:not(:disabled) {
+    background-color: var(--text-muted);
+  }
+  span {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--on-primary);
+    transition: transform 0.12s ease;
+  }
+  &.is-on {
+    &,
+    &:hover,
+    &:active,
+    &:disabled:hover {
+      background-color: var(--primary);
+    }
+    &:hover:not(:disabled) {
+      background-color: var(--primary-hover);
+    }
+    span {
+      transform: translateX(20px);
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.t-muted {
+  color: var(--text-muted);
+}
+.t-faint {
+  color: var(--text-faint);
+}
+.t-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  > svg {
+    flex: 0 0 auto;
+  }
+}
+/* the Journal "Who" cell: keep icon and actor name on one line */
+.t-table td > .t-row {
+  white-space: nowrap;
+}
+.t-stack {
+  display: grid;
+  gap: 16px;
+}
+.t-spin {
+  animation: t-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-drawer-mask,
+  .t-spin {
+    animation: none;
+  }
+  .t-input,
+  .t-chip,
+  .t-switch,
+  .t-switch span {
+    transition: none;
+  }
+}
+/* -------------------------------------------- auth (login / initialize) */
+
+.t-auth {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 40px 16px;
+  background: var(--app-bg);
+}
+.t-auth__theme {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+}
+.t-auth__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.t-auth__logo {
+  width: 96px;
+  height: 96px;
+}
+.t-auth__name {
+  margin-top: 16px;
+  font-family: var(--font-sans);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 28px;
+  color: var(--heading);
+}
+.t-auth__tag {
+  margin-top: 4px;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.t-auth__card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+  overflow: hidden;
+}
+.t-auth__head {
+  padding: 24px 24px 0;
+}
+.t-auth .t-auth__title {
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 24px;
+  margin: 0;
+  padding: 0;
+  color: var(--heading);
+}
+.t-auth__sub {
+  margin-top: 4px;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+.t-auth__body {
+  padding: 16px 24px 24px;
+}
+.t-skin .t-auth {
+  label,
+  .p-form__label {
+    white-space: nowrap;
+  }
+  :is([type="text"], [type="password"]):not(.t-input) {
+    min-height: 40px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+  [class*="p-button--positive"],
+  [class*="p-button--brand"] {
+    width: 100%;
+    min-height: 40px;
+    margin-top: 8px;
+    margin-bottom: 0;
+    padding: 0 16px;
+  }
+}
+
+/* ------------------------------------------------- Vanilla skin layer
+   The core pages (slices, device groups, subscribers, inventory, users)
+   still use @canonical/react-components markup. These rules give that
+   markup the TOSSI look without changing behaviour. */
+
+.t-skin,
+body > div:has(> .p-modal) {
+  color: var(--ink);
+
+  /* line icons, drawn as masks in currentColor so they follow the text in both themes */
+  --icon-show: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.75 8S4 3.75 8 3.75 14.25 8 14.25 8 12 12.25 8 12.25 1.75 8 1.75 8z'/%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3C/svg%3E");
+  --icon-hide: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.6 3.9A6 6 0 0 1 8 3.75c4 0 6.25 4.25 6.25 4.25a11 11 0 0 1-1.6 2.2M9.9 11.9a6 6 0 0 1-1.9.35C4 12.25 1.75 8 1.75 8a11 11 0 0 1 2.4-2.9M6.6 6.6a2 2 0 0 0 2.8 2.8M2.25 2.25l11.5 11.5'/%3E%3C/svg%3E");
+  --icon-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 2.25 13.75 5 5.5 13.25H2.75V10.5zM9.25 4 12 6.75'/%3E%3C/svg%3E");
+  --icon-delete: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.75 4.25h10.5M6.25 4.25v-1.5h3.5v1.5M4.25 4.25l.6 9h6.3l.6-9M6.75 7v3.75M9.25 7v3.75'/%3E%3C/svg%3E");
+  --icon-restart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 8a6 6 0 1 1-6-6c1.68 0 3.29.67 4.49 1.83L14 5.33M14 2v3.33h-3.33'/%3E%3C/svg%3E");
+  --icon-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E");
+  --icon-spinner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M8 1.75A6.25 6.25 0 1 1 1.75 8'/%3E%3C/svg%3E");
+  --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  --icon-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M8 7.25v3.5M8 5h.01'/%3E%3C/svg%3E");
+  --icon-error: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M8 4.75V8.5M8 11h.01'/%3E%3C/svg%3E");
+  --icon-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.25l6.25 11H1.75zM8 6.5v3M8 11.25h.01'/%3E%3C/svg%3E");
+  --icon-success: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M5.25 8.25l1.85 1.85 3.65-3.85'/%3E%3C/svg%3E");
+
+  p,
+  li,
+  label,
+  td,
+  th {
+    color: inherit;
+  }
+
+  .p-panel,
+  .p-panel__content,
+  .p-panel__header {
+    background: transparent !important;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .row {
+    max-width: none !important;
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .row > [class*="col-"] {
+    grid-column: 1 / -1 !important;
+  }
+
+  /* buttons: secondary by default, then primary, ghost and the filled destructive one of confirm dialogs */
+  .p-button,
+  [class*="p-button--"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background-color: var(--surface);
+    color: var(--ink);
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 20px;
+    opacity: 1;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    &:hover {
+      background-color: var(--surface-hover);
+      border-color: var(--input-border);
+    }
+    &:active {
+      background-color: var(--surface-muted);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+    &:disabled,
+    &.is-disabled {
+      cursor: not-allowed;
+      background-color: var(--surface-muted);
+      border-color: var(--border);
+      color: var(--text-disabled);
+    }
+    &.is-dense,
+    &.is-small {
+      min-height: 28px;
+    }
+    &.is-small {
+      padding: 0 8px;
+      font-size: 14.5px;
+    }
+    &.has-icon {
+      padding: 0 7px;
+    }
+    &.has-icon.is-dense {
+      padding: 0 5px;
+    }
+  }
+  [class*="p-button"].has-icon [class*="p-icon"] {
+    margin: 0;
+  }
+  .p-button--positive,
+  .p-button--brand {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: var(--on-primary);
+    &:hover {
+      background-color: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+    &:active {
+      background-color: var(--primary-active);
+      border-color: var(--primary-active);
+    }
+    &:disabled,
+    &.is-disabled {
+      background-color: var(--surface-muted);
+      border-color: var(--border);
+      color: var(--text-disabled);
+    }
+  }
+  .p-button--negative {
+    background-color: var(--danger-strong);
+    border-color: var(--danger-strong);
+    color: var(--on-primary);
+    &:hover {
+      background-color: color-mix(in srgb, var(--danger-strong) 88%, var(--ink));
+      border-color: color-mix(in srgb, var(--danger-strong) 88%, var(--ink));
+    }
+    &:active {
+      background-color: color-mix(in srgb, var(--danger-strong) 80%, var(--ink));
+      border-color: color-mix(in srgb, var(--danger-strong) 80%, var(--ink));
+    }
+    &:disabled,
+    &.is-disabled {
+      background-color: var(--surface-muted);
+      border-color: var(--border);
+      color: var(--text-disabled);
+    }
+  }
+  .p-button--base {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--text-muted);
+    &:hover,
+    &:active {
+      background-color: var(--surface-muted);
+      border-color: transparent;
+      color: var(--ink);
+    }
+    &:disabled,
+    &.is-disabled {
+      background-color: transparent;
+      border-color: transparent;
+      color: var(--text-disabled);
+    }
+  }
+  .p-button--base:not(:disabled):not(.is-disabled):hover > .p-icon--delete {
+    background-color: var(--danger-fg);
+  }
+
+  /* Vanilla's filled glyphs, redrawn as line icons */
+  .p-icon--show,
+  .p-icon--hide,
+  .p-icon--edit,
+  .p-icon--delete,
+  .p-icon--restart,
+  .p-icon--close,
+  .p-icon--spinner {
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    -webkit-mask: var(--icon) center / 16px 16px no-repeat;
+    mask: var(--icon) center / 16px 16px no-repeat;
+  }
+  .p-icon--show {
+    --icon: var(--icon-show);
+  }
+  .p-icon--hide {
+    --icon: var(--icon-hide);
+  }
+  .p-icon--edit {
+    --icon: var(--icon-edit);
+  }
+  .p-icon--delete {
+    --icon: var(--icon-delete);
+  }
+  .p-icon--restart {
+    --icon: var(--icon-restart);
+  }
+  .p-icon--close {
+    --icon: var(--icon-close);
+  }
+  .p-icon--spinner {
+    --icon: var(--icon-spinner);
+  }
+
+  .p-main-table,
+  table:not(.t-table) {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    margin-bottom: 1rem;
+  }
+  .p-main-table th,
+  table:not(.t-table) th {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+    color: var(--text-muted);
+    background: var(--surface-muted);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .p-main-table td,
+  table:not(.t-table) td {
+    vertical-align: middle;
+    height: 44px;
+    padding: 10px 12px;
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 20px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    &.t-mono {
+      font-size: 14.5px;
+    }
+    border-top: none;
+    border-bottom: 1px solid var(--divider);
+  }
+  // row actions: the base theme's bottom margins on lists and buttons would make every row twice as tall
+  .p-main-table td :is(ul, .p-button, [class*="p-button--"]),
+  table:not(.t-table) td :is(ul, .p-button, [class*="p-button--"]) {
+    margin-bottom: 0;
+    vertical-align: middle;
+  }
+  // line the outer columns up with the card titles, as .t-table does
+  .p-main-table :is(th, td):first-child,
+  table:not(.t-table) :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  .p-main-table :is(th, td):last-child,
+  table:not(.t-table) :is(th, td):last-child {
+    padding-right: 16px;
+  }
+  .p-main-table tr:last-child td,
+  table:not(.t-table) tr:last-child td {
+    border-bottom: none;
+  }
+  // MainTable renders a bare <table role="grid">, so .p-main-table alone never matches
+  .p-main-table tbody tr:hover td,
+  table:not(.t-table) tbody tr:hover td {
+    background: var(--surface-hover);
+  }
+  table th[aria-sort]:hover {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  table th[aria-sort="ascending"]::after,
+  table th[aria-sort="descending"]::after {
+    background: currentColor;
+    -webkit-mask: var(--icon-chevron) center / 16px 16px no-repeat;
+    mask: var(--icon-chevron) center / 16px 16px no-repeat;
+  }
+
+  /* inputs (TOSSI's own .t-input is defined with the components) */
+  :is([type="text"], [type="password"], [type="number"], [type="email"], [type="search"], [type="tel"], [type="url"], select, textarea):not(.t-input) {
+    min-height: 36px;
+    padding: 7px 10px;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-md);
+    background-color: var(--input-bg);
+    color: var(--ink);
+    box-shadow: none;
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 20px;
+    transition: border-color 0.12s ease;
+    &:hover {
+      border-color: var(--text-muted);
+    }
+    &:focus {
+      outline: none;
+      border-color: var(--focus);
+      box-shadow: 0 0 0 1px var(--focus);
+    }
+    &:disabled {
+      opacity: 1;
+      background-color: var(--surface-muted);
+      border-color: var(--border);
+      color: var(--text-disabled);
+    }
+  }
+  .is-error :is([type="text"], [type="password"], [type="number"], [type="email"], [type="search"], [type="tel"], [type="url"], select, textarea):not(.t-input) {
+    border-color: var(--danger-solid);
+    &:focus {
+      box-shadow: 0 0 0 1px var(--danger-solid);
+    }
+  }
+  select:not(.t-input) {
+    padding-right: 32px;
+    background-image: none;
+  }
+  .p-form-validation__select-wrapper {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 16px;
+      height: 16px;
+      background-color: var(--text-muted);
+      -webkit-mask: var(--icon-chevron) center / 16px 16px no-repeat;
+      mask: var(--icon-chevron) center / 16px 16px no-repeat;
+      pointer-events: none;
+    }
+  }
+  [type="checkbox"],
+  [type="radio"] {
+    accent-color: var(--primary);
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+  label:not([class]),
+  .p-form__label {
+    font-weight: 500;
+    font-size: 14.5px;
+    color: var(--ink);
+  }
+  .p-form-help-text,
+  .p-form-validation__message {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-muted);
+  }
+  .is-error .p-form-validation__message {
+    position: relative;
+    padding-left: 20px;
+    background-image: none;
+    color: var(--danger-fg);
+    &::before {
+      content: "";
+      position: absolute;
+      top: 1px;
+      left: 0;
+      width: 14px;
+      height: 14px;
+      background-color: currentColor;
+      -webkit-mask: var(--icon-error) center / 14px 14px no-repeat;
+      mask: var(--icon-error) center / 14px 14px no-repeat;
+    }
+  }
+  /* Show / Hide on a password field reads as a link */
+  .p-form-password-toggle {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    label {
+      margin-right: auto;
+    }
+    .p-button--base {
+      margin: 0 0 0 auto !important;
+      min-height: 0;
+      padding: 0;
+      background-color: transparent;
+      border: none;
+      color: var(--text-link);
+      font-size: 14.5px;
+      font-weight: 500;
+      &:hover {
+        background-color: transparent;
+        color: var(--text-link);
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .p-modal {
+    background: var(--overlay) !important;
+    z-index: 70 !important;                    // above the sidebar (20), the top bar (30) and popovers (50)
+  }
+  .p-modal__dialog {
+    background: var(--surface) !important;
+    color: var(--ink);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg) !important;
+    box-shadow: var(--shadow-overlay) !important;
+    padding: 0 !important;
+    overflow: hidden;
+    // never taller than the window: the header and the buttons stay, what is between them scrolls
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 48px);
+    width: 100%;
+    max-width: min(760px, calc(100vw - 32px)) !important;
+    // sections (fieldsets) in the theme's colours: the base theme paints them white, unreadable in dark
+    fieldset {
+      background: var(--surface) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: var(--radius-lg);
+      padding: 6px 14px 10px !important;
+      margin-bottom: 14px;
+    }
+    legend {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--ink) !important;
+      background: none !important;
+      padding: 0 6px !important;
+    }
+    > *:not(.p-modal__header):not(.p-modal__footer) {
+      margin-left: 24px;
+      margin-right: 24px;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding-bottom: 6px;
+    }
+    > .p-modal__header,
+    > .p-modal__footer {
+      flex: 0 0 auto;
+    }
+  }
+  .p-modal__header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--divider);
+    padding: 16px 56px 16px 24px;
+    margin-bottom: 16px;
+    &::after {
+      display: none;
+    }
+  }
+  .p-modal__title {
+    font-size: 17.5px;
+    font-weight: 600;
+    line-height: 24px;
+    margin: 0;
+    padding: 0;
+    color: var(--heading) !important;
+  }
+  .p-modal__close {
+    top: 12px;
+    right: 16px;
+    margin: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-muted);
+    transition: background-color 0.12s ease, color 0.12s ease;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      background-color: currentColor;
+      -webkit-mask: var(--icon-close) center / 16px 16px no-repeat;
+      mask: var(--icon-close) center / 16px 16px no-repeat;
+    }
+    &:hover {
+      background-color: var(--surface-muted);
+      color: var(--ink);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+  }
+  .p-modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    border-top: 1px solid var(--divider);
+    padding: 16px 24px;
+    margin-top: 6px;
+    > :is(.p-button--positive, .p-button--negative, .p-button--brand) {
+      order: 2;
+    }
+    &::after {
+      display: none;
+    }
+    :is(.p-button, [class*="p-button--"]) {
+      margin-bottom: 0;
+    }
+  }
+
+  /* only the notification box itself, not its inner parts */
+  .p-notification,
+  [class^="p-notification--"],
+  [class*=" p-notification--"] {
+    --note-fg: var(--text-muted);
+    --note-bg: var(--surface);
+    --note-solid: var(--border-strong);
+    --note-icon: var(--icon-info);
+    border: 1px solid color-mix(in srgb, var(--note-fg) 25%, var(--note-bg)) !important;
+    border-left: 3px solid var(--note-solid) !important;
+    border-radius: var(--radius-md) !important;
+    background: var(--note-bg) !important;
+    color: var(--ink) !important;
+    padding-left: 40px;
+    box-shadow: none;
+    &::before {
+      display: none;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      top: 11px;
+      left: 12px;
+      width: 16px;
+      height: 16px;
+      background-color: var(--note-fg);
+      -webkit-mask: var(--note-icon) center / 16px 16px no-repeat;
+      mask: var(--note-icon) center / 16px 16px no-repeat;
+    }
+  }
+  .p-notification--information {
+    --note-fg: var(--info-fg);
+    --note-bg: var(--info-bg);
+    --note-solid: var(--info-solid);
+  }
+  .p-notification--caution {
+    --note-fg: var(--warn-fg);
+    --note-bg: var(--warn-bg);
+    --note-solid: var(--warn-solid);
+    --note-icon: var(--icon-warning);
+  }
+  .p-notification--negative {
+    --note-fg: var(--danger-fg);
+    --note-bg: var(--danger-bg);
+    --note-solid: var(--danger-solid);
+    --note-icon: var(--icon-error);
+  }
+  .p-notification--positive {
+    --note-fg: var(--ok-fg);
+    --note-bg: var(--ok-bg);
+    --note-solid: var(--ok-solid);
+    --note-icon: var(--icon-success);
+  }
+  .p-notification__title {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .p-notification__message,
+  .p-notification__content {
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  /* underline tabs; the current one carries the teal "where you are" bar */
+  .p-tabs__list {
+    display: inline-flex;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    overflow: hidden;
+    box-shadow: none;
+    background: transparent;
+    margin-bottom: 18px;
+    &::after {
+      display: none;
+    }
+  }
+  .p-tabs__item {
+    margin: 0;
+  }
+  .p-tabs__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 12px !important;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    transition: color 0.12s ease, border-color 0.12s ease;
+    &::before {
+      display: none !important;
+    }
+    &:hover {
+      color: var(--ink);
+    }
+    &[aria-selected="true"] {
+      color: var(--ink);
+      font-weight: 600;
+      border-bottom-color: var(--selected) !important;
+    }
+  }
+
+  .p-contextual-menu__dropdown {
+    background: var(--surface) !important;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-overlay);
+    overflow: hidden;
+  }
+  .p-contextual-menu__link {
+    color: var(--ink) !important;
+    font-size: 15.5px;
+    &:hover {
+      background: var(--surface-hover) !important;
+    }
+  }
+
+  .p-code-snippet,
+  .p-code-snippet__block,
+  pre {
+    background: var(--surface-muted) !important;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: var(--ink);
+  }
+
+  hr {
+    background: var(--divider);
+  }
+}
+
+.t-input::placeholder,
+.t-skin textarea::placeholder,
+.t-skin input::placeholder {
+  color: var(--text-faint) !important;
+  opacity: 1;
+}
+
+/* TOSSI logo: shown as drawn, on a thin white edge so its navy ring stays visible on navy */
+.t-logo {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+.t-auth__logo {
+  background: #fff;
+  border-radius: 50%;
+  padding: 2px;
+}
+
+/* ------------------------------------------------- agent domains
+   Core, RAN, Infrastructure and Coordination share one neutral look; the
+   glyph's shape and the label tell them apart. */
+.t-agent-glyph.t-glyph {
+  position: relative;
+  border: 0;
+  background: none;
+  border-radius: 0;
+  color: var(--heading);
+  > svg.t-glyph__shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  > .t-glyph__ico {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+}
+.t-glyph__shape {
+  fill: var(--surface-muted);
+  stroke: var(--heading);
+  path {
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
+}
+.t-glyph__coat {
+  display: none;
+}
+
+/* a small "which agent" badge */
+.t-agentchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 10px 2px 3px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.t-agentchip__dom {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+/* ------------------------------------------------------- detail windows */
+.t-drawer {
+  box-shadow: var(--shadow-overlay);
+}
+/* only a warning or a down state marks the window, with a top edge */
+.t-drawer.t-state--warn { border-top: 3px solid var(--warn-solid); }
+.t-drawer.t-state--down { border-top: 3px solid var(--danger-solid); }
+
+/* ------------------------------------------------------- agent network */
+.t-agentnet {
+  padding: 22px 20px 24px;
+}
+.t-agentnet__top {
+  display: flex;
+  justify-content: center;
+}
+.t-agentnet__trunk {
+  width: 1px;
+  height: 26px;
+  margin: 0 auto;
+  background: var(--border-strong);
+}
+.t-agentnet__bus {
+  position: relative;
+  height: 1px;
+  /* runs from the first column centre to the last; 36px = 2 x the 18px column gap */
+  margin: 0 calc((100% - 36px) / 6);
+  background: var(--border-strong);
+}
+.t-agentnet__cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.t-agentcol {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.t-agentcol__drop {
+  width: 1px;
+  height: 22px;
+  margin: 0 auto;
+  background: var(--border-strong);
+}
+/* Core, RAN and Infrastructure are told apart by glyph and label, not colour;
+   the framed head gives the drop above it an edge to land on */
+.t-agentcol__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+}
+.t-agentcol__title {
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--heading);
+}
+.t-agentcol__sub {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.t-agentcol__count {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.t-agentcol__list {
+  display: grid;
+  gap: 14px;
+}
+.t-agentcol__empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14.5px;
+}
+
+/* one neutral card for every agent, the coordinator included */
+.t-agent {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
+  transition: border-color 0.12s ease;
+  &:hover,
+  &:active {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+}
+.t-agent--master {
+  width: min(560px, 100%);
+}
+.t-agent__band {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--divider);
+}
+.t-agent__name {
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--heading);
+}
+.t-agent__where {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.t-agent__body {
+  padding: 12px 16px 12px;
+  display: grid;
+  gap: 10px;
+}
+.t-agent__role {
+  font-size: 14.5px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.t-agent__health {
+  display: grid;
+  gap: 6px;
+}
+.t-agent__healthline {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+/* health bar: failing segments stand 2px taller, so they read without colour */
+.t-segs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 9px;
+  > span {
+    flex: 1;
+    height: 7px;
+    background: var(--idle-solid);
+  }
+  > .is-ok { background: var(--ok-solid); }
+  > .is-bad {
+    height: 9px;
+    background: var(--danger-solid);
+  }
+}
+.t-agent__reading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  min-width: 0;
+  > span:first-of-type {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+  > b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+.t-agent__foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  font-size: 13px;
+  border-top: 1px solid var(--divider);
+  color: var(--text-muted);
+  > span:first-of-type {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 1100px) {
+  .t-agentnet__cols { grid-template-columns: minmax(0, 1fr); }
+  .t-agentnet__bus { display: none; }
+}
+
+/* ------------------------------------------------------------ incidents */
+/* the left edge shows severity (t-sev--critical / major / minor on the row) */
+.t-sev--critical { --sev: var(--danger-solid); }
+.t-sev--major { --sev: var(--warn-solid); }
+.t-sev--minor { --sev: var(--idle-solid); }
+.t-inc {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 0;
+  background: var(--surface);
+  transition: background-color 0.12s ease;
+  &:last-child { border-bottom: 0; }
+  &:hover,
+  &:active {
+    background-color: var(--surface-hover);
+  }
+}
+.t-inc__edge {
+  background: var(--sev, var(--border-strong));
+}
+.t-inc__side {
+  padding: 12px 16px;
+  display: grid;
+  justify-items: end;
+  align-content: center;
+  gap: 8px;
+}
+/* on a phone the severity, state and time go under the title, so the title, its tags and the stage bar keep their
+   width (beside them, the 190px stage bar and the target were cut off) */
+@media (max-width: 560px) {
+  .t-inc {
+    grid-template-columns: 3px minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .t-inc__edge {
+    grid-row: 1 / span 2;
+  }
+  .t-inc__side {
+    grid-column: 2;
+    justify-items: start;
+    padding: 0 16px 12px 0;
+  }
+}
+/* the incident list is a card's row list: rows run edge to edge, split by
+   dividers. !important beats the wrapper's inline padding and gap. */
+.t-card > :has(> .t-inc) {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+/* the Intent page and the incident window: a main column and a side one. The side one drops under the main one when
+   the main one would get less than 420px (a fixed side column left the main one no width on a phone). */
+.t-mainside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+  > :first-child {
+    flex: 999 1 420px;
+    min-width: 0;
+  }
+  > :last-child {
+    flex: 1 1 330px;
+    min-width: 0;
+  }
+}
+
+/* Changes: a change's title is a real link (new tab, copy link), so a keyboard reaches every row; the rest of the row
+   is a pointer shortcut to it */
+.t-skin .t-chg-link {
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 2px;
+  &:hover {
+    color: var(--text-link);
+    text-decoration: none;
+  }
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+.t-table tbody tr.is-clickable:hover .t-chg-link {
+  color: var(--text-link);
+}
+
+/* -------------------------------------------------------- server topology */
+/* --link is local here: the colour of a connector or node edge, from its health */
+.t-topo {
+  padding: 24px 22px 26px;
+  overflow-x: auto;
+}
+.t-topo__host {
+  display: flex;
+  justify-content: center;
+}
+.t-topo__trunk {
+  position: relative;
+  width: 2px;
+  height: 34px;
+  margin: 0 auto;
+  background: var(--border-strong);
+}
+.t-topo__bus {
+  position: relative;
+  height: 2px;
+  background: var(--border-strong);
+  overflow: visible;
+}
+.t-topo__buslabel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.t-topo__row {
+  display: grid;
+  gap: 18px;
+}
+.t-topo__col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+/* a drop is a 2px line in its link's health colour; down and pending are dashed */
+.t-topo__drop {
+  position: relative;
+  width: 0;
+  height: 46px;
+  margin: 0 auto;
+  border-left: 2px solid var(--link);
+  --link: var(--ok-solid);
+  &.is-warn { --link: var(--warn-solid); }
+  &.is-down {
+    --link: var(--danger-solid);
+    border-left-style: dashed;
+  }
+  &.is-pending {
+    --link: var(--border-strong);
+    border-left-style: dashed;
+  }
+}
+.t-topo__cut {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.t-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
+  transition: border-color 0.12s ease;
+  --link: var(--border-strong);
+  &:hover,
+  &:active {
+    border-color: var(--border-strong);
+    background-color: var(--surface);
+  }
+  &.is-warn { --link: var(--warn-solid); }
+  &.is-down { --link: var(--danger-solid); }
+  &.is-warn,
+  &.is-down { border-left: 3px solid var(--link); }
+  &.is-pending { border-style: dashed; border-color: var(--border-strong); }
+}
+.t-node--host {
+  width: min(620px, 100%);
+}
+.t-node__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--divider);
+}
+.t-node__name {
+  font-weight: 600;
+  font-size: 15.5px;
+  line-height: 20px;
+  color: var(--heading);
+}
+.t-node__role {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.t-node__body {
+  padding: 12px 16px;
+  display: grid;
+  gap: 10px;
+}
+.t-node__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+/* watched: filled; found but not watched: a dashed outline */
+.t-stackchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  &.is-off { border-style: dashed; color: var(--text-faint); background: transparent; }
+}
+.t-stacklegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 0 18px 14px;
+  font-size: 13px;
+  color: var(--text-muted);
+  .t-stackchip { padding: 0 7px; font-size: 13px; }
+  .t-stackchip:not(:first-child) { margin-left: 8px; }
+}
+.t-found {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+  padding: 14px 18px 18px;
+}
+.t-found__item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 9px 12px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+  b { font-family: var(--font-mono); font-size: 14.5px; font-weight: 500; color: var(--ink); }
+  > span:not(.t-found__add) { grid-column: 2; font-size: 13px; }
+  &:hover,
+  &:active {
+    border-color: var(--input-border);
+    background-color: var(--surface-hover);
+  }
+}
+.t-found__add {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-link);
+}
+/* a problem's cause: the edge carries its health colour (--link, set by the page) */
+.t-cause {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--link);
+  border-radius: var(--radius-md);
+  padding: 9px 11px;
+  background: var(--surface-muted);
+  font-size: 14.5px;
+  line-height: 1.45;
+  b { display: block; color: var(--ink); font-size: 14.5px; font-weight: 600; margin-bottom: 2px; }
+}
+.t-topo__add {
+  width: 100%;
+  min-height: 120px;
+  margin: 0;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 15.5px;
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+  &:hover,
+  &:active {
+    border-color: var(--input-border);
+    background-color: var(--surface-hover);
+    color: var(--ink);
+  }
+}
+
+/* status banners: status bg, a faint status border and a 3px edge in the solid colour */
+.t-banner--down,
+.t-banner--warn,
+.t-banner--ok {
+  color: var(--ink);
+  background: var(--banner-bg);
+  border: 1px solid color-mix(in srgb, var(--banner-fg) 25%, transparent);
+  border-left: 3px solid var(--banner-solid);
+  > svg { color: var(--banner-fg); }
+}
+.t-banner--down { --banner-fg: var(--danger-fg); --banner-bg: var(--danger-bg); --banner-solid: var(--danger-solid); }
+.t-banner--warn { --banner-fg: var(--warn-fg); --banner-bg: var(--warn-bg); --banner-solid: var(--warn-solid); }
+.t-banner--ok { --banner-fg: var(--ok-fg); --banner-bg: var(--ok-bg); --banner-solid: var(--ok-solid); }
+
+/* filter chips: neutral; the selected one is marked in teal */
+.t-chipbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+  b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+  &:hover,
+  &:active {
+    border-color: var(--border-strong);
+    background-color: var(--surface-hover);
+  }
+  &.is-on {
+    border-color: var(--selected);
+    background-color: var(--selected-tint);
+    font-weight: 600;
+  }
+}
+.t-chipbtn.is-on::before,
+.t-chip.is-active::before {
+  content: "";
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  background: var(--selected);
+  -webkit-mask: var(--icon-check) center / contain no-repeat;
+  mask: var(--icon-check) center / contain no-repeat;
+}
+
+/* keyboard focus on the clickable cards and chips above; no ring on a mouse click */
+.t-agent,
+.t-inc,
+.t-node,
+.t-found__item,
+.t-topo__add,
+.t-chipbtn {
+  &:focus:not(:focus-visible) { outline: none; }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+/* positioning the panels, the active-nav marker and the login head rely on */
+.t-card {
+  position: relative;
+}
+.t-nav__item.is-active::before {
+  left: 0;
+}
+.t-auth__head {
+  padding-top: 22px;
+}
+
+/* a badge inside a narrow value column wraps instead of spilling out */
+.t-agentchip {
+  max-width: 100%;
+}
+.t-kv .t-agentchip {
+  white-space: normal;
+  line-height: 1.3;
+  border-radius: var(--radius-md);
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+/* servers: the stacks the agents watch */
+.t-pick {
+  display: flex;
+  width: 100%;
+  margin: 0 !important;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+  input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--primary);
+  }
+  &:hover {
+    border-color: var(--border-strong);
+  }
+  &.is-on {
+    border-color: var(--selected);
+    background: var(--selected-tint);
+  }
+}
+
+/* overview: one live number per item, each a way into its page */
+/* each stat draws its divider in the 10px gap to its left; the grid clips 5px past
+   its left edge, so the first stat of every row has no leading rule but focus rings still show */
+.t-grid:has(> .t-mini) {
+  clip-path: inset(-8px -8px -8px -5px);
+}
+.t-mini {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 4px 12px;
+  border-radius: var(--radius-md);
+  color: var(--ink) !important;
+  text-decoration: none !important;
+  transition: background-color 0.12s ease;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -6px;
+    width: 1px;
+    background: var(--border);
+  }
+  &:hover {
+    background-color: var(--surface-hover);
+  }
+  &.is-warn .t-mini__value {
+    color: var(--warn-fg);
+  }
+}
+.t-mini__value {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.t-mini__label {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------- deploy wizard */
+.t-wizard {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.t-wizard__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  position: sticky;
+  top: 16px;
+  li { margin: 0; padding: 0; }
+}
+.t-wizard__step {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  // the rail sits on the page ground, so hover lifts to the surface colour
+  &:not(.is-on):hover {
+    background-color: var(--surface);
+    border-color: var(--border);
+    color: var(--ink);
+  }
+  &.is-ok { color: var(--ink); }
+  &.is-bad { color: var(--danger-fg); }
+  // border-color too: Vanilla's button:hover would otherwise grey it
+  &.is-on {
+    background: var(--selected-tint);
+    border-color: transparent;
+    color: var(--heading);
+    font-weight: 600;
+  }
+}
+.t-wizard__n {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  background: var(--surface);
+}
+/* done: a teal check; current: filled teal; a problem wins over both */
+.t-wizard__step.is-ok .t-wizard__n {
+  border-color: var(--selected);
+  color: var(--selected);
+}
+.t-wizard__step.is-on .t-wizard__n {
+  border-color: var(--selected);
+  background: var(--selected);
+  color: var(--surface); // white on light teal, night navy on dark teal
+}
+.t-wizard__step.is-bad .t-wizard__n {
+  border-color: var(--danger-solid);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+}
+.t-wizard__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--divider);
+}
+.t-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.t-choice {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  justify-items: start;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+  b { font-size: 15.5px; font-weight: 600; color: var(--heading); }
+  span { font-size: 14.5px; color: var(--text-muted); line-height: 1.45; }
+  &.is-on {
+    border-color: var(--selected);
+    box-shadow: inset 0 0 0 1px var(--selected);
+    background: var(--selected-tint);
+  }
+}
+.t-choice:not(.t-choice--rich) {
+  position: relative;
+  &.is-on {
+    padding-right: 46px;
+  }
+  &.is-on::before,
+  &.is-on::after {
+    content: "";
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 22px;
+    height: 22px;
+  }
+  &.is-on::before {
+    border-radius: 50%;
+    background: var(--selected);
+  }
+  &.is-on::after {
+    background: var(--surface);
+    -webkit-mask: var(--icon-check) center / 14px no-repeat;
+    mask: var(--icon-check) center / 14px no-repeat;
+  }
+}
+// only real buttons react; .t-simcard is a div that holds its own controls
+button.t-choice:not(.is-on):not(:disabled):hover {
+  border-color: var(--input-border);
+  background-color: var(--surface-hover);
+}
+/* deploy: the user-plane choices carry a check mark and the verdict as a pill */
+.t-choice--rich {
+  position: relative;
+  gap: 6px;
+  padding: 14px 16px;
+  b { padding-right: 30px; }
+  .t-choice__mark {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--input-border);
+    color: transparent;
+  }
+  &.is-on .t-choice__mark {
+    background: var(--selected);
+    border-color: var(--selected);
+    color: var(--surface);
+  }
+}
+.t-choice .t-choice__tag {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.t-choice .t-verdict {
+  justify-self: start;
+  width: fit-content;
+  white-space: nowrap;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  &--ready { color: var(--ok-fg); background: var(--ok-bg); }
+  &--prepare { color: var(--warn-fg); background: var(--warn-bg); }
+  &--incompatible { color: var(--danger-fg); background: var(--danger-bg); }
+}
+
+/* deploy: the server changes the agent asks to make; it must not be missed */
+.t-consent {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--warn-fg) 25%, transparent);
+  border-left: 3px solid var(--warn-solid);
+  background: var(--warn-bg);
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--heading);
+    b { font-size: 17.5px; font-weight: 600; }
+    svg { color: var(--warn-fg); flex: 0 0 auto; }
+  }
+  &__steps {
+    margin: 0;
+    padding-left: 24px;
+    display: grid;
+    gap: 7px;
+    font-size: 15.5px;
+    color: var(--ink);
+    li::marker { color: var(--warn-fg); font-weight: 600; }
+  }
+  &__ok {
+    display: flex;
+    justify-self: stretch;
+    width: 100%;
+    box-sizing: border-box;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+    input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+    > span { display: grid; gap: 2px; }
+    b { font-size: 15.5px; font-weight: 600; color: var(--heading); }
+    span span { font-size: 14.5px; color: var(--text-muted); }
+    &:hover { border-color: var(--input-border); }
+  }
+  // ticked: the warning is answered, so the box calms down to a selected state
+  &.is-on {
+    border-color: var(--border);
+    border-left-color: var(--selected);
+    background: var(--surface);
+    .t-consent__head svg { color: var(--selected); }
+    .t-consent__steps li::marker { color: var(--text-muted); }
+    .t-consent__ok { border-color: var(--selected); background: var(--selected-tint); }
+  }
+}
+.t-deploystep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15.5px;
+}
+.t-deploystep__mark {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  &.is-done, &.is-skipped, &.is-running { border-color: var(--selected); color: var(--selected); }
+  &.is-failed { border-color: var(--danger-solid); color: var(--danger-fg); }
+}
+@media (max-width: 1000px) {
+  .t-wizard { grid-template-columns: minmax(0, 1fr); }
+  .t-wizard__steps { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .t-wizard__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* deploy: a row of fields, its columns set where it is used; one column on a phone */
+.t-deploy-fields { display: grid; }
+@media (max-width: 640px) {
+  .t-deploy-fields { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+.t-wizard__step:focus-visible,
+.t-choice:focus-visible,
+.t-mini:focus-visible,
+.t-pick input:focus-visible,
+.t-consent__ok input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-pick,
+  .t-mini,
+  .t-wizard__step,
+  .t-choice,
+  .t-consent__ok {
+    transition: none;
+  }
+}
+/* ------------------------------------------------ icon styles under review */
+/* Icons drawn at text size, no tiles (sizes and colours live in the base rules) */
+:root {
+  .t-stat__icon,
+  .t-empty__icon,
+  .t-nav__icon {
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+}
+
+/* wizard fixes: left-aligned steps and choices; inputs line up whether or not a field has a hint */
+.t-wizard__step,
+.t-choice {
+  justify-content: flex-start;
+  justify-items: start;
+  text-align: left !important;
+}
+.t-field {
+  align-content: start;
+}
+
+/* deploy: a server TOSSI Agents have not reached yet; no opacity, so its reason stays readable */
+.t-choice:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  background: var(--surface-muted);
+  border-color: var(--border);
+  b { color: var(--text-muted); }
+  &:hover { background: var(--surface-muted); border-color: var(--border); }
+}
+
+/* deploy: SIM blocks with a count */
+.t-simcard {
+  cursor: default;
+  gap: 8px;
+}
+.t-simcard__kv {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 8px;
+  font-size: 13px !important;
+  i { font-style: normal; color: var(--text-muted); font-weight: 500; }
+  code { font-family: var(--font-mono); color: var(--ink); word-break: break-all; font-size: 14.5px; background: none; padding: 0; }
+}
+.t-count-step {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 4px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  width: fit-content;
+  background: var(--input-bg);
+  button {
+    margin: 0;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    background: transparent;
+    color: var(--heading);
+    font-size: 17.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+    &:hover:not(:disabled) { background: var(--surface-hover); }
+    &:disabled { opacity: 1; color: var(--text-disabled); cursor: default; }
+  }
+  input {
+    width: 56px;
+    height: 32px;
+    margin: 0;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    text-align: center;
+    font-weight: 600;
+    font-size: 15.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    min-height: 0;
+  }
+  // the box clips its children, so focus is drawn inside the control
+  button:focus-visible,
+  input:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+}
+.t-simcard.is-on .t-count-step { border-color: var(--selected); }
+.t-simtotal {
+  font-weight: 600;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+  padding-top: 4px;
+  border-top: 1px solid var(--divider);
+}
+
+/* ------------------------------------------------- state as a plain fact */
+.t-fact {
+  font-size: 14.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  &--warn,
+  &--agent-needs-you { color: var(--warn-fg); font-weight: 600; }
+  &--down,
+  &--agent-unreachable { color: var(--danger-fg); font-weight: 600; }
+  &--agent-working { color: var(--heading); }
+}
+/* a server's health leads with a dot in its status colour, wherever it is shown */
+.t-fact--ok { --dot: var(--ok-solid); }
+.t-fact--warn { --dot: var(--warn-solid); }
+.t-fact--down { --dot: var(--danger-solid); }
+.t-fact--pending,
+.t-fact--available { --dot: var(--idle-solid); }
+:is(.t-fact--ok, .t-fact--warn, .t-fact--down, .t-fact--pending, .t-fact--available)::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--dot);
+  vertical-align: 1px;
+}
+
+/* the deploy agent's log as a terminal: dark in both themes */
+.t-term {
+  border: 1px solid var(--term-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--term-bg);
+}
+.t-term__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 12px;
+  background: var(--term-head);
+  border-bottom: 1px solid var(--term-border);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--term-dim);
+}
+.t-term__state { color: var(--term-run); font-weight: 500; }
+// a terminal stays dark in both themes (beats .t-skin pre)
+.t-term .t-term__body {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--term-bg) !important;   // the skin paints every pre with !important
+  padding: 10px 12px;
+  max-height: 320px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--term-fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.t-term__line { padding-left: 0; }
+.t-term__time { color: var(--term-dim); margin-right: 10px; }
+.t-term__line.is-run { color: var(--term-run); }
+.t-term__line.is-ok { color: var(--term-ok); }
+.t-term__line.is-bad { color: var(--term-bad); font-weight: 500; }
+
+/* ------------------------------------------------------------ login box */
+/* spacing only: 24px around the card, 16px between its title and the form */
+.t-auth__head {
+  padding: 24px 24px 0;
+}
+.t-auth__body {
+  padding-top: 16px;
+}
+.t-skin .t-auth input[type="text"],
+.t-skin .t-auth input[type="password"] {
+  min-height: 40px;
+}
+.t-skin .t-auth .p-form__group {
+  margin-bottom: 4px;
+}
+
+/* sidebar collapse: inside the sidebar, level with "TOSSI" on the right, clear of everything */
+.t-sidebar__top {
+  position: relative;
+  padding-right: 52px;
+}
+.t-collapse {
+  position: absolute;
+  top: -2px;
+  right: 14px;
+  z-index: 40;
+}
+.t-sidebar.is-collapsed .t-sidebar__top {
+  padding-right: 0;
+}
+.t-sidebar.is-collapsed .t-collapse {
+  position: static;
+  margin-top: 2px;
+}
+a.t-sidebar__sign {
+  display: block;
+  text-decoration: none !important;
+  &:hover {
+    text-decoration: underline !important;
+  }
+}
+
+/* LAN scan progress, from the master's scan state */
+.t-scan {
+  display: grid;
+  gap: 6px;
+  padding: 12px 22px 4px;
+}
+.t-scan__bar {
+  position: relative;
+  height: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  overflow: hidden;
+  > span {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: var(--selected);
+    transition: width 0.9s linear;
+  }
+  &.is-moving > span {
+    width: 30%;
+    animation: t-scan-move 1.4s ease-in-out infinite;
+  }
+}
+.t-scan.is-bad .t-scan__bar > span { background: var(--danger-solid); }
+.t-scan__text {
+  font-size: 14.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.t-scan.is-bad .t-scan__text { color: var(--danger-fg); }
+@keyframes t-scan-move {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(340%); }
+}
+
+/* ------------------------------------------- servers: one row, one screen */
+.t-topo--row {
+  padding: 18px 22px 22px;
+  .t-topo__host .t-node--host {
+    width: min(520px, 100%);
+  }
+  .t-node--host .t-node__head {
+    padding: 10px 14px 9px;
+  }
+  .t-node--host .t-node__body {
+    padding: 9px 14px 11px;
+    gap: 8px;
+  }
+  .t-topo__trunk {
+    height: 22px;
+  }
+  .t-topo__row {
+    gap: 14px;
+    row-gap: 14px;
+  }
+  .t-topo__drop {
+    height: 30px;
+  }
+  .t-topo__gap {
+    height: 6px;
+  }
+  .t-topo__add {
+    min-height: 92px;
+  }
+}
+/* a server: neutral box, its state as a 3px left edge and a dot before the fact */
+.t-srv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);   // the base button centres its content
+  gap: 7px;
+  align-content: start;
+  width: 100%;
+  margin: 0;
+  padding: 11px 12px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--link);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+  --link: var(--ok-solid);
+  --srv-fg: var(--ok-fg);
+  &.is-warn { --link: var(--warn-solid); --srv-fg: var(--warn-fg); }
+  &.is-down { --link: var(--danger-solid); --srv-fg: var(--danger-fg); }
+  &.is-pending { --link: var(--idle-solid); --srv-fg: var(--idle-fg); border-style: dashed; border-left-style: solid; }
+  &:hover,
+  &:active {
+    background-color: var(--surface-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--link);
+  }
+}
+.t-srv__top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text-muted);
+  b {
+    font-family: var(--font-mono);
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.t-srv__stacks,
+.t-srv__agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.t-srv__stacks .t-stackchip {
+  padding: 1px 8px;
+  font-size: 13px;
+}
+.t-srv__cause {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--srv-fg);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* servers row: the LAN label at the start of the bus, clear of the drop lines and their badges */
+.t-topo--row .t-topo__buslabel {
+  left: 0;
+  transform: translate(-6px, -50%);
+}
+
+/* a subscriber's values: name, value in full (wraps), Copy beside it */
+.t-kvrow {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--divider);
+  &:last-child { border-bottom: 0; }
+}
+.t-kvrow__label { color: var(--text-muted); font-size: 14.5px; font-weight: 500; }
+.t-kvrow__value { font-size: 14.5px; word-break: break-all; color: var(--ink); }
+@media (max-width: 520px) {
+  .t-kvrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .t-kvrow__label { grid-column: 1 / -1; }
+}
+.t-skin pre.t-pysim {
+  margin: 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Deploy: one window per deploy (underline tabs), the live network functions of a deployed core, the success headline */
+.t-wintabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.t-wintab {
+  display: flex;
+  align-items: stretch;
+  min-height: 40px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  transition: color 0.12s ease, border-color 0.12s ease;
+  &:hover { color: var(--ink); }
+  &.is-on {
+    border-bottom-color: var(--selected);
+    color: var(--ink);
+  }
+}
+// the base theme gives every button a bottom margin and a fill: none here
+.t-wintab .t-wintab__btn,
+.t-wintab .t-wintab__x,
+.t-runrow,
+.t-linkbtn {
+  margin: 0 !important;
+}
+.t-wintab .t-wintab__btn,
+.t-wintab .t-wintab__x,
+.t-linkbtn {
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 0;
+}
+.t-wintab__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-size: 15.5px;
+  font-weight: 500;
+  min-width: 0;
+}
+.t-wintab.is-on .t-wintab__btn { font-weight: 600; }
+.t-wintab__n {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.t-wintab__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18ch; }
+.t-wintab__state { color: var(--text-muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.t-wintab__x {
+  display: grid;
+  place-items: center;
+  padding: 0 9px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  &:hover { color: var(--ink); }
+}
+
+.t-runrow {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  cursor: pointer;
+  text-align: left;
+  font-size: 15.5px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+  &:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+}
+.t-runrow__go { display: inline-flex; align-items: center; gap: 4px; color: var(--text-link); font-weight: 500; font-size: 14.5px; white-space: nowrap; }
+
+.t-nfgroup__title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--heading);
+  margin-bottom: 8px;
+}
+.t-nfgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.t-nf {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--ok-solid);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+  align-content: start;   // tiles in a row share a height; keep their lines packed at the top
+  &.is-warn { border-left-color: var(--warn-solid); }
+  &.is-bad { border-left-color: var(--danger-solid); }
+}
+.t-nf__name { font-size: 17.5px; font-weight: 600; color: var(--heading); }
+.t-nf__what { color: var(--text-muted); font-size: 13px; }
+.t-nf__state { font-weight: 600; font-size: 14.5px; margin-top: 4px; }
+.t-nf.is-ok .t-nf__state { color: var(--ok-fg); }
+.t-nf.is-warn .t-nf__state { color: var(--warn-fg); }
+.t-nf.is-bad .t-nf__state { color: var(--danger-fg); }
+.t-nf__meta { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.t-nf__ver { color: var(--text-muted); font-size: 13px; word-break: break-all; }
+
+.t-deployed {
+  border: 1px solid color-mix(in srgb, var(--ok-fg) 25%, transparent);
+  border-left: 3px solid var(--ok-solid);
+  border-radius: var(--radius-md);
+  background: var(--ok-bg);
+  padding: 12px 16px;
+}
+.t-deployed__title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--heading);
+  line-height: 28px;
+}
+.t-deployed__sub { margin-top: 4px; font-size: 15.5px; color: var(--ink); }
+.t-linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--text-link);
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+}
+
+/* Servers: what the last LAN scan found */
+.t-scanres {
+  margin: 0 16px 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  display: grid;
+  gap: 6px;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+.t-scanres__head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.t-scanres__row { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 10px; }
+.t-scanres__k { color: var(--text-muted); font-weight: 500; }
+@media (max-width: 560px) { .t-scanres__row { grid-template-columns: 1fr; gap: 2px; } }
+
+/* Create / edit subscriber: three plain sections — network, identity, authentication */
+/* Subscribers: the list's search, its row actions, and the confirm row under a SIM being deleted */
+.t-subs-search { width: min(320px, 100%); }
+.t-subs-acts { white-space: nowrap; text-align: right; }
+.t-subs-acts .t-btn + .t-btn { margin-left: 6px; }
+.t-table tr.t-subs-confirm > td { height: auto; padding: 10px 12px !important; background: var(--surface-muted); }
+.t-subform { display: grid; gap: 14px; }
+.t-subform__sec {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.t-subform__head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: start;
+  b { font-size: 15.5px; font-weight: 600; color: var(--heading); }
+  span { grid-column: 1; font-size: 14.5px; color: var(--text-muted); }
+  .t-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+.t-subform__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .t-subform__row { grid-template-columns: 1fr; } }
+.t-subform__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14.5px;
+  color: var(--text-muted);
+  b { color: var(--ink); font-weight: 600; }
+}
+.t-subform__imsi { display: flex; gap: 8px; align-items: stretch; }
+.t-subform__prefix {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 15.5px;
+  white-space: nowrap;
+}
+/* a list looks like one. A select has no ::after, so its field draws the chevron (the same 16px mask in
+   --text-muted as the base selects) in the select's own grid cell. */
+select.t-input {
+  appearance: none !important;
+  padding-right: 36px !important;
+  background-image: none !important;
+  cursor: pointer;
+}
+.t-field:has(> .t-field__label + select.t-input) {
+  > select.t-input {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  &::after {
+    content: "";
+    position: relative;   // paints above the select
+    grid-row: 2;
+    grid-column: 1;
+    align-self: center;
+    justify-self: end;
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+    background-color: var(--text-muted);
+    -webkit-mask: var(--icon-chevron) center / 16px 16px no-repeat;
+    mask: var(--icon-chevron) center / 16px 16px no-repeat;
+    pointer-events: none;
+  }
+  &:has(> select.t-input:disabled)::after {
+    background-color: var(--text-disabled);
+  }
+}
+
+/* a confirmed change, step by step (intent page) */
+.t-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.t-progress__step {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+  font-size: 14.5px; font-weight: 500; color: var(--text-muted);
+}
+.t-progress__dot {
+  flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.t-progress__step.is-done { color: var(--ink); }
+/* the check is drawn in --surface so it reads on teal in both themes */
+.t-progress__step.is-done .t-progress__dot { background: var(--selected); border-color: var(--selected); color: var(--surface); }
+.t-progress__step.is-now { color: var(--heading); font-weight: 600; border-color: var(--selected); background: var(--selected-tint); }
+.t-progress__step.is-now .t-progress__dot { border-color: var(--selected); color: var(--heading); }
+.t-progress__step.is-failed { color: var(--danger-fg); border-color: var(--danger-solid); background: var(--danger-bg); }
+.t-progress__step.is-failed .t-progress__dot { border-color: var(--danger-solid); color: var(--danger-fg); }
+.t-progress__now { grid-column: 1 / -1; display: grid; gap: 4px; }
+@media (max-width: 640px) { .t-progress { grid-template-columns: 1fr 1fr; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .t-scan__bar > span { transition: none; }
+  .t-scan__bar.is-moving > span { animation: none; width: 100%; opacity: 0.5; }
+  .t-count-step button,
+  .t-srv,
+  .t-wintab,
+  .t-runrow {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------- top bar meta, severity, steps */
+
+/* top bar: the core this NMS configures is read-only, so it reads as text, not as a button */
+.t-topbar__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 4px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+  svg {
+    flex: 0 0 16px;
+  }
+}
+.t-topuser {
+  display: grid;
+  text-align: left;
+  line-height: 1.15;
+}
+.t-topuser__name {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.t-topuser__role {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* a popover row: what, one line of detail, then when */
+.t-popover__title {
+  display: block;
+  font-size: 15.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.t-popover__detail {
+  display: block;
+  font-size: 14.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.t-popover__time {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* PageHeader (Subscribers, Users) holds Vanilla buttons, which bring a bottom margin */
+.t-pagehead__actions--vanilla > [class*="p-button"] {
+  margin: 0;
+}
+
+/* incident severity on the row's left edge */
+.t-sev--critical {
+  --sev-edge: var(--danger-solid);
+}
+.t-sev--major {
+  --sev-edge: var(--warn-solid);
+}
+.t-sev--minor {
+  --sev-edge: var(--idle-solid);
+}
+.t-inc[class*="t-sev--"] > .t-inc__edge {
+  width: 3px;
+  background: var(--sev-edge);
+}
+
+/* an incident's five stages in the list: done and current in teal, a failed stage in red */
+.t-incprog {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  width: 190px;
+}
+.t-incprog__seg {
+  height: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--border);
+  &.is-done {
+    border-color: var(--selected);
+    background: var(--selected);
+  }
+  &.is-current {
+    border-color: var(--selected);
+    background: var(--selected-tint);
+  }
+  &.is-failed {
+    border-color: var(--danger-solid);
+    background: var(--danger-solid);
+  }
+}
+
+/* Overview "Get started": the step's number in a ring */
+.t-stepnum {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+/* a row with a title and one line of text (Overview steps, Intent help) */
+.t-item__title {
+  display: block;
+  font-size: 15.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.t-item__text {
+  display: block;
+  font-size: 14.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Changes drawer: the plan, one row per step */
+.t-plan__step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  &.is-current {
+    border-color: var(--selected);
+    background: var(--selected-tint);
+  }
+}
+.t-plan__dot {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.t-plan__step.is-done .t-plan__dot {
+  border-color: var(--selected);
+  background: var(--selected);
+  color: var(--surface);
+}
+.t-plan__step.is-current .t-plan__dot {
+  border-color: var(--selected);
+  color: var(--selected);
+}
+.t-plan__step.is-failed .t-plan__dot {
+  border-color: var(--danger-solid);
+  color: var(--danger-fg);
+}
+.t-plan__text {
+  font-size: 15.5px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.t-plan__step.is-todo .t-plan__text {
+  color: var(--text-muted);
+}
+
+/* Servers: the TOSSI Agents host, marked by a plain server glyph */
+.t-hostglyph {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  color: var(--heading);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* KPIs: a reading with no value yet, and the reading's description */
+.t-kpi__value.t-kpi__value--none {
+  font-size: 17.5px;
+  font-weight: 500;
+  line-height: 32px;
+  color: var(--text-faint);
+}
+.t-kpi__desc {
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* empty state: body text and its actions */
+.t-empty__body {
+  max-width: 48ch;
+  margin: 0 auto;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.t-empty__actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* toast: a flat overlay with an info edge */
+.t-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 80;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--info-solid);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  font-size: 15.5px;
+  font-weight: 500;
+  color: var(--ink);
+  svg {
+    flex: 0 0 auto;
+    color: var(--info-fg);
+  }
+}
+
+/* KPIs: each group is a plain heading over its readings, no card around the tiles */
+.t-stack.t-kpigroups {
+  gap: 24px;
+}
+.t-kpigroup__title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: none;
+  margin: 0 0 8px;
+  padding: 0;
+  font-size: 17.5px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.t-kpigroup__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.t-kpigroup__grid--narrow {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+/* a group's pass/fail health checks, under its KPIs: a small heading and narrower tiles (a check reads OK or Failing) */
+.t-kpigroup__sub {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: none;
+  margin: 16px 0 8px;
+  padding: 0;
+  font-size: 15.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.t-kpigroup__grid--checks {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+/* when the group's agent last reported; a silent agent's time reads as a warning */
+.t-kpigroup__age {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  &.is-stale {
+    color: var(--warn-fg);
+    font-weight: 500;
+  }
+  svg {
+    flex: 0 0 auto;
+    align-self: center;
+  }
+}
+/* a silent agent's values are from its last report: faded, as on the Overview */
+.t-kpigroup.is-stale .t-kpi__value {
+  color: var(--text-faint);
+}
+/* a pass/fail check reads "OK" or "Failing" in words at the no-value size, on the value
+   line; a pass keeps ink text beside a green tick, a failure is all in its status colour */
+.t-kpi__value.t-kpi__value--check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 17.5px;
+  font-weight: 600;
+  line-height: 32px;
+  svg {
+    flex: 0 0 auto;
+  }
+  &.is-ok svg {
+    color: var(--ok-fg);
+  }
+  &.is-danger {
+    color: var(--danger-fg);
+  }
+  &.is-warn {
+    color: var(--warn-fg);
+  }
+  &.is-stale {
+    color: var(--text-faint);
+    font-weight: 500;
+  }
+}
+/* a reading's value, and the agent's own verdict beside it when it fails */
+.t-kpi__valrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  min-width: 0;
+}
+.t-kpi__state {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  &--danger {
+    color: var(--danger-fg);
+  }
+  &--warn {
+    color: var(--warn-fg);
+  }
+  &.is-stale {
+    color: var(--text-faint);
+    font-weight: 500;
+  }
+}
+
+/* tags inside a bordered box drop their own frame */
+.t-box .t-tag {
+  border-color: transparent;
+  background: var(--surface-muted);
+}
+.t-card:has(> .t-table) {
+  overflow-x: auto;
+}
+.t-kpigroup {
+  min-width: 0;
+}
+
+/* an identifier in a tag (incident target) reads at the same weight as other identifiers */
+.t-tag.t-mono {
+  font-weight: 500;
+}
+
+/* deploy: a server's host ID in the choice title */
+.t-choice b > .t-mono {
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: inherit;
+  color: inherit;
+}
+
+/* the confirming step of a destroy is the only filled destructive button */
+.t-btn--danger.t-btn--solid:not(:disabled):not(.is-disabled) {
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
+  color: var(--on-primary);
+  &:hover {
+    background: color-mix(in srgb, var(--danger-strong) 88%, var(--ink));
+    border-color: color-mix(in srgb, var(--danger-strong) 88%, var(--ink));
+  }
+  &:active {
+    background: color-mix(in srgb, var(--danger-strong) 80%, var(--ink));
+    border-color: color-mix(in srgb, var(--danger-strong) 80%, var(--ink));
+  }
+}
+
+/* ------------------------------------------------------------ distinct boxes */
+/* Boxes read as boxes, in the console's own colours only: a 1.5px frame in TOSSI navy (--primary) and card titles on
+   a light band (--surface-muted). Only width and colour change, so dashed boxes stay dashed, and status edges (a
+   rule with more classes) keep their colour. */
+.t-card,
+.t-box,
+.t-kpi,
+.t-srv,
+.t-node,
+.t-nf,
+.t-auth__card,
+.t-ml-frame,
+.t-ran-comp,
+.t-ran-layer,
+.t-ran-chart,
+.t-drawer {
+  border-width: 1.5px;
+  border-color: var(--primary);
+}
+.t-card__head {
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+/* a planned data network (Deploy: To be done): shown so operators see what is coming, never picked */
+.t-choice.is-tbd {
+  border-style: dashed;
+  background: var(--surface-muted);
+  cursor: not-allowed;
+  b {
+    color: var(--text-muted);
+  }
+}
+
+/* ------------------------------------------------------------ sign-in page: the previous TOSSI NMS look */
+/* The previous TOSSI NMS's sign-in layout, logo ring and background colours (its teal and rose glows only: not its petal
+   or wave layers), in this console's font. Every value is the one the previous NMS drew, light and dark. */
+@mixin auth-light {
+  --auth-ground: radial-gradient(1000px 720px at 0% 0%, rgba(140, 214, 200, 0.46), transparent 62%),
+    radial-gradient(900px 680px at 100% 0%, rgba(232, 143, 181, 0.2), transparent 60%),
+    radial-gradient(1100px 820px at 72% 100%, rgba(44, 122, 134, 0.16), transparent 62%),
+    radial-gradient(760px 560px at 14% 100%, rgba(232, 143, 181, 0.2), transparent 60%),
+    radial-gradient(700px 500px at 48% 46%, rgba(255, 255, 255, 0.55), transparent 70%),
+    linear-gradient(160deg, #eaf6f4 0%, #f4f6f8 50%, #f6eef3 100%);
+  --auth-name: linear-gradient(100deg, #153f63 0%, #1f6079 50%, #2b8482 100%);
+  --auth-tag: linear-gradient(100deg, #9c3462 0%, #cc5f8c 100%);
+}
+@mixin auth-dark {
+  --auth-ground: radial-gradient(1100px 760px at 0% 0%, rgba(127, 211, 198, 0.17), transparent 62%),
+    radial-gradient(1000px 720px at 100% 6%, rgba(232, 143, 181, 0.14), transparent 60%),
+    radial-gradient(1100px 820px at 72% 100%, rgba(48, 140, 150, 0.26), transparent 62%),
+    linear-gradient(180deg, #0c1720 0%, #111622 100%);
+  --auth-name: linear-gradient(100deg, #f1faf8 0%, #bfeae1 55%, #8fd3c6 100%);
+  --auth-tag: linear-gradient(100deg, #f6c3d7 0%, #ee9dbf 100%);
+}
+.t-auth {
+  @include auth-light;
+  /* inside the box: the dashboard's own colours (each token has its light and dark value) */
+  --auth-card-bg: var(--surface);
+  --auth-card-border: var(--primary);
+  --auth-card-head: var(--surface-muted);
+  --auth-head-line: var(--border-strong);
+  --auth-title: var(--heading);
+  --auth-sub: var(--text-muted);
+  --auth-input-bg: var(--input-bg);
+  --auth-input-border: var(--input-border);
+  --auth-glow: color-mix(in srgb, var(--primary) 18%, transparent);
+  --auth-btn: var(--primary);
+  --auth-btn-hover: var(--primary-hover);
+  background: var(--auth-ground);
+  background-attachment: fixed;
+  font-size: 15.5px;               /* the previous sign-in page's text size and weight */
+  font-weight: 500;
+}
+:root[data-theme="dark"] .t-auth {
+  @include auth-dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .t-auth {
+    @include auth-dark;
+  }
+}
+/* the logo in its teal-to-rose ring */
+.t-auth .t-logo {
+  position: relative;
+  display: inline-block;
+  border-radius: 50%;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
+    background: conic-gradient(from 210deg, #2c7a86, #6fc6b8, #b4e6dc, #e591b6, #f6c3d7, #6fc6b8, #2c7a86);
+    box-shadow: 0 22px 50px -18px rgba(24, 72, 108, 0.55);
+  }
+}
+.t-auth__logo {
+  position: relative;
+  display: block;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  background: #ffffff;
+  padding: 3px;
+  box-shadow: 0 0 0 4px #ffffff;
+}
+.t-auth__name {
+  margin-top: 24px;
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  line-height: 1;
+  background: var(--auth-name);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.t-auth__tag {
+  margin-top: 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  background: var(--auth-tag);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+/* the box: a navy boundary (as the dashboard's boxes), a grey title band, the dashboard's colours inside */
+.t-auth__card {
+  width: 100%;
+  max-width: 440px;
+  overflow: hidden;
+  border: 2px solid var(--auth-card-border);
+  border-radius: 14px;
+  background: var(--auth-card-bg);
+  box-shadow: 0 26px 54px -30px rgba(24, 72, 108, 0.5);
+  transition: box-shadow 0.2s ease;
+  &:hover {
+    box-shadow: 0 0 0 5px var(--auth-glow), 0 26px 54px -30px rgba(24, 72, 108, 0.5);
+  }
+}
+.t-auth__head {
+  padding: 18px 24px 14px;
+  background: var(--auth-card-head);
+  border-bottom: 1px solid var(--auth-head-line);
+}
+/* two classes: the console's own .t-auth .t-auth__title (16px) comes earlier with the same weight */
+.t-auth .t-auth__title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--auth-title);
+}
+.t-auth__sub {
+  margin-top: 4px;
+  font-size: 15.5px;
+  color: var(--auth-sub);
+}
+.t-auth__body {
+  padding: 18px 24px 24px;
+}
+.t-auth .t-auth__body label {
+  color: var(--auth-title);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.t-auth .t-auth__body input[type="text"],
+.t-auth .t-auth__body input[type="password"] {
+  min-height: 46px;
+  padding: 10px 14px !important;   /* Vanilla's own input padding is !important */
+  border: 1px solid var(--auth-input-border);
+  border-radius: 9px;
+  background: var(--auth-input-bg);
+  box-shadow: none;
+  font-size: 15.5px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  &:hover {
+    border-color: var(--auth-card-border);
+    box-shadow: 0 0 0 3px var(--auth-glow);
+  }
+  &:focus {
+    border-color: var(--auth-card-border);
+    box-shadow: 0 0 0 4px var(--auth-glow), 0 0 0 1px var(--auth-card-border);
+    outline: none;
+  }
+}
+.t-auth .t-auth__body .p-button--positive {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--auth-btn);
+  color: #ffffff;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  &:hover:not(:disabled) {
+    background: var(--auth-btn-hover);
+  }
+  &:disabled {
+    opacity: 0.8;
+    filter: saturate(0.75);
+  }
+}
+
+/* ------------------------------------------------------------ sidebar sections: clear headers, nested items */
+/* A section's header reads as a header (bigger, extra-bold, uppercase, the sidebar's strong white) and its items sit
+   under it (indented, a guide line on the left), so a section's pages never look level with its header. The top items
+   (Overview, Alarms, Deploy) have no header and stay at the edge; the collapsed (icons only) bar is unchanged. */
+.t-sidebar:not(.is-collapsed) .t-nav__head {
+  min-height: 34px;
+  color: var(--sidebar-text-strong);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  &[aria-disabled="true"]:hover {
+    color: var(--sidebar-text-strong);
+  }
+}
+.t-sidebar:not(.is-collapsed) .t-nav__list[aria-labelledby] {
+  margin: 2px 0 4px 26px;
+  padding-left: 4px;
+  border-left: 1.5px solid var(--sidebar-divider);
+  .t-nav__item {
+    margin: 0 8px 0 0;
+  }
+}
+
+/* ------------------------------------------------------------ agent boxes: alive, in the dashboard's own colours */
+/* Navy frame with a teal top edge, the grey title band, the agent's icon in teal on its tint, and "Reporting" in the
+   OK green ("Waiting" and "Not reporting" keep their amber and red). No colour here is new to the dashboard. */
+.t-agent {
+  border: 1.5px solid var(--primary);
+  border-top: 3px solid var(--selected);
+  &:hover,
+  &:active {
+    border-color: var(--primary);
+    border-top-color: var(--selected);
+    box-shadow: 0 0 0 3px var(--selected-tint);
+  }
+}
+.t-agent__band {
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-strong);
+}
+.t-agent__name {
+  font-weight: 800;
+}
+.t-agent .t-agent-glyph,
+.t-agentcol__head .t-agent-glyph {
+  color: var(--selected);
+}
+.t-agent .t-glyph__shape {
+  fill: var(--selected-tint);
+  stroke: var(--selected);
+}
+.t-fact--agent-watching {
+  color: var(--ok-fg);
+  font-weight: 600;
+}
+.t-agentcol__head {
+  border: 1.5px solid var(--primary);
+  background: var(--selected-tint);
+  .t-glyph__shape {
+    fill: var(--surface);
+    stroke: var(--selected);
+  }
+}
+.t-agentcol__title {
+  font-weight: 800;
+}
+
+/* ------------------------------------------------------------ top bar: every control a clear pill */
+/* Each top-bar control is its own bordered pill, as in the previous TOSSI NMS, in the dashboard's colours: the site
+   picker, the core's name, Find, the alarm summary, the bell, the theme switch and the account. (:root lifts these
+   over the console's own `.t-topbar > :first-child .t-topbtn`, which has the same weight and comes earlier.) */
+:root .t-topbar .t-topbtn,
+:root .t-topbar .t-topbar__meta {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--heading);
+  font-weight: 600;
+}
+:root .t-topbar button.t-topbtn:hover,
+:root .t-topbar a.t-topbtn:hover,
+:root .t-topbar .t-topbtn.is-open {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+  color: var(--heading);
+}
+
+/* ------------------------------------------------------------ console cells: whole words, ticks in their squares */
+/* The console's chart rule (svg: 64px tall, 10px down) also caught each cell's status tick, drawing it under the cell;
+   cell labels wrap onto a second line instead of ending in "…" (the cells keep their own widths). */
+.t-con .t-con__cells > li > i > svg {
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+.t-con .t-con__cells {
+  > li > span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* ------------------------------------------------------------ fleet topology: state colours, bold frames and lines */
+/* Every colour is the dashboard's own: a server's frame and light fill say its state (OK green, warning amber, down red,
+   found-not-watched grey and dashed); the lines are TOSSI navy, each server's line in its state colour. */
+.t-srv {
+  border-width: 2px;
+  border-left-width: 4px;
+  &.is-ok { border-color: var(--ok-solid); background: var(--ok-bg); }
+  &.is-warn { border-color: var(--warn-solid); background: var(--warn-bg); }
+  &.is-down { border-color: var(--danger-solid); background: var(--danger-bg); }
+  &.is-pending { border-color: var(--border-strong); background: var(--surface-muted); }
+  &:hover { box-shadow: 0 0 0 3px var(--selected-tint); }
+}
+.t-node--host {
+  border: 2px solid var(--primary);
+  background: var(--selected-tint);
+  &.is-down { border-color: var(--danger-solid); background: var(--danger-bg); }
+}
+.t-topo__trunk { width: 3px; background: var(--primary); }
+.t-topo__bus { height: 3px; background: var(--primary); }
+.t-topo__drop {
+  border-left-width: 3px;
+  &.is-ok { --link: var(--ok-solid); }
+}
+.t-topo__buslabel {
+  border: 1.5px solid var(--primary);
+  background: var(--surface);
+  font-weight: 600;
+}
+.t-topo__add {
+  border: 2px dashed var(--border-strong);
+  background: var(--surface-muted);
+}
+.t-stackchip {
+  border: 1.5px solid var(--selected);
+  background: var(--selected-tint);
+  color: var(--heading);
+  font-weight: 600;
+  &.is-off { border: 1.5px dashed var(--border-strong); background: var(--surface); color: var(--text-muted); font-weight: 500; }
+}
+
+/* ------------------------------------------------------------ room to breathe: the previous NMS's spacing */
+.t-card__head { padding: 12px 20px; }
+.t-card__body { padding: 20px; }
+.t-box { padding: 14px 18px; }
+.t-grid { gap: 20px; }
+.t-stack { gap: 20px; }
+.t-page { padding: 24px 36px 56px; }
+.t-gloss { padding: 6px 20px 18px; }
+/* the core's name in the top bar is a link to Deploy: it looks and hovers like the other pills */
+:root .t-topbar a.t-topbar__meta {
+  text-decoration: none;
+  cursor: pointer;
+  &:hover {
+    border-color: var(--primary);
+    background: var(--surface-hover);
+  }
+}
+
+/* ------------------------------------------------------------ console: every block in its own clear column */
+/* The charts row is laid out like the counters: equal columns, each after the first behind a clear line. */
+.t-con .t-con__charts {
+  column-gap: 0;
+  > .t-con__chart {
+    padding: 0 20px;
+    border-left: 1px solid var(--divider);
+  }
+  > .t-con__chart:first-child,
+  > .t-con__chart.is-wide {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* ------------------------------------------------------------ sidebar: icons on a few items only */
+/* Open, only Overview, Deploy, Servers, AI model and Knowledge base show their icon; in a list that mixes both, the
+   names without an icon start where the others' names do (icon 22px + gap 10px). The collapsed bar shows every icon. */
+.t-sidebar:not(.is-collapsed) .t-nav__list:has(.t-nav__icon) .t-nav__item:not(:has(.t-nav__icon)) {
+  padding-left: 42px;
+}
+
+/* ------------------------------------------------------------ agent network: boxes lined up in shared rows */
+/* The three columns share one set of rows (subgrid), so the n-th agent of every column sits in the same row and all
+   boxes in a row are as tall as the tallest; each box's footer sits at its bottom. */
+.t-agentnet__cols {
+  grid-template-rows: repeat(12, auto);
+  row-gap: 0;
+}
+.t-agentcol {
+  display: grid;
+  grid-row: span 12;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+.t-agentcol__list {
+  display: contents;
+  > * {
+    margin-top: 14px;
+  }
+}
+.t-agent__foot {
+  margin-top: auto;
+}

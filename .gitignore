@@ -1,0 +1,9 @@
+artifacts/
+build/
+coverage/
+.env
+.env.*
+*.log
+.next/
+node_modules/
+out/

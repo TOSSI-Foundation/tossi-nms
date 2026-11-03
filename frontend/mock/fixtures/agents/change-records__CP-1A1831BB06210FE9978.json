@@ -1,0 +1,96 @@
+{
+ "id": "CP-1A1831BB06210FE9978",
+ "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+ "operator": "operator",
+ "state": "question",
+ "replaced_by": null,
+ "verdict": "clarify",
+ "policy": "disruptive",
+ "targets": [
+  "local/ocudu"
+ ],
+ "executor": "infra-agent-10-10-1-113",
+ "created_at": 1793200992.3543048,
+ "updated_at": 1793201010.3726397,
+ "txn": null,
+ "attempts": 0,
+ "needs": "answer",
+ "plan": {
+  "notes": [],
+  "expires_at": 1793201892.3543048,
+  "questions": [
+   {
+    "text": "This change causes active sessions to drop for about 90 s (ocudu-cu restarts with the new configuration). Accept it?",
+    "options": [
+     "accept",
+     "cancel"
+    ],
+    "id": "accept-disruption",
+    "kind": "choice"
+   }
+  ],
+  "fingerprint": "c0af2e8e9b4388c92a7f36833a79aff2c82cd2e410d11c4220e929553d8447d2",
+  "id": "CP-1A1831BB06210FE9978",
+  "intent": "Connect the CU on server three to TossiCore on server one: point the CU at the AMF",
+  "preconditions": [],
+  "stages": [
+   {
+    "n": 0.0,
+    "canary": false,
+    "policy": "disruptive",
+    "changes": [
+     "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+    ],
+    "verify": [
+     "HelmRelease-ocudu-split ocudu holds the new configuration (held 10 s within 60 s)",
+     "nf-ready:ocudu-cu is ok (held 30 s within 150 s)",
+     "cu-f1c:ocudu-cu is ok (held 30 s within 150 s)",
+     "cu-n2:ocudu-cu is ok (held 30 s within 150 s)"
+    ]
+   }
+  ],
+  "changes": [
+   {
+    "cites": [],
+    "reason": "Point the CU ocudu-cu at the TossiCore AMF 10.10.1.111",
+    "what": "update HelmRelease-ocudu-split ocudu/ocudu (local/ocudu)",
+    "ref": "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+   }
+  ],
+  "created_at": 1793200992.3543048,
+  "refusal": {},
+  "policy": "disruptive",
+  "operator": "operator",
+  "impact": {
+   "disturbed": [
+    "hop:",
+    "pdu:"
+   ],
+   "notes": [
+    "ocudu-cu restarts with the new configuration"
+   ],
+   "dependents": [],
+   "excused": [],
+   "nfs": [
+    "ocudu-cu"
+   ],
+   "ues": [],
+   "disruption": "sessions-dropped",
+   "est_duration_s": 90.0,
+   "resources": [
+    "local/ocudu|deploy:HelmRelease-ocudu-split:ocudu:ocudu"
+   ],
+   "restarts": [
+    "ocudu-cu"
+   ]
+  },
+  "approval": [],
+  "executor": "infra-agent-10-10-1-113",
+  "verdict": "clarify",
+  "targets": [
+   "local/ocudu"
+  ],
+  "received_at": 1793201010.3726397
+ },
+ "transactions": []
+}

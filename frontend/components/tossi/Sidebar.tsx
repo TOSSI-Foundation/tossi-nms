@@ -1,0 +1,376 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useAuth } from "@/utils/auth";
+import { ALL_SITES, useAgents, useSite } from "@/utils/agents/hooks";
+import { useMlEvaluations } from "@/utils/ml";
+import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
+import { SEVERITIES, SEVERITY_LABEL, useAlarms } from "@/utils/alarms";
+import { Icon, type IconName } from "./Icon";
+import TossiLogo from "./Logo";
+
+// Every item shows its icon, open or collapsed, so the labels line up.
+// badgeText says what the badge counts, for screen readers and the folded header ("1 open").
+// badgeTone colours the badge by what it counts (the worst alarm's severity); without it the badge is neutral.
+// A badge is a count, or "?" when what it counts cannot be read.
+// every item has an icon for the collapsed bar; open, only the showIcon ones show it (Overview, Deploy, Servers, AI model, Knowledge base)
+type Item = { href: string; label: string; icon: IconName; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean };
+// A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
+type Section = { id: string; label?: string; items: Item[] };
+
+// Which labelled sections are open, as { [section id]: boolean }; a missing id is open.
+const SECTIONS_KEY = "tossi-nav-sections";
+// "collapsed" when the sidebar is icon-only.
+const COLLAPSED_KEY = "tossi-sidebar";
+
+// The server cannot read localStorage, so the page arrives with every section open. This
+// runs as the sidebar's HTML is parsed, before the first paint: it puts the saved folds
+// (data-nav-folded="agents ml") and icon-only mode (data-nav-collapsed) on <html>, and
+// tossi.scss shows them from there until React has read the same state (.is-ready).
+const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(localStorage.getItem(${JSON.stringify(SECTIONS_KEY)})||"{}"),f=[];if(s&&typeof s==="object")for(var k in s)if(s[k]===false)f.push(k);d.setAttribute("data-nav-folded",f.join(" "));if(localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)})==="collapsed")d.setAttribute("data-nav-collapsed","");else d.removeAttribute("data-nav-collapsed")}catch(e){}`;
+
+// before paint in the browser; the server has no layout to wait for
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+// Everyday order: see the network, its alarms, and deploy it; the core and the RAN; the agents that run them; the
+// models they learn; then settings. The gNB inventory is the core's configuration (the gNBs it accepts), so it sits
+// with the core; the UE simulator is a test tool, so it comes last in TOSSI RAN.
+const NAV: Section[] = [
+  {
+    id: "start",
+    items: [
+      { href: "/overview", label: "Overview", icon: "overview", showIcon: true },
+      { href: "/alarms", label: "Alarms", icon: "alert" },
+      { href: "/deploy", label: "Deploy", icon: "play", showIcon: true },
+    ],
+  },
+  {
+    id: "core",
+    label: "TOSSI Core",
+    items: [
+      { href: "/subscribers", label: "Subscribers", icon: "subscribers" },
+      { href: "/inventory", label: "gNB inventory", icon: "inventory" },
+      { href: "/core-kpis", label: "Core KPIs", icon: "kpis" },
+    ],
+  },
+  {
+    id: "ran",
+    label: "TOSSI RAN",
+    items: [
+      { href: "/ran/overview", label: "RAN overview", icon: "activity" },
+      { href: "/ran/cells", label: "Cells", icon: "cell" },
+      { href: "/ran/ues", label: "UEs", icon: "phone" },
+      { href: "/ran-kpis", label: "RAN KPIs", icon: "signal" },
+      { href: "/ran/alarms", label: "Alarms & events", icon: "bell" },
+      { href: "/ran/logs", label: "Logs", icon: "logs" },
+      { href: "/ran/uesim", label: "UE simulator", icon: "phones" },
+    ],
+  },
+  {
+    id: "agents",
+    label: "TOSSI Agents",
+    items: [
+      { href: "/agents", label: "Agents", icon: "agents" },
+      { href: "/incidents", label: "Incidents", icon: "incidents" },
+      { href: "/changes", label: "Changes", icon: "changes" },
+      { href: "/intent", label: "Intent", icon: "ask" },
+      { href: "/learned-fixes", label: "Learned fixes", icon: "learned" },
+    ],
+  },
+  {
+    id: "ml",
+    label: "ML Training",
+    items: [
+      { href: "/ml/runs", label: "Training runs", icon: "trainRun" },
+      { href: "/ml/datasets", label: "Datasets", icon: "dataset" },
+      { href: "/ml/evaluations", label: "Evaluations", icon: "evaluation" },
+    ],
+  },
+  {
+    id: "system",
+    label: "System",
+    items: [
+      { href: "/servers", label: "Servers", icon: "servers", showIcon: true },
+      { href: "/models", label: "AI model", icon: "cpu", showIcon: true },
+      { href: "/knowledge", label: "Knowledge base", icon: "docs", showIcon: true },
+      { href: "/users", label: "Users", icon: "users", adminOnly: true },
+    ],
+  },
+];
+/** every page in the menu, plus the Glossary, with its section: what Find (components/tossi/Search.tsx) offers */
+export const PAGES: { href: string; label: string; section: string; adminOnly?: boolean }[] = [
+  ...NAV.flatMap((s) => s.items.map((it) => ({ href: it.href, label: it.label, section: s.label ?? "Start", adminOnly: it.adminOnly }))),
+  { href: "/glossary", label: "Glossary", section: "Help" },
+];
+// the pages that are not in the menu
+const OTHER_PAGES: Record<string, string> = { "/kpis": "KPIs", "/ml": "ML Training", "/glossary": "Glossary", "/login": "Sign in", "/initialize": "Set up" };
+
+/** a page's name, for the browser tab */
+export function pageName(pathname: string): string | undefined {
+  return NAV.flatMap((s) => s.items).find((it) => it.href === pathname)?.label ?? OTHER_PAGES[pathname];
+}
+
+function readSections(): Record<string, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(SECTIONS_KEY) || "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+export default function Sidebar() {
+  const pathname = usePathname();
+  const { user } = useAuth();
+  const { data } = useAgents();
+  const evals = useMlEvaluations();
+  const { site } = useSite();
+  const [collapsed, setCollapsed] = useState(false);
+  const [openState, setOpenState] = useState<Record<string, boolean>>({});
+  const [ready, setReady] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+
+  // Read the saved state before the first paint after hydration, so the saved folds and
+  // icon-only mode are what shows from the start (NAV_INIT covers the paint before it).
+  useBeforePaint(() => {
+    try {
+      setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "collapsed");
+    } catch {}
+    setOpenState(readSections());
+    setReady(true);
+  }, []);
+  // In a short window the nav scrolls: bring the current page into view on load and on
+  // every page change. Only the nav scrolls, never the page.
+  useEffect(() => {
+    const nav = navRef.current;
+    const el = nav?.querySelector<HTMLElement>(".t-nav__item.is-active");
+    if (!nav || !el || !ready) return;
+    const n = nav.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.top < n.top) nav.scrollTop -= n.top - r.top + 8;
+    else if (r.bottom > n.bottom) nav.scrollTop += r.bottom - n.bottom + 8;
+  }, [pathname, collapsed, ready]);
+  const toggle = () => {
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, c ? "open" : "collapsed");
+      } catch {}
+      return !c;
+    });
+  };
+  const toggleSection = (id: string) => {
+    const next = { ...openState, [id]: openState[id] === false };
+    setOpenState(next);
+    try {
+      localStorage.setItem(SECTIONS_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  const openIncidents = data?.incidents.filter((i) => i.status !== "fixed").length ?? 0;
+  // changes waiting for an admin: to approve, or paused part-way to resume or cancel
+  const waitingChanges = data?.changes.filter((c) => c.status === "awaiting-approval" || c.status === "paused").length ?? 0;
+  // candidate model versions waiting for an admin to promote them (as the Overview counts them)
+  const waitingModels = (evals.data ?? []).filter((m) => m.decision?.state === "awaiting-approval").length;
+  // every source's active alarms (utils/alarms.ts), on the top-level Alarms item only, so none is counted twice
+  const alarms = useAlarms();
+  const alarmCount = alarms.active.length;
+  const worst = SEVERITIES.find((s) => alarms.count[s] > 0);
+  const alarmText = SEVERITIES.filter((s) => alarms.count[s] > 0)
+    .map((s) => `${alarms.count[s]} ${SEVERITY_LABEL[s].toLowerCase()}`)
+    .join(", ");
+  // the RAN agents' decisions waiting for an operator to approve or decline (Agents, RAN agents tab)
+  const ranQ = useRanPoll<{ pending?: unknown[] }>("/api/agents", 5000);
+  const ranWaiting = ranQ.data?.pending?.length ?? 0;
+
+  // what each badge counts; with RAN decisions waiting, the Agents item opens them
+  const badges: Record<string, Partial<Item>> = {
+    "/alarms": { badge: alarmCount, badgeText: `${alarmCount} active: ${alarmText}`, badgeTone: worst },
+    "/agents":
+      !ranQ.data && ranQ.isError
+        ? {
+            badge: "?",
+            badgeText: `TOSSI RAN ${ranQ.error instanceof RanUnauthorized ? "needs its access token" : "is not answering"}: the RAN agents' decisions waiting for approval are not known`,
+          }
+        : {
+            ...(ranWaiting ? { href: "/agents?view=ran" } : {}),
+            badge: ranWaiting,
+            badgeText: `${ranWaiting} RAN ${ranWaiting === 1 ? "decision" : "decisions"} waiting for approval`,
+          },
+    "/incidents": { badge: openIncidents, badgeText: `${openIncidents} open` },
+    "/changes":
+      data?.changesUnread && !data.changesUnread.since
+        ? { badge: "?", badgeText: "TOSSI Agents' change list cannot be read: what waits for an admin is not known" }
+        : { badge: waitingChanges, badgeText: `${waitingChanges} waiting for an admin` },
+    "/ml/evaluations":
+      !evals.data && evals.isError
+        ? { badge: "?", badgeText: "ML Training is not answering: model versions waiting for a decision are not known" }
+        : { badge: waitingModels, badgeText: `${waitingModels} waiting for approval` },
+  };
+  // these count every site: with one picked in the top bar, what they say names that
+  const every = site === ALL_SITES ? "" : " (every site)";
+  const perSite = ["/alarms", "/incidents", "/changes"];
+  const sections = NAV.map((s) => ({
+    ...s,
+    items: s.items.map((it) => {
+      const b = badges[it.href];
+      return { ...it, ...b, ...(b?.badgeText && perSite.includes(it.href) ? { badgeText: b.badgeText + every } : {}) };
+    }),
+  }));
+
+  const isActive = (href: string) => {
+    const path = href.split("?")[0];
+    return pathname === path || pathname.startsWith(path + "/");
+  };
+
+  const renderItem = (it: Item) => {
+    const I = Icon[it.icon];
+    const active = isActive(it.href);
+    // the name a screen reader hears: the label, never just the badge number (icon-only mode has no text)
+    const name = it.badge ? `${it.label}, ${it.badgeText ?? it.badge}` : it.label;
+    return (
+      <li key={it.href}>
+        <Link
+          href={it.href}
+          className={`t-nav__item${active ? " is-active" : ""}`}
+          title={collapsed ? it.label : undefined}
+          aria-label={collapsed || it.badge ? name : undefined}
+          aria-current={active ? "page" : undefined}
+        >
+          {(collapsed || it.showIcon) && (
+            <span className="t-nav__icon">
+              <I size={16} />
+            </span>
+          )}
+          {!collapsed && <span className="t-nav__text">{it.label}</span>}
+          {!!it.badge && <span className={`t-nav__badge${it.badgeTone ? ` is-${it.badgeTone}` : ""}`}>{it.badge}</span>}
+        </Link>
+      </li>
+    );
+  };
+
+  return (
+    <div className={`t-sidebar-wrap${collapsed ? " is-collapsed" : ""}${ready ? " is-ready" : ""}`}>
+      <script dangerouslySetInnerHTML={{ __html: NAV_INIT }} />
+      <nav ref={navRef} id="t-sidebar" className={`t-sidebar${collapsed ? " is-collapsed" : ""}`} aria-label="Main navigation">
+        <div className="t-sidebar__top">
+          <Link href="/overview" className="t-brand">
+            <TossiLogo className="t-brand__logo" />
+            {!collapsed && (
+              <div className="t-brand__text">
+                <div className="t-brand__name">TOSSI</div>
+                <div className="t-brand__sub">Network Management</div>
+              </div>
+            )}
+          </Link>
+          <button
+            type="button"
+            className="t-collapse"
+            onClick={toggle}
+            title={collapsed ? "Expand menu" : "Collapse menu"}
+            aria-label="Menu"
+            aria-expanded={!collapsed}
+            aria-controls="t-sidebar"
+          >
+            {collapsed ? <Icon.chevronRight size={16} /> : <Icon.chevronLeft size={16} />}
+          </button>
+        </div>
+
+        {sections.map((s) => {
+          const items = s.items.filter((it) => !it.adminOnly || user?.role === 1);
+          if (!items.length) return null;
+
+          if (!s.label) {
+            return (
+              <div key={s.id} className="t-nav__group">
+                <ul className="t-nav__list">{items.map(renderItem)}</ul>
+              </div>
+            );
+          }
+
+          const listId = `t-nav-list-${s.id}`;
+          const headId = `t-nav-head-${s.id}`;
+
+          // Icon-only: folding is ignored, a thin divider stands in for the header.
+          if (collapsed) {
+            return (
+              <div key={s.id} className="t-nav__group">
+                <div className="t-nav__sep" aria-hidden />
+                <ul className="t-nav__list" id={listId} aria-label={s.label}>
+                  {items.map(renderItem)}
+                </ul>
+              </div>
+            );
+          }
+
+          // The section holding the current page always shows open.
+          const holdsPage = items.some((it) => isActive(it.href));
+          const open = holdsPage || openState[s.id] !== false;
+          // Folded, the header carries its items' badges so alerts are never hidden.
+          const badged = items.filter((it) => !!it.badge);
+          const sum = badged.reduce((n, it) => n + (typeof it.badge === "number" ? it.badge : 0), 0);
+          const unknown = badged.some((it) => typeof it.badge === "string");
+          const sumText = badged.map((it) => `${it.label}: ${it.badgeText ?? it.badge}`).join(", ");
+
+          return (
+            <div key={s.id} className="t-nav__group" data-nav-section={s.id} data-holds-page={holdsPage || undefined}>
+              <button
+                type="button"
+                id={headId}
+                className="t-nav__head"
+                aria-expanded={open}
+                aria-controls={listId}
+                aria-disabled={holdsPage || undefined}
+                title={holdsPage ? "Stays open while you are on one of its pages" : undefined}
+                onClick={() => {
+                  if (!holdsPage) toggleSection(s.id);
+                }}
+              >
+                <span className="t-nav__chev">
+                  <Icon.chevronDown size={12} width={2.4} />
+                </span>
+                <span className="t-nav__headtext">{s.label}</span>
+                {!open && (sum > 0 || unknown) && (
+                  <span className="t-nav__badge" title={sumText}>
+                    <span aria-hidden>{sum > 0 ? sum : "?"}</span>
+                    <span className="u-off-screen">{`, ${sumText}`}</span>
+                  </span>
+                )}
+              </button>
+              <ul className="t-nav__list" id={listId} aria-labelledby={headId} hidden={!open}>
+                {items.map(renderItem)}
+              </ul>
+            </div>
+          );
+        })}
+
+        <div className="t-sidebar__foot">
+          <div className="t-sidebar__links">
+            <a href="/api" title="API">
+              <Icon.api size={16} />
+              {!collapsed && "API"}
+            </a>
+            <Link href="/glossary" title="Glossary: the words this NMS uses">
+              <Icon.info size={16} />
+              {!collapsed && "Glossary"}
+            </Link>
+            <a href="https://tossi.org/docs" target="_blank" rel="noreferrer" title="Documentation">
+              <Icon.docs size={16} />
+              {!collapsed && "Docs"}
+            </a>
+            <a href="https://github.com/TOSSI-Foundation/tossi-core/issues" target="_blank" rel="noreferrer" title="Report a bug">
+              <Icon.bug size={16} />
+              {!collapsed && "Report a bug"}
+            </a>
+          </div>
+          {!collapsed && (
+            <a className="t-sidebar__sign" href="https://tossi.org" target="_blank" rel="noreferrer" title="TOSSI official site">
+              tossi.org
+            </a>
+          )}
+        </div>
+      </nav>
+    </div>
+  );
+}

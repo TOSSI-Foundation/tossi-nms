@@ -1,0 +1,155 @@
+{
+ "ok": true,
+ "problems": [],
+ "upf_modes": {
+  "af_packet": {
+   "verdict": "ready",
+   "summary": "this server is ready for af_packet",
+   "ports": [
+    "enp179s0f1:access",
+    "enp179s0f1:core"
+   ]
+  },
+  "af_xdp": {
+   "verdict": "ready",
+   "summary": "this server is ready for af_xdp on enp101s0f0, enp101s0f3",
+   "ports": [
+    "enp101s0f0",
+    "enp101s0f3"
+   ]
+  },
+  "dpdk": {
+   "verdict": "prepare",
+   "summary": "this server can run dpdk; the deploy agent will stop the running UPF so enp101s0f0 come back to this server (the user plane changes mode); create 2 VFs on enp101s0f0 for the UPF (access, core) with fixed MACs, spoof check off, trust on, bound to vfio-pci",
+   "ports": [
+    "enp101s0f0:vf0",
+    "enp101s0f0:vf1"
+   ]
+  },
+  "cndp": {
+   "verdict": "prepare",
+   "summary": "this server can run cndp; the deploy agent will stop the running UPF so enp101s0f0, enp101s0f3 come back to this server (the user plane changes mode)",
+   "ports": [
+    "enp101s0f0",
+    "enp101s0f3"
+   ]
+  }
+ },
+ "upf": {
+  "verdict": "ready",
+  "summary": "this server is ready for af_packet",
+  "ports": [
+   "enp179s0f1:access",
+   "enp179s0f1:core"
+  ]
+ },
+ "upf_fallback": null,
+ "network": {
+  "ok": true,
+  "why": null,
+  "needs": null,
+  "kind": "macvlan",
+  "ports": [
+   "enp179s0f1:access",
+   "enp179s0f1:core"
+  ],
+  "upf_addresses": {
+   "access": "192.168.252.3/24",
+   "core": "192.168.250.3/24"
+  },
+  "host": {
+   "access": {
+    "dev": "access",
+    "on": "enp179s0f1",
+    "ip": "192.168.252.1/24"
+   },
+   "core": {
+    "dev": "core",
+    "on": "enp179s0f1",
+    "ip": "192.168.250.1/24"
+   }
+  },
+  "routes": [
+   {
+    "dst": "10.45.0.0/16",
+    "via": "192.168.250.3",
+    "dev": "core"
+   }
+  ],
+  "nat": [
+   {
+    "src": "10.45.0.0/16",
+    "out": "enp179s0f1"
+   }
+  ],
+  "warn": ""
+ },
+ "summary": [
+  "  PLMN 00101, TAC 1, DNN internet, phones get addresses from 10.45.0.0/16",
+  "  QoS 5QI 9, ARP 6, 1000/200 Mbit/s per phone",
+  "  user plane: af_packet",
+  "  0 subscriber(s)",
+  "  RAN agents: no"
+ ],
+ "subscribers": {
+  "count": 0,
+  "first": null,
+  "last": null
+ },
+ "plan": [
+  {
+   "step": "target",
+   "title": "The release's inventory for this server (its address, SSH user, interfaces)",
+   "status": "done"
+  },
+  {
+   "step": "kubernetes",
+   "title": "Kubernetes (kubeadm, Calico, Multus)",
+   "status": "done"
+  },
+  {
+   "step": "images",
+   "title": "The TossiCore images (local, the release's bundle, else their registry)",
+   "status": "will-run"
+  },
+  {
+   "step": "upf-network",
+   "title": "The UPF's host network (interfaces, gateways, UE-pool route, NAT; kept at boot)",
+   "status": "will-run"
+  },
+  {
+   "step": "carry",
+   "title": "Subscribers the core's earlier NMS keeps, moved into the NMS",
+   "status": "compare",
+   "detail": "only while the core still has its own NMS"
+  },
+  {
+   "step": "core",
+   "title": "TossiCore network functions",
+   "status": "will-run"
+  },
+  {
+   "step": "nef",
+   "title": "The NEF (the core's network exposure function)",
+   "status": "done"
+  },
+  {
+   "step": "nms-address",
+   "title": "The NMS's fixed address",
+   "status": "done"
+  },
+  {
+   "step": "nms",
+   "title": "The NMS answers",
+   "status": "done"
+  },
+  {
+   "step": "network-config",
+   "title": "PLMN, slice, device group and subscribers in the NMS",
+   "status": "compare",
+   "detail": "written through the NMS API \u2014 only what differs"
+  }
+ ],
+ "host_steps": [],
+ "host_auto": []
+}

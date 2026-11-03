@@ -1,0 +1,275 @@
+@use "tokens";
+
+/* help for the operator: glossary terms (Term in components/tossi/ui.tsx), the sample-data note in the top bar and
+   the consoles, the alarm summary in the top bar, the Glossary and Alarms pages */
+
+/* a term with its meaning on hover: the dotted underline says there is more to read */
+abbr.t-abbr {
+  border-bottom: 0;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+
+/* X.733 severity: its word, and its own colour (critical solid red, major red, minor amber, warning blue) */
+.t-sev {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  &.is-critical { background: var(--danger-solid); color: #fff; }
+  &.is-major { background: var(--danger-bg); color: var(--danger-fg); box-shadow: inset 0 0 0 1px var(--danger-solid); }
+  &.is-minor { background: var(--warn-bg); color: var(--warn-fg); }
+  &.is-warning { background: var(--info-bg); color: var(--info-fg); }
+}
+
+/* top bar: the alarm summary opens the Alarms page; the sample note is amber, as a lab or test system's banner */
+.t-topbtn.t-almbar {
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+  &:hover { background: var(--surface-hover); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+}
+.t-topbtn.t-sample {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  font-weight: 600;
+  &:hover,
+  &.is-open { color: var(--warn-fg); background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-fg); }
+}
+.t-sample__part {
+  padding: 6px 12px;
+  font-size: 14.5px;
+  line-height: 18px;
+  color: var(--text-muted);
+  b { display: block; color: var(--ink); font-weight: 600; }
+}
+@media (max-width: 760px) {
+  /* on a phone the summary keeps its counts and the sample note its icon */
+  .t-topbtn.t-sample { font-size: 0; gap: 0; }
+  .t-almbar > span:not(.t-sev) { display: none; }
+}
+
+/* Find (Ctrl+K): the top bar's button, then a dialog over the page */
+.t-findbtn {
+  min-width: 0;
+  color: var(--text-muted);
+  border-color: var(--border) !important;
+}
+.t-findbtn__kbd {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--text-faint);
+  background: var(--surface-muted);
+}
+.t-find {
+  position: fixed;
+  z-index: 1001;
+  top: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100vw - 32px));
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+  overflow: hidden;
+  color: var(--ink);
+}
+.t-find__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--divider);
+  color: var(--text-muted);
+}
+.t-find__input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 17.5px;
+  line-height: 24px;
+  outline: none;
+}
+.t-find__note { margin: 0; padding: 16px; font-size: 15.5px; line-height: 20px; color: var(--text-muted); }
+.t-find__list { margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; }
+.t-find__hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  cursor: pointer;
+  color: var(--text-muted);
+  &.is-at { background: var(--surface-hover); color: var(--ink); }
+}
+.t-find__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  span { font-size: 13px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.t-find__kind { flex: 0 0 auto; font-size: 13px; color: var(--text-faint); }
+@media (max-width: 760px) {
+  .t-findbtn__text, .t-findbtn__kbd { display: none; }
+}
+
+/* Sign-in and Set up in a sample build: said before anyone signs in */
+.t-auth__sample {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 14.5px;
+  line-height: 18px;
+  svg { flex: 0 0 auto; margin-top: 1px; }
+}
+
+/* account menu: the zone times are shown in */
+.t-tzpick {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--divider);
+}
+.t-tzpick__opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.t-tzpick__opt {
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 18px;
+  cursor: pointer;
+  &.is-on { background: var(--selected-tint); border-color: var(--selected); font-weight: 600; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+}
+
+/* every console of a sample build carries the note too: wall mode hides the top bar */
+.t-con__sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+/* sidebar: the Alarms badge takes the worst active severity's colour */
+.t-nav__badge {
+  &.is-critical { background: var(--danger-solid); color: #fff; }
+  &.is-major { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px var(--danger-solid); }
+  &.is-minor { background: var(--warn-solid); color: #fff; }
+  &.is-warning { background: var(--info-solid); color: #fff; }
+}
+
+/* keyboard users skip the menu: the link shows only while it has focus */
+.t-skip {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 1002;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-overlay);
+  &:focus { top: 8px; }
+}
+.t-main:focus { outline: none; }
+
+/* Alarms page */
+.t-alm-src {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+  line-height: 20px;
+  li { display: inline-flex; align-items: center; gap: 8px; }
+}
+.t-alm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  .t-seg { flex-wrap: wrap; }
+}
+.t-alm-search { flex: 1 1 220px; max-width: 320px; }
+.t-alm-table {
+  td { vertical-align: top; }
+  .t-num { white-space: nowrap; }
+}
+.t-alm-problem {
+  min-width: 240px;
+  a { font-weight: 600; }
+  .t-faint { display: block; font-size: 13px; line-height: 16px; }
+}
+.t-alm-object { overflow-wrap: anywhere; min-width: 140px; }
+.t-alm-legend {
+  display: grid;
+  gap: 12px;
+  font-size: 15.5px;
+  line-height: 20px;
+  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 16px; margin: 0; }
+  dl > div { display: flex; align-items: center; gap: 10px; }
+  dt, dd { margin: 0; }
+  p { margin: 0; color: var(--text-muted); }
+  p svg { vertical-align: -2px; margin-right: 4px; }
+}
+
+/* Glossary page */
+.t-gloss-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  .t-input { flex: 1 1 240px; max-width: 360px; }
+  .t-seg { flex-wrap: wrap; }
+}
+.t-gloss {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px 28px;
+  margin: 0;
+  > div { scroll-margin-top: 72px; }
+  dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
+  dt b { font-weight: 700; color: var(--heading); }
+  dt span { font-size: 14.5px; color: var(--text-muted); }
+  dd { margin: 2px 0 0; font-size: 15.5px; line-height: 20px; color: var(--ink); }
+}
