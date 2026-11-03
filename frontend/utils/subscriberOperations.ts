@@ -258,7 +258,7 @@ export async function editSubscriber({
         }
       } catch {
         throw new OperationError(
-          `SIM ${imsi} was taken out of ${previousDeviceGroup} but not added to ${newDeviceGroupName} (${why}), and could not be put back: it is in no device group now and gets no session. Move it again, into either group.`,
+          `SIM ${imsi} is in no device group now (${why}). Move it again.`,
         );
       }
       throw new OperationError(`SIM ${imsi} was not moved: ${why}. It is still in ${previousDeviceGroup}.`);

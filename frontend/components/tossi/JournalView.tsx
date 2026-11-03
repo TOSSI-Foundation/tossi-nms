@@ -166,9 +166,9 @@ export function JournalView({ head }: { head: ReactNode }) {
       {q.status === "success" && (
         <PartBanner
           u={data.journalUnread}
-          what="journal"
-          last="The actions below are its last answer: what the agents ran since then shows neither here nor in the Agents page's repair counts."
-          none="Until it comes, no action shows here: that does not mean the agents ran none. The Agents page's repair counts are not known either."
+          what="history"
+          last="Showing its last answer."
+          none="No action can be shown until it answers."
         />
       )}
       <div className="t-row" style={{ marginBottom: 16, gap: 14, flexWrap: "wrap", alignItems: "center" }}>
@@ -205,7 +205,7 @@ export function JournalView({ head }: { head: ReactNode }) {
           <Empty icon="journal" title="Nothing here">
             {scoped.length === 0
               ? data.journalUnread && !data.journalUnread.since
-                ? "TOSSI Agents' journal could not be read, so no action shows: that does not mean the agents ran none."
+                ? "The history could not be read."
                 : fault
                 ? "No action on this check is in the journal."
                 : site !== ALL_SITES

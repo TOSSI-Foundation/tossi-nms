@@ -60,8 +60,8 @@ function LearnedConsole({ learned, listed, incidents, note, live }: { learned: L
       }
       sub={`${
         learned.length
-          ? "Each one was verified on a real incident. A fix that fails when reused is dropped."
-          : "A fix becomes a learned fix once an agent verifies it on a real incident. When that fault returns, the agents reuse it in seconds."
+          ? "Each verified on a real incident. One that fails on reuse is dropped."
+          : "A fix verified on a real incident, reused when that fault returns."
       }${note ? ` ${note}` : ""}`}
       side={live ? undefined : "TOSSI Agents not answering"}
       counters={counters}
@@ -124,12 +124,12 @@ export default function LearnedFixesPage() {
         {data.learned.length === 0 ? (
           <Empty icon="learned" title={data.learnedListed === false ? "Learned fixes not listed here yet" : "No learned fix reported"}>
             {data.learnedListed === false
-              ? "This NMS does not read the agents' list of learned fixes yet, so none shows here: that does not mean they have none. An incident a learned fix closed still reads so on Incidents."
-              : "TOSSI Agents have reported no learned fix to this NMS. A fix becomes one once an agent verifies it on a real incident; when the same fault returns, the agents reuse it instead of diagnosing it again."}
+              ? "This NMS does not read the agents' learned fixes yet."
+              : "The agents have not learned a fix yet."}
             {ds && (
               <>
                 {" "}
-                The ML training data keeps every fix verified so far, dropped ones included{ds.rowsNote ? ` (${ds.rowsNote})` : ""}: see{" "}
+                Training data:{" "}
                 <Link href={`/ml/datasets?id=${encodeURIComponent(ds.id)}`}>{ds.name}</Link>.
               </>
             )}

@@ -19,7 +19,7 @@ import { fullTime } from "../ops/shared";
 // stack's history are below.
 
 const SUB =
-  "Pick a RAN stack (a gNB, CU or DU set-up with its radio), set it up in Configs, then check, build and deploy it from the OCUDU-RAN tree on the RAN server; nothing is cloned. The TossiCore tab deploys the 5G core.";
+  "Pick a RAN stack, set it up in Configs, then check, build and deploy it.";
 
 type Stack = {
   name: string;
@@ -60,9 +60,9 @@ const jobWord = (s: string) => JOB_WORD[s as JobState] ?? s;
 type Action = { key: string; label: string; hint: string; confirm?: boolean };
 // what a confirmed action does to the network, said before it runs
 const ACT_DETAIL: Record<string, string> = {
-  all: "Checks the RAN server, compiles this stack, then starts its components in order. A cell that comes up goes on air, and UEs can attach to it.",
-  deploy: "Starts this stack's components in order on the RAN server. A cell that comes up goes on air, and UEs can attach to it.",
-  stop: "Stops this stack's components: their cells go off the air and every UE on them drops.",
+  all: "Checks, builds and starts this stack. Its cells go on air.",
+  deploy: "Starts this stack. Its cells go on air.",
+  stop: "Stops this stack. Its cells go off air and their UEs drop.",
 };
 const ACTIONS: Action[] = [
   { key: "all", label: "Check, build & deploy", hint: "one job: the requirements check, then compile, then start every component in order", confirm: true },
@@ -111,7 +111,7 @@ function clashOf(others: Live["others"]) {
   const one = others.length === 1;
   const names = and(others.map((o) => o.name));
   const cells = others.flatMap((o) => o.cells);
-  return ` ${names} already ${one ? "runs" : "run"} ${and(Array.from(new Set(others.map((o) => o.config))))} on the RAN host, and a second process on that config needs the same ports: the one this stack starts fails unless ${names} ${one ? "is" : "are"} stopped first, and then ${
+  return ` ${names} already ${one ? "runs" : "run"} ${and(Array.from(new Set(others.map((o) => o.config))))} on the RAN host. Stop ${one ? "it" : "them"} first; then ${
     cells.length ? offAir(cells) : `${one ? "its" : "their"} cells go off the air and their UEs drop.`
   }`;
 }
@@ -1083,7 +1083,7 @@ function RanStacksView({ tabs }: { tabs: ReactNode }) {
         </div>
       )}
       <ErrLine text={err} />
-      {!admin && <div className="t-faint">{`${why} You can read the stacks, their jobs, logs and processes here; check, build, deploy, stop, cancel and config changes are for admins.`}</div>}
+      {!admin && <div className="t-faint">{`${why} Read only: actions are for admins.`}</div>}
 
       <div className="t-ran-deploy">
         <Card>

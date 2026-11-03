@@ -468,7 +468,7 @@ export function Console({
         <div className="t-con__side">
           <Clock />
           {SAMPLE && (!ran || RAN_SAMPLE) && (
-            <span className="t-con__sample" title="This build shows sample data, not a live network: the top bar's Sample data note says what each part shows">
+            <span className="t-con__sample" title="Sample data, not a live network">
               <Icon.info size={13} />
               Sample data
             </span>

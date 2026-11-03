@@ -13,9 +13,9 @@ type Probe = { ok: boolean; url?: string; functions?: number; ms?: number; why?:
 type Saved = { ok: boolean; error?: string; note?: string; test?: Probe };
 
 const ABOUT: Record<KbMode, string> = {
-  off: "Not used. TOSSI Agents diagnose and repair exactly as they do without it.",
-  local: "TossiKB on your own network, for example reached over Tailscale. Questions stay inside your network.",
-  online: "TossiKB run for you, reached over the internet with your key. Questions are sent without subscriber IDs or keys.",
+  off: "Not used.",
+  local: "On your own network. Questions stay inside.",
+  online: "Hosted for you. Questions go without subscriber IDs.",
 };
 
 export default function KnowledgePage() {
@@ -145,8 +145,8 @@ export default function KnowledgePage() {
           <Card bar="rose">
             <CardHead title="How the agents use it" />
             <div className="t-card__body t-muted" style={{ display: "grid", gap: 8, fontSize: 15.5 }}>
-              <span>When it is on, the agents use it by themselves for the core and the RAN: what a failing log line means and which code printed it, what each side of a protocol sends and reads, and the specification behind a fault.</span>
-              <span>Incidents show those references with how far to trust them. They are background knowledge: they never prove a cause on their own and never start a repair.</span>
+              <span>The agents look up log lines, protocol messages and specs by themselves.</span>
+              <span>Incidents cite them. They never prove a cause or start a repair alone.</span>
             </div>
           </Card>
         </div>

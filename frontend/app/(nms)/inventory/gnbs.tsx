@@ -124,7 +124,7 @@ function Connected() {
         </div>
       ) : g.list.length === 0 ? (
         <Empty icon="radio" title="No gNB on N2">
-          No gNB has completed NG Setup with the AMF. Check the gNB&apos;s AMF address and its TAC against the tracking areas below.
+          No gNB connected. Check its AMF address and TAC.
         </Empty>
       ) : (
         <table className="t-table">
@@ -237,7 +237,7 @@ export default function GnbTable() {
       <GnbConsole />
       <div className="t-banner" style={{ marginBottom: 16 }}>
         <Icon.info size={18} style={{ flex: "0 0 auto" }} />
-        A gNB shows here after NG Setup with the AMF (N2, SCTP port 38412, with a TAC and PLMN from the table below).
+        A gNB shows here once it connects to the AMF (N2, SCTP 38412).
       </div>
       <Connected />
       <TrackingAreas />

@@ -190,13 +190,12 @@ export default function Users() {
           <h2 id="t-roles-head" className="t-section-title">What each role can do</h2>
           <dl className="t-kv">
             <dt>Admin</dt>
-            <dd>Everything a user can, plus: deploy, servers, agent approvals, AI model, SIM keys, RAN controls and user accounts.</dd>
+            <dd>Everything, incl. deploy, servers, approvals, AI model, SIM keys and users.</dd>
             <dt>User</dt>
-            <dd>Every page except Users; edits subscribers and their own password.</dd>
+            <dd>All pages except Users; edits subscribers.</dd>
           </dl>
           <p className="t-muted" style={{ fontSize: 14.5, margin: "10px 0 0" }}>
-            SIM keys are hidden in these pages only: the core API still gives them to any signed-in account (fix pending). Give the RAN
-            backend&apos;s token to admins only.
+            SIM keys are hidden here, but the core API still returns them (fix pending).
           </p>
         </section>
       </PageContent>

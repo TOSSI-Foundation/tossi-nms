@@ -240,7 +240,7 @@ function Overview() {
           <p className="t-ran-hint t-ran-chartsnote">
             {`${
               live.length > 1 ? "Every reporting cell together" : live.length === 1 ? (cells.length > 1 ? "The reporting cell" : "The cell") : cells.length > 1 ? "The cells' last reports together" : "The cell's last reports"
-            }, one point a second over the last ${span}: throughput and UEs summed, PRB usage weighted by the PRBs each cell offers, BLER by each cell's UEs.`}
+            }, last ${span}.`}
           </p>
         )}
         <div className="t-ran-charts t-ran-charts--wide">

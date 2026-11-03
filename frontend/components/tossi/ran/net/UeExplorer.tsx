@@ -164,7 +164,7 @@ export function UeExplorer() {
         <h2 className="t-ran-h2">UEs</h2>
         <Pill tone={live ? "ok" : "idle"} dot={false}>{`${live} connected`}</Pill>
         {ues.length > live && <Pill tone="idle" dot={false}>{`${ues.length - live} left in the last 15 min`}</Pill>}
-        <span className="t-faint t-ran-hint">Click a UE for its call flow, logs and KPIs. Marked: BLER over 10 % (the backend&apos;s alarm), CQI below 7 or PUSCH SNR below 5 dB (an early sign).</span>
+        <span className="t-faint t-ran-hint">Click a UE for its call flow, logs and KPIs. Marked: BLER &gt; 10 %, CQI &lt; 7 or SNR &lt; 5 dB.</span>
       </div>
       {!data ? (
         <Card>
@@ -175,7 +175,7 @@ export function UeExplorer() {
       ) : !ues.length ? (
         <Card>
           <Empty icon="phone" title="No UE reported yet">
-            A UE shows up here once the gNB reports it in its scheduler metrics. For test UEs, start some on the <Link href="/ran/uesim">UE simulator</Link>.
+            UEs show here once the gNB reports them. Test UEs: <Link href="/ran/uesim">UE simulator</Link>.
           </Empty>
         </Card>
       ) : (

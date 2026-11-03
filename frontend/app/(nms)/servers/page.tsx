@@ -368,8 +368,7 @@ function WayIn({ way, setWay, keyLine, pw, setPw }: { way: Way; setWay: (w: Way)
           <input className="t-input" type="password" name="ssh-password" autoComplete="new-password" placeholder="Used once, never stored" value={pw} onChange={(e) => setPw(e.target.value)} />
           {plain && (
             <span className="t-field__hint" style={{ color: "var(--warn-fg)" }}>
-              This NMS is on plain http: the password crosses the network to it unencrypted. Where others can watch that network, add
-              TOSSI&apos;s key yourself instead.
+              Plain http: the password is sent unencrypted. On a shared network, add the key yourself.
             </span>
           )}
         </label>
@@ -569,8 +568,8 @@ function ServersView() {
             {agentsStatus === "pending"
               ? "TOSSI Agents have not answered this NMS yet."
               : unlinked
-                ? "This NMS is not connected to TOSSI Agents: its backend has no link to them. They keep the servers and add new ones, so the servers show here, and admins can add more, once the NMS backend is linked to them."
-                : `TOSSI Agents keep the servers and add new ones, and they have not answered this NMS since it was opened (${why || "no answer"}). The servers and their state show here once they answer. Alarms lists TOSSI Agents as not answering; Deploy lists the servers the deploy agent reaches.`}
+                ? "This NMS is not connected to TOSSI Agents, which list the servers."
+                : `TOSSI Agents are not answering (${why || "no answer"}). Servers show once they do.`}
           </Empty>
         </Card>
       </>
@@ -636,7 +635,7 @@ function ServersView() {
       {agentsStatus !== "success" && (
         <div className="t-banner t-banner--warn" role="status" style={{ marginBottom: 16 }}>
           <Icon.info size={18} style={{ flex: "0 0 auto" }} />
-          TOSSI Agents are not answering this NMS: every server below is as they last reported it, not as it is now.
+          TOSSI Agents not answering: servers show as last reported.
         </div>
       )}
 
@@ -652,7 +651,7 @@ function ServersView() {
               disabled={!canChange || (!!scanSince && !scanDone)}
               danger={false}
               question="Scan the LAN now?"
-              detail={`From the TOSSI Agents host, TOSSI probes every address on ${scanNets} to find servers. Nothing is changed on the machines it finds, but a network's security tools may notice the scan.${scan?.tookS ? ` The last scan took ${Math.round(scan.tookS)} s.` : ""}`}
+              detail={`Probes every address on ${scanNets}. Nothing is changed; security tools may notice.${scan?.tookS ? ` Last scan: ${Math.round(scan.tookS)} s.` : ""}`}
               yes="Yes, scan"
               onConfirm={async () => {
                 setScanSince(Date.now());
@@ -907,7 +906,7 @@ function ServersView() {
               <div style={{ display: "grid", gap: 14 }}>
                 <Kv rows={[["Address", open.address ?? open.name], ["Found as", open.role ?? "a server on the LAN"]]} />
                 <div className="t-muted" style={{ fontSize: 14.5, lineHeight: 1.5 }}>
-                  Add it to let TOSSI Agents watch it and to deploy TossiCore on it. TOSSI installs its own key on the server with the SSH login below, once.
+                  Add it so the agents watch it. TOSSI installs its SSH key once.
                 </div>
                 {isAdmin ? (
                   <>
@@ -974,8 +973,8 @@ function ServersView() {
           <div className="t-banner">
             <Icon.shield size={18} />
             {way === "key"
-              ? "You can add a server that is not reachable yet: TOSSI connects as soon as it comes up."
-              : "TOSSI does not keep the password, so it can put its key only on a server that answers now. For a server that is not up yet, add TOSSI's key yourself: TOSSI then connects as soon as it comes up."}
+              ? "A server not up yet is fine: TOSSI connects once it is."
+              : "The password is not kept, so the server must answer now. Not up yet? Add TOSSI's key yourself."}
           </div>
         </div>
       </Drawer>

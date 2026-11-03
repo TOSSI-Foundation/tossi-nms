@@ -179,7 +179,7 @@ function CellControl({ cell, endpoints, admin, why }: { cell: Cell; endpoints: s
       label: "Lock",
       confirm: {
         title: `Lock PCI ${cell.pci}?`,
-        body: `${onIt} Locking takes the cell out of service: its UEs are released, and it serves nobody until it is unlocked.${vouch}`,
+        body: `${onIt} Its UEs are released until it is unlocked.${vouch}`,
         yes: `Yes, lock PCI ${cell.pci}`,
       },
     },
@@ -198,8 +198,7 @@ function CellControl({ cell, endpoints, admin, why }: { cell: Cell; endpoints: s
   return (
     <Section title="Cell administration" meta={<>Sent to the <Term t="CU-CP" /> by the cell&apos;s <Term t="CGI" /></>}>
       <p className="t-ran-hint t-ran-formlead">
-        <Term t="Administrative state">Lock</Term> takes the cell out of service; <Term t="Barred">bar</Term> keeps its UEs but turns new ones away; Status asks the CU-CP for the cell&apos;s administrative and{" "}
-        <Term t="Operational state">operational state</Term>. The RAN backend does not know cells&apos; NCIs: type it, then press Status; the changes wait until Status says this NCI is this cell.
+        <Term t="Administrative state">Lock</Term>: out of service. <Term t="Barred">Bar</Term>: no new UEs. Type the NCI and press Status first.
       </p>
       <div className="t-ran-form">
         <Field label="CU-CP endpoint">
@@ -334,8 +333,7 @@ function SliceControl({ cell, cells, admin, why }: { cell: Cell; cells: Cell[]; 
   return (
     <Section title="Slice PRB policy (RRM ratio)" meta={<span className="t-mono t-ran-wrap">{cell.endpoint}</span>}>
       <p className="t-ran-hint t-ran-formlead">
-        A slice&apos;s share of this DU&apos;s <Term t="PRB">PRBs</Term> (<Term t="RRM policy">RRM policy</Term>): dedicated is kept for the slice alone, min is guaranteed when it needs it, max
-        caps it. The slice is its <Term t="SST" /> and <Term t="SD" />.
+        A slice&apos;s share of <Term t="PRB">PRBs</Term>: dedicated, min (guaranteed) and max (cap).
       </p>
       <div className="t-ran-form t-ran-form--narrow">
         {f("PLMN", plmn, setPlmn, "", !!plmn && !valid.plmn(plmn))}

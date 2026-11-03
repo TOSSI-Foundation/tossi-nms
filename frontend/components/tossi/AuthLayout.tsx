@@ -46,7 +46,7 @@ export default function AuthLayout({ title, sub, children }: { title: string; su
             <Icon.info size={16} />
             {RAN_SAMPLE ? (
               <span>
-                <b>Sample data.</b> This NMS is not connected to a live network: any username and password opens an admin session, and nothing done here reaches a real network.
+                <b>Sample data.</b> Not a live network: any login works.
               </span>
             ) : (
               // a sample build pointed at a real RAN backend (TOSSI_RAN_URL): its RAN pages act on that RAN

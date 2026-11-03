@@ -34,7 +34,7 @@ import { fullTime } from "../ops/shared";
 // rolls back what makes the network worse. The kill switch stops them all.
 
 const SUB =
-  "TOSSI RAN's own AI agents, inside the RAN backend (TOSSI Agents, on the other tab, watch the servers and the core). Give the supervisor an intent: it starts a specialist for each problem (PHY, MAC, RLC, PDCP, RRC, slice, radio unit). Every change passes the backend's access check and is logged, and an assurance check undoes a change that makes the network worse.";
+  "The RAN's own AI agents. Give the supervisor an intent; it runs a specialist per problem.";
 
 // what each change tool does, in words, and what approving it costs (the RAN backend's configure tools); `stops`: it can
 // take service from UEs, so approving it asks with a red Yes
@@ -251,7 +251,7 @@ function PendingCard({ p, onDone, admin, why }: { p: Pending; onDone: (said: Sai
         </span>
       </div>
       <Args args={p.args} />
-      {restarts && <div className="t-ran-warn">Approving edits the gNB&apos;s config file (a dated backup is kept) and restarts the gNB now: every UE drops and reattaches.</div>}
+      {restarts && <div className="t-ran-warn">Approving edits the gNB config (backup kept) and restarts it: every UE drops.</div>}
       {!restarts && CHANGE[p.tool]?.impact && <div className="t-ran-warn">{`If approved: ${CHANGE[p.tool].impact}`}</div>}
       {p.rationale && (
         <div>
@@ -415,7 +415,7 @@ function Supervisor({ s, llm, onChange, admin, why }: { s: AgentsState; llm: Llm
         actions={<Pill tone={stateTone}>{state}</Pill>}
       />
       <div className="t-card__body t-ran-stack">
-        <div className="t-muted">Takes your intents, picks the specialist for each problem and runs only that one. It never changes the network itself.</div>
+        <div className="t-muted">Picks a specialist for each intent. It never changes the network itself.</div>
         <div className="t-ran-fields">
           <Field label="Authority of the team">
             {admin && !s.killed ? (
@@ -478,7 +478,7 @@ function Supervisor({ s, llm, onChange, admin, why }: { s: AgentsState; llm: Llm
           </div>
         )}
         {a.grant === 0 && !s.killed && (
-          <div className="t-ran-warn">Authority is Observe: specialists can diagnose, but every change they propose is refused. Set Recommend to get proposals to approve.</div>
+          <div className="t-ran-warn">Observe only: changes are refused. Set Recommend to approve proposals.</div>
         )}
         {s.chat.length > 0 && (
           <div className="t-ran-chat" aria-label="Questions and answers">
@@ -619,7 +619,7 @@ function Intents({ s, refresh, admin, why }: { s: AgentsState; refresh: () => vo
     <Card>
       <CardHead title="Operator intents" meta={s.intents.length ? `${s.intents.length}, highest first` : undefined} />
       <div className="t-card__body t-ran-stack">
-        <div className="t-faint">The supervisor works while there is an intent to serve, and judges each one every cycle. Say what must be true, with a number.</div>
+        <div className="t-faint">Say what must be true, with a number.</div>
         <form
           className="t-ran-ask"
           onSubmit={(e) => {
@@ -747,7 +747,7 @@ function McpClients({ s, refresh, admin, why }: { s: AgentsState; refresh: () =>
           <ConfirmBox
             danger={false}
             question={`Create ${name} with Act, so it acts on its own within policy (L2)?`}
-            detail="Whoever holds its token can make changes through the gateway without asking; risky tools still need your approval."
+            detail="Its token can make changes without asking; risky ones still need approval."
             yes="Yes, create it"
             onCancel={() => setNewAct(false)}
             onYes={async () => {
@@ -1233,7 +1233,7 @@ function RanAgentsView({ tabs }: { tabs: ReactNode }) {
       icon={<Icon.x size={16} />}
       yes="Yes, stop every agent"
       question="Engage the kill switch?"
-      detail="All agents stop, every grant drops to Observe, pending actions are cancelled and every in-DU policy is reset."
+      detail="All agents stop, grants drop to Observe and pending actions are cancelled."
       disabled={!admin}
       title={why || undefined}
       onConfirm={() => kill(true)}
@@ -1251,7 +1251,7 @@ function RanAgentsView({ tabs }: { tabs: ReactNode }) {
       <RanAgentsConsole s={s} stale={q.isError} />
       <RanStale show={q.isError} at={q.dataUpdatedAt} error={q.error} />
       {!admin && (
-        <div className="t-faint">{`${why} You can follow the agents, their decisions and the ledger here; approving or declining, intents, authority, the kill switch, MCP clients and LLM connections are for admins.`}</div>
+        <div className="t-faint">{`${why} Read only: controls are for admins.`}</div>
       )}
       <ErrLine text={err} />
       {s.killed && (

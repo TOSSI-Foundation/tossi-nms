@@ -54,8 +54,8 @@ function ModelBox({ title, meta, bar, value, onChange, disabled, probe }: {
           />
           <div className="t-muted" style={{ fontSize: 15.5, marginTop: 8 }}>
             {value.mode === "local"
-              ? "A model server you run, for example reached over Tailscale. Logs and configs go only to the address you set, so make sure that server is yours."
-              : "A hosted model reached with an API URL and key. Logs and configs leave your network for the provider, and core logs can name subscribers (IMSIs) and their IP addresses. Check the provider's data terms first."}
+              ? "A model server you run. Logs stay with that server."
+              : "A hosted model. Logs, which can name subscribers, leave your network: check the provider's terms."}
           </div>
         </div>
         {value.mode === "local" ? (
@@ -174,8 +174,8 @@ function ModelsConsole({ used, stale, probe }: { used: Used; stale: boolean; pro
           <>
             Root cause: {rca ? <span className="t-mono">{rca.model}</span> : "the main model"}.{" "}
             {local
-              ? `${rca ? "Both models run on model servers" : "It runs on a model server"} set as local: logs and configs go only to ${rca ? "their addresses" : "its address"}.`
-              : "A hosted model is in use: logs and configs, which can name subscribers, are sent to its provider."}
+              ? `Logs stay on ${rca ? "your model servers" : "your model server"}.`
+              : "Hosted: logs, which can name subscribers, go to its provider."}
           </>
         ) : undefined
       }
@@ -293,7 +293,7 @@ export default function ModelsPage() {
             question="Save and restart TOSSI Agents?"
             detail={
               <>
-                TOSSI Agents restart to use these settings: for about a minute they do not watch or fix the network.{" "}
+                The agents restart: about a minute without watching the network.{" "}
                 {dropped.length > 0 && (
                   <>
                     {dropped.map(({ x, v }, i) => (
@@ -305,13 +305,12 @@ export default function ModelsPage() {
                         (a fine-tune of <span className="t-mono">{v.base}</span>)
                       </Fragment>
                     ))}{" "}
-                    {dropped.length === 1 ? "is" : "are"} in use now, and these settings no longer name {dropped.length === 1 ? "that model" : "those models"}: a fine-tune
-                    runs only on the model it was trained from, so the agents stop using {dropped.length === 1 ? "it" : "them"}.{" "}
+                    {dropped.length === 1 ? "is" : "are"} dropped: a fine-tune runs only on its base model.{" "}
                   </>
                 )}
                 {tested === formKey
-                  ? "Test connection answered for these settings."
-                  : "These settings are not tested: if the model does not answer, the agents come back without a working model. Test connection first."}
+                  ? "Tested OK."
+                  : "Not tested yet. Test connection first."}
               </>
             }
             yes="Yes, save and restart"
@@ -342,8 +341,8 @@ export default function ModelsPage() {
             />
             <div className="t-card__body t-muted" style={{ fontSize: 15.5 }}>
               {rcaOn
-                ? "A separate, usually larger reasoning model for hard incidents that span the core, the RAN and the servers. Set it below."
-                : "Off: the main model also handles root cause analysis. Turn this on to use a separate reasoning model for hard incidents."}
+                ? "A larger model for hard incidents. Set it below."
+                : "Off: the main model handles root cause too."}
             </div>
           </Card>
           {rcaOn && <ModelBox title="Root cause model" meta="Hard incidents" bar="rose" value={rca} onChange={setRca} disabled={!isAdmin} probe={result?.rca} />}

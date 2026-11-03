@@ -27,22 +27,22 @@ export const isCheckReading = (r: Pick<KpiReading, "name" | "value">) => (r.valu
 type Info = { label: string; means: string };
 const KPI_INFO: Record<string, Info> = {
   // the control plane (core agent)
-  "Registration success rate": { label: "Registration success rate", means: "Initial registrations the AMF accepted, as a share of attempts, over the last 15 min. Idle: no UE tried to register in that time." },
+  "Registration success rate": { label: "Registration success rate", means: "Registrations the AMF accepted, last 15 min." },
   "Connected GNB count": { label: "gNBs on N2", means: "gNBs with a live N2 (SCTP) association to the AMF." },
-  "PDU session success rate": { label: "PDU session establishment success rate", means: "PDU sessions the SMF set up, as a share of requests, over the last 15 min. Idle: no UE asked for one in that time." },
+  "PDU session success rate": { label: "PDU session establishment success rate", means: "PDU sessions the SMF set up, last 15 min." },
   "PFCP failure rate": { label: "PFCP failures on N4", means: "PFCP messages between the SMF and the UPF that did not succeed, per second." },
   "NRF AUSF discovery failures": { label: "NRF registration and discovery failures", means: "Register or discovery requests to the NRF that failed, per second." },
-  "N4 association stable": { label: "N4 association stable", means: "The SMF has not had to set up its PFCP association with the UPF again (fewer than 2 requests in 30 s)." },
+  "N4 association stable": { label: "N4 association stable", means: "The SMF–UPF PFCP link has not reset." },
   "Nwdaf nf load": { label: "Highest NF load (NWDAF)", means: "The busiest core function's load, as the NWDAF reports it." },
   "Nwdaf slice load": { label: "Fullest slice (NWDAF)", means: "The fullest slice's PDU sessions, as a share of what the slice is sized for." },
   // the user plane (UPF agent)
-  "Active PFCP sessions": { label: "Active PFCP sessions", means: "Sessions the UPF holds now (established minus deleted): about one per active PDU session." },
+  "Active PFCP sessions": { label: "Active PFCP sessions", means: "Sessions the UPF holds now: about one per PDU session." },
   "UPF throughput bps": { label: "UPF throughput", means: "Traffic through the UPF, downlink plus uplink." },
   // the gNB's central unit (CU agent)
   "AMF connected": { label: "N2 to the AMF", means: "Every CU-CP has its NGAP association to the AMF up." },
-  "RRC setup success rate": { label: "RRC setup success rate", means: "RRC connection setups that succeeded, as a share of attempts, over the last 15 min. Idle: no UE connected in that time." },
-  "PDU session setup success rate": { label: "PDU session resource setup success rate", means: "PDU session resources the CU set up when the core asked, as a share of requests, over the last 15 min." },
-  "RRC connected UES": { label: "RRC-connected UEs (mean)", means: "UEs in RRC connected state, the mean over the agent's last report, all CUs." },
+  "RRC setup success rate": { label: "RRC setup success rate", means: "RRC setups that succeeded, last 15 min." },
+  "PDU session setup success rate": { label: "PDU session resource setup success rate", means: "PDU session resources the CU set up, last 15 min." },
+  "RRC connected UES": { label: "RRC-connected UEs (mean)", means: "UEs in RRC connected state, all CUs." },
   "Handover success rate": { label: "Handover success rate", means: "Handovers that completed, as a share of attempts." },
   "PDCP DL mbps": { label: "PDCP DL throughput", means: "Downlink traffic through the CU-UP's PDCP layer, all CUs." },
   "PDCP UL mbps": { label: "PDCP UL throughput", means: "Uplink traffic through the CU-UP's PDCP layer, all CUs." },
@@ -54,7 +54,7 @@ const KPI_INFO: Record<string, Info> = {
   "UL throughput mbps": { label: "UL throughput (all UEs)", means: "Uplink bitrate summed over every UE on every DU." },
   "DL HARQ success": { label: "DL HARQ success", means: "Downlink transport blocks the UEs acknowledged, as a share of all sent." },
   "UL HARQ success": { label: "UL HARQ success", means: "Uplink transport blocks the DU decoded, as a share of all received." },
-  "Late harqs": { label: "Late HARQs", means: "HARQ feedback that came too late to use, over the DU agent's 30 s report. Healthy below 1 % of the slots; more, and the DU is falling behind." },
+  "Late harqs": { label: "Late HARQs", means: "HARQ feedback that came too late. Healthy below 1 %." },
   "UL BLER": { label: "UL BLER", means: "Uplink transport blocks that failed. Healthy at 10 % or less." },
   "OFH UL on time": { label: "Fronthaul UL on time", means: "Uplink fronthaul packets from the RU that arrived in time (split 7.2 only)." },
   "DU CPU percent": { label: "DU CPU", means: "CPU used by the DU processes." },
@@ -131,21 +131,12 @@ const norm = (a?: string) => (a && /^\d+-\d+-\d+-\d+$/.test(a) ? a.replace(/-/g,
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const since = (iso: string, now: number) => ago(iso, now).replace(/ ago$/, "");
 
-const allKpis = (
-  <>
-    For every agent, the servers and the agents&apos; own work, see <Link href="/kpis">all KPIs</Link>.
-  </>
-);
-// how to read every value on these pages
-const HOW = "Each value is its agent's latest report; a rate covers the window in its description. An agent silent for 3 min reads as not reporting, and its values as last known.";
-
 const HEAD: Record<KpiScope, { title: string; sub: ReactNode; none: string; silent: (t: string) => string }> = {
   all: {
     title: "KPIs",
     sub: (
       <>
-        Every TOSSI Agents reading: the core, the user plane, the RAN and the servers. For the core or the RAN alone, see <Link href="/core-kpis">Core KPIs</Link> or{" "}
-        <Link href="/ran-kpis">RAN KPIs</Link>. {HOW}
+        Every agent&apos;s readings: core, user plane, RAN and servers.
       </>
     ),
     none: "No agent has sent a reading yet.",
@@ -155,22 +146,20 @@ const HEAD: Record<KpiScope, { title: string; sub: ReactNode; none: string; sile
     title: "Core KPIs",
     sub: (
       <>
-        The 5G core&apos;s control plane (<Term t="AMF" />, <Term t="SMF" />, <Term t="AUSF" />, <Term t="NRF" />) and user plane (<Term t="UPF" />), as the TOSSI Core agents report them,
-        and the core server&apos;s own checks. {HOW} {allKpis}
+        Readings from the core agents: <Term t="AMF" />, <Term t="SMF" />, <Term t="AUSF" />, <Term t="NRF" /> and <Term t="UPF" />.
       </>
     ),
-    none: "The TOSSI Core agents send these readings once they run beside the core. Agents lists the agents that report.",
+    none: "No readings yet. The core agents send them once running.",
     silent: (t) => `The core agents have not reported for ${t}.`,
   },
   ran: {
     title: "RAN KPIs",
     sub: (
       <>
-        TOSSI Agents&apos; readings from the gNB&apos;s central unit (<Term t="CU" />) and distributed unit (<Term t="DU" />) hosts. The RAN backend&apos;s own radio KPIs, per cell and per UE and
-        read every second, are a different source: see <Link href="/ran/overview">RAN overview</Link> and <Link href="/ran/cells">Cells</Link>. {HOW}
+        Readings from the gNB&apos;s <Term t="CU" /> and <Term t="DU" /> agents. Per-cell radio KPIs: <Link href="/ran/cells">Cells</Link>.
       </>
     ),
-    none: "The CU and DU agents send these readings once they run beside the gNB. Agents lists the agents that report; RAN overview has the RAN backend's own KPIs.",
+    none: "No readings yet. The CU and DU agents send them once running.",
     silent: (t) => `The RAN agents have not reported for ${t}.`,
   },
 };

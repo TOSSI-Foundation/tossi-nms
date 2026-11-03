@@ -135,7 +135,7 @@ function ChangesConsole({
             value: paused,
             tone: "attn" as const,
             stale: !live,
-            title: "Stopped part-way by their executor: each waits for an admin to resume it, or to cancel it and roll back what it applied",
+            title: "Stopped part-way: resume, or cancel and roll back",
           },
         ]
       : []),
@@ -261,7 +261,7 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
         </div>
       </Section>
       {reading && <span className="t-muted">Reading its plan from TOSSI Agents…</span>}
-      {failed && <div className="t-banner t-banner--down">Its plan could not be read from TOSSI Agents, so what it changes, its impact and its run are not shown.</div>}
+      {failed && <div className="t-banner t-banner--down">Its plan could not be read.</div>}
       <Section title="Impact on the service">
         <Kv
           rows={[
@@ -402,9 +402,8 @@ function Requests({ list, windowMin, now }: { list: ApprovalRequest[]; windowMin
         <CardHead title="Agents' requests for an admin" meta={`${waiting.length} waiting · ${decided.length} decided`} />
         <div className="t-card__body" style={{ display: "grid", gap: 12 }}>
           <div className="t-muted" style={{ fontSize: 15.5, lineHeight: 1.55 }}>
-            Some repairs ask an admin first, such as provisioning a SIM.{" "}
-            {windowMin ? `A request not decided within ${windowMin} min expires, and nothing runs.` : "A request not decided in time expires, and nothing runs."} This NMS lists
-            them; answering them from here is not available yet.
+            Some repairs, like adding a SIM, ask an admin first.{" "}
+            {windowMin ? `Undecided after ${windowMin} min, they expire.` : "Undecided in time, they expire."}
           </div>
           {waiting.map((r) => (
             <div key={r.id} className="t-banner t-banner--warn">
@@ -649,8 +648,8 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
         <PartBanner
           u={data.changesUnread}
           what="change list"
-          last="The changes below are its last answer: one asked for, approved, run or paused since then shows neither here nor on the sidebar and the Overview."
-          none="Until it comes, no change shows here, on the sidebar or on the Overview, not even one waiting for approval or paused part-way."
+          last="Showing its last answer."
+          none="No change can be shown until it answers."
         />
       )}
       <div className="t-row" style={{ marginBottom: 16, gap: 14, flexWrap: "wrap" }}>
@@ -682,11 +681,11 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
             }
           >
             {data.changesUnread && !data.changesUnread.since
-              ? "TOSSI Agents' change list could not be read, so no change shows here: that does not mean none waits or runs. "
+              ? "The change list could not be read. "
               : here.length === 0 && elsewhere.length > 0
                 ? `None on ${site}: the ${elsewhere.length === 1 ? "change" : `${elsewhere.length} changes`} on other servers ${elsewhere.length === 1 ? "shows" : "show"} with All sites picked in the top bar. `
                 : ""}
-            Ask for a change in plain words on the Intent page; TOSSI Agents read it back to you before anything runs.
+            Ask for one on the Intent page.
           </Empty>
         ) : (
           <Scroll>
@@ -803,8 +802,8 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
                 question={execQuiet ? `Cancel ${open.id} and roll it back once its executor is back?` : `Cancel ${open.id} and roll it back?`}
                 detail={
                   execQuiet
-                    ? `It is rolled back by the ${open.executor}, which is not reporting${lastRep}: nothing is undone until that agent is back. Then what it has applied so far is undone, back to its rollback point.`
-                    : `What it has applied so far is undone, back to its rollback point.${unheard}`
+                    ? `The ${open.executor} is not reporting${lastRep}: it rolls back once it is back.`
+                    : `Undoes what it applied, back to its rollback point.${unheard}`
                 }
                 yes="Yes, cancel and roll back"
                 onConfirm={() => decide("cancel", {}, "Cancel")}
@@ -837,8 +836,8 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
               question={execQuiet ? `Stop ${open.id} and roll it back once its executor is back?` : `Stop ${open.id} and roll it back?`}
               detail={
                 execQuiet
-                  ? `It is stopped and rolled back by the ${open.executor}, which is not reporting${lastRep}: nothing stops until that agent is back. Then it stops where it is, and what it has applied so far is undone, back to its rollback point.`
-                  : `It stops where it is, and what it has applied so far is undone, back to its rollback point.${unheard}`
+                  ? `The ${open.executor} is not reporting${lastRep}: it stops and rolls back once it is back.`
+                  : `Stops now and undoes what it applied.${unheard}`
               }
               yes="Yes, stop and roll back"
               onConfirm={() => decide("cancel", {}, "Stop and roll back")}
@@ -851,15 +850,14 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
             {busy && (
               <div className="t-banner" role="status">
                 <Icon.spinner size={17} className="t-spin" />
-                <span>Sent to TOSSI Agents: waiting for their answer. Until it comes, nothing here says whether they took it.</span>
+                <span>Sent. Waiting for TOSSI Agents to answer.</span>
               </div>
             )}
             {down && (ACTIVE.includes(open.status) || open.status === "expired") && (
               <div className="t-banner t-banner--warn">
                 <Icon.alert size={17} />
                 <span>
-                  TOSSI Agents are not answering this NMS{q.dataUpdatedAt ? ` (last answer ${ago(new Date(q.dataUpdatedAt).toISOString(), now)})` : ""}: this change is as they
-                  last listed it, and nothing can be run or resumed from here until they answer again. Cancel and Stop reach them only then.
+                  TOSSI Agents not answering{q.dataUpdatedAt ? ` (last ${ago(new Date(q.dataUpdatedAt).toISOString(), now)})` : ""}: shown as last listed. Actions wait until they answer.
                 </span>
               </div>
             )}
@@ -883,8 +881,7 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
               <div className="t-banner t-banner--warn">
                 <Icon.alert size={17} />
                 <span>
-                  Paused part-way{pauseWhy ? `: ${pauseWhy}` : ""}. It waits for an admin: Resume goes on from where it stopped, and Cancel and roll back undoes what it
-                  applied, back to its rollback point. Until then it stays as it is.
+                  Paused part-way{pauseWhy ? `: ${pauseWhy}` : ""}. Resume it, or cancel and roll back.
                 </span>
               </div>
             )}

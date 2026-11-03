@@ -248,8 +248,7 @@ function AddServer({ onAdded, admin, why }: { onAdded: () => void; admin: boolea
       <CardHead title="Add a server" />
       <div className="t-card__body t-ran-stack">
         <div className="t-muted">
-          The RAN backend reaches it over SSH with key authentication (no password is stored): install its key with{" "}
-          <span className="t-mono">ssh-copy-id user@host</span> from the RAN server first. List its remote-control endpoints to get its cells and UEs.
+          Reached over SSH keys: run <span className="t-mono">ssh-copy-id user@host</span> from the RAN server first.
         </div>
         <form
           className="t-ran-fields"
@@ -328,8 +327,8 @@ function ServerCard({ s, onRemoved, admin, why }: { s: Server; onRemoved: () => 
             <div className="t-ran-err">{pr.error || "No answer over SSH."}</div>
             {!s.local && (
               <div className="t-muted">
-                Check that it is up and reachable from the RAN server, and that the RAN server&apos;s SSH key is on it (
-                <span className="t-mono">{`ssh-copy-id ${s.port === 22 ? "" : `-p ${s.port} `}${s.user}@${s.host}`}</span> on the RAN server); then Probe now.
+                Check it is up and has the RAN server&apos;s key (
+                <span className="t-mono">{`ssh-copy-id ${s.port === 22 ? "" : `-p ${s.port} `}${s.user}@${s.host}`}</span>), then Probe now.
               </div>
             )}
           </>

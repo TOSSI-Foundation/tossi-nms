@@ -183,7 +183,7 @@ function IncidentsConsole({
       value: byAgents,
       of: resolved.length,
       stale: !fresh,
-      title: `Of the ${resolved.length} resolved incidents: the ones a fix of the agents changed something for (a learned fix or their own diagnosis). The rest cleared without a fix.${recurring ? ` ${recurring} open ${recurring === 1 ? "one keeps" : "ones keep"} coming back.` : ""}`,
+      title: `Resolved incidents the agents fixed.${recurring ? ` ${recurring} open ${recurring === 1 ? "one keeps" : "ones keep"} coming back.` : ""}`,
     },
   ];
   // severity of what is open; of everything once nothing is
@@ -198,7 +198,7 @@ function IncidentsConsole({
       label: "cleared, no fix",
       value: resolved.length - mended.length,
       tone: "ok",
-      title: "The problem went away by itself or with its cause, or the agents' fix changed nothing. A fix made outside TOSSI Agents also reads so.",
+      title: "Went away by itself, or fixed outside TOSSI Agents.",
     },
     { key: "other", label: "fixed, how not recorded", value: by(undefined), tone: "idle" },
     { key: "failed", label: "failed", value: here.filter((i) => i.status === "failed").length, tone: "danger" },
@@ -452,14 +452,14 @@ function IncidentsInner() {
                 : open.needs
                   ? `${open.needs.replace(/[.\s]+$/, "")}.`
                   : "the agents cannot fix it on their own."}{" "}
-              Read what they found in the timeline; once the cause is fixed, its check passes and the agents close the incident.
+              See the timeline. The incident closes once its check passes.
             </span>
           </div>
         )}
         {open && open.parked && (
           <div className="t-banner">
             <Icon.info size={17} />
-            <span>Parked: the agents found it does not affect the service, so they spend no more time on it. They pick it up again if it starts to.</span>
+            <span>Parked: no service impact. The agents pick it up again if that changes.</span>
           </div>
         )}
         {open?.fixNote && (

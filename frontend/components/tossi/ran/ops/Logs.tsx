@@ -14,7 +14,7 @@ import { Check, RAN_DOWN, UeSelect, download, fileStamp, ueQuery, useDebounced, 
 // gNB / CU / DU log files filtered by layer tag, level, UE and text (the RAN backend greps the newest part of the file).
 
 const SUB =
-  "Live telemetry from every RAN layer (PHY, MAC/scheduler, RLC, PDCP, RRC, RU), per UE where the layer knows the UE, and the gNB/CU/DU log files filtered by layer, level and UE.";
+  "Live RAN logs and telemetry, filtered by layer, level and UE.";
 
 const LAYERS: { id: string; label: string; flag: string }[] = [
   { id: "phy", label: "PHY", flag: "enable_du_low" },
@@ -342,8 +342,7 @@ function TelemetryView() {
           </div>
           {data && missing.length > 0 && (
             <p className="t-ran-hint">
-              No data yet from {missing.map((l) => l.label).join(", ")}. They need <span className="t-mono">metrics.enable_json: true</span> and the layer flag (
-              {missing.map((l) => l.flag).join("; ")}): on by default in this build.
+              No data yet from {missing.map((l) => l.label).join(", ")}.
             </p>
           )}
         </div>

@@ -97,9 +97,9 @@ function poolNotes(s: string): { error?: string; warn: string[] } {
   if (p.prefix < 8 || p.prefix > 30) return { error: "must be between /8 and /30", warn: [] };
   const warn: string[] = [];
   if (p.hostBits) warn.push(`${s} has host bits set: the network it names is ${p.net}. Write ${p.net}, or the smaller pool you meant.`);
-  if (p.doc) warn.push(`${p.net} is a documentation range (RFC 5737): fine in a lab, never routed on the internet.`);
+  if (p.doc) warn.push(`${p.net} is a documentation range: lab only.`);
   else if (!p.private)
-    warn.push(`${p.net} is public address space, not a private range: UE traffic would leave with addresses that belong to someone else. Unless you own it, use 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16.`);
+    warn.push(`${p.net} is public space. Use 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16 unless you own it.`);
   if (p.prefix > 24) warn.push(`A /${p.prefix} gives ${p.size} UE addresses.`);
   return { warn };
 }
@@ -268,8 +268,7 @@ const deployedHere = (t: DeployTarget, sites: Site[], known: boolean) => {
   const at = typeof rec.deployed_at === "number" ? ago(new Date(rec.deployed_at * 1000).toISOString()) : "";
   const what = [upfOf(rec), rec.subscribers !== undefined && sims(Number(rec.subscribers)), at && `deployed ${at}`].filter(Boolean).join(" · ");
   const also = alsoOn(t, sites);
-  const them = also.length === 1 ? "it" : "them";
-  return `TossiCore runs here${what ? `: ${what}` : ""}. A deploy applies it again.${also.length ? ` ${also.join(", ")} ${also.length === 1 ? "runs" : "run"} here too: a deploy changes this server under ${them}.` : ""}${known ? "" : ` ${UNLISTED}`}`;
+  return `TossiCore runs here${what ? `: ${what}` : ""}.${also.length ? ` Also here: ${also.join(", ")}.` : ""}${known ? "" : ` ${UNLISTED}`}`;
 };
 // a server as TOSSI Agents found it
 const siteOf = (t: DeployTarget | undefined, sites: Site[]) => t && sites.find((x) => (t.host ? x.host : !x.host && ((x.key ?? x.id) === t.name || x.address === t.address)));
@@ -288,7 +287,7 @@ const coreFound = (t: DeployTarget | undefined, sites: Site[]): FoundCore | null
 };
 // `known`: TOSSI Agents' servers listing was read; without it what else runs there is not known, never "nothing" (the
 // stacks named are then only the ones they watch)
-const UNLISTED = "Whether anything else runs here is not known: TOSSI Agents have not listed it.";
+const UNLISTED = "Other workloads here: not known.";
 const notHere = (t: DeployTarget, sites: Site[], known: boolean): string => {
   const also = alsoOn(t, sites);
   const core = coreFound(t, sites);
@@ -1004,13 +1003,13 @@ function DeployView() {
         <dt>Service</dt>
         <dd>
           {serving
-            ? "Every UE on this core loses service at once: no registration, no data, until TossiCore is deployed there again."
-            : "No core serves UEs there: this removes what a stopped deploy left behind."}
+            ? "Every UE on this core loses service until it is deployed again."
+            : "Removes what a stopped deploy left behind."}
         </dd>
         <dt>Removed</dt>
         <dd>
           {removal.length === 0 ? (
-            "Nothing the deploy agent installed is left there."
+            "Nothing left to remove."
           ) : (
             <ul>
               {removal.map((w) => (
@@ -1020,7 +1019,7 @@ function DeployView() {
           )}
         </dd>
         <dt>Stays</dt>
-        <dd>Kubernetes, this NMS and TOSSI Agents. The deploy agent saves the subscribers it added to a backup file first.</dd>
+        <dd>Kubernetes, this NMS and TOSSI Agents. Subscribers are backed up first.</dd>
       </dl>
       <Field label={`Type ${removeOn} to go on`}>
         <input
@@ -1164,22 +1163,20 @@ function DeployView() {
   // Agents' servers listing what else runs there is not known (the stacks named are only those they watch), and the
   // review and the confirm say so, as for a server with no core yet
   const alsoToo = also.length
-    ? `${also.join(", ")} ${also.length === 1 ? "runs" : "run"} on ${tname} too: the deploy changes the server under ${also.length === 1 ? "it" : "them"} (its network for the UPF), which can interrupt ${also.length === 1 ? "it" : "them"}.${sitesKnown ? "" : ` Whether anything else runs there is not known (${sitesWhy}).`}`
+    ? `${also.join(", ")} also ${also.length === 1 ? "runs" : "run"} on ${tname}: it may be interrupted.${sitesKnown ? "" : ` Other workloads: not known (${sitesWhy}).`}`
     : sitesKnown
       ? ""
-      : `What else runs on ${tname} is not known (${sitesWhy}): the deploy changes the server under whatever runs there (its network for the UPF), which can interrupt it.`;
-  if (!targets.data) impact.push({ key: "new", tone: "warn", text: "The deploy agent has not answered yet: what runs on the server, and so the impact, is not known." });
-  else if (gone) impact.push({ key: "new", tone: "warn", text: `${gone} is no longer one of the deploy agent's servers, so what runs there, and the impact, is not known. Pick a server on the Server step.` });
+      : `What else runs on ${tname} is not known (${sitesWhy}): it may be interrupted.`;
+  if (!targets.data) impact.push({ key: "new", tone: "warn", text: "Deploy agent not answering: impact not known." });
+  else if (gone) impact.push({ key: "new", tone: "warn", text: `${gone} is no longer a deploy server. Pick one on the Server step.` });
   else if (found)
     impact.push({
       key: "new",
       tone: "bad",
       text: (
         <>
-          TOSSI Agents find {found.text} on {tname}, but the deploy agent has no record of deploying it, so what it runs now (its PLMN, TAC, data
-          network and QoS) is not compared here. The deploy replaces it: its network functions can restart, so every UE on it can drop, and its UEs
-          stay off if this deploy&apos;s PLMN, TAC or data network differ from its own.{alsoToo && ` ${alsoToo}`} Check what it runs first, and deploy
-          in a <Term t="Maintenance window">maintenance window</Term>.
+          {found.text} runs on {tname}, not deployed from here. The deploy replaces it: its UEs can drop.{alsoToo && ` ${alsoToo}`} Use a{" "}
+          <Term t="Maintenance window">maintenance window</Term>.
         </>
       ),
     });
@@ -1189,9 +1186,8 @@ function DeployView() {
       tone: "warn",
       text: (
         <>
-          TossiCore does not run on {tname} yet, but {also.join(", ")} {also.length === 1 ? "does" : "do"}. The deploy changes the server itself (its
-          network for the UPF, and Kubernetes where it is missing: see What the deploy does), which can interrupt {also.length === 1 ? "it" : "them"}.
-          {sitesKnown ? "" : ` Whether anything else runs there is not known (${sitesWhy}).`} Deploy in a <Term t="Maintenance window">maintenance window</Term>.
+          {also.join(", ")} {also.length === 1 ? "runs" : "run"} on {tname} and may be interrupted.
+          {sitesKnown ? "" : ` Other workloads: not known (${sitesWhy}).`} Use a <Term t="Maintenance window">maintenance window</Term>.
         </>
       ),
     });
@@ -1232,7 +1228,7 @@ function DeployView() {
   if (tacGone.length)
     impact.push({ key: "tac", tone: "bad", text: `The TAC changes from ${(runTacs ?? []).join(", ")} to ${req.tac}: a gNB set up for TAC ${tacGone.join(" or ")} fails NG Setup and carries no UEs until it is set to ${req.tac}.` });
   else if (tgt?.deployed && slicesQ.isError)
-    impact.push({ key: "tac", tone: "warn", text: "The TAC the core serves now could not be read (gNB inventory shows it): a TAC other than your gNBs' stops them connecting." });
+    impact.push({ key: "tac", tone: "warn", text: "Current TAC not read. A TAC your gNBs do not use stops them connecting." });
   // a UE asks for its data network by name: one set up for the old name has no data once the core serves another
   if (changes("Data network") && dnn && runDnn && dnn.name !== runDnn)
     impact.push({
@@ -1258,19 +1254,19 @@ function DeployView() {
     : also.length
       ? {
           q: `Deploy TossiCore on ${tname} now?`,
-          d: `${also.join(", ")} ${also.length === 1 ? "runs" : "run"} there: the deploy changes the server itself (its network for the UPF, and Kubernetes where it is missing), which can interrupt ${also.length === 1 ? "it" : "them"}.${sitesKnown ? "" : ` Whether anything else runs there is not known (${sitesWhy}).`}`,
+          d: `${also.join(", ")} ${also.length === 1 ? "runs" : "run"} there and may be interrupted.${sitesKnown ? "" : ` Other workloads: not known (${sitesWhy}).`}`,
         }
       : !sitesKnown
         ? {
             q: `Deploy TossiCore on ${tname} now?`,
-            d: `What else runs on ${tname} is not known (${sitesWhy}): the deploy changes the server itself (its network for the UPF, and Kubernetes where it is missing), which can interrupt whatever runs there.`,
+            d: `What else runs on ${tname} is not known (${sitesWhy}): it may be interrupted.`,
           }
         : null;
   // over a core TOSSI Agents find that the deploy agent has no record of, it asks as over its own, saying what is not known
   const ask = found
     ? {
         q: `Deploy over the ${found.name} that runs on ${tname} now?`,
-        d: `TOSSI Agents find ${found.text} there, but the deploy agent has no record of it, so what it runs is not compared here. The deploy replaces it: every UE on it can drop, and its UEs stay off if this deploy's PLMN, TAC or data network differ from its own.${alsoToo ? ` ${alsoToo}` : ""}`,
+        d: `${found.text} runs there, not deployed from here. The deploy replaces it: its UEs can drop.${alsoToo ? ` ${alsoToo}` : ""}`,
       }
     : askKnown;
   // a deploy that starts on the server while its Destroy box is open closes the box
@@ -1291,7 +1287,7 @@ function DeployView() {
         title="Deploy"
         sub={SUB}
         actions={
-          <button className="t-btn" onClick={startOver} title="A new deploy in a window of its own, from what runs on the server (else the defaults): this one stays as it is">
+          <button className="t-btn" onClick={startOver} title="Opens a new deploy; this one stays as it is">
             <Icon.plus size={16} /> Start a new deploy
           </button>
         }
@@ -1383,7 +1379,7 @@ function DeployView() {
       {wasRestored && (
         <div className="t-banner" style={{ marginBottom: 16 }}>
           <Icon.info size={18} style={{ flex: "0 0 auto" }} />
-          What you filled in before is back. Keys of your own SIMs are never kept: enter them again if you use them.
+          Your earlier answers are back. SIM keys are never kept: enter them again.
         </div>
       )}
 

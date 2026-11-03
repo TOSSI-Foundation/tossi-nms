@@ -143,7 +143,7 @@ export function ChangePasswordModal({ user, closeFn }: accountChangePasswordActi
       <p className="t-muted">
         {mine
           ? "You use the new password from your next sign-in."
-          : `${user.username} uses the new password from their next sign-in. The NMS sends nobody anything: tell them yourself, by a safe channel.`}
+          : `${user.username} uses it from their next sign-in. Tell them yourself.`}
       </p>
     </Modal>
   )
@@ -226,7 +226,7 @@ export function CreateUserModal({ closeFn }: createNewAccountModalProps) {
         </div>
       </Form>
       <p className="t-muted">
-        New accounts are users: every page except Users, and subscriber edits. No deploys, servers, RAN or approvals.
+        New accounts are users: no deploys, servers, RAN or approvals.
       </p>
     </Modal>
   )

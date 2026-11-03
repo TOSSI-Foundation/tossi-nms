@@ -447,7 +447,7 @@ export default function IntentPage() {
                   <div className="t-banner t-banner--warn">
                     <Icon.alert size={17} />
                     <span>
-                      Its executor paused it part-way: it waits for an admin to resume it, or to cancel it and roll back what it applied.{" "}
+                      Paused part-way.{" "}
                       <Link href={`/changes?id=${encodeURIComponent(chg.id)}`}>Decide on Changes</Link>.
                     </span>
                   </div>
@@ -509,24 +509,23 @@ export default function IntentPage() {
             <div className="t-box">
               <div className="t-item__title">Ask</div>
               <div className="t-item__text" style={{ marginTop: 2 }}>
-                Question the health, state or performance of the network, such as &ldquo;Why does a UE have no data session?&rdquo; Nothing is changed.
+                A question, e.g. &ldquo;Why does a UE have no data session?&rdquo; Nothing changes.
               </div>
             </div>
             <div className="t-box">
               <div className="t-item__title">Change</div>
               <div className="t-item__text" style={{ marginTop: 2 }}>
-                Request a configuration change, such as &ldquo;Point the CU at the AMF&rdquo;. The agents read back exactly what they will change, and change nothing else.
+                A change, e.g. &ldquo;Point the CU at the AMF&rdquo;. The agents show exactly what will change.
               </div>
             </div>
             <div className="t-box">
               <div className="t-item__title">What happens next</div>
               <ol className="t-intent-steps">
-                <li>TOSSI Agents read it against the live network and ask about anything unclear.</li>
+                <li>The agents check it against the live network.</li>
                 <li>
-                  You confirm the read-back. A change with no interruption then runs; one that may interrupt service, or leaves a risk for you to accept, asks you again on{" "}
-                  <Link href="/changes">Changes</Link>, with its impact.
+                  You confirm. A risky change asks again on <Link href="/changes">Changes</Link>.
                 </li>
-                <li>It is checked after it applies, and rolled back if the checks fail. Each step shows here and on Changes.</li>
+                <li>It is checked after it runs, and rolled back if checks fail.</li>
               </ol>
             </div>
           </div>

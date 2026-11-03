@@ -171,7 +171,7 @@ function AgentsConsole({ here, journal, live, journalUnread, site }: { here: Age
       of: n,
       tone: n ? (reporting === 0 || allSilent ? "danger" : silent ? "warn" : "none") : "none",
       stale: !live,
-      title: "An agent with no report for 3 min is not reporting; the master agent answers for TOSSI Agents and sends no report of its own",
+      title: "No report for 3 min = not reporting",
     },
     { key: "work", label: "working now", value: count("working"), stale },
     { key: "needs", label: needs === 1 ? "waits for you" : "wait for you", value: needs, tone: needs ? "attn" : "none", stale, href: "/changes#approvals", title: "Agents with a request waiting for an admin" },
@@ -183,9 +183,7 @@ function AgentsConsole({ here, journal, live, journalUnread, site }: { here: Age
       value: journalUnread && !journalUnread.since ? null : fixes,
       stale: stale || !!journalUnread,
       href: "/changes?view=history",
-      title: `The agents' actions that changed something on the network in the last 24 hours, as the Journal counts them: one that found nothing to change, or failed, is not counted${
-        journalUnread ? `. TOSSI Agents' journal is not read now (${journalUnread.why})` : ""
-      }`,
+      title: `Actions that changed the network in the last 24 h${journalUnread ? `. History not read now (${journalUnread.why})` : ""}`,
     },
     { key: "open", label: "open incidents", value: open, tone: open ? "warn" : "none", stale, href: "/incidents" },
   ];
@@ -252,8 +250,8 @@ function Policy({ data, site }: { data: AgentsSnapshot; site: string }) {
       <div className="t-card__body">
         <ul className="t-agent-policy">
           <li>
-            <b>Alone:</b> known repairs, restarts included{p?.maxRepairs ? `, up to ${p.maxRepairs} at once` : ""}.{" "}
-            <Link href="/changes?view=history">Journal</Link>
+            <b>Alone:</b> known repairs and restarts{p?.maxRepairs ? `, ${p.maxRepairs} at once` : ""}.{" "}
+            <Link href="/changes?view=history">History</Link>
             {day.length ? `: ${plural(day.length, "action")}${where} in 24 h (${plural(restarts, "restart")})` : ""}
             {p ? ` · ${p.running} running now` : ""}.
           </li>

@@ -139,7 +139,7 @@ export function CreateSubscriberModal({ closeFn, onDone }: createNewSubscriberMo
   const networkSliceError = networkSlicesQuery.isError
     ? "Could not read the network slices from the NMS backend."
     : networkSlicesQuery.isSuccess && networkSliceItems.length === 0
-      ? "No network slice yet: deploy TossiCore from the Deploy page. It creates the slice and its device group."
+      ? "No network slice yet: deploy TossiCore first."
       : null;
 
   const deviceGroupQuery = useQuery<string[], Error>({
@@ -152,7 +152,7 @@ export function CreateSubscriberModal({ closeFn, onDone }: createNewSubscriberMo
   const deviceGroupError = deviceGroupQuery.isError
     ? "Could not read the device groups from the NMS backend."
     : deviceGroupQuery.isSuccess && deviceGroupNames.length === 0
-      ? "No device group yet: deploy TossiCore from the Deploy page. It creates the slice and its device group."
+      ? "No device group yet: deploy TossiCore first."
       : null;
 
   const getFilteredDeviceGroups = (sliceName: string) => {
@@ -230,7 +230,7 @@ export function CreateSubscriberModal({ closeFn, onDone }: createNewSubscriberMo
           <section className="t-subform__sec">
             <div className="t-subform__head">
               <b>Network</b>
-              <span>Where this SIM belongs. The device group gives it its DNN, UE pool and bitrate limits; the slice and its device groups are made when TossiCore is deployed.</span>
+              <span>The device group sets its DNN, UE pool and bitrate.</span>
             </div>
             <div className="t-subform__row">
               <Field label="Network slice">
@@ -262,7 +262,7 @@ export function CreateSubscriberModal({ closeFn, onDone }: createNewSubscriberMo
           <section className="t-subform__sec">
             <div className="t-subform__head">
               <b>Identity</b>
-              <span>The IMSI is the network&apos;s PLMN (MCC and MNC, from the slice) followed by the subscriber number (MSIN) printed on the SIM: 15 digits in all.</span>
+              <span>IMSI = PLMN (MCC + MNC) + the SIM&apos;s MSIN: 15 digits.</span>
             </div>
             <Field
               label="IMSI"
@@ -557,7 +557,7 @@ export function ViewSubscriberModal({
               <ViewSubscriberRowHidden name="OPc" />
               <ViewSubscriberRowHidden name="SQN" />
               <p className="t-muted" style={{ fontSize: 14.5, margin: "10px 0" }}>
-                Ki and OPc are this SIM&apos;s secrets: anyone who has them can clone it. Show them only to program a SIM, and keep them out of tickets and chats.
+                Ki and OPc are secret: anyone with them can clone this SIM.
               </p>
               <button
                 type="button"

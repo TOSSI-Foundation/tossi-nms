@@ -935,9 +935,9 @@ export default function OverviewPage() {
     const note = deployUnknown
       ? "The deploy agent and the NMS backend did not answer."
       : notConnected
-        ? "TOSSI Agents are not connected, so the RAN, KPIs and incidents are not measured. Core functions and servers are checked by the deploy agent."
+        ? "TOSSI Agents not connected: RAN, KPIs and incidents not measured."
         : agentsDown
-          ? "TOSSI Agents have not answered since this page opened, so their KPIs, checks and incidents are not measured. Core functions and servers are checked by the deploy agent."
+          ? "TOSSI Agents not answering: KPIs and incidents not measured."
         : vSecs.every((s) => s.tone === "ok")
           ? `${plural(passing, "live reading")} OK`
           : "";
@@ -1905,8 +1905,8 @@ function NeedsYou({
           {offline && (
             <div className="t-ov-qmore t-muted">
               {offline === "not answering"
-                ? "TOSSI Agents have not answered since this page opened: their approvals, questions and incidents are not listed here."
-                : "TOSSI Agents are not connected to this NMS: their approvals, questions and incidents are not listed here."}
+                ? "TOSSI Agents not answering: their requests are not listed."
+                : "TOSSI Agents not connected: their requests are not listed."}
             </div>
           )}
         </>

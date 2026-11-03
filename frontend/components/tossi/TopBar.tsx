@@ -110,7 +110,7 @@ function SiteSelect() {
           {sites.length === 0 && <div className="t-popover__note">Servers appear here once TOSSI Agents are connected.</div>}
           {sites.length > 0 && (
             <div className="t-popover__note">
-              Filters the Overview and the TOSSI Agents pages. The alarm bar, Needs you, the sidebar&apos;s counts, Deploy and Servers cover every site.
+              Filters Overview and the agents pages.
             </div>
           )}
         </>

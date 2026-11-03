@@ -24,7 +24,7 @@ import { UeDashboard } from "../net/UeDashboard";
 // configures and watches them. Attach progress comes from each nrUE's console.
 
 const SUB =
-  "A test tool: software UEs (OAI nrUE) that attach to an rfsim gNB over IP instead of over the air, each in its own network namespace, all in one tmux session (tossi-ues). Add, start and configure them, watch them attach and read each one's log. Each needs a subscriber on the core.";
+  "Software test UEs that attach to an rfsim gNB over IP. Each needs a subscriber on the core.";
 
 type SimUe = {
   id: number;
@@ -534,7 +534,7 @@ function RfsimGnb({ st, now, onToast, admin, why }: { st: SimState; now: number;
                   question={`Start another gNB beside ${g.running.map((p) => `#${p.id}`).join(", ")}?`}
                   detail={`${g.running.map((p) => `gNB #${p.id} (${p.config})`).join(", ")} already ${g.running.length === 1 ? "runs" : "run"} here${
                     st.rfsim_listening ? `, listening for the UEs on rfsim :${st.settings.port}` : ""
-                  }. A second rfsim gNB exits at once unless its config sets its own rfsim and remote-control ports, and the RAN backend then holds a critical alarm on it.`}
+                  }. A second one needs its own rfsim and control ports, or it exits.`}
                   yes="Yes, start another"
                   onConfirm={start}
                 />
@@ -568,7 +568,7 @@ function RfsimGnb({ st, now, onToast, admin, why }: { st: SimState; now: number;
             </span>
           </div>
         )}
-        <p className="t-ran-hint">Runs like any RAN process (own tmux session, logs, alarms). Start it before the UEs; the 5G core must be up.</p>
+        <p className="t-ran-hint">Start it before the UEs. The 5G core must be up.</p>
       </div>
     </Card>
   );
@@ -910,7 +910,7 @@ export function RanUeSim() {
       onClick={provision}
       title={
         admin
-          ? "Inserts the UEs the OAI CN5G tutorial database (the mysql container on the RAN server) lacks. A core this NMS manages keeps its subscribers on Subscribers."
+          ? "Adds the missing UEs to the OAI CN5G database."
           : why
       }
     >
@@ -949,8 +949,7 @@ export function RanUeSim() {
                 <b>
                   The core{s.amf ? ` at ${s.amf}` : ""} rejected {plural(rejected.length, "UE")} ({reasons.join(", ")}).
                 </b>{" "}
-                {reasons.includes("Illegal_UE") ? "Illegal_UE usually means the core has no subscriber for that IMSI. " : ""}A rejected UE stays rejected until it
-                restarts: restart it once its subscriber is added.
+                {reasons.includes("Illegal_UE") ? "No subscriber for that IMSI. " : ""}Restart it once its subscriber is added.
               </p>
               <ul className="t-ran-reject__ways">
                 {missing.length > 0 && (
@@ -978,7 +977,7 @@ export function RanUeSim() {
                     {` ${grouped.length === 1 ? "is" : "are"} on Subscribers in a device group: if ${grouped.length === 1 ? "it was" : "they were"} added after the UE started, restarting the ${grouped.length === 1 ? "UE" : "UEs"} is enough.`}
                   </li>
                 )}
-                <li>If it is an OAI CN5G core with its tutorial database on the RAN server, the RAN backend can add them: {provisionBtn("t-btn t-btn--sm")}</li>
+                <li>OAI CN5G core: {provisionBtn("t-btn t-btn--sm")}</li>
               </ul>
             </div>
             <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!!busy || !admin} title={why || undefined} onClick={() => restartAll(rejected.map((u) => u.id))}>
@@ -1038,7 +1037,7 @@ export function RanUeSim() {
               }
             />
             <div className="t-ran-addnote">
-              <p className="t-ran-hint">Empty fields take the RAN backend&apos;s defaults; IMSIs count up from the last one used. The core must know each subscriber.</p>
+              <p className="t-ran-hint">Empty fields use defaults. The core must know each subscriber.</p>
               {provisionBtn("t-btn t-btn--sm")}
             </div>
           </div>

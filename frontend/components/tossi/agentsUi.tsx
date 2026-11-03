@@ -94,13 +94,13 @@ const CHANGE: Record<ChangeStatus, { label: string; tone: Tone; icon?: typeof Ic
 };
 /** what each change status means: the pill's title, and the key on the Changes page */
 export const CHANGE_MEANS: Record<ChangeStatus, string> = {
-  "awaiting-approval": "It waits for an admin to answer its question or approve it.",
+  "awaiting-approval": "Waits for an admin.",
   paused:
-    "Its executor stopped it part-way, because something it needs no longer holds. It waits for an admin: Resume goes on from where it stopped, Cancel and roll back undoes what it applied.",
+    "Stopped part-way. Resume it, or cancel and roll back.",
   expired:
-    "Its window closed before it ran: nobody approved it in time, or its executor never took it. It does not run, even if TOSSI Agents still list it as waiting or planned. To make it now, ask for it again on Intent.",
-  planned: "Approved, with nothing left to decide: it runs when its executor takes it, before its window closes.",
-  running: "Its executor is applying it, or checking that it took effect.",
+    "Not approved in time, so it will not run. Ask again on Intent.",
+  planned: "Approved; runs soon.",
+  running: "Applying, or checking it took effect.",
   done: "Applied, and its checks held.",
   "rolled-back": "Applied, but its checks failed, so it was undone.",
   refused: "TOSSI Agents refused it, or it failed.",
@@ -186,8 +186,8 @@ export function PartBanner({ u, what, last, none }: { u?: PartUnread; what: stri
       <Icon.alert size={17} />
       <span>
         {u.since
-          ? `TOSSI Agents answer, but their ${what} has not come for ${ago(u.since).replace(/ ago$/, "")} (${u.why}). ${last}`
-          : `TOSSI Agents answer, but their ${what} has not come since the page opened (${u.why}). ${none}`}
+          ? `No ${what} for ${ago(u.since).replace(/ ago$/, "")} (${u.why}). ${last}`
+          : `No ${what} yet (${u.why}). ${none}`}
       </span>
     </div>
   );

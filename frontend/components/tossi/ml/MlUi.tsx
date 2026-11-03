@@ -433,7 +433,7 @@ const PII_PILL: Record<MlDataset["pii"]["state"], { label: string; tone: Tone }>
   masked: { label: "Names masked", tone: "idle" },
   review: { label: "Not checked", tone: "warn" },
 };
-const PSEUDONYMISED = "Hashed or masked identifiers are pseudonymised, not anonymous: this is still personal data, under the same rules.";
+const PSEUDONYMISED = "Hashed or masked IDs are still personal data.";
 
 export function PiiPill({ pii }: { pii: MlDataset["pii"] }) {
   const p = PII_PILL[pii.state];

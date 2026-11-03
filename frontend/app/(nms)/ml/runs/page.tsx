@@ -11,7 +11,7 @@ import { Icon } from "@/components/tossi/Icon";
 import { Idents, LineChart, Progress, RunStatusPill, Scroll, Sparkline, fmtClock, fmtMetric, fmtWhen, fmtWhenZ, inSentence, mlState, MlStale, runStatusLabel } from "@/components/tossi/ml/MlUi";
 
 const SUB =
-  "TOSSI trains the models its agents use on this network's own data: KPI telemetry, labelled incidents, change outcomes and learned fixes. Those models decide what the agents diagnose, which alarms they set aside as noise and which fixes they run, so a new version replaces the one in use only after it passes evaluation and an admin approves it.";
+  "Models trained on this network's data. New versions need evaluation and admin approval.";
 
 type View = "active" | "finished" | "all";
 const ACTIVE = (r: MlRun) => r.status === "running" || r.status === "queued";

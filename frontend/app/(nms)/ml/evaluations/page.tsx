@@ -3,9 +3,9 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
-import { agentsGet, agentsPost } from "@/utils/agents/live";
+import { agentsPost } from "@/utils/agents/live";
 import { gateCheck, inUseOf, lastReportAt, passes, previousOf, runSilentFor, useMlEvaluations, useMlRuns, type MlEvalModel, type MlGate, type MlRun, type MlVersion } from "@/utils/ml";
 import { Card, CardHead, Empty, PageHead, Pill, Seg, Term, Toast, ago, useNow } from "@/components/tossi/ui";
 import { CheckMark, DOMAIN_LABEL } from "@/components/tossi/agentsUi";
@@ -16,7 +16,7 @@ import type { Domain } from "@/utils/agents/types";
 import { ConCells, ConLine, ConMeters, Console, type ConCounter, type ConPartTone } from "@/components/tossi/console/Console";
 
 const SUB =
-  "Each new model version is replayed against this network's own incidents, fixes and quiet periods before the agents may use it. It replaces the version in use only when it passes every promotion gate and an admin approves it, and the version it replaces is kept, so you can roll back.";
+  "Each new model version is tested on past incidents before use. The old version is kept for rollback.";
 
 const vName = (v: MlVersion) => (v.state === "baseline" ? "Base model" : v.version);
 const opText = (g: MlGate) => `${g.op === ">=" ? "at least" : "at most"} ${fmtMetric(g.threshold, g.unit, true)}`;
@@ -68,7 +68,7 @@ function VersionHead({ v, m, run }: { v: MlVersion; m: MlEvalModel; run?: MlRun 
 // The version the agents use now: since when, what it replaced, how it did on its latest evaluation, and the way
 // back. Roll back puts the version it replaced back in use through the same promotion the agents take for a candidate,
 // so it asks first, like Promote.
-function InUse({ m, method, served, isAdmin, onToast }: { m: MlEvalModel; method: string; served: (name: string) => string; isAdmin: boolean; onToast: (t: string) => void }) {
+function InUse({ m, method, isAdmin, onToast }: { m: MlEvalModel; method: string; isAdmin: boolean; onToast: (t: string) => void }) {
   const qc = useQueryClient();
   const cur = inUseOf(m);
   const prev = previousOf(m);
@@ -85,7 +85,6 @@ function InUse({ m, method, served, isAdmin, onToast }: { m: MlEvalModel; method
   const prevGates = prev ? gateCheck(m, prev) : null;
   const prevFailed = prevGates ? prevGates.failed : [];
   const prevUnmeasured = prevGates ? prevGates.unmeasured : [];
-  const host = cur.base ? served(cur.base) : "";
   const back = async () => {
     if (!prev) return;
     const r = await agentsPost(`ml/evaluations/${encodeURIComponent(m.id)}/promote`, { version: prev.version, replaces: cur.version });
@@ -106,12 +105,6 @@ function InUse({ m, method, served, isAdmin, onToast }: { m: MlEvalModel; method
           <>
             {/fine-tun/i.test(method) ? `, a ${inSentence(method)} of ` : ", built on "}
             <span className="t-mono">{cur.base}</span>
-            {host && (
-              <>
-                {" "}
-                (the {host} model set on <Link href="/models">AI model</Link>)
-              </>
-            )}
           </>
         )}
         {cur.deployedAt && `, since ${fmtWhenZ(cur.deployedAt)}`}
@@ -223,8 +216,7 @@ function Decision({ m, isAdmin, onToast }: { m: MlEvalModel; isAdmin: boolean; o
       />
       <div className="t-card__body t-ml-decision__body">
         <div className="t-ml-decision__text">
-          <span className="t-mono">{cand.version}</span> {gatesText}. It would replace {cur ? <span className="t-mono">{cur.version}</span> : "the version"}, which the
-          agents use now. <Idents text={d.note} />
+          <span className="t-mono">{cand.version}</span> {gatesText}. Replaces {cur ? <span className="t-mono">{cur.version}</span> : "the version in use"}. <Idents text={d.note} />
         </div>
         {cur && (
           <div className="t-ml-deltas">
@@ -708,8 +700,6 @@ function EvaluationsInner() {
   const router = useRouter();
   const [toast, setToast] = useState<string | null>(null);
   // what the agents run (AI model page): a base model that is also set there is named as such, so both pages agree
-  const modelsQ = useQuery({ queryKey: ["agents", "models"], queryFn: () => agentsGet("models"), retry: false, refetchInterval: 30000 });
-  const served = (name: string) => (modelsQ.data?.rca?.model === name ? "root cause" : modelsQ.data?.main?.model === name ? "main" : "");
 
   const head = <PageHead title="Evaluations" sub={SUB} />;
   const state = mlState(q, "evaluations", "audit", "Evaluations");
@@ -732,7 +722,7 @@ function EvaluationsInner() {
         <MlStale q={q} what="evaluations" />
         <Card>
           <Empty icon="audit" title="No model evaluated yet">
-            A model version shows here once TOSSI has replayed it against this network&apos;s benchmark suites.
+            Model versions show here once tested.
           </Empty>
         </Card>
       </>
@@ -753,7 +743,7 @@ function EvaluationsInner() {
         <span className="t-tag t-mono">{m.id}</span>
         {m.usedFor && <span className="t-ml-model-head__text">{m.usedFor}</span>}
       </div>
-      <InUse key={`${m.id}:${inUse?.version ?? ""}`} m={m} method={method} served={served} isAdmin={isAdmin} onToast={setToast} />
+      <InUse key={`${m.id}:${inUse?.version ?? ""}`} m={m} method={method} isAdmin={isAdmin} onToast={setToast} />
       <div className="t-stack t-ml-evalstack">
         {m.decision?.state === "awaiting-approval" && <Decision key={`${m.id}:${m.decision.version}:${m.decision.replaces}`} m={m} isAdmin={isAdmin} onToast={setToast} />}
         <GateMatrix m={m} runs={runs.data?.runs} now={now} />

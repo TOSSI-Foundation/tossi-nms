@@ -27,7 +27,7 @@ const STATE: Record<NmsAlarm["state"], { text: string; tone: Tone; means: string
   parked: { text: "Parked", tone: "idle", means: "Open, but TOSSI Agents stopped working on it: they judge it does not affect the service" },
   "waits for you": { text: "Waits for you", tone: "rose", means: "TOSSI Agents need an operator's decision" },
   "fix failed": { text: "Fix failed", tone: "danger", means: "The agents' fix did not work: it needs an operator" },
-  "set aside": { text: "Set aside as noise", tone: "idle", means: "Open, but TOSSI Agents set it aside as noise, so it is not counted as active. Incidents lists it under Set aside as noise" },
+  "set aside": { text: "Set aside as noise", tone: "idle", means: "Open, but set aside as noise: not counted as active" },
   cleared: { text: "Cleared", tone: "ok", means: "The condition stopped or was fixed" },
 };
 const SOURCE_STATE: Record<AlarmSource["state"], { text: string; tone: Tone }> = {
@@ -283,14 +283,14 @@ function AlarmsView() {
                 "No source has answered yet."
               ) : (
                 <>
-                  None of the sources above answers, so no alarm can be shown: an empty list here would mean nothing. Each source&apos;s page says why:{" "}
+                  No source answers, so alarms cannot be shown. See{" "}
                   <Link href="/ran/overview">RAN overview</Link>, <Link href="/agents">Agents</Link> and <Link href="/deploy">Deploy</Link>.
                 </>
               )
             ) : base.length ? (
               "No alarm has this severity, domain and text."
             ) : view === "active" ? (
-              "Every source that answered reports nothing wrong. A source marked not answering or not connected above is not covered."
+              "No active alarm."
             ) : (
               "No source has raised an alarm since it started."
             )}
@@ -363,8 +363,7 @@ function AlarmsView() {
             ))}
           </dl>
           <p>
-            <Icon.info size={14} /> An alarm holds until its condition stops; then it reads Cleared. One-off events, such as a process or UE start, are not alarms: TOSSI RAN lists them on{" "}
-            <Link href="/ran/alarms">Alarms &amp; events</Link>. The sources keep no acknowledgement yet, so this list cannot record who has taken an alarm; an incident shows when TOSSI Agents are on it.
+            <Icon.info size={14} /> An alarm clears when its condition stops. One-off events are on <Link href="/ran/alarms">Alarms &amp; events</Link>.
           </p>
         </div>
       </Card>

@@ -181,7 +181,7 @@ function Subscribers() {
         />
         <div className="t-banner t-banner--down" role="alert">
           <Icon.x size={16} />
-          Could not read the subscribers, slices or device groups from the NMS backend. Nothing on this page is current.
+          Could not read subscribers from the NMS backend.
         </div>
       </>
     );
@@ -192,7 +192,7 @@ function Subscribers() {
     return (
       <EmptyStatePage
         title="No network slice yet"
-        message="Deploy TossiCore first: the deploy sets up the network slice and its device group. Then you add SIMs here."
+        message="Deploy TossiCore first. It creates the slice; then add SIMs here."
         onClick={() => router.push("/deploy")}
         buttonText="Open Deploy"
       />
@@ -204,7 +204,7 @@ function Subscribers() {
     return (
       <EmptyStatePage
         title="No device group yet"
-        message="A SIM needs a device group, which gives it its DNN, UE pool and bitrate limits. The deploy makes one: run it from Deploy, then add SIMs here."
+        message="A SIM needs a device group. Deploy TossiCore to create one."
         onClick={() => router.push("/deploy")}
         buttonText="Open Deploy"
       />
@@ -217,7 +217,7 @@ function Subscribers() {
       <>
         <EmptyStatePage
           title="No SIM yet"
-          message="Add each SIM this network serves: its IMSI and its keys (Ki and OPc) from the SIM's data sheet, or Generate them for a test SIM you program yourself."
+          message="Add each SIM with its IMSI, Ki and OPc, or generate keys for a test SIM."
           onClick={() => setModal({ action: "create" })}
           buttonText="Add subscriber"
         />
@@ -380,7 +380,7 @@ function Subscribers() {
       </Card>
       {attached === null && (
         <p className="t-faint" style={{ fontSize: 14.5, marginTop: 12 }}>
-          {ranToken ? "The TOSSI RAN backend needs this browser's access token, so whether a SIM is on the air is not shown. " : "The TOSSI RAN backend does not answer, so whether a SIM is on the air is not shown. "}
+          {ranToken ? "On-air status needs the RAN access token. " : "RAN backend not answering: on-air status not shown. "}
           <Link href="/ran/overview">RAN overview</Link> {ranToken ? "asks for it." : "says why."}
         </p>
       )}

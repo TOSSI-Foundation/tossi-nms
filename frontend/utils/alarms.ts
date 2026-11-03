@@ -214,7 +214,7 @@ export function useAlarms() {
           "RAN",
           "RAN backend",
           ranToken
-            ? "Refuses this browser's access token: RAN alarms and KPIs are last known until it is entered (RAN overview asks for it)"
+            ? "Refuses this browser's access token: RAN data is last known"
             : "Not answering the NMS: RAN alarms and KPIs are last known",
           ran.dataUpdatedAt,
           "/ran/overview",
@@ -227,8 +227,8 @@ export function useAlarms() {
         "RAN",
         "RAN backend",
         ranToken
-          ? "Needs this browser's access token: no RAN alarm or KPI can be read until it is entered (RAN overview asks for it)"
-          : "Not answering the NMS since this page opened: no RAN alarm or KPI can be read",
+          ? "Needs the access token (RAN overview asks for it)"
+          : "Not answering: no RAN alarm or KPI can be read",
         0,
         "/ran/overview",
       ),

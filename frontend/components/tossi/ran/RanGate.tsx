@@ -43,7 +43,7 @@ export function RanProblem({ error, what }: { error: Error | null; what: string 
     <Card>
       <CardHead title="TOSSI RAN not answering" />
       <Empty icon="radio" title={`No ${what}`}>
-        {`The RAN backend did not answer${error?.message ? ` (${error.message})` : ""}. This page shows ${what} as soon as it does. Check that the RAN backend runs on the RAN server (nms/run.sh serve) and that this NMS was built with TOSSI_RAN_URL set to its address.`}
+        {`The RAN backend did not answer${error?.message ? ` (${error.message})` : ""}. Check it runs on the RAN server.`}
       </Empty>
     </Card>
   );

@@ -10,7 +10,7 @@ import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPartTo
 import { Idents, KIND_LABEL, PiiPill, RunStatusPill, Scroll, Share, SourceLabel, fmtCount, fmtDay, fmtMb, fmtWhen, fmtWhenZ, mlState, MlStale, pctShare } from "@/components/tossi/ml/MlUi";
 
 const SUB =
-  "What TOSSI's models learn from: this network's own telemetry, incidents, changes and fixes. Each dataset says where it comes from, how much of it is labelled and whether it holds personal data.";
+  "What the models learn from: this network's telemetry, incidents, changes and fixes.";
 
 type Kind = MlDataset["kind"] | "all";
 
@@ -75,9 +75,7 @@ function DatasetsConsole({ all, stale, now }: { all: MlDataset[]; stale: boolean
       title={!all.length ? "No datasets yet" : old.length ? `${sets}, ${old.length} without new data` : `${sets}, all up to date`}
       sub={
         pii.length
-          ? `Personal data: ${pii.map(([n, word], i) => `${n} ${i === 0 ? (n === 1 ? "dataset " : "datasets ") : ""}${word}`).join(", ")}.${
-              all.some((d) => d.pii.state === "hashed" || d.pii.state === "masked") ? " Hashed or masked identifiers are still personal data." : ""
-            }`
+          ? `Personal data: ${pii.map(([n, word], i) => `${n} ${i === 0 ? (n === 1 ? "dataset " : "datasets ") : ""}${word}`).join(", ")}.`
           : undefined
       }
       counters={counters}

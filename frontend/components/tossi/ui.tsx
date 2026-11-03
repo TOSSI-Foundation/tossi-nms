@@ -155,7 +155,7 @@ export function AgentsOffline({ what, bar = "navy" }: { what: string; bar?: Bar 
             </Link>
           }
         >
-          {`TOSSI Agents have not answered this NMS since the page opened (${why}): ${what} show here once they answer. Alarms shows the state of every source.`}
+          {`TOSSI Agents not answering (${why}).`}
         </Empty>
       </Card>
     );
@@ -163,7 +163,7 @@ export function AgentsOffline({ what, bar = "navy" }: { what: string; bar?: Bar 
     <Card bar={bar}>
       <CardHead title="TOSSI Agents not connected" />
       <Empty icon="agents" title={`No ${what} to show`}>
-        {`This NMS is not connected to TOSSI Agents: its backend has no link to them. This page shows ${what} once the NMS backend is linked to TOSSI Agents and they report to it; until then Servers can neither list nor add servers.`}
+        {`This NMS is not linked to TOSSI Agents yet.`}
       </Empty>
     </Card>
   );

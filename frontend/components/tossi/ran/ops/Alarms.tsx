@@ -102,7 +102,7 @@ function AlarmsConsole({ d, now, failing }: { d: Alarms; now: number; failing: b
       label: "alarms raised, 24 h",
       value: raisedDay,
       stale: failing,
-      title: "Alarms raised in the last 24 hours, cleared or not, since the RAN backend started (it keeps the newest 1000 rows)",
+      title: "Raised in the last 24 h, cleared or not",
     },
   ];
   // per hour of the last 24: an alarm by when it was raised, an event by when it was last seen

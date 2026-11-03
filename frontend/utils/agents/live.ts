@@ -484,7 +484,7 @@ const stackDomain = (label: string): Domain | undefined =>
   STACK_DOMAIN[label] ?? (/core/i.test(label) ? "core" : /ocudu|oai|ran|gnb|cu|du/i.test(label) ? "ran" : undefined);
 
 const ROLE: Record<string, string> = {
-  master: "Coordinates every agent: finds the root cause across core, RAN and servers, and runs changes once they are approved.",
+  master: "Coordinates all agents, finds root causes, runs approved changes.",
   "tossicore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",
   "tossicore-upf-agent": "Looks after the core user plane: the UPF datapath, PFCP with the SMF and UE traffic.",
   "sdcore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",

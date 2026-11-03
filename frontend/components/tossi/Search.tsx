@@ -193,9 +193,9 @@ function FindDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         {text.trim() === "" ? (
-          <p className="t-find__note">Type to search what the NMS knows: SIMs, UEs and cells, servers and agents, incidents, changes and active alarms, every page and the glossary.</p>
+          <p className="t-find__note">Search SIMs, UEs, cells, servers, agents, incidents, changes, alarms and pages.</p>
         ) : hits.length === 0 ? (
-          <p className="t-find__note">Nothing matches “{text.trim()}”. Searching is over what the NMS has read: a source that is not connected is not searched.</p>
+          <p className="t-find__note">Nothing matches “{text.trim()}”.</p>
         ) : (
           <ul ref={list} className="t-find__list" role="listbox" id={`${id}-list`} aria-label="Results">
             {hits.map((h, i) => {

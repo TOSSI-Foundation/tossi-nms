@@ -41,8 +41,7 @@ export function CallFlow({ rnti, endpoint }: { rnti: number; endpoint?: string }
   return (
     <div className="t-ran-flow">
       <p className="t-ran-flow__lead">
-        Each arrow is one signalling message the gNB logged for this UE&apos;s latest attach: <Term t="RRC" /> with the UE, <Term t="F1AP" /> between DU and CU,{" "}
-        <Term t="E1AP" /> inside the CU, <Term t="NGAP" /> with the AMF. Outcomes are the gNB&apos;s own notes (accepted, released, failed). Times are the gNB log&apos;s.
+        Each arrow is one message of this UE&apos;s latest attach: <Term t="RRC" />, <Term t="F1AP" />, <Term t="E1AP" /> and <Term t="NGAP" />.
       </p>
       <div className="t-ran-flow__bar">
         {[...Object.keys(PROTO), "notes"].map((k) => (
