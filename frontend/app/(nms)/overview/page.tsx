@@ -2001,7 +2001,7 @@ function AgentsAtWork({ incidents, site, now, waiting }: { incidents: Incident[]
               <span className="t-mini__value">{fixed24.length}</span>
               <span className="t-mini__label">resolved</span>
             </Link>
-            <Link href="/learned-fixes" className="t-mini">
+            <Link href="/changes?view=learned" className="t-mini">
               <span className="t-mini__value">{learned}</span>
               <span className="t-mini__label">with a learned fix</span>
             </Link>

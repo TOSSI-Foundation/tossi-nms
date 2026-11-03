@@ -1,7 +1,7 @@
 // Reads the TOSSI Agents master API through the NMS backend (/api/agents/...)
 // and turns it into the shapes the NMS pages use. Read-only.
 
-import type { Agent, AgentsPolicy, AgentsSnapshot, ApprovalRequest, ChangeDetail, LanScan, ChangeRecord, ChangeStatus, Domain, Incident, IncidentStatus, JournalEntry, KpiGroup, KpiReading, NeedsYou, PartUnread, Severity, Site, SiteCause, SiteStack, TimelineEntry } from "./types";
+import type { Agent, AgentsPolicy, AgentsSnapshot, ApprovalRequest, ChangeDetail, LanScan, ChangeRecord, ChangeStatus, Domain, Incident, IncidentStatus, JournalEntry, KpiGroup, LearnedFix, KpiReading, NeedsYou, PartUnread, Severity, Site, SiteCause, SiteStack, TimelineEntry } from "./types";
 
 type Json = Record<string, any>;
 
@@ -782,6 +782,25 @@ async function windowsOf(list: unknown): Promise<Map<string, number | null>> {
 // read stays, marked unread with why and when it last came, so a change waiting for approval or paused part-way does not
 // drop out of sight (here, on the sidebar, on the Overview) and an empty journal never reads as nothing done.
 const lastPart = new Map<string, { j: Json; at: number }>();
+/** one learned fix as the NMS shows it: what it fixes in its cause's own words (up to its first detail), its steps,
+ *  where, how often it was reused and with what success */
+function learnedOf(x: Json): LearnedFix {
+  const cause = String(x.cause || x.fault || "");
+  const at = cause.search(/ \(|; |: /);
+  const iso = (t: unknown) => (typeof t === "number" && t > 0 ? new Date(t * 1000).toISOString() : "");
+  return {
+    id: String(x.id || x.fault || ""),
+    fault: (at >= 12 ? cause.slice(0, at) : cause) || String(x.fault || ""),
+    fix: (Array.isArray(x.fix) ? x.fix : [x.fix]).filter(Boolean).map(String).join(" → "),
+    stack: x.server ? String(x.server).replace(/-/g, ".") : String(x.agent || ""),
+    uses: Number(x.uses || 0),
+    success: Number(x.success || 0),
+    lastVerified: iso(x.last_ok),
+    firstLearned: iso(x.first),
+    learnedFrom: "",
+  };
+}
+
 async function part(path: string): Promise<{ j: Json; unread?: PartUnread }> {
   try {
     const j = await get(path);
@@ -796,7 +815,7 @@ async function part(path: string): Promise<{ j: Json; unread?: PartUnread }> {
 }
 
 export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
-  const [problems, status, kpis, journalPart, recordsPart] = await Promise.all([get("problems"), get("status"), get("kpis"), part("changes"), part("change-records")]);
+  const [problems, status, kpis, journalPart, recordsPart, learnedPart] = await Promise.all([get("problems"), get("status"), get("kpis"), part("changes"), part("change-records"), part("learned")]);
   const journal = journalPart.j;
   const records = recordsPart.j;
   // these two need the agents' operator token, which the NMS adds when it has one
@@ -1003,9 +1022,9 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
     journal: journalEntries,
     approvals: requests,
     policy,
-    // no list of learned fixes is read from TOSSI Agents: an empty list here is "not read", never "none kept"
-    learned: [],
-    learnedListed: false,
+    // the fixes the agents verified and reuse (/api/v1/agents/learned); not read = "not listed", never "none kept"
+    learned: Array.isArray(learnedPart.j?.learned) ? (learnedPart.j.learned as Json[]).map(learnedOf) : [],
+    learnedListed: Array.isArray(learnedPart.j?.learned),
     changesUnread: recordsPart.unread,
     journalUnread: journalPart.unread,
     kpis: [],

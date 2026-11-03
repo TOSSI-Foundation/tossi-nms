@@ -15,8 +15,6 @@ import { AgentChip, AgentGlyph, CheckMark, HealthMark } from "@/components/tossi
 import { Icon } from "@/components/tossi/Icon";
 import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPartTone } from "@/components/tossi/console/Console";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
-import { RanServers } from "@/components/tossi/ran/tabs/RanServers";
-import { RanTabSwitch, useRanTab } from "@/components/tossi/ran/tabs/RanTab";
 
 const SUB = "Servers the agents watch, and their health.";
 
@@ -487,8 +485,8 @@ function FleetConsole({ fleet, found, network, live }: { fleet: Site[]; found: S
 
 function ServersView() {
   useNow(1000);
-  const [ran, setRan] = useRanTab();
-  const tabs = <RanTabSwitch ran={ran} onChange={setRan} main="TOSSI servers" label="RAN servers" />;
+  // one Servers page: the servers TOSSI watches and the machines found on the LAN, no TOSSI/RAN switch (user, 11-03)
+  const tabs = null;
   const { data, status: agentsStatus, error: agentsError } = useAgents();
   const { user } = useAuth();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -525,7 +523,6 @@ function ServersView() {
     const t = setInterval(() => qc.refetchQueries({ queryKey: ["agents", "snapshot"], type: "active" }, { cancelRefetch: false }), 3000);
     return () => clearInterval(t);
   }, [scanSince, scanDone, scanLate, qc]);
-  if (ran) return <RanServers tabs={tabs} />;
   const closeOpen = () => {
     setOpenId(null);
     setErr("");

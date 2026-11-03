@@ -12,6 +12,7 @@ import { Card, CardHead, Drawer, Empty, Kv, PageHead, Pill, Seg, Term, Toast, ag
 import { AgentsReading, CHANGE_MEANS, ChangePill, CheckMark, PartBanner, agentByName, lastKnownTitle } from "@/components/tossi/agentsUi";
 import { Icon } from "@/components/tossi/Icon";
 import { JournalView } from "@/components/tossi/JournalView";
+import { LearnedView } from "@/components/tossi/LearnedView";
 import { MlStale, Scroll } from "@/components/tossi/ml/MlUi";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ConBars, ConShare, Console, buckets, type ConCounter } from "@/components/tossi/console/Console";
@@ -456,31 +457,35 @@ function Requests({ list, windowMin, now }: { list: ApprovalRequest[]; windowMin
   );
 }
 
-/** Changes | History: History is the journal (every action the agents ran), kept in the address as ?view=history */
-function useHistoryTab(): [boolean, (on: boolean) => void] {
+/** Changes | History | Learned fixes, kept in the address as ?view=history / ?view=learned. History is the journal
+ *  (every action the agents ran); Learned fixes are the fixes they verified and reuse */
+type View = "changes" | "history" | "learned";
+function useView(): [View, (v: View) => void] {
   const params = useSearchParams();
   const router = useRouter();
-  const on = params.get("view") === "history";
-  const set = (v: boolean) => {
+  const p = params.get("view");
+  const view: View = p === "history" || p === "learned" ? p : "changes";
+  const set = (v: View) => {
     const q = new URLSearchParams(params.toString());
-    if (v) q.set("view", "history");
-    else q.delete("view");
+    if (v === "changes") q.delete("view");
+    else q.set("view", v);
     const t = q.toString();
     router.replace(t ? `/changes?${t}` : "/changes", { scroll: false });
   };
-  return [on, set];
+  return [view, set];
 }
 
-function HistoryTabs({ history, onChange }: { history: boolean; onChange: (on: boolean) => void }) {
+function ViewTabs({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   return (
     <div className="t-ran-tabswitch">
-      <Seg
+      <Seg<View>
         options={[
           { value: "changes", label: "Changes" },
           { value: "history", label: "History" },
+          { value: "learned", label: "Learned fixes" },
         ]}
-        value={history ? "history" : "changes"}
-        onChange={(v) => onChange(v === "history")}
+        value={view}
+        onChange={onChange}
       />
     </div>
   );
@@ -943,9 +948,11 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
 }
 
 function ChangesOrHistory() {
-  const [history, setHistory] = useHistoryTab();
-  const tabs = <HistoryTabs history={history} onChange={setHistory} />;
-  if (history) return <JournalView head={<><PageHead title="Changes" sub={SUB} />{tabs}</>} />;
+  const [view, setView] = useView();
+  const tabs = <ViewTabs view={view} onChange={setView} />;
+  const head = <><PageHead title="Changes" sub={SUB} />{tabs}</>;
+  if (view === "history") return <JournalView head={head} />;
+  if (view === "learned") return <LearnedView head={head} />;
   return <ChangesInner tabs={tabs} />;
 }
 

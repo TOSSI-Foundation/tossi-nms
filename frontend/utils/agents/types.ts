@@ -307,6 +307,9 @@ export interface LearnedFix {
   uses: number;
   success: number;
   lastVerified: string;
+  /** when the agents first verified it (ISO) */
+  firstLearned?: string;
+  /** the incident it was learned from, when the agents name it */
   learnedFrom: string;
 }
 

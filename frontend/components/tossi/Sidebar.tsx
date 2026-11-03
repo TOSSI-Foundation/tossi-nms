@@ -78,7 +78,6 @@ const NAV: Section[] = [
       { href: "/incidents", label: "Incidents", icon: "incidents" },
       { href: "/changes", label: "Changes", icon: "changes" },
       { href: "/intent", label: "Intent", icon: "ask" },
-      { href: "/learned-fixes", label: "Learned fixes", icon: "learned" },
     ],
   },
   {
@@ -244,7 +243,8 @@ export default function Sidebar() {
             </span>
           )}
           {!collapsed && <span className="t-nav__text">{it.label}</span>}
-          {!!it.badge && <span className={`t-nav__badge${it.badgeTone ? ` is-${it.badgeTone}` : ""}`}>{it.badge}</span>}
+          {/* a count it cannot read shows no badge: a bare "?" says nothing (the source that is down is on Alarms) */}
+          {!!it.badge && it.badge !== "?" && <span className={`t-nav__badge${it.badgeTone ? ` is-${it.badgeTone}` : ""}`}>{it.badge}</span>}
         </Link>
       </li>
     );
@@ -308,7 +308,7 @@ export default function Sidebar() {
           const holdsPage = items.some((it) => isActive(it.href));
           const open = holdsPage || openState[s.id] !== false;
           // Folded, the header carries its items' badges so alerts are never hidden.
-          const badged = items.filter((it) => !!it.badge);
+          const badged = items.filter((it) => !!it.badge && it.badge !== "?");
           const sum = badged.reduce((n, it) => n + (typeof it.badge === "number" ? it.badge : 0), 0);
           const unknown = badged.some((it) => typeof it.badge === "string");
           const sumText = badged.map((it) => `${it.label}: ${it.badgeText ?? it.badge}`).join(", ");

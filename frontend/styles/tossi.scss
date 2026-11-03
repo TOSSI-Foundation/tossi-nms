@@ -2614,17 +2614,17 @@ body > div:has(> .p-modal) {
   justify-content: center;
 }
 .t-agentnet__trunk {
-  width: 1px;
+  width: 2px;
   height: 26px;
   margin: 0 auto;
-  background: var(--border-strong);
+  background: var(--primary);
 }
 .t-agentnet__bus {
   position: relative;
-  height: 1px;
+  height: 2px;
   /* runs from the first column centre to the last; 36px = 2 x the 18px column gap */
   margin: 0 calc((100% - 36px) / 6);
-  background: var(--border-strong);
+  background: var(--primary);
 }
 .t-agentnet__cols {
   display: grid;
@@ -2638,10 +2638,10 @@ body > div:has(> .p-modal) {
   min-width: 0;
 }
 .t-agentcol__drop {
-  width: 1px;
+  width: 2px;
   height: 22px;
   margin: 0 auto;
-  background: var(--border-strong);
+  background: var(--primary);
 }
 /* Core, RAN and Infrastructure are told apart by glyph and label, not colour;
    the framed head gives the drop above it an edge to land on */
