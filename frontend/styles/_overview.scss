@@ -81,7 +81,7 @@
 .t-ov-sec.is-loading .t-ov-sec__state { color: var(--text-muted); }
 .t-ov-sec__body { grid-area: body; display: grid; align-content: start; row-gap: 2px; min-width: 0; font-size: 14.5px; line-height: 18px; font-variant-numeric: tabular-nums;
   > .t-ov-skel { margin-top: 4px; } }
-.t-ov-sec__cause { font-weight: 500; color: var(--ov-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.t-ov-sec__cause { font-weight: 500; color: var(--ov-fg); }
 .t-ov-sec--ok .t-ov-sec__cause, .t-ov-sec--idle .t-ov-sec__cause { font-weight: 500; color: var(--text-muted); }
 .t-ov-sec__facts { display: grid; color: var(--text-muted); min-width: 0;
   > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -113,8 +113,8 @@
 /* the state may take two lines, so "Not reporting for 47 min" keeps its time */
 .t-ov-node__state { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font-size: 14.5px; font-weight: 600; line-height: 18px; color: var(--ov-fg);
   > svg { flex: 0 0 auto; margin-top: 2px; } }
-.t-ov-node__why, .t-ov-node__short { min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.t-ov-node__why { display: -webkit-box; }
+.t-ov-node__why, .t-ov-node__short { min-width: 0; overflow-wrap: break-word; }
+.t-ov-node__why { display: block; }
 .t-ov-node__short { display: none; }
 .t-ov-node--ok .t-ov-node__state { color: var(--ink); svg { color: var(--ok-fg); } }
 .t-ov-node--idle .t-ov-node__state, .t-ov-node--none .t-ov-node__state { font-weight: 500; }
@@ -189,7 +189,7 @@
   /* a problem that keeps coming back is not fixed for good */
   &.is-back > svg { color: var(--warn-fg); } }
 .t-ov-sub + .t-ov-rows > li:first-child > .t-ov-row { border-top: 0; }
-.t-ov-row__title { display: block; font-size: 15.5px; font-weight: 600; line-height: 20px; color: var(--heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-ov-row__title { display: block; font-size: 15.5px; font-weight: 600; line-height: 20px; color: var(--heading); }
 .t-ov-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); font-variant-numeric: tabular-nums;
   > span:not(.t-tag):not(:last-child):not(:has(+ .t-tag))::after { content: "·"; margin: 0 6px; color: var(--text-faint); }
   > .t-tag { min-height: 18px; padding: 0 6px; font-size: 13px; line-height: 16px; margin-left: 6px; }

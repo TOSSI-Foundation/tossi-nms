@@ -116,6 +116,16 @@ const showTitle = (t: string) => {
   return isIdTitle(s) ? s.replace(ACRONYM, (w) => (w.toLowerCase() === "eupf" ? "eUPF" : w.toUpperCase())) : s;
 };
 
+// The gist of a status sentence for a small box: a leading "Section: " label is dropped, then the sentence ends at its
+// first detail (": ", " (", " since ", " · ", " — ", "; "), so it reads in whole words with no "…". The full sentence
+// stays in the element's title (hover).
+const DETAIL = /: | \(| since | · | — |; /;
+const brief = (t: string) => {
+  const s = t.trim().replace(/^[A-Z][A-Za-z ]{1,18}: /, "");
+  const at = s.search(DETAIL);
+  return at >= 12 ? s.slice(0, at) : s;
+};
+
 // same rule as deploy/page.tsx
 const nfState = (n: LiveNf): "ok" | "warn" | "bad" => (n.reason || n.phase === "Failed" ? "bad" : n.phase === "Running" && n.ready === n.containers ? "ok" : "warn");
 type NfRow = { nf: string; label: string; pods: LiveNf[]; state: "ok" | "warn" | "bad" };
@@ -1628,8 +1638,8 @@ function Sections({ sections }: { sections: Sec[] }) {
                   ) : (
                     <>
                       {s.cause && (
-                        <span className="t-ov-sec__cause" title={s.cause.title}>
-                          {s.cause.text}
+                        <span className="t-ov-sec__cause" title={s.cause.title ?? s.cause.text}>
+                          {brief(s.cause.text)}
                         </span>
                       )}
                       <span className="t-ov-sec__facts">
@@ -1694,7 +1704,7 @@ function ServicePath({ loading, nodes, links, now }: { loading: boolean; nodes: 
             <>
               <span className="t-ov-node__state">
                 {n.tone !== "none" && <I size={14} width={2.4} />}
-                <span className="t-ov-node__why">{n.why}</span>
+                <span className="t-ov-node__why" title={n.why}>{brief(n.why)}</span>
                 <span className="t-ov-node__short">{n.short}</span>
               </span>
               <span className="t-ov-nums">
@@ -1942,7 +1952,7 @@ function AgentsAtWork({ incidents, site, now, waiting }: { incidents: Incident[]
   const recurred = fixed24.filter((i) => (i.occurrences ?? 1) > 1).length;
   const recurWarn = recurred >= 3 && recurred >= fixed24.length * 0.25;
   const fixing = incidents.filter((i) => i.status === "fixing" && !i.parked).sort((a, b) => b.detectedAt.localeCompare(a.detectedAt)).slice(0, 4);
-  const recent = [...fixed24].sort((a, b) => (b.resolvedAt ?? "").localeCompare(a.resolvedAt ?? "")).slice(0, 3);
+  const recent = [...fixed24].sort((a, b) => (b.resolvedAt ?? "").localeCompare(a.resolvedAt ?? "")).slice(0, 2);
 
   // 24 hourly bins over [now − 24 h, now]; the last bin is the hour up to now
   const bins = new Array(24).fill(0) as number[];
@@ -2041,7 +2051,7 @@ function AgentsAtWork({ incidents, site, now, waiting }: { incidents: Incident[]
                         {back ? <Icon.info size={16} width={2.4} /> : <Icon.check size={16} width={2.4} />}
                         <span style={{ minWidth: 0 }}>
                           <span className="t-ov-row__title" title={i.title}>
-                            {showTitle(i.title)}
+                            {brief(showTitle(i.title))}
                           </span>
                           <span className="t-ov-row__meta">
                             <span>{i.agent}</span>
@@ -2104,7 +2114,7 @@ function WorkingNow({ list, now, waiting }: { list: Incident[]; now: number; wai
                   </span>
                 </span>
                 <span className="t-ov-inc__title" title={i.title}>
-                  {showTitle(i.title)}
+                  {brief(showTitle(i.title))}
                 </span>
                 <span className="t-tag t-mono">{i.target}</span>
               </span>
@@ -2206,7 +2216,7 @@ function Activity({ journal, unread, here, site, now }: { journal: AgentsSnapsho
     );
   // an agent's entry names what it touched as its target ("host · upf") and its server apart: either puts it on the
   // site, as on the Journal
-  const { rows, noops } = feedOf(journal, (j) => !site || (!!j.target && here(j.target)) || (!!j.server && here(j.server)), 6);
+  const { rows, noops } = feedOf(journal, (j) => !site || (!!j.target && here(j.target)) || (!!j.server && here(j.server)), 4);
   const noopNote = noops > 0 ? `${plural(noops, "check")} found nothing to change` : "";
   // TOSSI Agents answer without their journal (live.ts part()): what shows is its last answer, or nothing has been read,
   // never "no activity"

@@ -4703,7 +4703,7 @@ select.t-input {
 }
 
 /* ------------------------------------------------------------ distinct boxes */
-/* Boxes read as boxes, in the console's own colours only: a 1.5px frame in TOSSI navy (--primary) and card titles on
+/* Boxes read as boxes, in the console's own colours only: a 2px frame in TOSSI navy (--primary) and card titles on
    a light band (--surface-muted). Only width and colour change, so dashed boxes stay dashed, and status edges (a
    rule with more classes) keep their colour. */
 .t-card,
@@ -4718,8 +4718,15 @@ select.t-input {
 .t-ran-layer,
 .t-ran-chart,
 .t-drawer {
-  border-width: 1.5px;
+  border-width: 2px;               /* 1.5px is drawn as 1px on a normal screen: 2px reads as a clear edge */
   border-color: var(--primary);
+}
+/* the Overview's status-by-section cards are boxes too (in the narrow layout they become rows and drop the edge) */
+.t-ov-sec {
+  border: 2px solid var(--primary);
+}
+.t-card__head .t-card__title {
+  font-weight: 700;
 }
 .t-card__head {
   background: var(--surface-muted);
