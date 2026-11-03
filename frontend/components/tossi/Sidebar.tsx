@@ -34,8 +34,8 @@ const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(localStorage.g
 // before paint in the browser; the server has no layout to wait for
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-// Everyday order: see the network, its alarms, and deploy it; the core and the RAN; the agents that run them; the
-// models they learn; then settings. The gNB inventory is the core's configuration (the gNBs it accepts), so it sits
+// Everyday order: see the network, its alarms, deploy it, and the AI model and knowledge base the agents think with;
+// the core and the RAN; the agents that run them; the models they learn; then settings. The gNB inventory is the core's configuration (the gNBs it accepts), so it sits
 // with the core; the UE simulator is a test tool, so it comes last in TOSSI RAN.
 const NAV: Section[] = [
   {
@@ -44,6 +44,8 @@ const NAV: Section[] = [
       { href: "/overview", label: "Overview", icon: "overview", showIcon: true },
       { href: "/alarms", label: "Alarms", icon: "alert" },
       { href: "/deploy", label: "Deploy", icon: "play", showIcon: true },
+      { href: "/models", label: "AI model", icon: "cpu", showIcon: true },
+      { href: "/knowledge", label: "Knowledge base", icon: "docs", showIcon: true },
     ],
   },
   {
@@ -93,8 +95,6 @@ const NAV: Section[] = [
     label: "System",
     items: [
       { href: "/servers", label: "Servers", icon: "servers", showIcon: true },
-      { href: "/models", label: "AI model", icon: "cpu", showIcon: true },
-      { href: "/knowledge", label: "Knowledge base", icon: "docs", showIcon: true },
       { href: "/users", label: "Users", icon: "users", adminOnly: true },
     ],
   },
