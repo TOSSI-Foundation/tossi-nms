@@ -4737,25 +4737,16 @@ select.t-input {
 }
 
 /* ------------------------------------------------------------ sign-in page: the previous TOSSI NMS look */
-/* The previous TOSSI NMS's sign-in layout, logo ring and background colours (its teal and rose glows only: not its petal
-   or wave layers), in this console's font. Every value is the one the previous NMS drew, light and dark. */
+/* The previous TOSSI NMS's sign-in layout in this console's plain colours: no gradients anywhere (user, 11-03). */
 @mixin auth-light {
-  --auth-ground: radial-gradient(1000px 720px at 0% 0%, rgba(140, 214, 200, 0.46), transparent 62%),
-    radial-gradient(900px 680px at 100% 0%, rgba(232, 143, 181, 0.2), transparent 60%),
-    radial-gradient(1100px 820px at 72% 100%, rgba(44, 122, 134, 0.16), transparent 62%),
-    radial-gradient(760px 560px at 14% 100%, rgba(232, 143, 181, 0.2), transparent 60%),
-    radial-gradient(700px 500px at 48% 46%, rgba(255, 255, 255, 0.55), transparent 70%),
-    linear-gradient(160deg, #eaf6f4 0%, #f4f6f8 50%, #f6eef3 100%);
-  --auth-name: linear-gradient(100deg, #153f63 0%, #1f6079 50%, #2b8482 100%);
-  --auth-tag: linear-gradient(100deg, #9c3462 0%, #cc5f8c 100%);
+  --auth-ground: var(--app-bg);
+  --auth-name: var(--heading);
+  --auth-tag: var(--text-muted);
 }
 @mixin auth-dark {
-  --auth-ground: radial-gradient(1100px 760px at 0% 0%, rgba(127, 211, 198, 0.17), transparent 62%),
-    radial-gradient(1000px 720px at 100% 6%, rgba(232, 143, 181, 0.14), transparent 60%),
-    radial-gradient(1100px 820px at 72% 100%, rgba(48, 140, 150, 0.26), transparent 62%),
-    linear-gradient(180deg, #0c1720 0%, #111622 100%);
-  --auth-name: linear-gradient(100deg, #f1faf8 0%, #bfeae1 55%, #8fd3c6 100%);
-  --auth-tag: linear-gradient(100deg, #f6c3d7 0%, #ee9dbf 100%);
+  --auth-ground: var(--app-bg);
+  --auth-name: var(--heading);
+  --auth-tag: var(--text-muted);
 }
 .t-auth {
   @include auth-light;
@@ -4784,7 +4775,7 @@ select.t-input {
     @include auth-dark;
   }
 }
-/* the logo in its teal-to-rose ring */
+/* the logo in one thin navy ring, as the dashboard's boxes */
 .t-auth .t-logo {
   position: relative;
   display: inline-block;
@@ -4792,10 +4783,9 @@ select.t-input {
   &::before {
     content: "";
     position: absolute;
-    inset: -9px;
+    inset: -5px;
     border-radius: 50%;
-    background: conic-gradient(from 210deg, #2c7a86, #6fc6b8, #b4e6dc, #e591b6, #f6c3d7, #6fc6b8, #2c7a86);
-    box-shadow: 0 22px 50px -18px rgba(24, 72, 108, 0.55);
+    border: 2px solid var(--primary);
   }
 }
 .t-auth__logo {
@@ -4814,10 +4804,7 @@ select.t-input {
   font-weight: 700;
   letter-spacing: 3px;
   line-height: 1;
-  background: var(--auth-name);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--auth-name);
 }
 .t-auth__tag {
   margin-top: 8px;
@@ -4825,10 +4812,7 @@ select.t-input {
   font-weight: 600;
   letter-spacing: 0.24em;
   text-transform: uppercase;
-  background: var(--auth-tag);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--auth-tag);
 }
 /* the box: a navy boundary (as the dashboard's boxes), a grey title band, the dashboard's colours inside */
 .t-auth__card {
