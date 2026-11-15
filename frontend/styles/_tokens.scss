@@ -1,6 +1,6 @@
-// TOSSI design tokens, taken from the logo: TOSSI navy (#265778, the swan's
-// line work and the ring) leads for chrome and actions, TOSSI teal (#317b86,
-// the ring top and radio arcs) marks where you are and draws data. Mint, pink
+// TOSSI design tokens, from the tossi.org site: neutral slate surfaces with one TOSSI teal
+// (#0e6680) for actions, links and where you are; dark is night ink with TOSSI cyan (#3fc4dc).
+// No blue chrome (operator 2026-11-15). Mint, pink
 // and orange stay inside the logo. Surfaces are flat and neutral; status
 // colours are used for status only. Light and dark are two independent sets
 // with the same names: change one without touching the other.
@@ -9,52 +9,52 @@
   color-scheme: light;
 
   /* ground and surfaces: the ground is a light tone of the sidebar's navy, so page and sidebar read as one */
-  --app-bg: #eef2f6;
+  --app-bg: #f5f7f9;
   --surface: #ffffff;
-  --surface-muted: #f1f4f7;
-  --surface-hover: #f1f4f7;
+  --surface-muted: #f2f4f6;
+  --surface-hover: #eef2f4;
   --input-bg: #ffffff;
 
   /* lines */
-  --border: #b3bfca; /* = --border-strong: lines and box edges read clearly on white */
-  --divider: #e6ebf0;
-  --border-strong: #b3bfca;
-  --input-border: #7b8895;
+  --border: #c3ccd4; /* = --border-strong: lines and box edges read clearly on white */
+  --divider: #e5e9ed;
+  --border-strong: #c3ccd4;
+  --input-border: #7c8792;
   /* every box's edge: one calm line in the navy family and a faint shadow (actions, links and lines stay navy) */
-  --card-edge: #c9d3dd;
-  --card-shadow: 0 1px 2px rgba(20, 50, 74, 0.06);
+  --card-edge: #d5dce2;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
 
   /* text */
-  --ink: #17222d;
-  --heading: #14324a;
-  --text-muted: #4d5b68;
-  --text-faint: #5c6a77;
+  --ink: #101828;
+  --heading: #0f1e2b;
+  --text-muted: #475467;
+  --text-faint: #5d6b78;
   --text-disabled: #98a3ae;
-  --text-link: #265778;
+  --text-link: #0e6680;
 
   /* navy: actions, links, focus */
-  --primary: #265778;
-  --primary-hover: #1e4a68;
-  --primary-active: #183d57;
+  --primary: #0e6680;
+  --primary-hover: #0b5569;
+  --primary-active: #094758;
   --on-primary: #ffffff;
-  --focus: #265778;
+  --focus: #0e6680;
 
   /* teal: where you are (active nav, tabs, selection, current step) and data */
-  --selected: #317b86;
-  --selected-tint: #e6f1f2;
+  --selected: #0e7c94;
+  --selected-tint: #e6f2f5;
 
   /* sidebar: the logo's navy */
-  --sidebar-bg: #14324a;
-  --sidebar-edge: #14324a;
-  --sidebar-divider: rgba(255, 255, 255, 0.1);
-  --sidebar-text: #d3dee8;
-  --sidebar-text-strong: #ffffff;
-  --sidebar-muted: #9db3c5;
-  --sidebar-hover: #1d3d57;
-  --sidebar-active-bg: #24475f;
-  --sidebar-indicator: #6cc3c9;
-  --sidebar-badge-bg: #2d4b63;
-  --sidebar-focus: #9fd8dc;
+  --sidebar-bg: #ffffff;
+  --sidebar-edge: #e2e7eb;
+  --sidebar-divider: rgba(16, 24, 40, 0.08);
+  --sidebar-text: #344054;
+  --sidebar-text-strong: #101828;
+  --sidebar-muted: #667085;
+  --sidebar-hover: #f2f5f7;
+  --sidebar-active-bg: #e6f2f5;
+  --sidebar-indicator: #0e6680;
+  --sidebar-badge-bg: #e4e9ed;
+  --sidebar-focus: #0e6680;
 
   --topbar-bg: var(--surface);
 
@@ -69,78 +69,78 @@
   --danger-bg: #fde8ea;
   --danger-solid: #c7303a;
   --danger-strong: #b3202a;
-  --info-fg: #1e4f7e;
-  --info-bg: #e6eff8;
-  --info-solid: #265778;
+  --info-fg: #0b5569;
+  --info-bg: #e6f2f5;
+  --info-solid: #0e6680;
   --idle-fg: #46586a;
-  --idle-bg: #edf1f5;
+  --idle-bg: #eef1f4;
   --idle-solid: #7d8a97;
   /* an operator has to act: filled, so it never reads as a plain warning */
   --attn-fg: #3b2a00;
   --attn-bg: #f2c463;
 
   /* chart lines */
-  --chart-line: #317b86;
+  --chart-line: #0e7c94;
   /* series in fixed order (downlink, uplink, a third): checked for colour-blind separation on white */
-  --series-1: #00829b;
+  --series-1: #0e7c94;
   --series-2: #c4572a;
   --series-3: #7d5ab0;
 
   /* elevation: overlays only */
   --shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.06);
   --shadow-overlay: 0 8px 24px rgba(16, 24, 40, 0.14);
-  --overlay: rgba(13, 30, 42, 0.6);
+  --overlay: rgba(15, 23, 42, 0.55);
 
   /* Vanilla's own hover/active fills and high-contrast border */
-  --vf-color-background-hover: #f1f4f7;
-  --vf-color-background-active: #e6ebf0;
-  --vf-color-border-high-contrast: #7b8895;
+  --vf-color-background-hover: #f2f4f6;
+  --vf-color-background-active: #e5e9ed;
+  --vf-color-border-high-contrast: #7c8792;
 }
 
 @mixin tossi-dark {
   color-scheme: dark;
 
   /* ground and surfaces: one night-navy family */
-  --app-bg: #0d1722;
-  --surface: #142130;
-  --surface-muted: #1a2a3b;
-  --surface-hover: #1a2a3b;
-  --input-bg: #0f1a26;
+  --app-bg: #0a0b17;
+  --surface: #12131f;
+  --surface-muted: #181a28;
+  --surface-hover: #1c1e2e;
+  --input-bg: #0e0f1b;
 
-  --border: #3b4f64; /* = --border-strong */
-  --divider: #1f2d3d;
-  --border-strong: #3b4f64;
-  --input-border: #5f7489;
-  --card-edge: #2a3d52;
+  --border: #2e3146; /* = --border-strong */
+  --divider: #1d1f2e;
+  --border-strong: #2e3146;
+  --input-border: #535772;
+  --card-edge: #262839;
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 
-  --ink: #e2e9f0;
-  --heading: #f1f5f9;
-  --text-muted: #a8b6c4;
-  --text-faint: #8b9bab;
-  --text-disabled: #5d6c7b;
-  --text-link: #8dbbe0;
+  --ink: #e6e7ef;
+  --heading: #f5f6fa;
+  --text-muted: #a6a9bf;
+  --text-faint: #8b8ea8;
+  --text-disabled: #5c5f78;
+  --text-link: #4fcfe8;
 
-  --primary: #2b6488;
-  --primary-hover: #336f94;
-  --primary-active: #245777;
+  --primary: #127b93;
+  --primary-hover: #168ba5;
+  --primary-active: #0f6a7f;
   --on-primary: #ffffff;
-  --focus: #8dbbe0;
+  --focus: #4fcfe8;
 
-  --selected: #5fb3b8;
-  --selected-tint: #163039;
+  --selected: #3fc4dc;
+  --selected-tint: #0f2531;
 
-  --sidebar-bg: #11263a;
-  --sidebar-edge: #1b3247;
-  --sidebar-divider: #1b3247;
-  --sidebar-text: #c5d1dc;
+  --sidebar-bg: #0e0f1c;
+  --sidebar-edge: #1d1f2e;
+  --sidebar-divider: #1d1f2e;
+  --sidebar-text: #c8cadc;
   --sidebar-text-strong: #ffffff;
-  --sidebar-muted: #8597a8;
-  --sidebar-hover: #172f45;
-  --sidebar-active-bg: #1d3a52;
-  --sidebar-indicator: #5fb3b8;
-  --sidebar-badge-bg: #2a4560;
-  --sidebar-focus: #8dbbe0;
+  --sidebar-muted: #8b8ea8;
+  --sidebar-hover: #171929;
+  --sidebar-active-bg: #1b1e30;
+  --sidebar-indicator: #3fc4dc;
+  --sidebar-badge-bg: #24273a;
+  --sidebar-focus: #4fcfe8;
 
   --topbar-bg: var(--surface);
 
@@ -154,28 +154,28 @@
   --danger-bg: #3d1f27;
   --danger-solid: #f0726f;
   --danger-strong: #c7303a;
-  --info-fg: #a1cbf2;
-  --info-bg: #183049;
-  --info-solid: #8dbbe0;
-  --idle-fg: #c0ccd7;
-  --idle-bg: #223142;
-  --idle-solid: #74889b;
+  --info-fg: #8edcf0;
+  --info-bg: #0f2531;
+  --info-solid: #3fc4dc;
+  --idle-fg: #c3c5d6;
+  --idle-bg: #1e2030;
+  --idle-solid: #767a96;
   --attn-fg: #3b2a00;
   --attn-bg: #f2c463;
 
-  --chart-line: #5fb3b8;
+  --chart-line: #3fc4dc;
   /* checked on the night surface and on the console navy */
-  --series-1: #22a0aa;
+  --series-1: #2bb5cf;
   --series-2: #d9773a;
   --series-3: #9b7fd4;
 
   --shadow-raised: none;
   --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --overlay: rgba(3, 8, 14, 0.72);
+  --overlay: rgba(4, 5, 12, 0.72);
 
-  --vf-color-background-hover: #1a2a3b;
-  --vf-color-background-active: #213345;
-  --vf-color-border-high-contrast: #5f7489;
+  --vf-color-background-hover: #1c1e2e;
+  --vf-color-background-active: #232538;
+  --vf-color-border-high-contrast: #535772;
 }
 
 :root {
