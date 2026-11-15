@@ -70,7 +70,7 @@ func GetSessionRunner(client DBInterface) SessionRunner {
 			}
 			if err := fn(sc); err != nil {
 				abortErr := session.AbortTransaction(sc)
-				logger.DbLog.Warnf("failed to abort transaction: %v", abortErr)
+				logger.DbLog.Warnw("Database transaction could not be aborted", "error", abortErr)
 				return err
 			}
 			return session.CommitTransaction(sc)
@@ -107,11 +107,11 @@ ConnectMongo:
 		case <-ticker.C:
 			continue
 		case <-timer:
-			logger.DbLog.Errorln("timed out while connecting to MongoDB in 3 minutes")
+			logger.DbLog.Errorw("MongoDB not reachable within 3 minutes")
 			return
 		}
 	}
-	logger.DbLog.Infoln("connected to MongoDB")
+	logger.DbLog.Infow("MongoDB connected")
 }
 
 func CheckTransactionsSupport(client *DBInterface) error {
@@ -121,7 +121,7 @@ func CheckTransactionsSupport(client *DBInterface) error {
 	ticker := time.NewTicker(60 * time.Second)
 	defer func() { ticker.Stop() }()
 	timer := time.After(180 * time.Second)
-	logger.DbLog.Infoln("checking for replica set or sharded config in MongoDB...")
+	logger.DbLog.Infow("Checking that MongoDB is a replica set or sharded")
 	for {
 		supportsTransactions, err := (*client).SupportsTransactions()
 		if err != nil {
@@ -137,7 +137,7 @@ func CheckTransactionsSupport(client *DBInterface) error {
 			return fmt.Errorf("timed out while waiting for Replica Set or sharded config to be set in MongoDB")
 		}
 	}
-	logger.DbLog.Infoln("mongoDB support of transactions verified")
+	logger.DbLog.Infow("MongoDB transactions supported")
 	return nil
 }
 
@@ -166,23 +166,23 @@ func InitMongoDB() error {
 		"dbName", mongodb.AuthKeysDbName)
 
 	if resp, err := CommonDBClient.CreateIndex(configmodels.UpfDataColl, "hostname"); !resp || err != nil {
-		logger.InitLog.Errorf("error creating UPF index in commonDB %v", err)
+		logger.InitLog.Errorw("UPF index could not be created", "error", err)
 		return err
 	}
 	if resp, err := CommonDBClient.CreateIndex(configmodels.GnbDataColl, "name"); !resp || err != nil {
-		logger.InitLog.Errorf("error creating gNB index in commonDB %v", err)
+		logger.InitLog.Errorw("gNB index could not be created", "error", err)
 		return err
 	}
 
 	if factory.WebUIConfig.Configuration.EnableAuthentication {
 		ConnectMongo(mongodb.WebuiDBUrl, mongodb.WebuiDBName, &WebuiDBClient)
 		if resp, err := WebuiDBClient.CreateIndex(configmodels.UserAccountDataColl, "username"); !resp || err != nil {
-			logger.InitLog.Errorf("error initializing webuiDB %v", err)
+			logger.InitLog.Errorw("Could not open the NMS database", "error", err)
 			return err
 		}
 	}
 
-	logger.InitLog.Info("MongoDB initialization completed successfully")
+	logger.InitLog.Infow("MongoDB ready")
 	return nil
 }
 

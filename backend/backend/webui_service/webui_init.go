@@ -15,16 +15,16 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
-	"github.com/omec-project/util/http2_util"
-	utilLogger "github.com/omec-project/util/logger"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/crl-core/webconsole/backend/auth"
 	"github.com/crl-core/webconsole/backend/factory"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/crl-core/webconsole/backend/metrics"
 	"github.com/crl-core/webconsole/backend/webui_context"
 	"github.com/crl-core/webconsole/configapi"
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
+	"github.com/omec-project/util/http2_util"
 )
 
 type WEBUI struct{}
@@ -37,7 +37,7 @@ func setupAuthenticationFeature(subconfig_router *gin.Engine, nfSyncMiddelware g
 	go ensureServiceAccount() // the deploy agent's account, kept by this NMS
 	jwtSecret, err := auth.JWTSecret()
 	if err != nil {
-		logger.InitLog.Error(err)
+		logger.InitLog.Errorw("Login secret could not be read: login is not set up", "error", err)
 		return
 	}
 	configapi.AddUserAccountService(subconfig_router, jwtSecret)
@@ -49,10 +49,11 @@ func setupAuthenticationFeature(subconfig_router *gin.Engine, nfSyncMiddelware g
 	adminOnly := func(h func(*gin.Context)) func(*gin.Context) { return auth.AdminOnly(jwtSecret, h) }
 	AddAgentsProxy(subconfig_router, adminOnly, authMiddleware)
 	AddDeployProxy(subconfig_router, adminOnly, authMiddleware)
+	AddRanProxy(subconfig_router, adminOnly, authMiddleware)
 }
 
 func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
-	subconfig_router := utilLogger.NewGinWithZap(logger.GinLog)
+	subconfig_router := tossilog.NewGinWithZap(logger.GinLog)
 	nFConfigSyncMiddleware := triggerNFConfigSyncMiddleware(syncChan)
 	if factory.WebUIConfig.Configuration.EnableAuthentication {
 		setupAuthenticationFeature(subconfig_router, nFConfigSyncMiddleware)
@@ -62,6 +63,7 @@ func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
 		configapi.AddConfigV1Service(subconfig_router, nFConfigSyncMiddleware, coreForward)
 		AddAgentsProxy(subconfig_router, nil)
 		AddDeployProxy(subconfig_router, nil)
+		AddRanProxy(subconfig_router, nil)
 	}
 	AddSwaggerUiService(subconfig_router)
 	AddUiService(subconfig_router)
@@ -82,40 +84,40 @@ func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
 
 	go func() {
 		httpAddr := ":" + strconv.Itoa(factory.WebUIConfig.Configuration.CfgPort)
-		logger.InitLog.Infoln("Webui HTTP addr", httpAddr)
+		logger.InitLog.Infow("NMS web server address", "addr", httpAddr)
 		tlsConfig := factory.WebUIConfig.Configuration.WebuiTLS
 		var server *http.Server
 		var err error
 		if factory.WebUIConfig.Info.HttpVersion == 2 {
-			logger.InitLog.Infoln("Configuring HTTP/2 server...")
+			logger.InitLog.Infow("Setting up the HTTP/2 server")
 			server, err = http2_util.NewServer(httpAddr, "", subconfig_router)
 			if server == nil {
-				logger.InitLog.Errorln("initialize HTTP-2 server failed:", err)
+				logger.InitLog.Errorw("HTTP/2 server could not be set up", "error", err)
 				return
 			}
 			if err != nil {
-				logger.InitLog.Warnln("initialize HTTP-2 server:", err)
+				logger.InitLog.Warnw("HTTP/2 server set up with a warning", "warning", err)
 				return
 			}
-			logger.InitLog.Infoln("HTTP/2 server configured successfully")
+			logger.InitLog.Infow("HTTP/2 server set up")
 		} else {
-			logger.InitLog.Infoln("Configuring HTTP/1.1 server...")
+			logger.InitLog.Infow("Setting up the HTTP/1.1 server")
 			server = &http.Server{
 				Addr:    httpAddr,
 				Handler: subconfig_router,
 			}
 		}
 
-		logger.InitLog.Infoln("Starting HTTP server on", httpAddr)
+		logger.InitLog.Infow("NMS server starting (HTTP)", "addr", httpAddr)
 		if tlsConfig != nil {
-			logger.InitLog.Infoln("Starting HTTPS server with TLS on", httpAddr)
+			logger.InitLog.Infow("NMS server starting (HTTPS)", "addr", httpAddr)
 			err = server.ListenAndServeTLS(tlsConfig.PEM, tlsConfig.Key)
 		} else {
-			logger.InitLog.Infoln("Starting HTTP server on", httpAddr)
+			logger.InitLog.Infow("NMS server starting (HTTP)", "addr", httpAddr)
 			err = server.ListenAndServe()
 		}
 		if err != nil {
-			logger.InitLog.Fatalln("HTTP server setup failed:", err)
+			logger.InitLog.Fatalw("NMS server could not be set up", "error", err)
 		}
 	}()
 
@@ -129,11 +131,11 @@ func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
 			go fetchConfigAdapater()
 		}
 	} else {
-		logger.AppLog.Infoln("simapp/roc configuration not fetched")
+		logger.AppLog.Infow("No configuration from SimApp/ROC")
 	}
 
 	<-ctx.Done()
-	logger.AppLog.Infoln("WebUI shutting down due to context cancel")
+	logger.AppLog.Infow("TossiCore NMS stopping")
 }
 
 func fetchConfigAdapater() {
@@ -143,7 +145,7 @@ func fetchConfigAdapater() {
 		req, err := http.NewRequest(http.MethodPost, httpend, nil)
 		// Handle Error
 		if err != nil {
-			logger.InitLog.Errorf("an error occurred %v", err)
+			logger.InitLog.Errorw("Configuration could not be fetched from SimApp/ROC", "error", err)
 			time.Sleep(1 * time.Second)
 			continue
 		}
@@ -151,15 +153,15 @@ func fetchConfigAdapater() {
 		req.Header.Set("Content-Type", "application/json; charset=utf-8")
 		resp, err := client.Do(req)
 		if err != nil {
-			logger.InitLog.Errorf("an error occurred %v", err)
+			logger.InitLog.Errorw("Configuration could not be fetched from SimApp/ROC", "error", err)
 			time.Sleep(1 * time.Second)
 			continue
 		}
 		err = resp.Body.Close()
 		if err != nil {
-			logger.InitLog.Errorf("an error occurred %v", err)
+			logger.InitLog.Errorw("Configuration could not be fetched from SimApp/ROC", "error", err)
 		}
-		logger.InitLog.Infof("fetching config from simapp/roc. Response code = %d", resp.StatusCode)
+		logger.InitLog.Infow("Configuration fetched from SimApp/ROC", "status", resp.StatusCode)
 		break
 	}
 }
@@ -169,9 +171,9 @@ func triggerNFConfigSyncMiddleware(syncChan chan<- struct{}) gin.HandlerFunc {
 		c.Next()
 		if isWritingMethod(c.Request.Method) && isStatusSuccess(c.Writer.Status()) {
 			syncChan <- struct{}{}
-			logger.WebUILog.Infoln("NF config sync triggered via middleware")
+			logger.WebUILog.Infow("NF configuration sync started by a change")
 		} else {
-			logger.WebUILog.Debugln("WebUI operation does not require NF configuration synchronization")
+			logger.WebUILog.Debugw("This NMS operation needs no NF configuration sync")
 		}
 	}
 }

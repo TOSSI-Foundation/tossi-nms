@@ -4,6 +4,7 @@
 package configapi
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/crl-core/webconsole/backend/logger"
@@ -32,7 +33,7 @@ func msisdnForImsi(imsi, mcc, mnc string) string {
 func upgradeStoredMsisdns() {
 	docs, err := dbadapter.CommonDBClient.RestfulAPIGetMany(amDataColl, bson.M{})
 	if err != nil {
-		logger.DbLog.Errorf("could not read SIM records to give them their own numbers: %v", err)
+		logger.DbLog.Errorw("SIM records could not be read to give them their own numbers", "error", err)
 		return
 	}
 	for _, doc := range docs {
@@ -47,7 +48,7 @@ func upgradeStoredMsisdns() {
 		ueID, _ := doc["ueId"].(string)           // "imsi-001010100007488"
 		plmn, _ := doc["servingPlmnId"].(string) // "00101" = MCC "001" + MNC "01"
 		if len(plmn) < 5 {
-			logger.DbLog.Warnf("SIM record %s has no network code; its number is left as it is", ueID)
+			logger.DbLog.Warnw("SIM record has no network code: its number is left as it is", "ue_id", ueID)
 			continue
 		}
 		out := map[string]any{}
@@ -59,10 +60,10 @@ func upgradeStoredMsisdns() {
 		out["gpsis"] = []string{"msisdn-" + msisdnForImsi(strings.TrimPrefix(ueID, "imsi-"), plmn[:3], plmn[3:])}
 		filter := bson.M{"ueId": ueID, "servingPlmnId": plmn}
 		if _, err := dbadapter.CommonDBClient.RestfulAPIPost(amDataColl, filter, out); err != nil {
-			logger.DbLog.Errorf("SIM record %s keeps the old number: %v", ueID, err)
+			logger.DbLog.Errorw("SIM record keeps its old number", "ue_id", ueID, "error", err)
 			continue
 		}
-		logger.DbLog.Infof("SIM record %s now has its own number %v", ueID, out["gpsis"])
+		logger.DbLog.Infow("SIM record now has its own number", "ue_id", ueID, "gpsis", fmt.Sprint(out["gpsis"]))
 	}
 }
 

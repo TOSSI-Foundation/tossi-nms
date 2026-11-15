@@ -7,16 +7,17 @@ package nfconfig
 
 import (
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/omec-project/openapi/nfConfigApi"
 	"github.com/crl-core/webconsole/backend/factory"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/crl-core/webconsole/configapi"
 	"github.com/crl-core/webconsole/configmodels"
+	"github.com/omec-project/openapi/nfConfigApi"
 )
 
 const (
@@ -85,7 +86,7 @@ func (c *inMemoryConfig) syncPlmn(slices []configmodels.Slice) {
 	})
 
 	c.plmn = newPlmnConfig
-	logger.NfConfigLog.Debugf("Updated PLMN in-memory configuration. New configuration: %+v", c.plmn)
+	logger.NfConfigLog.Debugw("Updated PLMN in-memory configuration. New configuration", "plmn", tossilog.Lazy(c.plmn))
 }
 
 func (c *inMemoryConfig) syncPlmnSnssai(slices []configmodels.Slice) {
@@ -99,7 +100,7 @@ func (c *inMemoryConfig) syncPlmnSnssai(slices []configmodels.Slice) {
 	}
 
 	c.plmnSnssai = convertPlmnMapToSortedList(plmnMap)
-	logger.NfConfigLog.Debugf("Updated PLMN S-NSSAI in-memory configuration. New configuration: %+v", c.plmnSnssai)
+	logger.NfConfigLog.Debugw("Updated PLMN S-NSSAI in-memory configuration. New configuration", "plmn_snssai", tossilog.Lazy(c.plmnSnssai))
 }
 
 func parseSnssaiFromSlice(sliceId configmodels.SliceSliceId) (nfConfigApi.Snssai, error) {
@@ -122,7 +123,7 @@ func convertPlmnMapToSortedList(plmnMap map[configmodels.SliceSiteInfoPlmn]map[c
 		for snssai := range snssaiSet {
 			newSnssai, err := parseSnssaiFromSlice(snssai)
 			if err != nil {
-				logger.NfConfigLog.Warnf("Error parsing Snssai: %+v. Network slice `%+v` will be ignored", err, snssai)
+				logger.NfConfigLog.Warnw("Slice ID not valid: the network slice is ignored", "error", err, "slice", snssai.Sst+"-"+snssai.Sd)
 				continue
 			}
 			snssaiList = append(snssaiList, newSnssai)
@@ -175,7 +176,7 @@ func (c *inMemoryConfig) syncAccessAndMobility(networkSlices []configmodels.Slic
 			sliceId: s.SliceId,
 		}
 		if plmnSnssaiTacsMap[accessAndMobilityTmp] != nil {
-			logger.NfConfigLog.Warnf("Found duplicate Network slice `%+v` for PLMN `%+v`, merging TACs for Access and Mobility", s.SliceId, s.SiteInfo.Plmn)
+			logger.NfConfigLog.Warnw("Network slice listed twice for a PLMN: its TACs are merged", "slice", s.SliceId.Sst+"-"+s.SliceId.Sd, "plmn", s.SiteInfo.Plmn.Mcc+"-"+s.SiteInfo.Plmn.Mnc)
 		} else {
 			plmnSnssaiTacsMap[accessAndMobilityTmp] = map[string]struct{}{}
 		}
@@ -185,7 +186,7 @@ func (c *inMemoryConfig) syncAccessAndMobility(networkSlices []configmodels.Slic
 		}
 	}
 	c.accessAndMobility = convertPlmnSnssaiTacsMapToSortedList(plmnSnssaiTacsMap)
-	logger.NfConfigLog.Debugf("Updated Access and Mobility in-memory configuration. New configuration: %+v", c.accessAndMobility)
+	logger.NfConfigLog.Debugw("Updated Access and Mobility in-memory configuration. New configuration", "access_and_mobility", tossilog.Lazy(c.accessAndMobility))
 }
 
 func convertPlmnSnssaiTacsMapToSortedList(plmnSnssaiMap map[accessAndMobilityKey]map[string]struct{}) []nfConfigApi.AccessAndMobility {
@@ -194,7 +195,7 @@ func convertPlmnSnssaiTacsMapToSortedList(plmnSnssaiMap map[accessAndMobilityKey
 		plmnId := nfConfigApi.NewPlmnId(plmnSliceId.plmn.Mcc, plmnSliceId.plmn.Mnc)
 		parsedSnssai, err := parseSnssaiFromSlice(plmnSliceId.sliceId)
 		if err != nil {
-			logger.NfConfigLog.Warnf("Error in parsing SNSSAI: %v. Network slice `%+v` will be ignored", err, plmnSliceId.sliceId)
+			logger.NfConfigLog.Warnw("Slice ID not valid: the network slice is ignored", "error", err, "slice", plmnSliceId.sliceId.Sst+"-"+plmnSliceId.sliceId.Sd)
 			continue
 		}
 		accessAndMobility := nfConfigApi.NewAccessAndMobility(*plmnId, parsedSnssai)
@@ -245,7 +246,7 @@ func (c *inMemoryConfig) syncSessionManagement(slices []configmodels.Slice, devi
 	})
 
 	c.sessionManagement = sessionConfigs
-	logger.NfConfigLog.Debugf("updated Session Management configuration with %d slices: %+v", len(sessionConfigs), c.sessionManagement)
+	logger.NfConfigLog.Debugw("Updated Session Management configuration with slices", "session_configs_count", len(sessionConfigs), "session_management", tossilog.Lazy(c.sessionManagement))
 }
 
 func buildSessionManagementConfig(slice configmodels.Slice, deviceGroupMap map[string]configmodels.DeviceGroups) (*nfConfigApi.SessionManagement, bool) {
@@ -253,7 +254,7 @@ func buildSessionManagementConfig(slice configmodels.Slice, deviceGroupMap map[s
 
 	snssai, err := parseSnssaiFromSlice(slice.SliceId)
 	if err != nil {
-		logger.NfConfigLog.Errorf("invalid SNSSAI for slice %s: %+v", slice.SliceName, err)
+		logger.NfConfigLog.Errorw("Slice ID not valid", "slice", slice.SliceName, "error", err)
 		return nil, false
 	}
 	session := nfConfigApi.NewSessionManagement(slice.SliceName, *plmn, snssai)
@@ -279,7 +280,7 @@ func extractIpDomains(groupNames []string, deviceGroupMap map[string]configmodel
 	for _, name := range groupNames {
 		dg, exists := deviceGroupMap[name]
 		if !exists {
-			logger.NfConfigLog.Warnf("Device group %s not found", name)
+			logger.NfConfigLog.Warnw("Device group not found", "group", name)
 			continue
 		}
 		ip := nfConfigApi.NewIpDomain(
@@ -296,17 +297,17 @@ func extractIpDomains(groupNames []string, deviceGroupMap map[string]configmodel
 func extractUpf(slice configmodels.Slice) *nfConfigApi.Upf {
 	upfMap := slice.SiteInfo.Upf
 	if upfMap == nil {
-		logger.NfConfigLog.Warnf("no UPF defined for slice %s", slice.SliceName)
+		logger.NfConfigLog.Warnw("Network slice has no UPF", "slice", slice.SliceName)
 		return nil
 	}
 	hostnameRaw, ok := upfMap["upf-name"]
 	if !ok {
-		logger.NfConfigLog.Warnf("missing UPF hostname for slice %s", slice.SliceName)
+		logger.NfConfigLog.Warnw("Network slice has no UPF hostname", "slice", slice.SliceName)
 		return nil
 	}
 	hostname, ok := hostnameRaw.(string)
 	if !ok || hostname == "" {
-		logger.NfConfigLog.Warnf("invalid UPF hostname for slice %s: %v", slice.SliceName, hostnameRaw)
+		logger.NfConfigLog.Warnw("UPF hostname of the network slice not valid", "slice", slice.SliceName, "hostname", hostnameRaw)
 		return nil
 	}
 	upf := nfConfigApi.NewUpf(hostname)
@@ -317,22 +318,22 @@ func extractUpf(slice configmodels.Slice) *nfConfigApi.Upf {
 			if port, err := strconv.ParseUint(v, 10, 16); err == nil {
 				upf.SetPort(int32(port))
 			} else {
-				logger.NfConfigLog.Warnf("invalid UPF port for slice %s: %+v", slice.SliceName, err)
+				logger.NfConfigLog.Warnw("UPF port of the network slice not valid", "slice", slice.SliceName, "error", err)
 			}
 		case float64:
 			if v >= 0 && v <= 65535 {
 				upf.SetPort(int32(v))
 			} else {
-				logger.NfConfigLog.Warnf("UPF port out of valid range (0-65535) for slice %s: %v", slice.SliceName, v)
+				logger.NfConfigLog.Warnw("UPF port of the network slice out of range (0-65535)", "slice", slice.SliceName, "port", v)
 			}
 		case int:
 			if v >= 0 && v <= 65535 {
 				upf.SetPort(int32(v))
 			} else {
-				logger.NfConfigLog.Warnf("UPF port out of valid range (0-65535) for slice %s: %v", slice.SliceName, v)
+				logger.NfConfigLog.Warnw("UPF port of the network slice out of range (0-65535)", "slice", slice.SliceName, "port", v)
 			}
 		default:
-			logger.NfConfigLog.Warnf("UPF port should be a string or number for slice %s, got: %T", slice.SliceName, v)
+			logger.NfConfigLog.Warnw("UPF port of the network slice is neither a string nor a number", "slice", slice.SliceName, "type", fmt.Sprintf("%T", v))
 		}
 	}
 	return upf
@@ -358,7 +359,7 @@ func (c *inMemoryConfig) syncPolicyControl(slices []configmodels.Slice, deviceGr
 	}
 	sortPolicyControl(policyControlConfigs)
 	c.policyControl = policyControlConfigs
-	logger.NfConfigLog.Debugf("Updated Policy Control in-memory configuration. New configuration: %+v", c.policyControl)
+	logger.NfConfigLog.Debugw("Updated Policy Control in-memory configuration. New configuration", "policy_control", tossilog.Lazy(c.policyControl))
 }
 
 func sortPolicyControl(policyControl []nfConfigApi.PolicyControl) {
@@ -384,7 +385,7 @@ func buildPolicyControlConfig(slice configmodels.Slice, deviceGroups map[string]
 
 	snssai, err := parseSnssaiFromSlice(slice.SliceId)
 	if err != nil {
-		logger.NfConfigLog.Errorf("invalid SNSSAI for slice %s: %+v", slice.SliceName, err)
+		logger.NfConfigLog.Errorw("Slice ID not valid", "slice", slice.SliceName, "error", err)
 		return nil, false
 	}
 	pccRules := buildSlicePccRules(slice, deviceGroups)
@@ -516,7 +517,7 @@ func getSupportedDnns(slice configmodels.Slice, deviceGroups map[string]configmo
 	for _, dgName := range slice.SiteDeviceGroup {
 		deviceGroup, exists := deviceGroups[dgName]
 		if !exists {
-			logger.NfConfigLog.Warnf("DeviceGroup %s not found", dgName)
+			logger.NfConfigLog.Warnw("Device group not found", "group", dgName)
 			continue
 		}
 		dnn := deviceGroup.IpDomainExpanded.Dnn
@@ -557,7 +558,7 @@ func (c *inMemoryConfig) syncImsiQos(deviceGroupMap map[string]configmodels.Devi
 		imsiQosConfigs = append(imsiQosConfigs, newImsiQosConfig)
 	}
 	c.imsiQos = imsiQosConfigs
-	logger.NfConfigLog.Debugf("Updated IMSI QoS in-memory configuration. New configuration: %+v", c.imsiQos)
+	logger.NfConfigLog.Debugw("Updated IMSI QoS in-memory configuration. New configuration", "imsi_qos", tossilog.Lazy(c.imsiQos))
 }
 
 func extractQosConfigFromDeviceGroup(group configmodels.DeviceGroups) nfConfigApi.ImsiQos {

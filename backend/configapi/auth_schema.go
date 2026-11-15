@@ -109,7 +109,7 @@ func toCoreSmData(doc map[string]any) map[string]any {
 func upgradeStoredSmData() {
 	docs, err := dbadapter.CommonDBClient.RestfulAPIGetMany(smDataColl, bson.M{})
 	if err != nil {
-		logger.DbLog.Errorf("could not read session records to upgrade: %v", err)
+		logger.DbLog.Errorw("Session records could not be read for the upgrade", "error", err)
 		return
 	}
 	for _, doc := range docs {
@@ -135,14 +135,14 @@ func upgradeStoredSmData() {
 		}
 		filter := bson.M{"ueId": doc["ueId"], "servingPlmnId": doc["servingPlmnId"]}
 		if err := dbadapter.CommonDBClient.RestfulAPIDeleteOne(smDataColl, filter); err != nil {
-			logger.DbLog.Errorf("session record %v not upgraded: %v", doc["ueId"], err)
+			logger.DbLog.Errorw("Session record not upgraded", "ue_id", doc["ueId"], "error", err)
 			continue
 		}
 		if _, err := dbadapter.CommonDBClient.RestfulAPIPost(smDataColl, filter, out); err != nil {
-			logger.DbLog.Errorf("session record %v not rewritten after clearing it: %v", doc["ueId"], err)
+			logger.DbLog.Errorw("Session record not rewritten after clearing it", "ue_id", doc["ueId"], "error", err)
 			continue
 		}
-		logger.DbLog.Infof("session record %v upgraded to the core's form (slice/DNN keys, ARP pre-emption)", doc["ueId"])
+		logger.DbLog.Infow("Session record upgraded to the core's form (slice/DNN keys, ARP pre-emption)", "ue_id", doc["ueId"])
 	}
 }
 
@@ -179,21 +179,21 @@ func fixArps(dnns map[string]any) bool {
 func UpgradeStoredAuth() {
 	docs, err := dbadapter.AuthDBClient.RestfulAPIGetMany(authSubsDataColl, bson.M{"encPermanentKey": bson.M{"$exists": false}})
 	if err != nil {
-		logger.DbLog.Errorf("could not read authentication records to upgrade: %v", err)
+		logger.DbLog.Errorw("Authentication records could not be read for the upgrade", "error", err)
 		return
 	}
 	for _, doc := range docs {
 		imsi, _ := doc["ueId"].(string)
 		var a models.AuthenticationSubscription
 		if err := jsonInto(fromStoredAuth(doc), &a); err != nil || a.PermanentKey == nil || imsi == "" {
-			logger.DbLog.Warnf("authentication record %s not upgraded: unreadable", imsi)
+			logger.DbLog.Warnw("Authentication record not upgraded: unreadable", "imsi", imsi)
 			continue
 		}
 		if _, err := dbadapter.AuthDBClient.RestfulAPIPutOne(authSubsDataColl, bson.M{"ueId": imsi}, toCoreAuth(&a, imsi)); err != nil {
-			logger.DbLog.Errorf("authentication record %s not upgraded: %v", imsi, err)
+			logger.DbLog.Errorw("Authentication record not upgraded", "imsi", imsi, "error", err)
 			continue
 		}
-		logger.DbLog.Infof("authentication record %s upgraded to the core's form", imsi)
+		logger.DbLog.Infow("Authentication record upgraded to the core's form", "imsi", imsi)
 	}
 }
 

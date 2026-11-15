@@ -14,10 +14,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/omec-project/openapi/models"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/crl-core/webconsole/configmodels"
 	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/omec-project/openapi/models"
 	"go.mongodb.org/mongo-driver/bson"
 )
 
@@ -30,7 +30,7 @@ const (
 )
 
 func deviceGroupDeleteHelper(groupName string) error {
-	logger.ConfigLog.Infof("received Delete Group %s request", groupName)
+	logger.ConfigLog.Infow("Device group delete request received", "group", groupName)
 	if err := updateDeviceGroupInNetworkSlices(groupName); err != nil {
 		return fmt.Errorf("error updating device group: %s in network slices: %+v", groupName, err)
 	}
@@ -44,14 +44,14 @@ func updateDeviceGroupInNetworkSlices(groupName string) error {
 	filterByDeviceGroup := bson.M{"site-device-group": groupName}
 	rawNetworkSlices, err := dbadapter.CommonDBClient.RestfulAPIGetMany(sliceDataColl, filterByDeviceGroup)
 	if err != nil {
-		logger.DbLog.Errorf("failed to retrieve network slices error: %+v", err)
+		logger.DbLog.Errorw("Network slices could not be read from the database", "error", err)
 		return err
 	}
 	var errorOccurred bool
 	for _, rawNetworkSlice := range rawNetworkSlices {
 		var networkSlice configmodels.Slice
 		if err = json.Unmarshal(configmodels.MapToByte(rawNetworkSlice), &networkSlice); err != nil {
-			logger.DbLog.Errorf("could not unmarshal network slice %s", rawNetworkSlice)
+			logger.DbLog.Errorw("Network slice record could not be decoded", "record", fmt.Sprint(rawNetworkSlice))
 			errorOccurred = true
 			continue
 		}
@@ -60,7 +60,7 @@ func updateDeviceGroupInNetworkSlices(groupName string) error {
 			return groupName == existingDG
 		})
 		if statusCode, err := updateNS(networkSlice, *prevSlice); err != nil {
-			logger.ConfigLog.Errorf("Error updating slice: %s status code: %d error: %+v", networkSlice.SliceName, statusCode, err)
+			logger.ConfigLog.Errorw("Network slice could not be updated", "slice", networkSlice.SliceName, "status", statusCode, "error", err)
 			errorOccurred = true
 			continue
 		}
@@ -72,36 +72,29 @@ func updateDeviceGroupInNetworkSlices(groupName string) error {
 }
 
 func deviceGroupPostHelper(requestDeviceGroup configmodels.DeviceGroups, groupName string) (int, error) {
-	logger.ConfigLog.Infof("received device group: %s", groupName)
-
 	ipdomain := &requestDeviceGroup.IpDomainExpanded
-	logger.ConfigLog.Infof("imsis.size: %v, Imsis: %s", len(requestDeviceGroup.Imsis), requestDeviceGroup.Imsis)
-	logger.ConfigLog.Infof("IP Domain Name: %s", requestDeviceGroup.IpDomainName)
-	logger.ConfigLog.Infof("IP Domain details: %+v", ipdomain)
-	logger.ConfigLog.Infof("dnn name: %s", ipdomain.Dnn)
-	logger.ConfigLog.Infof("ue pool: %s", ipdomain.UeIpPool)
-	logger.ConfigLog.Infof("dns Primary: %s", ipdomain.DnsPrimary)
-	logger.ConfigLog.Infof("dns Secondary: %s", ipdomain.DnsSecondary)
-	logger.ConfigLog.Infof("ip mtu: %v", ipdomain.Mtu)
-	logger.ConfigLog.Infof("device Group Name: %s", groupName)
+	logger.ConfigLog.Infow("Device group received", "group", groupName, "imsis", len(requestDeviceGroup.Imsis),
+		"imsi_list", strings.Join(requestDeviceGroup.Imsis, ","), "ip_domain", requestDeviceGroup.IpDomainName,
+		"dnn", ipdomain.Dnn, "ue_pool", ipdomain.UeIpPool, "dns_primary", ipdomain.DnsPrimary,
+		"dns_secondary", ipdomain.DnsSecondary, "mtu", ipdomain.Mtu)
 
 	if ipdomain.UeDnnQos != nil {
 		ipdomain.UeDnnQos.DnnMbrDownlink = convertToBps(ipdomain.UeDnnQos.DnnMbrDownlink, ipdomain.UeDnnQos.BitrateUnit)
 		if ipdomain.UeDnnQos.DnnMbrDownlink < 0 {
 			ipdomain.UeDnnQos.DnnMbrDownlink = math.MaxInt64
 		}
-		logger.ConfigLog.Infof("MbrDownLink: %v", ipdomain.UeDnnQos.DnnMbrDownlink)
 		ipdomain.UeDnnQos.DnnMbrUplink = convertToBps(ipdomain.UeDnnQos.DnnMbrUplink, ipdomain.UeDnnQos.BitrateUnit)
 		if ipdomain.UeDnnQos.DnnMbrUplink < 0 {
 			ipdomain.UeDnnQos.DnnMbrUplink = math.MaxInt64
 		}
-		logger.ConfigLog.Infof("MbrUpLink: %v", ipdomain.UeDnnQos.DnnMbrUplink)
+		logger.ConfigLog.Infow("Device group bit rates", "group", groupName,
+			"mbr_dl_bps", ipdomain.UeDnnQos.DnnMbrDownlink, "mbr_ul_bps", ipdomain.UeDnnQos.DnnMbrUplink)
 	}
 
 	prevDevGroup := getDeviceGroupByName(groupName)
 	requestDeviceGroup.DeviceGroupName = groupName
 	if prevDevGroup == nil {
-		logger.ConfigLog.Infof("creating new device group %s", groupName)
+		logger.ConfigLog.Infow("Creating a device group", "group", groupName)
 		statusCode, err := createDG(&requestDeviceGroup)
 		if err != nil {
 			return statusCode, err
@@ -118,7 +111,7 @@ func deviceGroupPostHelper(requestDeviceGroup configmodels.DeviceGroups, groupNa
 
 func createDG(devGroup *configmodels.DeviceGroups) (int, error) {
 	if statusCode, err := handleDeviceGroupPost(devGroup, nil); err != nil {
-		logger.ConfigLog.Errorf("error creating device group %+v: %+v", devGroup, err)
+		logger.ConfigLog.Errorw("Device group could not be created", "group", devGroup.DeviceGroupName, "error", err)
 		return statusCode, err
 	}
 	return http.StatusOK, nil
@@ -126,7 +119,7 @@ func createDG(devGroup *configmodels.DeviceGroups) (int, error) {
 
 func updateDG(devGroup *configmodels.DeviceGroups, prevDevGroup *configmodels.DeviceGroups) (int, error) {
 	if statusCode, err := handleDeviceGroupPost(devGroup, prevDevGroup); err != nil {
-		logger.ConfigLog.Errorf("error updating device group %+v: %+v", devGroup, err)
+		logger.ConfigLog.Errorw("Device group could not be updated", "group", devGroup.DeviceGroupName, "error", err)
 		return statusCode, err
 	}
 	return http.StatusOK, nil
@@ -143,7 +136,7 @@ func convertToBps(val int64, unit string) int64 {
 	case "gbps":
 		return val * GBPS
 	default:
-		logger.ConfigLog.Warnf("unknown bitrate unit: %s, defaulting to bps", unit)
+		logger.ConfigLog.Warnw("Bit rate unit not known: using bps", "unit", unit)
 		return val
 	}
 }
@@ -153,18 +146,17 @@ func handleDeviceGroupPost(devGroup *configmodels.DeviceGroups, prevDevGroup *co
 	devGroupDataBsonA := configmodels.ToBsonM(devGroup)
 	result, err := dbadapter.CommonDBClient.RestfulAPIPost(devGroupDataColl, filter, devGroupDataBsonA)
 	if err != nil {
-		logger.DbLog.Errorf("failed to post device group data for %s: %+v", devGroup.DeviceGroupName, err)
+		logger.DbLog.Errorw("Device group could not be stored", "group", devGroup.DeviceGroupName, "error", err)
 		return http.StatusInternalServerError, err
 	}
-	logger.DbLog.Infof("DB operation result for device group %s: %v",
-		devGroup.DeviceGroupName, result)
+	logger.DbLog.Infow("Device group stored", "group", devGroup.DeviceGroupName, "result", result)
 
 	statusCode, err := syncDeviceGroupSubscriber(devGroup, prevDevGroup)
 	if err != nil {
-		logger.WebUILog.Errorln(err.Error())
+		logger.WebUILog.Errorw("Device group subscribers not synced", "group", devGroup.DeviceGroupName, "error", err)
 		return statusCode, err
 	}
-	logger.DbLog.Debugf("succeeded to post device group data for %s", devGroup.DeviceGroupName)
+	logger.DbLog.Debugw("Succeeded to post device group data", "device_group_name", devGroup.DeviceGroupName)
 	return http.StatusOK, nil
 }
 
@@ -173,18 +165,18 @@ func syncDeviceGroupSubscriber(devGroup *configmodels.DeviceGroups, prevDevGroup
 	defer rwLock.Unlock()
 	slice := findSliceByDeviceGroup(devGroup.DeviceGroupName)
 	if slice == nil {
-		logger.WebUILog.Infof("Device group %s not associated with any slice — skipping sync", devGroup.DeviceGroupName)
+		logger.WebUILog.Infow("Device group is in no network slice: nothing to sync", "group", devGroup.DeviceGroupName)
 		return http.StatusOK, nil
 	}
-	logger.WebUILog.Infof("Device group %s is part of slice %s", devGroup.DeviceGroupName, slice.SliceName)
+	logger.WebUILog.Infow("Device group is part of a network slice", "group", devGroup.DeviceGroupName, "slice", slice.SliceName)
 	if slice.SliceId.Sst == "" {
 		err := fmt.Errorf("missing SST in slice %s", slice.SliceName)
-		logger.DbLog.Errorln(err)
+		logger.DbLog.Errorw("Network slice has no SST", "slice", slice.SliceName)
 		return http.StatusBadRequest, err
 	}
 	sVal, err := strconv.ParseUint(slice.SliceId.Sst, 10, 32)
 	if err != nil {
-		logger.DbLog.Errorf("could not parse SST %s", slice.SliceId.Sst)
+		logger.DbLog.Errorw("Network slice SST not valid", "sst", slice.SliceId.Sst)
 		return http.StatusBadRequest, err
 	}
 	snssai := &models.Snssai{
@@ -200,7 +192,7 @@ func syncDeviceGroupSubscriber(devGroup *configmodels.DeviceGroups, prevDevGroup
 			err = updatePolicyAndProvisionedData(imsi, slice.SiteInfo.Plmn.Mcc, slice.SiteInfo.Plmn.Mnc, snssai,
 				sliceDnns(*slice, imsi, devGroup))
 			if err != nil {
-				logger.DbLog.Errorf("updatePolicyAndProvisionedData failed for IMSI %s: %+v", imsi, err)
+				logger.DbLog.Errorw("Policy and provisioned data not updated", "imsi", imsi, "error", err)
 				errorOccured = true
 			}
 		}
@@ -210,7 +202,7 @@ func syncDeviceGroupSubscriber(devGroup *configmodels.DeviceGroups, prevDevGroup
 	for _, imsi := range dimsis {
 		err = removeSubscriberEntriesRelatedToDeviceGroups(slice.SiteInfo.Plmn.Mcc, slice.SiteInfo.Plmn.Mnc, imsi)
 		if err != nil {
-			logger.ConfigLog.Errorln(err)
+			logger.ConfigLog.Errorw("Subscriber entries of a removed IMSI not deleted", "imsi", imsi, "error", err)
 			errorOccured = true
 		}
 	}
@@ -228,10 +220,10 @@ func handleDeviceGroupDelete(groupName string) error {
 	filter := bson.M{"group-name": groupName}
 	err := dbadapter.CommonDBClient.RestfulAPIDeleteOne(devGroupDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorf("failed to delete device group data for %s: %+v", groupName, err)
+		logger.DbLog.Errorw("Device group could not be deleted", "group", groupName, "error", err)
 		return err
 	}
-	logger.DbLog.Debugf("succeeded to device group data for %s", groupName)
+	logger.DbLog.Debugw("Succeeded to device group data", "group_name", groupName)
 	return nil
 }
 
@@ -239,13 +231,13 @@ func getDeviceGroupByName(name string) *configmodels.DeviceGroups {
 	filter := bson.M{"group-name": name}
 	devGroupDataInterface, err := dbadapter.CommonDBClient.RestfulAPIGetOne(devGroupDataColl, filter)
 	if err != nil {
-		logger.DbLog.Warnln(err)
+		logger.DbLog.Warnw("Device group could not be read from the database", "group", name, "error", err)
 		return nil
 	}
 	var devGroupData configmodels.DeviceGroups
 	err = json.Unmarshal(configmodels.MapToByte(devGroupDataInterface), &devGroupData)
 	if err != nil {
-		logger.DbLog.Errorf("could not unmarshall device group %s", devGroupDataInterface)
+		logger.DbLog.Errorw("Device group record could not be decoded", "record", fmt.Sprint(devGroupDataInterface))
 		return nil
 	}
 	return &devGroupData
@@ -255,7 +247,7 @@ func findSliceByDeviceGroup(DevGroupName string) *configmodels.Slice {
 	for _, slice := range getSlices() {
 		for _, dgName := range slice.SiteDeviceGroup {
 			if dgName == DevGroupName {
-				logger.WebUILog.Infof("device Group [%s] is part of slice: %s", dgName, slice.SliceName)
+				logger.WebUILog.Infow("Device group is part of a network slice", "group", dgName, "slice", slice.SliceName)
 				return slice
 			}
 		}

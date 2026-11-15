@@ -52,7 +52,7 @@ func setCorsHeader(c *gin.Context) {
 func sendResponseToClient(c *gin.Context, response *http.Response) {
 	var jsonData any
 	if err := json.NewDecoder(response.Body).Decode(&jsonData); err != nil {
-		logger.DbLog.Errorf("failed to decode response: %+v", err)
+		logger.DbLog.Errorw("Response could not be decoded", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to decode response"})
 		return
 	}
@@ -62,7 +62,7 @@ func sendResponseToClient(c *gin.Context, response *http.Response) {
 func GetSampleJSON(c *gin.Context) {
 	setCorsHeader(c)
 
-	logger.WebUILog.Infoln("Get a JSON Example")
+	logger.WebUILog.Infow("Subscriber example read request received")
 
 	var subsData configmodels.SubsData
 
@@ -260,12 +260,12 @@ func GetSampleJSON(c *gin.Context) {
 func GetSubscribers(c *gin.Context) {
 	setCorsHeader(c)
 
-	logger.WebUILog.Infoln("Get All Subscribers List")
+	logger.WebUILog.Infow("Subscribers read request received")
 
 	subsList := make([]configmodels.SubsListIE, 0)
 	amDataList, errGetMany := dbadapter.CommonDBClient.RestfulAPIGetMany(amDataColl, bson.M{})
 	if errGetMany != nil {
-		logger.DbLog.Errorf("failed to retrieve subscribers list with error: %+v", errGetMany)
+		logger.DbLog.Errorw("Subscribers could not be read from the database", "error", errGetMany)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscribers list"})
 		return
 	}
@@ -300,7 +300,7 @@ func GetSubscribers(c *gin.Context) {
 func GetSubscriberByID(c *gin.Context) {
 	setCorsHeader(c)
 
-	logger.WebUILog.Infoln("Get One Subscriber Data")
+	logger.WebUILog.Infow("Subscriber read request received")
 
 	ueId := c.Param("ueId")
 	filterUeIdOnly := bson.M{"ueId": ueId}
@@ -309,37 +309,37 @@ func GetSubscriberByID(c *gin.Context) {
 
 	authSubsDataInterface, err := dbadapter.AuthDBClient.RestfulAPIGetOne(authSubsDataColl, filterUeIdOnly)
 	if err != nil {
-		logger.DbLog.Errorf("failed to fetch authentication subscription data from DB: %+v", err)
+		logger.DbLog.Errorw("Authentication data could not be read from the database", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch the requested subscriber record from DB"})
 		return
 	}
 	amDataDataInterface, err := dbadapter.CommonDBClient.RestfulAPIGetOne(amDataColl, filterUeIdOnly)
 	if err != nil {
-		logger.DbLog.Errorf("failed to fetch am data from DB: %+v", err)
+		logger.DbLog.Errorw("AM data could not be read from the database", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch the requested subscriber record from DB"})
 		return
 	}
 	smDataDataInterface, err := dbadapter.CommonDBClient.RestfulAPIGetMany(smDataColl, filterUeIdOnly)
 	if err != nil {
-		logger.DbLog.Errorf("failed to fetch sm data from DB: %+v", err)
+		logger.DbLog.Errorw("SM data could not be read from the database", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch the requested subscriber record from DB"})
 		return
 	}
 	smfSelDataInterface, err := dbadapter.CommonDBClient.RestfulAPIGetOne(smfSelDataColl, filterUeIdOnly)
 	if err != nil {
-		logger.DbLog.Errorf("failed to fetch smf selection data from DB: %+v", err)
+		logger.DbLog.Errorw("SMF selection data could not be read from the database", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch the requested subscriber record from DB"})
 		return
 	}
 	amPolicyDataInterface, err := dbadapter.CommonDBClient.RestfulAPIGetOne(amPolicyDataColl, filterUeIdOnly)
 	if err != nil {
-		logger.DbLog.Errorf("failed to fetch am policy data from DB: %+v", err)
+		logger.DbLog.Errorw("AM policy data could not be read from the database", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch the requested subscriber record from DB"})
 		return
 	}
 	smPolicyDataInterface, err := dbadapter.CommonDBClient.RestfulAPIGetOne(smPolicyDataColl, filterUeIdOnly)
 	if err != nil {
-		logger.DbLog.Errorf("failed to fetch sm policy data from DB: %+v", err)
+		logger.DbLog.Errorw("SM policy data could not be read from the database", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch the requested subscriber record from DB"})
 		return
 	}
@@ -350,7 +350,7 @@ func GetSubscriberByID(c *gin.Context) {
 		smfSelDataInterface == nil &&
 		amPolicyDataInterface == nil &&
 		smPolicyDataInterface == nil {
-		logger.WebUILog.Errorf("subscriber with ID %s not found", ueId)
+		logger.WebUILog.Errorw("Subscriber not found", "ue_id", ueId)
 		c.JSON(http.StatusNotFound, gin.H{"error": fmt.Sprintf("subscriber with ID %s not found", ueId)})
 		return
 	}
@@ -359,7 +359,7 @@ func GetSubscriberByID(c *gin.Context) {
 	if authSubsDataInterface != nil {
 		err := json.Unmarshal(configmodels.MapToByte(fromStoredAuth(authSubsDataInterface)), &authSubsData)
 		if err != nil {
-			logger.WebUILog.Errorf("error unmarshalling authentication subscription data: %+v", err)
+			logger.WebUILog.Errorw("Authentication data could not be decoded", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscriber"})
 			return
 		}
@@ -369,7 +369,7 @@ func GetSubscriberByID(c *gin.Context) {
 	if amDataDataInterface != nil {
 		err := json.Unmarshal(configmodels.MapToByte(amDataDataInterface), &amDataData)
 		if err != nil {
-			logger.WebUILog.Errorf("error unmarshalling access and mobility subscription data: %+v", err)
+			logger.WebUILog.Errorw("AM data could not be decoded", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscriber"})
 			return
 		}
@@ -379,13 +379,13 @@ func GetSubscriberByID(c *gin.Context) {
 	if smDataDataInterface != nil {
 		bytesData, err := sliceToByte(smDataDataInterface)
 		if err != nil {
-			logger.WebUILog.Errorf("failed to convert slice to byte: %+v", err)
+			logger.WebUILog.Errorw("Slice data could not be encoded", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscriber"})
 			return
 		}
 		err = json.Unmarshal(bytesData, &smDataData)
 		if err != nil {
-			logger.WebUILog.Errorf("error unmarshalling session management subscription data: %+v", err)
+			logger.WebUILog.Errorw("SM data could not be decoded", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscriber"})
 			return
 		}
@@ -395,7 +395,7 @@ func GetSubscriberByID(c *gin.Context) {
 	if smfSelDataInterface != nil {
 		err := json.Unmarshal(configmodels.MapToByte(smfSelDataInterface), &smfSelData)
 		if err != nil {
-			logger.WebUILog.Errorf("error unmarshalling smf selection subscription data: %+v", err)
+			logger.WebUILog.Errorw("SMF selection data could not be decoded", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscriber"})
 			return
 		}
@@ -405,7 +405,7 @@ func GetSubscriberByID(c *gin.Context) {
 	if amPolicyDataInterface != nil {
 		err := json.Unmarshal(configmodels.MapToByte(amPolicyDataInterface), &amPolicyData)
 		if err != nil {
-			logger.WebUILog.Errorf("error unmarshalling am policy data: %+v", err)
+			logger.WebUILog.Errorw("AM policy data could not be decoded", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscriber"})
 			return
 		}
@@ -415,7 +415,7 @@ func GetSubscriberByID(c *gin.Context) {
 	if smPolicyDataInterface != nil {
 		err := json.Unmarshal(configmodels.MapToByte(smPolicyDataInterface), &smPolicyData)
 		if err != nil {
-			logger.WebUILog.Errorf("error unmarshalling sm policy data: %+v", err)
+			logger.WebUILog.Errorw("SM policy data could not be decoded", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve subscriber"})
 			return
 		}
@@ -453,7 +453,7 @@ func PostSubscriberByID(c *gin.Context) {
 	requestID := uuid.New().String()
 	var subsOverrideData configmodels.SubsOverrideData
 	if err := c.ShouldBindJSON(&subsOverrideData); err != nil {
-		logger.WebUILog.Errorf("Post One Subscriber Data - ShouldBindJSON failed: %+v request ID: %s", err, requestID)
+		logger.WebUILog.Errorw("Subscriber create request body not valid", "error", err, "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body: failed to parse JSON.", "request_id": requestID})
 		return
 	}
@@ -464,18 +464,18 @@ func PostSubscriberByID(c *gin.Context) {
 		return
 	}
 
-	logger.WebUILog.Infoln("Received Post Subscriber Data from Roc/Simapp:", ueId)
+	logger.WebUILog.Infow("Subscriber create request received", "ue_id", ueId)
 	// the request carries the SIM's K and OPc: never logged
 
 	// Check if the IMSI already exists in the database
 	filter := bson.M{"ueId": ueId}
 	subscriber, err := dbadapter.CommonDBClient.RestfulAPIGetOne(amDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorf("failed querying subscriber existence for IMSI: %s; Error: %+v", ueId, err)
+		logger.DbLog.Errorw("Subscriber lookup failed", "ue_id", ueId, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to check subscriber: %s existence", ueId), "request_id": requestID})
 		return
 	} else if subscriber != nil {
-		logger.WebUILog.Errorf("subscriber %s already exists", ueId)
+		logger.WebUILog.Errorw("Subscriber already exists", "ue_id", ueId)
 		c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("subscriber %s already exists", ueId), "request_id": requestID})
 		return
 	}
@@ -517,7 +517,7 @@ func PostSubscriberByID(c *gin.Context) {
 		})
 		return
 	}
-	logger.WebUILog.Infof("Subscriber %s created successfully", ueId)
+	logger.WebUILog.Infow("Subscriber created", "ue_id", ueId)
 
 	c.JSON(http.StatusCreated, gin.H{})
 }
@@ -538,28 +538,28 @@ func PostSubscriberByID(c *gin.Context) {
 // @Router       /api/subscriber/{imsi}  [put]
 func PutSubscriberByID(c *gin.Context) {
 	setCorsHeader(c)
-	logger.WebUILog.Infoln("Put One Subscriber Data")
+	logger.WebUILog.Infow("Subscriber update request received")
 	setCorsHeader(c)
 	requestID := uuid.New().String()
 	var subsOverrideData configmodels.SubsOverrideData
 	if err := c.ShouldBindJSON(&subsOverrideData); err != nil {
-		logger.WebUILog.Errorf("Put One Subscriber Data - ShouldBindJSON failed: %+v request ID: %s", err, requestID)
+		logger.WebUILog.Errorw("Subscriber update request body not valid", "error", err, "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request body: failed to parse JSON.", "request_id": requestID})
 		return
 	}
 
 	ueId := c.Param("ueId")
-	logger.WebUILog.Infoln("Received Put Subscriber Data from Roc/Simapp:", ueId)
+	logger.WebUILog.Infow("Subscriber update data received", "ue_id", ueId)
 
 	filter := bson.M{"ueId": ueId}
 	subscriber, err := dbadapter.CommonDBClient.RestfulAPIGetOne(amDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorf("failed querying subscriber existence for IMSI: %s; Error: %+v", ueId, err)
+		logger.DbLog.Errorw("Subscriber lookup failed", "ue_id", ueId, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to check subscriber: %s existence", ueId), "request_id": requestID})
 		return
 	}
 	if subscriber == nil {
-		logger.WebUILog.Errorf("subscriber %s does not exist", ueId)
+		logger.WebUILog.Errorw("Subscriber does not exist", "ue_id", ueId)
 		c.JSON(http.StatusNotFound, gin.H{"error": fmt.Sprintf("subscriber %s does not exist", ueId)})
 		return
 	}
@@ -599,14 +599,14 @@ func PutSubscriberByID(c *gin.Context) {
 		})
 		return
 	}
-	logger.WebUILog.Infof("Subscriber %s updated successfully", ueId)
+	logger.WebUILog.Infow("Subscriber updated", "ue_id", ueId)
 	c.JSON(http.StatusNoContent, gin.H{})
 }
 
 // Patch subscriber by IMSI(ueId) and PlmnID(servingPlmnId)
 func PatchSubscriberByID(c *gin.Context) {
 	setCorsHeader(c)
-	logger.WebUILog.Infoln("Patch One Subscriber Data")
+	logger.WebUILog.Infow("Subscriber patch request received")
 }
 
 // DeleteSubscriberByID godoc
@@ -622,7 +622,7 @@ func PatchSubscriberByID(c *gin.Context) {
 // @Router       /api/subscriber/{imsi}  [delete]
 func DeleteSubscriberByID(c *gin.Context) {
 	setCorsHeader(c)
-	logger.WebUILog.Infoln("Delete One Subscriber Data")
+	logger.WebUILog.Infow("Subscriber delete request received")
 	requestID := uuid.New().String()
 
 	ueId := c.Param("ueId")
@@ -630,12 +630,12 @@ func DeleteSubscriberByID(c *gin.Context) {
 	imsi := strings.TrimPrefix(ueId, "imsi-")
 	statusCode, err := updateSubscriberInDeviceGroups(imsi)
 	if err != nil {
-		logger.WebUILog.Errorf("Failed to update subscriber: %+v request ID: %s", err, requestID)
+		logger.WebUILog.Errorw("Subscriber could not be updated", "error", err, "request_id", requestID)
 		c.JSON(statusCode, gin.H{"error": "error deleting subscriber. Please check the log for details.", "request_id": requestID})
 		return
 	}
 	if err = subscriberAuthenticationDataDelete(ueId); err != nil {
-		logger.WebUILog.Errorf("Error deleting subscriber: %s", err)
+		logger.WebUILog.Errorw("Subscriber could not be deleted", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":      fmt.Sprintf("Failed to delete subscriber %s", ueId),
 			"request_id": requestID,
@@ -643,7 +643,7 @@ func DeleteSubscriberByID(c *gin.Context) {
 		})
 		return
 	}
-	logger.WebUILog.Infof("Subscriber %s deleted successfully", ueId)
+	logger.WebUILog.Infow("Subscriber deleted", "ue_id", ueId)
 
 	c.JSON(http.StatusNoContent, gin.H{})
 }
@@ -651,7 +651,7 @@ func DeleteSubscriberByID(c *gin.Context) {
 func GetRegisteredUEContext(c *gin.Context) {
 	setCorsHeader(c)
 
-	logger.WebUILog.Infoln("Get Registered UE Context")
+	logger.WebUILog.Infow("Registered UE context read request received")
 
 	webuiSelf := webui_context.WEBUI_Self()
 	webuiSelf.UpdateNfProfiles()
@@ -670,7 +670,7 @@ func GetRegisteredUEContext(c *gin.Context) {
 
 		resp, err := httpsClient.Get(requestUri)
 		if err != nil {
-			logger.WebUILog.Error(err)
+			logger.WebUILog.Errorw("Registered UE context could not be read from the AMF", "uri", requestUri, "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{})
 			return
 		}
@@ -685,7 +685,7 @@ func GetRegisteredUEContext(c *gin.Context) {
 func GetUEPDUSessionInfo(c *gin.Context) {
 	setCorsHeader(c)
 
-	logger.WebUILog.Infoln("Get UE PDU Session Info")
+	logger.WebUILog.Infow("UE PDU session info read request received")
 
 	webuiSelf := webui_context.WEBUI_Self()
 	webuiSelf.UpdateNfProfiles()
@@ -701,7 +701,7 @@ func GetUEPDUSessionInfo(c *gin.Context) {
 		requestUri := fmt.Sprintf("%s/nsmf-oam/v1/ue-pdu-session-info/%s", smfUris[0], smContextRef)
 		resp, err := httpsClient.Get(requestUri)
 		if err != nil {
-			logger.WebUILog.Error(err)
+			logger.WebUILog.Errorw("PDU session info could not be read from the SMF", "uri", requestUri, "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{})
 			return
 		}

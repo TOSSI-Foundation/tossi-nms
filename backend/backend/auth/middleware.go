@@ -46,7 +46,7 @@ func AdminOrUserAuthMiddleware(jwtSecret []byte) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		claims, err := getClaimsFromAuthorizationHeader(c.Request.Header.Get("Authorization"), jwtSecret)
 		if err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("Request not authorized: bad or missing token", "error", err)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": fmt.Sprintf("auth failed: %s", err.Error())})
 			c.Abort()
 			return
@@ -65,7 +65,7 @@ func AdminOnly(jwtSecret []byte, handler func(c *gin.Context)) func(c *gin.Conte
 	return func(c *gin.Context) {
 		claims, err := getClaimsFromAuthorizationHeader(c.Request.Header.Get("Authorization"), jwtSecret)
 		if err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("Request not authorized: bad or missing token", "error", err)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": fmt.Sprintf("auth failed: %s", err.Error())})
 			c.Abort()
 			return
@@ -86,7 +86,7 @@ func AdminOrMe(jwtSecret []byte, handler func(c *gin.Context)) func(c *gin.Conte
 	return func(c *gin.Context) {
 		claims, err := getClaimsFromAuthorizationHeader(c.Request.Header.Get("Authorization"), jwtSecret)
 		if err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("Request not authorized: bad or missing token", "error", err)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": fmt.Sprintf("auth failed: %s", err.Error())})
 			c.Abort()
 			return
@@ -106,7 +106,7 @@ func AdminOrFirstUser(jwtSecret []byte, handler func(c *gin.Context)) func(c *gi
 	return func(c *gin.Context) {
 		numOfUserAccounts, err := dbadapter.WebuiDBClient.RestfulAPICount(configmodels.UserAccountDataColl, configmodels.PeopleFilter())
 		if err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("User accounts could not be counted", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to authorize"})
 			c.Abort()
 			return

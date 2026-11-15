@@ -7,12 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"net/http"
 
-	"github.com/omec-project/openapi/models"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/crl-core/webconsole/configmodels"
 	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/omec-project/openapi/models"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 )
@@ -21,12 +22,12 @@ func subscriberAuthenticationDataGet(imsi string) (authSubData *models.Authentic
 	filter := bson.M{"ueId": imsi}
 	authSubDataInterface, err := dbadapter.AuthDBClient.RestfulAPIGetOne(authSubsDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorln(err)
+		logger.DbLog.Errorw("Authentication record could not be read", "imsi", imsi, "error", err)
 		return
 	}
 	err = json.Unmarshal(configmodels.MapToByte(fromStoredAuth(authSubDataInterface)), &authSubData)
 	if err != nil {
-		logger.DbLog.Errorf("could not unmarshall the authentication record of %s", imsi)
+		logger.DbLog.Errorw("Authentication record could not be decoded", "imsi", imsi)
 		return
 	}
 	return authSubData
@@ -39,23 +40,23 @@ func subscriberAuthenticationDataCreate(imsi string, authSubData *models.Authent
 	authDataBsonA := toCoreAuth(authSubData, imsi)
 	// write to AuthDB
 	if _, err := dbadapter.AuthDBClient.RestfulAPIPost(authSubsDataColl, filter, authDataBsonA); err != nil {
-		logger.DbLog.Errorf("failed to update authentication subscription error: %+v", err)
+		logger.DbLog.Errorw("Authentication data not updated", "error", err)
 		return err
 	}
-	logger.WebUILog.Infof("updated authentication subscription in authenticationSubscription collection: %s", imsi)
+	logger.WebUILog.Infow("Authentication data updated", "imsi", imsi)
 	// write to CommonDB
 	basicAmData := map[string]any{"ueId": imsi}
 	basicDataBson := configmodels.ToBsonM(basicAmData)
 	if _, err := dbadapter.CommonDBClient.RestfulAPIPost(amDataColl, filter, basicDataBson); err != nil {
-		logger.DbLog.Errorf("failed to update amData error: %+v", err)
+		logger.DbLog.Errorw("AM data not updated", "error", err)
 		// rollback AuthDB operation
 		if cleanupErr := dbadapter.AuthDBClient.RestfulAPIDeleteOne(authSubsDataColl, filter); cleanupErr != nil {
-			logger.DbLog.Errorf("rollback failed after authData op error: %+v", cleanupErr)
+			logger.DbLog.Errorw("Rollback after an authentication data change failed", "error", cleanupErr)
 			return fmt.Errorf("authData update failed: %w, rollback failed: %+v", err, cleanupErr)
 		}
 		return fmt.Errorf("authData update failed, rolled back AuthDB change: %w", err)
 	}
-	logger.WebUILog.Infof("successfully updated authentication subscription in amData collection: %s", imsi)
+	logger.WebUILog.Infow("AM data updated", "imsi", imsi)
 	return nil
 }
 
@@ -67,67 +68,67 @@ func subscriberAuthenticationDataUpdate(imsi string, authSubData *models.Authent
 	// get backup
 	backup, err := dbadapter.AuthDBClient.RestfulAPIGetOne(authSubsDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorf("failed to get backup data for authentication subscription: %+v", err)
+		logger.DbLog.Errorw("Authentication data backup could not be read", "error", err)
 	}
 	// write to AuthDB
 	if _, err = dbadapter.AuthDBClient.RestfulAPIPutOne(authSubsDataColl, filter, authDataBsonA); err != nil {
-		logger.DbLog.Errorf("failed to update authentication subscription error: %+v", err)
+		logger.DbLog.Errorw("Authentication data not updated", "error", err)
 		return err
 	}
-	logger.WebUILog.Debugf("updated authentication subscription in authenticationSubscription collection: %s", imsi)
+	logger.WebUILog.Debugw("Authentication data updated", "imsi", imsi)
 	// write to CommonDB
 	basicAmData := map[string]any{"ueId": imsi}
 	basicDataBson := configmodels.ToBsonM(basicAmData)
 	if _, err = dbadapter.CommonDBClient.RestfulAPIPutOne(amDataColl, filter, basicDataBson); err != nil {
-		logger.DbLog.Errorf("failed to update amData error: %+v", err)
+		logger.DbLog.Errorw("AM data not updated", "error", err)
 		// restore old auth data if any
 		if backup != nil {
 			_, err = dbadapter.AuthDBClient.RestfulAPIPutOne(authSubsDataColl, filter, backup)
 			if err != nil {
-				logger.DbLog.Errorf("failed to restore backup data for authentication subscription error: %+v", err)
+				logger.DbLog.Errorw("Authentication data backup could not be restored", "error", err)
 			}
 		}
 		return fmt.Errorf("authData update failed, rolled back AuthDB change: %w", err)
 	}
-	logger.WebUILog.Debugf("successfully updated authentication subscription in amData collection: %s", imsi)
+	logger.WebUILog.Debugw("AM data updated", "imsi", imsi)
 	return nil
 }
 
 func subscriberAuthenticationDataDelete(imsi string) error {
 	rwLock.Lock()
 	defer rwLock.Unlock()
-	logger.WebUILog.Debugf("delete authentication subscription from authenticationSubscription collection: %s", imsi)
+	logger.WebUILog.Debugw("Delete authentication subscription from authenticationSubscription collection", "imsi", imsi)
 	filter := bson.M{"ueId": imsi}
 
 	origAuthData, getErr := dbadapter.AuthDBClient.RestfulAPIGetOne(authSubsDataColl, filter)
 	if getErr != nil {
-		logger.DbLog.Errorln("failed to fetch original AuthDB record before delete:", getErr)
+		logger.DbLog.Errorw("Authentication record could not be read before its delete", "error", getErr)
 		return getErr
 	}
 
 	// delete in AuthDB
 	err := dbadapter.AuthDBClient.RestfulAPIDeleteOne(authSubsDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorln(err)
+		logger.DbLog.Errorw("Authentication record could not be deleted", "error", err)
 		return err
 	}
-	logger.WebUILog.Debugf("successfully deleted authentication subscription from authenticationSubscription collection: %v", imsi)
+	logger.WebUILog.Debugw("Successfully deleted authentication subscription from authenticationSubscription collection", "imsi", tossilog.Lazy(imsi))
 
 	err = dbadapter.CommonDBClient.RestfulAPIDeleteOne(amDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorln(err)
+		logger.DbLog.Errorw("AM data could not be deleted: rolling back the authentication record", "error", err)
 		// rollback AuthDB operation
 		if origAuthData != nil {
 			_, restoreErr := dbadapter.AuthDBClient.RestfulAPIPost(authSubsDataColl, filter, origAuthData)
 			if restoreErr != nil {
-				logger.DbLog.Errorf("rollback failed after amData delete error error: %+v", restoreErr)
+				logger.DbLog.Errorw("Rollback after an AM data delete failed", "error", restoreErr)
 				return fmt.Errorf("amData delete failed: %w, rollback failed: %w", err, restoreErr)
 			}
 			return fmt.Errorf("amData delete failed, rolled back AuthDB change: %w", err)
 		}
 		return fmt.Errorf("amData delete failed, unable to rollback AuthDB change: %w", err)
 	}
-	logger.WebUILog.Debugf("successfully deleted authentication subscription from amData collection: %s", imsi)
+	logger.WebUILog.Debugw("Successfully deleted authentication subscription from amData collection", "imsi", imsi)
 	return nil
 }
 
@@ -163,40 +164,40 @@ func removeSubscriberEntriesRelatedToDeviceGroups(mcc, mnc, imsi string) error {
 		// AM policy
 		err := dbadapter.CommonDBClient.RestfulAPIDeleteOneWithContext(sc, amPolicyDataColl, filterImsiOnly)
 		if err != nil {
-			logger.DbLog.Errorf("failed to delete AM policy data for IMSI %s: %+v", imsi, err)
+			logger.DbLog.Errorw("AM policy data not deleted", "imsi", imsi, "error", err)
 			return err
 		}
 		// SM policy
 		err = dbadapter.CommonDBClient.RestfulAPIDeleteOneWithContext(sc, smPolicyDataColl, filterImsiOnly)
 		if err != nil {
-			logger.DbLog.Errorf("failed to delete SM policy data for IMSI %s: %+v", imsi, err)
+			logger.DbLog.Errorw("SM policy data not deleted", "imsi", imsi, "error", err)
 			return err
 		}
 		// AM data
 		err = dbadapter.CommonDBClient.RestfulAPIDeleteOneWithContext(sc, amDataColl, filter)
 		if err != nil {
-			logger.DbLog.Errorf("failed to delete AM data for IMSI %s: %+v", imsi, err)
+			logger.DbLog.Errorw("AM data not deleted", "imsi", imsi, "error", err)
 			return err
 		}
 		// SM data
 		err = dbadapter.CommonDBClient.RestfulAPIDeleteOneWithContext(sc, smDataColl, filter)
 		if err != nil {
-			logger.DbLog.Errorf("failed to delete SM data for IMSI %s: %+v", imsi, err)
+			logger.DbLog.Errorw("SM data not deleted", "imsi", imsi, "error", err)
 			return err
 		}
 		// SMF selection
 		err = dbadapter.CommonDBClient.RestfulAPIDeleteOneWithContext(sc, smfSelDataColl, filter)
 		if err != nil {
-			logger.DbLog.Errorf("failed to delete SMF selection data for IMSI %s: %+v", imsi, err)
+			logger.DbLog.Errorw("SMF selection data not deleted", "imsi", imsi, "error", err)
 			return err
 		}
 		return nil
 	})
 	if err != nil {
-		logger.DbLog.Errorf("failed to delete subscriber entries related to device groups for IMSI %s: %+v", imsi, err)
+		logger.DbLog.Errorw("Subscriber entries of the device groups not deleted", "imsi", imsi, "error", err)
 		return err
 	}
-	logger.DbLog.Debugf("succeeded to delete subscriber entries related to device groups for IMSI %s", imsi)
+	logger.DbLog.Debugw("Succeeded to delete subscriber entries related to device groups", "imsi", imsi)
 	return nil
 }
 
@@ -206,13 +207,13 @@ func updateSubscriberInDeviceGroups(imsi string) (int, error) {
 	}
 	rawDeviceGroups, err := dbadapter.CommonDBClient.RestfulAPIGetMany(devGroupDataColl, filterByImsi)
 	if err != nil {
-		logger.DbLog.Errorf("failed to fetch device groups: %+v", err)
+		logger.DbLog.Errorw("Device groups could not be read from the database", "error", err)
 		return http.StatusInternalServerError, err
 	}
 	for _, rawDeviceGroup := range rawDeviceGroups {
 		var deviceGroup configmodels.DeviceGroups
 		if err = json.Unmarshal(configmodels.MapToByte(rawDeviceGroup), &deviceGroup); err != nil {
-			logger.DbLog.Errorf("error unmarshaling device group: %+v", err)
+			logger.DbLog.Errorw("Device group record could not be decoded", "error", err)
 			return http.StatusInternalServerError, err
 		}
 		filteredImsis := []string{}
@@ -224,7 +225,7 @@ func updateSubscriberInDeviceGroups(imsi string) (int, error) {
 		deviceGroup.Imsis = filteredImsis
 		prevDevGroup := getDeviceGroupByName(deviceGroup.DeviceGroupName)
 		if statusCode, err := handleDeviceGroupPost(&deviceGroup, prevDevGroup); err != nil {
-			logger.ConfigLog.Errorf("error posting device group %+v: %+v", deviceGroup, err)
+			logger.ConfigLog.Errorw("Device group could not be stored", "group", deviceGroup.DeviceGroupName, "error", err)
 			return statusCode, err
 		}
 	}

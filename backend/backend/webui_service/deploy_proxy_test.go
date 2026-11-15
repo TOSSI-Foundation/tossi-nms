@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -43,5 +44,78 @@ func TestTheLiveNetworkFunctionsAreReadThroughTheDeployProxy(t *testing.T) {
 		if want == http.StatusOK && string(b) != "/api/deploy"+path+" Bearer deploy-token" {
 			t.Fatalf("%s: the agent got %q", path, b)
 		}
+	}
+}
+
+// TossiCore and TossiRAN connected: anyone signed in reads what runs and whether it is connected; connecting goes
+// through the admin check, as Deploy does
+func TestCoreRanLinksAreReadByAllAndConnectedByAdminsOnly(t *testing.T) {
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Method+" "+r.URL.Path)
+	}))
+	t.Cleanup(agent.Close)
+	t.Setenv("TOSSI_DEPLOY_URL", agent.URL)
+	t.Setenv("TOSSI_DEPLOY_TOKEN", "deploy-token")
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	notAdmin := func(h func(*gin.Context)) func(*gin.Context) {
+		return func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) }
+	}
+	AddDeployProxy(r, notAdmin)
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+
+	res, err := http.Get(srv.URL + "/api/deploy/links?fresh=1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || string(b) != "GET /api/deploy/links" {
+		t.Fatalf("read: %d %q", res.StatusCode, b)
+	}
+	res, err = http.Post(srv.URL+"/api/deploy/links/connect", "application/json", strings.NewReader(`{"id":"one|three|split72-gnb"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("connect by a non-admin: %d, want 403", res.StatusCode)
+	}
+	// a RAN stack before its deploy: the cores it can use are open to read, setting it up is an admin's
+	res, err = http.Get(srv.URL + "/api/deploy/links/prepare?stack=split72-gnb&server=three")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || string(b) != "GET /api/deploy/links/prepare" {
+		t.Fatalf("prepare read: %d %q", res.StatusCode, b)
+	}
+	res, err = http.Post(srv.URL+"/api/deploy/links/prepare", "application/json", strings.NewReader(`{"core":"one","server":"three","stack":"split72-gnb"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("prepare by a non-admin: %d, want 403", res.StatusCode)
+	}
+	// TossiKB on this server: its state is open to read, running it is an admin's
+	res, err = http.Get(srv.URL + "/api/deploy/kb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || string(b) != "GET /api/deploy/kb" {
+		t.Fatalf("kb read: %d %q", res.StatusCode, b)
+	}
+	res, err = http.Post(srv.URL+"/api/deploy/kb/run", "application/json", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("kb run by a non-admin: %d, want 403", res.StatusCode)
 	}
 }

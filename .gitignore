@@ -7,3 +7,9 @@ coverage/
 .next/
 node_modules/
 out/
+
+# Tossi-libs, copied in for builds until it is published
+tossi-libs/
+# runtime state of the live dashboard and its services
+var/
+__pycache__/

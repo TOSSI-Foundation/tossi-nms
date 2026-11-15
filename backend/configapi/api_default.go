@@ -19,11 +19,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/crl-core/webconsole/configmodels"
 	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/bson"
 )
 
@@ -51,12 +51,12 @@ const (
 // @Router       /config/v1/device-group/  [get]
 func GetDeviceGroups(c *gin.Context) {
 	setCorsHeader(c)
-	logger.WebUILog.Infoln("Get all Device Groups")
+	logger.WebUILog.Infow("Device groups read request received")
 
 	deviceGroups := make([]string, 0)
 	rawDeviceGroups, errGetMany := dbadapter.CommonDBClient.RestfulAPIGetMany(devGroupDataColl, bson.M{})
 	if errGetMany != nil {
-		logger.DbLog.Warnln(errGetMany)
+		logger.DbLog.Warnw("Device groups could not be read from the database", "error", errGetMany)
 	}
 	for _, rawDeviceGroup := range rawDeviceGroups {
 		deviceGroups = append(deviceGroups, rawDeviceGroup["group-name"].(string))
@@ -80,19 +80,19 @@ func GetDeviceGroups(c *gin.Context) {
 // @Router       /config/v1/device-group/{deviceGroupName}  [get]
 func GetDeviceGroupByName(c *gin.Context) {
 	setCorsHeader(c)
-	logger.WebUILog.Infoln("Get Device Group by name")
+	logger.WebUILog.Infow("Device group read request received")
 
 	var deviceGroup configmodels.DeviceGroups
 	filter := bson.M{"group-name": c.Param("group-name")}
 	rawDeviceGroup, errGetOne := dbadapter.CommonDBClient.RestfulAPIGetOne(devGroupDataColl, filter)
 	if errGetOne != nil {
-		logger.DbLog.Warnln(errGetOne)
+		logger.DbLog.Warnw("Device group could not be read from the database", "group", c.Param("group-name"), "error", errGetOne)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve device group"})
 		return
 	}
 	err := json.Unmarshal(configmodels.MapToByte(rawDeviceGroup), &deviceGroup)
 	if err != nil {
-		logger.WebUILog.Errorf("failed to unmarshal device group error: %+v", err)
+		logger.WebUILog.Errorw("Device group record could not be decoded", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve device group"})
 		return
 	}
@@ -117,19 +117,19 @@ func GetDeviceGroupByName(c *gin.Context) {
 // @Router       /config/v1/device-group/{deviceGroupName}  [delete]
 func DeviceGroupGroupNameDelete(c *gin.Context) {
 	requestID := uuid.New().String()
-	logger.WebUILog.Debugln("DeviceGroupGroupNameDelete")
+	logger.WebUILog.Debugw("DeviceGroupGroupNameDelete")
 	groupName, ok := c.Params.Get("group-name")
 	if !ok {
-		logger.ConfigLog.Errorf("group-name parameter is missing in the request: %s", requestID)
+		logger.ConfigLog.Errorw("Request has no group-name", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":      "group-name parameter is missing",
 			"request_id": requestID,
 		})
 		return
 	}
-	logger.WebUILog.Debugf("Request ID: %s Attempting to delete device group: %s", requestID, groupName)
+	logger.WebUILog.Debugw("Request ID Attempting to delete device group", "request_id", requestID, "group_name", groupName)
 	if err := deviceGroupDeleteHelper(groupName); err != nil {
-		logger.WebUILog.Errorf("Request ID: %s Device group delete failed: %+v", requestID, err)
+		logger.WebUILog.Errorw("Device group delete failed", "request_id", requestID, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":      fmt.Sprintf("Failed to delete device group %s with error: %+v.", groupName, err),
 			"request_id": requestID,
@@ -143,10 +143,10 @@ func DeviceGroupGroupNameDelete(c *gin.Context) {
 // DeviceGroupGroupNamePut -
 func DeviceGroupGroupNamePut(c *gin.Context) {
 	requestID := uuid.New().String()
-	logger.WebUILog.Debugln("DeviceGroupGroupNamePut")
+	logger.WebUILog.Debugw("DeviceGroupGroupNamePut")
 	groupName, ok := c.Params.Get("group-name")
 	if !ok {
-		logger.ConfigLog.Errorf("group-name parameter is missing in the request: %s", requestID)
+		logger.ConfigLog.Errorw("Request has no group-name", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":      "group-name parameter is missing",
 			"request_id": requestID,
@@ -154,7 +154,7 @@ func DeviceGroupGroupNamePut(c *gin.Context) {
 		return
 	}
 	if !isValidName(groupName) {
-		logger.ConfigLog.Errorf("Request ID: %s invalid Device Group name %s. Name needs to match regular expression: %s", requestID, groupName, NAME_PATTERN)
+		logger.ConfigLog.Errorw("Device group name not valid", "request_id", requestID, "group", groupName, "pattern", NAME_PATTERN)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": fmt.Sprintf(
 				"Invalid Device Group name %s. Name needs to match regular expression: %s",
@@ -169,7 +169,7 @@ func DeviceGroupGroupNamePut(c *gin.Context) {
 	ct := c.GetHeader("Content-Type")
 	if ct == "" {
 		err := "missing Content-Type header"
-		logger.ConfigLog.Errorln(err)
+		logger.ConfigLog.Errorw("Request has no Content-Type header", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": err, "request_id": requestID})
 		return
 	}
@@ -177,20 +177,20 @@ func DeviceGroupGroupNamePut(c *gin.Context) {
 	ct = strings.Split(ct, ";")[0]
 	if ct != "application/json" {
 		err := fmt.Sprintf("unsupported content-type: %s", ct)
-		logger.ConfigLog.Errorln(err)
+		logger.ConfigLog.Errorw("Request content type not supported", "content_type", ct, "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": err, "request_id": requestID})
 		return
 	}
 
 	if err := c.ShouldBindJSON(&requestDeviceGroup); err != nil {
 		err = fmt.Errorf("JSON bind error: %w", err)
-		logger.ConfigLog.Errorln(err)
+		logger.ConfigLog.Errorw("Device group request body not valid", "error", err, "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "request_id": requestID})
 		return
 	}
 
 	if statusCode, err := deviceGroupPostHelper(requestDeviceGroup, groupName); err != nil {
-		logger.WebUILog.Errorf("Device group update failed: %+v", err)
+		logger.WebUILog.Errorw("Device group update failed", "error", err)
 		c.JSON(statusCode, gin.H{
 			"error":      fmt.Sprintf("Failed to update device group %s with error: %+v.", groupName, err),
 			"request_id": requestID,
@@ -217,10 +217,10 @@ func DeviceGroupGroupNamePut(c *gin.Context) {
 func DeviceGroupGroupNamePost(c *gin.Context) {
 	// TODO: Return 409 if device group already exists
 	requestID := uuid.New().String()
-	logger.WebUILog.Debugln("DeviceGroupGroupNamePost")
+	logger.WebUILog.Debugw("DeviceGroupGroupNamePost")
 	groupName, ok := c.Params.Get("group-name")
 	if !ok {
-		logger.ConfigLog.Errorf("group-name parameter is missing in the request: %s", requestID)
+		logger.ConfigLog.Errorw("Request has no group-name", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":      "group-name parameter is missing",
 			"request_id": requestID,
@@ -228,7 +228,7 @@ func DeviceGroupGroupNamePost(c *gin.Context) {
 		return
 	}
 	if !isValidName(groupName) {
-		logger.ConfigLog.Errorf("invalid Device Group name %s. Name needs to match regular expression: %s", groupName, NAME_PATTERN)
+		logger.ConfigLog.Errorw("Device group name not valid", "group", groupName, "pattern", NAME_PATTERN)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": fmt.Sprintf(
 				"Invalid Device Group name %s. Name needs to match regular expression: %s",
@@ -243,7 +243,7 @@ func DeviceGroupGroupNamePost(c *gin.Context) {
 	ct := c.GetHeader("Content-Type")
 	if ct == "" {
 		err := "missing Content-Type header"
-		logger.ConfigLog.Errorln(err)
+		logger.ConfigLog.Errorw("Request has no Content-Type header", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": err, "request_id": requestID})
 		return
 	}
@@ -251,20 +251,20 @@ func DeviceGroupGroupNamePost(c *gin.Context) {
 	ct = strings.Split(ct, ";")[0]
 	if ct != "application/json" {
 		err := fmt.Sprintf("unsupported content-type: %s", ct)
-		logger.ConfigLog.Errorln(err)
+		logger.ConfigLog.Errorw("Request content type not supported", "content_type", ct, "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": err, "request_id": requestID})
 		return
 	}
 
 	if err := c.ShouldBindJSON(&requestDeviceGroup); err != nil {
 		err = fmt.Errorf("JSON bind error: %w", err)
-		logger.ConfigLog.Errorln(err)
+		logger.ConfigLog.Errorw("Device group request body not valid", "error", err, "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "request_id": requestID})
 		return
 	}
 
 	if statusCode, err := deviceGroupPostHelper(requestDeviceGroup, groupName); err != nil {
-		logger.WebUILog.Errorf("Device group create failed: %+v", err)
+		logger.WebUILog.Errorw("Device group create failed", "error", err)
 		c.JSON(statusCode, gin.H{
 			"error":      fmt.Sprintf("Failed to create device group %s with error: %+v.", groupName, err),
 			"request_id": requestID,
@@ -288,12 +288,12 @@ func DeviceGroupGroupNamePost(c *gin.Context) {
 // @Router       /config/v1/network-slice/  [get]
 func GetNetworkSlices(c *gin.Context) {
 	setCorsHeader(c)
-	logger.WebUILog.Infoln("Get all Network Slices")
+	logger.WebUILog.Infow("Network slices read request received")
 	networkSlices := make([]string, 0)
 
 	rawNetworkSlices, errGetMany := dbadapter.CommonDBClient.RestfulAPIGetMany(sliceDataColl, bson.M{})
 	if errGetMany != nil {
-		logger.DbLog.Errorln(errGetMany)
+		logger.DbLog.Errorw("Network slices could not be read from the database", "error", errGetMany)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to fetch slices"})
 		return
 	}
@@ -302,7 +302,7 @@ func GetNetworkSlices(c *gin.Context) {
 		if name, ok := rawNetworkSlice["slice-name"].(string); ok && name != "" {
 			networkSlices = append(networkSlices, name)
 		} else {
-			logger.WebUILog.Warnf("Skipping invalid or missing slice-name field: %+v", rawNetworkSlice)
+			logger.WebUILog.Warnw("Network slice record without a valid slice-name skipped", "record", fmt.Sprintf("%+v", rawNetworkSlice))
 		}
 	}
 
@@ -324,18 +324,18 @@ func GetNetworkSlices(c *gin.Context) {
 // @Router       /config/v1/network-slice/{sliceName}  [get]
 func GetNetworkSliceByName(c *gin.Context) {
 	setCorsHeader(c)
-	logger.WebUILog.Infoln("Get Network Slice by name")
+	logger.WebUILog.Infow("Network slice read request received")
 	var networkSlice configmodels.Slice
 	filter := bson.M{"slice-name": c.Param("slice-name")}
 	rawNetworkSlice, errGetOne := dbadapter.CommonDBClient.RestfulAPIGetOne(sliceDataColl, filter)
 	if errGetOne != nil {
-		logger.DbLog.Warnln(errGetOne)
+		logger.DbLog.Warnw("Network slice could not be read from the database", "slice", c.Param("slice-name"), "error", errGetOne)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve network slice"})
 		return
 	}
 	err := json.Unmarshal(configmodels.MapToByte(rawNetworkSlice), &networkSlice)
 	if err != nil {
-		logger.WebUILog.Errorf("failed to unmarshal network slice error: %+v", err)
+		logger.WebUILog.Errorw("Network slice record could not be decoded", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to retrieve network slice"})
 		return
 	}
@@ -360,11 +360,11 @@ func GetNetworkSliceByName(c *gin.Context) {
 // @Failure      500  {object}  nil  "Error deleting network slice"
 // @Router      /config/v1/network-slice/{sliceName}  [delete]
 func NetworkSliceSliceNameDelete(c *gin.Context) {
-	logger.WebUILog.Debugln("Received NetworkSliceSliceNameDelete")
+	logger.WebUILog.Debugw("Received NetworkSliceSliceNameDelete")
 	requestID := uuid.New().String()
 	sliceName, ok := c.Params.Get("slice-name")
 	if !ok {
-		logger.ConfigLog.Errorf("slice-name parameter is missing in the request: %s", requestID)
+		logger.ConfigLog.Errorw("Request has no slice-name", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":      "slice-name parameter is missing",
 			"request_id": requestID,
@@ -372,7 +372,7 @@ func NetworkSliceSliceNameDelete(c *gin.Context) {
 		return
 	}
 	if !isValidName(sliceName) {
-		logger.ConfigLog.Errorf("invalid Network Slice name %s. Name needs to match regular expression: %s", sliceName, NAME_PATTERN)
+		logger.ConfigLog.Errorw("Network slice name not valid", "slice", sliceName, "pattern", NAME_PATTERN)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": fmt.Sprintf(
 				"Invalid slice name %s. Name needs to match regular expression: %s",
@@ -383,7 +383,7 @@ func NetworkSliceSliceNameDelete(c *gin.Context) {
 		return
 	}
 	if err := networkSliceDeleteHelper(sliceName); err != nil {
-		logger.WebUILog.Errorf("Network slice delete failed: %+v", err)
+		logger.WebUILog.Errorw("Network slice delete failed", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":      fmt.Sprintf("Failed to delete network slice %s with error: %+v.", sliceName, err),
 			"request_id": requestID,
@@ -409,11 +409,11 @@ func NetworkSliceSliceNameDelete(c *gin.Context) {
 // @Router       /config/v1/network-slice/{sliceName}  [post]
 func NetworkSliceSliceNamePost(c *gin.Context) {
 	// TODO: Return 409 if network slices already exist
-	logger.ConfigLog.Debugln("Received NetworkSliceSliceNamePost")
+	logger.ConfigLog.Debugw("Received NetworkSliceSliceNamePost")
 	requestID := uuid.New().String()
 	sliceName, ok := c.Params.Get("slice-name")
 	if !ok {
-		logger.ConfigLog.Errorf("slice-name parameter is missing in the request: %s", requestID)
+		logger.ConfigLog.Errorw("Request has no slice-name", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":      "slice-name parameter is missing",
 			"request_id": requestID,
@@ -421,7 +421,7 @@ func NetworkSliceSliceNamePost(c *gin.Context) {
 		return
 	}
 	if !isValidName(sliceName) {
-		logger.ConfigLog.Errorf("invalid Network Slice name %s. Name needs to match regular expression: %s", sliceName, NAME_PATTERN)
+		logger.ConfigLog.Errorw("Network slice name not valid", "slice", sliceName, "pattern", NAME_PATTERN)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": fmt.Sprintf(
 				"Invalid slice name %s. Name needs to match regular expression: %s",
@@ -445,11 +445,11 @@ func NetworkSliceSliceNamePost(c *gin.Context) {
 
 // NetworkSliceSliceNamePut -
 func NetworkSliceSliceNamePut(c *gin.Context) {
-	logger.ConfigLog.Debugln("Received NetworkSliceSliceNamePut")
+	logger.ConfigLog.Debugw("Received NetworkSliceSliceNamePut")
 	requestID := uuid.New().String()
 	sliceName, ok := c.Params.Get("slice-name")
 	if !ok {
-		logger.ConfigLog.Errorf("slice-name parameter is missing in the request: %s", requestID)
+		logger.ConfigLog.Errorw("Request has no slice-name", "request_id", requestID)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":      "slice-name parameter is missing",
 			"request_id": requestID,
@@ -457,7 +457,7 @@ func NetworkSliceSliceNamePut(c *gin.Context) {
 		return
 	}
 	if !isValidName(sliceName) {
-		logger.ConfigLog.Errorf("invalid Network Slice name %s. Name needs to match regular expression: %s", sliceName, NAME_PATTERN)
+		logger.ConfigLog.Errorw("Network slice name not valid", "slice", sliceName, "pattern", NAME_PATTERN)
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": fmt.Sprintf(
 				"Invalid slice name %s. Name needs to match regular expression: %s",

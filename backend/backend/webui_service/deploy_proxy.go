@@ -35,7 +35,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	}
 	upstream, err := url.Parse(target)
 	if err != nil {
-		logger.WebUILog.Errorf("invalid TOSSI_DEPLOY_URL %q: %v", target, err)
+		logger.WebUILog.Errorw("TOSSI_DEPLOY_URL not valid", "url", target, "error", err)
 		return
 	}
 	token := os.Getenv("TOSSI_DEPLOY_TOKEN")
@@ -50,7 +50,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		}
 		r.Host = upstream.Host
 	}
-	logger.WebUILog.Infof("TOSSI deploy agent at %s", target)
+	logger.WebUILog.Infow("TOSSI deploy agent API", "url", target)
 
 	forward := func(c *gin.Context) {
 		if c.Request.Method == http.MethodPost {
@@ -72,11 +72,13 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads"):
+		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb"):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
-		case method == http.MethodPost && (path == "/apply" || path == "/destroy"):
+		// TossiKB on this server (kb_local): reading it is open, running it is an admin's
+		// a RAN stack set up for a TossiCore before its deploy (ranlink prepare): an admin's, like connecting them
+		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run"):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"ok": false, "why": "no such deploy endpoint"})

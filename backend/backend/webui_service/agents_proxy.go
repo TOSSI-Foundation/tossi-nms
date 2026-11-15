@@ -68,7 +68,7 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	}
 	upstream, err := url.Parse(target)
 	if err != nil {
-		logger.WebUILog.Errorf("invalid TOSSI_AGENTS_URL %q: %v", target, err)
+		logger.WebUILog.Errorw("TOSSI_AGENTS_URL not valid", "url", target, "error", err)
 		return
 	}
 	operatorToken := os.Getenv("TOSSI_AGENTS_TOKEN")
@@ -88,7 +88,7 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		r.Host = upstream.Host
 	}
 	proxy.FlushInterval = -1
-	logger.WebUILog.Infof("TOSSI Agents API at %s", target)
+	logger.WebUILog.Infow("TossiAN agents API", "url", target)
 	adminWrite := func(c *gin.Context) {
 		if operatorToken == "" {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "this NMS has no TOSSI Agents operator token"})

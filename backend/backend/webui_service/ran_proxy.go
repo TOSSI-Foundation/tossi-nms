@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
+package webui_service
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+
+	"github.com/crl-core/webconsole/backend/logger"
+	"github.com/gin-gonic/gin"
+)
+
+// AddRanProxy forwards the TOSSI RAN pages' calls, as the dev server's rewrites do (frontend/next.config.js):
+//
+//	/api/ran/deploy/* -> the TOSSI RAN deploy agent (tossi-ran-helm/agent) at TOSSI_RAN_DEPLOY_URL + /api/deploy/*,
+//	                     its token (TOSSI_RAN_DEPLOY_TOKEN) added server side
+//	/api/ran/agents*  -> the TOSSI RAN layer agents (ran-agents) at TOSSI_RAN_AGENTS_URL + /api/agents*, their token
+//	                     (TOSSI_RAN_AGENTS_TOKEN) added server side: agents, agents-..., agents/... as the dev gate routes
+//	/api/ran/*        -> the TOSSI RAN live backend at TOSSI_RAN_URL + /api/* (gNB, cells, UEs, alarms), its token
+//	                     (TOSSI_RAN_LIVE_TOKEN) added server side
+//
+// The caller's NMS token and cookies are never passed on. Any signed-in user may read (GET); everything that changes
+// something (a deploy, a stop, a setting) is for admins only (`admin`, the NMS admin check). A part that is not set
+// answers 503 in plain words, so the pages say what is missing instead of failing.
+func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
+	deploy := ranUpstream("TOSSI_RAN_DEPLOY_URL", os.Getenv("TOSSI_RAN_DEPLOY_TOKEN"), "/api/ran/deploy", "/api/deploy")
+	agents := ranUpstream("TOSSI_RAN_AGENTS_URL", os.Getenv("TOSSI_RAN_AGENTS_TOKEN"), "/api/ran", "/api")
+	backend := ranUpstream("TOSSI_RAN_URL", os.Getenv("TOSSI_RAN_LIVE_TOKEN"), "/api/ran", "/api")
+	handle := func(c *gin.Context) {
+		p := c.Param("path")
+		target, missing := backend, "the TOSSI RAN backend is not connected to this NMS (TOSSI_RAN_URL)"
+		switch {
+		case p == "/deploy" || strings.HasPrefix(p, "/deploy/"):
+			target, missing = deploy, "the TOSSI RAN deploy agent is not connected to this NMS (TOSSI_RAN_DEPLOY_URL)"
+		case agentsPath.MatchString(p):
+			target, missing = agents, "the TOSSI RAN layer agents are not connected to this NMS (TOSSI_RAN_AGENTS_URL)"
+		}
+		if target == nil {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false, "why": missing})
+			return
+		}
+		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+			body, err := io.ReadAll(io.LimitReader(c.Request.Body, 4<<20))
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"ok": false, "why": "the request could not be read"})
+				return
+			}
+			c.Request.Body = io.NopCloser(bytes.NewReader(body))
+			c.Request.ContentLength = int64(len(body))
+		}
+		target.ServeHTTP(c.Writer, c.Request)
+	}
+	change := handle
+	if admin != nil {
+		change = admin(handle)
+	}
+	// signInFromCookie first: the RAN pages send their own RAN token (their standalone setup) or none, never the NMS's
+	handlers := append([]gin.HandlerFunc{signInFromCookie}, middlewares...)
+	handlers = append(handlers, func(c *gin.Context) {
+		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
+			handle(c)
+			return
+		}
+		change(c)
+	})
+	engine.Any("/api/ran/*path", handlers...)
+}
+
+// agentsPath is what the RAN layer agents answer, as frontend/live/dev.mjs routes it: /agents, /agents-..., /agents/...
+var agentsPath = regexp.MustCompile(`^/agents($|[-/])`)
+
+// ranUpstream is the reverse proxy to the URL in env (nil when it is not set or not valid): the NMS path prefix
+// `from` becomes `to` there.
+func ranUpstream(env, token, from, to string) *httputil.ReverseProxy {
+	raw := strings.TrimRight(os.Getenv(env), "/")
+	if raw == "" {
+		return nil
+	}
+	up, err := url.Parse(raw)
+	if err != nil || up.Scheme == "" || up.Host == "" {
+		logger.WebUILog.Errorw("TOSSI RAN address not valid", "env", env, "url", raw)
+		return nil
+	}
+	proxy := httputil.NewSingleHostReverseProxy(up)
+	base := proxy.Director
+	proxy.Director = func(r *http.Request) {
+		r.URL.Path = to + strings.TrimPrefix(r.URL.Path, from)
+		r.URL.RawPath = ""
+		base(r)
+		r.Header.Del("Authorization")
+		r.Header.Del("Cookie")
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		r.Host = up.Host
+	}
+	logger.WebUILog.Infow("TOSSI RAN", "env", env, "url", raw)
+	return proxy
+}
+
+// signInFromCookie: the RAN team's pages call /api/ran/* with the token of their standalone RAN backend (or none),
+// never the NMS sign-in, so the NMS refused them and its pages signed the operator out a second after signing in (live
+// 2026-11-13). Their requests carry the browser's NMS sign-in cookie (user_token): it becomes the request's token, only
+// for a request from the NMS's own pages (Sec-Fetch-Site: same-origin, or no fetch metadata and an Origin that is this
+// server, or a plain read with no Origin), never for another site's. The sign-in check after it decides as for any
+// page, and changes stay admin-only.
+func signInFromCookie(c *gin.Context) {
+	tok, err := c.Cookie("user_token")
+	if err != nil || tok == "" || !fromThisNms(c.Request) {
+		return
+	}
+	if t, e := url.QueryUnescape(tok); e == nil {
+		tok = t
+	}
+	c.Request.Header.Set("Authorization", "Bearer "+tok)
+}
+
+func fromThisNms(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "same-origin":
+		return true
+	case "":
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			return r.Method == http.MethodGet || r.Method == http.MethodHead
+		}
+		u, err := url.Parse(origin)
+		return err == nil && u.Host == r.Host
+	default:
+		return false // same-site, cross-site, none: not the NMS's own page
+	}
+}

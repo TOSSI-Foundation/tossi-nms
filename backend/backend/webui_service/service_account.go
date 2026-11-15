@@ -34,12 +34,12 @@ func ensureServiceAccount() {
 					bson.M{"username": user}, configmodels.ToBsonM(dbUser))
 			}
 			if err == nil {
-				logger.InitLog.Infoln("the deploy agent's account is ready")
+				logger.InitLog.Infow("Deploy agent account ready")
 				return
 			}
 		}
 		if try == 0 {
-			logger.InitLog.Warnln("the deploy agent's account is not ready yet, retrying:", err)
+			logger.InitLog.Warnw("Deploy agent account not ready yet, retrying", "error", err)
 		}
 		time.Sleep(serviceAccountRetry)
 	}

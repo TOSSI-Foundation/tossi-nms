@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"os"
 
-	utilLogger "github.com/omec-project/util/logger"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/urfave/cli/v3"
 	"go.uber.org/zap"
@@ -46,7 +45,7 @@ func InitConfigFactory(f string) error {
 	if WebUIConfig.Configuration.WebuiTLS != nil {
 		if WebUIConfig.Configuration.WebuiTLS.Key == "" ||
 			WebUIConfig.Configuration.WebuiTLS.PEM == "" {
-			return fmt.Errorf("[WebUI Configuration] TLS Key and PEM must be set")
+			return fmt.Errorf("[NMS configuration] TLS key and PEM must be set")
 		}
 	}
 	if WebUIConfig.Configuration.NfConfigTLS != nil {
@@ -66,7 +65,7 @@ func InitConfigFactory(f string) error {
 	if WebUIConfig.Configuration.EnableAuthentication {
 		if WebUIConfig.Configuration.Mongodb.WebuiDBName == "" ||
 			WebUIConfig.Configuration.Mongodb.WebuiDBUrl == "" {
-			return fmt.Errorf("[Configuration] if EnableAuthentication is set, WebuiDB must be set")
+			return fmt.Errorf("[Configuration] with EnableAuthentication set, the NMS database (WebuiDB) must be set")
 		}
 	}
 
@@ -81,20 +80,20 @@ func InitConfigFactory(f string) error {
 
 func SetLogLevelsFromConfig(cfg *Config) {
 	if cfg.Logger == nil {
-		logger.InitLog.Warnln("webconsole config without log level setting")
+		logger.InitLog.Warnw("The NMS configuration has no log level setting")
 		return
 	}
 	if cfg.Logger.WEBUI != nil {
 		if cfg.Logger.WEBUI.DebugLevel != "" {
 			if level, err := zapcore.ParseLevel(cfg.Logger.WEBUI.DebugLevel); err != nil {
-				logger.InitLog.Warnf("WebUI Log level [%s] is invalid, set to [info] level", cfg.Logger.WEBUI.DebugLevel)
+				logger.InitLog.Warnw("Invalid NMS log level in the configuration: using info", "level", cfg.Logger.WEBUI.DebugLevel)
 				logger.SetLogLevel(zap.InfoLevel)
 			} else {
-				logger.InitLog.Infof("WebUI Log level is set to [%s] level", level)
+				logger.InitLog.Infow("NMS log level set from the configuration", "level", level)
 				logger.SetLogLevel(level)
 			}
 		} else {
-			logger.InitLog.Warnln("WebUI Log level not set. Default set to [info] level")
+			logger.InitLog.Warnw("No NMS log level in the configuration: using info")
 			logger.SetLogLevel(zap.InfoLevel)
 		}
 	}
@@ -102,14 +101,14 @@ func SetLogLevelsFromConfig(cfg *Config) {
 	if cfg.Logger.MongoDBLibrary != nil {
 		if cfg.Logger.MongoDBLibrary.DebugLevel != "" {
 			if level, err := zapcore.ParseLevel(cfg.Logger.MongoDBLibrary.DebugLevel); err != nil {
-				utilLogger.AppLog.Warnf("MongoDBLibrary Log level [%s] is invalid, set to [info] level", cfg.Logger.MongoDBLibrary.DebugLevel)
-				utilLogger.SetLogLevel(zap.InfoLevel)
+				logger.InitLog.Warnw("Invalid database library log level in the configuration: using info", "level", cfg.Logger.MongoDBLibrary.DebugLevel)
+				logger.SetUtilLogLevel(zap.InfoLevel)
 			} else {
-				utilLogger.SetLogLevel(level)
+				logger.SetUtilLogLevel(level)
 			}
 		} else {
-			utilLogger.AppLog.Warnln("MongoDBLibrary Log level not set. Default set to [info] level")
-			utilLogger.SetLogLevel(zap.InfoLevel)
+			logger.InitLog.Warnw("No database library log level in the configuration: using info")
+			logger.SetUtilLogLevel(zap.InfoLevel)
 		}
 	}
 }

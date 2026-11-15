@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 
+	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/crl-core/webconsole/backend/factory"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/crl-core/webconsole/backend/nfconfig"
@@ -30,14 +31,14 @@ var (
 func main() {
 	app := &cli.Command{}
 	app.Name = "webui"
-	logger.AppLog.Infoln(app.Name)
+	tossilog.LogStart(logger.AppLog, "NMS")
 	app.Usage = "Web UI"
 	app.UsageText = "webconsole -cfg <webui_config_file.yaml>"
 	app.Flags = factory.GetCliFlags()
 	app.Action = action
 
 	if err := app.Run(context.Background(), os.Args); err != nil {
-		logger.AppLog.Fatalf("error args: %v", err)
+		logger.AppLog.Fatalw("Command line not understood", "error", err)
 	}
 }
 
@@ -70,7 +71,7 @@ func startApplication(config *factory.Config) error {
 		return fmt.Errorf("configuration section is nil")
 	}
 	if err := initMongoDB(); err != nil {
-		logger.InitLog.Errorf("failed to initialize MongoDB: %v", err)
+		logger.InitLog.Errorw("MongoDB could not be set up", "error", err)
 		return err
 	}
 	configapi.UpgradeStoredRecords() // SIMs stored in the old form: rewritten in the form the core reads
@@ -88,7 +89,9 @@ func runWebUIAndNFConfig(webui webui_service.WebUIInterface, nfConf nfconfig.NFC
 	defer cancel()
 	syncChan := make(chan struct{}, 1)
 	go webui.Start(ctx, syncChan)
-	logger.InitLog.Infoln("WebUI started")
+	logger.InitLog.Infow("NMS web server started")
+	tossilog.LogReady(logger.AppLog, "NMS")
+	tossilog.StartStatus(logger.AppLog, "NMS", nil)
 
 	err := nfConf.Start(ctx, syncChan)
 	if err != nil {

@@ -35,11 +35,11 @@ func init() {
 func (context *WEBUIContext) UpdateNfProfiles() {
 	nfProfilesRaw, errGetMany := dbadapter.CommonDBClient.RestfulAPIGetMany("NfProfile", nil)
 	if errGetMany != nil {
-		logger.DbLog.Warnln(errGetMany)
+		logger.DbLog.Warnw("NF profiles could not be read from the database", "error", errGetMany)
 	}
 	nfProfiles, err := decode(nfProfilesRaw, time.RFC3339)
 	if err != nil {
-		logger.ContextLog.Error(err)
+		logger.ContextLog.Errorw("NF profiles could not be decoded", "error", err)
 		return
 	}
 

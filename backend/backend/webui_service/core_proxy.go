@@ -89,7 +89,7 @@ func CoreForward() gin.HandlerFunc {
 			res, err = p.send(base, c.Request, body, true) // its token expired: sign in again, once
 		}
 		if err != nil {
-			logger.WebUILog.Warnf("TossiCore NMS on %s: %v", name, err)
+			logger.WebUILog.Warnw("TossiCore NMS proxy failed", "target", name, "error", err)
 			c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("the NMS of TossiCore on %s does not answer", name)})
 			return
 		}

@@ -16,10 +16,10 @@ import (
 )
 
 func AddUiService(engine *gin.Engine) {
-	logger.WebUILog.Infoln("Adding UI service")
+	logger.WebUILog.Infow("Web UI on")
 	staticFilesSystem, err := fs.Sub(ui.FrontendFS, "frontend_files")
 	if err != nil {
-		logger.WebUILog.Fatal(err)
+		logger.WebUILog.Fatalw("Web UI files could not be loaded", "error", err)
 	}
 
 	engine.Use(func(c *gin.Context) {

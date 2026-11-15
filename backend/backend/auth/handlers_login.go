@@ -51,7 +51,7 @@ func Login(jwtSecret []byte) gin.HandlerFunc {
 		var loginParams LoginParams
 		err := c.ShouldBindJSON(&loginParams)
 		if err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("Login request body not valid", "error", err)
 			c.JSON(http.StatusBadRequest, gin.H{"error": errorInvalidDataProvided})
 			return
 		}
@@ -81,13 +81,13 @@ func Login(jwtSecret []byte) gin.HandlerFunc {
 			return
 		}
 		if err = bcrypt.CompareHashAndPassword([]byte(dbUser.HashedPassword), []byte(loginParams.Password)); err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("Login refused: wrong password", "user", loginParams.Username)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": errorIncorrectCredentials})
 			return
 		}
 		token, err := GenerateJWT(dbUser.Username, dbUser.Role, jwtSecret)
 		if err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("Login token could not be made", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": errorLogin})
 			return
 		}

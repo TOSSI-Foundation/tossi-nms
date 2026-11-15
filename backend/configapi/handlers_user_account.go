@@ -44,10 +44,10 @@ const (
 // @Failure      500  {object}  nil                                  "Error retrieving user accounts"
 // @Router       /config/v1/account/  [get]
 func GetUserAccounts(c *gin.Context) {
-	logger.WebUILog.Infoln("get user accounts")
+	logger.WebUILog.Infow("User accounts read request received")
 	rawUsers, err := dbadapter.WebuiDBClient.RestfulAPIGetMany(configmodels.UserAccountDataColl, configmodels.PeopleFilter())
 	if err != nil {
-		logger.DbLog.Errorln(err.Error())
+		logger.DbLog.Errorw("User accounts could not be read from the database", "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": errorRetrieveUserAccounts})
 		return
 	}
@@ -56,7 +56,7 @@ func GetUserAccounts(c *gin.Context) {
 		var dbUserAccount configmodels.DBUserAccount
 		err := json.Unmarshal(configmodels.MapToByte(rawUser), &dbUserAccount)
 		if err != nil {
-			logger.DbLog.Errorf(errorRetrieveUserAccount)
+			logger.DbLog.Errorw("User account record could not be decoded: skipped", "error", err)
 			continue
 		}
 		userResponse := &configmodels.GetUserAccountResponse{
@@ -82,7 +82,7 @@ func GetUserAccounts(c *gin.Context) {
 // @Failure      500  {object}  nil                                  "Error retrieving user account"
 // @Router      /config/v1/account/{username}  [get]
 func GetUserAccount(c *gin.Context) {
-	logger.WebUILog.Infoln("get user account")
+	logger.WebUILog.Infow("User account read request received")
 	username := c.Param("username")
 	dbUserAccount, err := fetchDBUserAccount(username)
 	if err != nil {
@@ -104,7 +104,7 @@ func fetchDBUserAccount(username string) (*configmodels.DBUserAccount, error) {
 	filter := bson.M{"username": username}
 	rawUserAccount, err := dbadapter.WebuiDBClient.RestfulAPIGetOne(configmodels.UserAccountDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorln(err.Error())
+		logger.DbLog.Errorw("User account could not be read from the database", "user", username, "error", err)
 		return nil, err
 	}
 	if len(rawUserAccount) == 0 {
@@ -113,7 +113,7 @@ func fetchDBUserAccount(username string) (*configmodels.DBUserAccount, error) {
 	var userAccount configmodels.DBUserAccount
 	err = json.Unmarshal(configmodels.MapToByte(rawUserAccount), &userAccount)
 	if err != nil {
-		logger.WebUILog.Errorln(err.Error())
+		logger.WebUILog.Errorw("User account record could not be decoded", "user", username, "error", err)
 		return nil, err
 	}
 	return &userAccount, nil
@@ -135,11 +135,11 @@ func fetchDBUserAccount(username string) (*configmodels.DBUserAccount, error) {
 // @Failure      500  {object}  nil  "Failed to create the user account"
 // @Router      /config/v1/account/  [post]
 func CreateUserAccount(c *gin.Context) {
-	logger.WebUILog.Infoln("create user account")
+	logger.WebUILog.Infow("User account create request received")
 	var createUserParams configmodels.CreateUserAccountParams
 	err := c.ShouldBindJSON(&createUserParams)
 	if err != nil {
-		logger.WebUILog.Errorln(err.Error())
+		logger.WebUILog.Errorw("User account create request body not valid", "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": errorInvalidDataProvided})
 		return
 	}
@@ -166,7 +166,7 @@ func CreateUserAccount(c *gin.Context) {
 	}
 	dbUser, err := configmodels.CreateNewDBUserAccount(createUserParams.Username, createUserParams.Password, newUserRole)
 	if err != nil {
-		logger.WebUILog.Errorln(err.Error())
+		logger.WebUILog.Errorw("User account could not be made", "user", createUserParams.Username, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": errorCreateUserAccount})
 		return
 	}
@@ -175,11 +175,11 @@ func CreateUserAccount(c *gin.Context) {
 	err = dbadapter.WebuiDBClient.RestfulAPIPostMany(configmodels.UserAccountDataColl, filter, []any{configmodels.ToBsonM(dbUser)})
 	if err != nil {
 		if strings.Contains(err.Error(), "E11000") {
-			logger.DbLog.Errorln("duplicate username found:", err)
+			logger.DbLog.Errorw("User account already exists", "error", err)
 			c.JSON(http.StatusConflict, gin.H{"error": "user account already exists"})
 			return
 		}
-		logger.DbLog.Errorln(err.Error())
+		logger.DbLog.Errorw("User account could not be stored", "user", dbUser.Username, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": errorCreateUserAccount})
 		return
 	}
@@ -201,7 +201,7 @@ func CreateUserAccount(c *gin.Context) {
 // @Failure      500  {object}  nil  "Failed to delete the user account"
 // @Router      /config/v1/account/{username}  [delete]
 func DeleteUserAccount(c *gin.Context) {
-	logger.WebUILog.Infoln("delete user account")
+	logger.WebUILog.Infow("User account delete request received")
 	username := c.Param("username")
 	dbUserAccount, err := fetchDBUserAccount(username)
 	if err != nil {
@@ -219,7 +219,7 @@ func DeleteUserAccount(c *gin.Context) {
 	filter := bson.M{"username": username}
 	err = dbadapter.WebuiDBClient.RestfulAPIDeleteOne(configmodels.UserAccountDataColl, filter)
 	if err != nil {
-		logger.DbLog.Errorln(err)
+		logger.DbLog.Errorw("User account could not be deleted", "user", username, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": errorDeleteUserAccount})
 		return
 	}
@@ -242,12 +242,12 @@ func DeleteUserAccount(c *gin.Context) {
 // @Failure      500  {object}  nil  "Failed to update the user account"
 // @Router      /config/v1/account/{username}/change_password  [post]
 func ChangeUserAccountPasssword(c *gin.Context) {
-	logger.WebUILog.Infoln("change user password")
+	logger.WebUILog.Infow("Password change request received")
 	username := c.Param("username")
 	var changePasswordParams configmodels.ChangePasswordParams
 	err := c.ShouldBindJSON(&changePasswordParams)
 	if err != nil {
-		logger.WebUILog.Errorln(err.Error())
+		logger.WebUILog.Errorw("Password change request body not valid", "user", username, "error", err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": errorInvalidDataProvided})
 		return
 	}
@@ -270,14 +270,14 @@ func ChangeUserAccountPasssword(c *gin.Context) {
 	}
 	newPasswordDbUser, err := configmodels.CreateNewDBUserAccount(dbUser.Username, changePasswordParams.Password, dbUser.Role)
 	if err != nil {
-		logger.WebUILog.Errorln(err.Error())
+		logger.WebUILog.Errorw("New password could not be hashed", "user", dbUser.Username, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": errorUpdateUserAccount})
 		return
 	}
 	filter := bson.M{"username": newPasswordDbUser.Username}
 	_, err = dbadapter.WebuiDBClient.RestfulAPIPost(configmodels.UserAccountDataColl, filter, configmodels.ToBsonM(newPasswordDbUser))
 	if err != nil {
-		logger.DbLog.Errorln(err.Error())
+		logger.DbLog.Errorw("New password could not be stored", "user", newPasswordDbUser.Username, "error", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": errorUpdateUserAccount})
 		return
 	}

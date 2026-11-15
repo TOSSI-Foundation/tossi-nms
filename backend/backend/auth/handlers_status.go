@@ -28,7 +28,7 @@ func GetStatus() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		numOfUserAccounts, err := dbadapter.WebuiDBClient.RestfulAPICount(configmodels.UserAccountDataColl, configmodels.PeopleFilter())
 		if err != nil {
-			logger.AuthLog.Errorln(err.Error())
+			logger.AuthLog.Errorw("User accounts could not be counted", "error", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "couldn't generate status"})
 		}
 		statusResponse := StatusResponse{

@@ -28,7 +28,7 @@ import (
 // @name            Authorization
 // @description     Run the login endpoint to retrieve a token, then include its value in the format: `Bearer <token>`.
 func AddSwaggerUiService(engine *gin.Engine) {
-	logger.WebUILog.Infoln("Adding Swagger UI service")
+	logger.WebUILog.Infow("Swagger UI on")
 	endpoint := os.Getenv("WEBUI_ENDPOINT")
 	if endpoint != "" {
 		docs.SwaggerInfo.Host = endpoint

@@ -11,6 +11,6 @@ import (
 )
 
 func AddUiService(engine *gin.Engine) *gin.RouterGroup {
-	logger.WebUILog.Infoln("UI service will not be added")
+	logger.WebUILog.Infow("Web UI off")
 	return nil
 }

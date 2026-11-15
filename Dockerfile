@@ -13,13 +13,17 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-FROM golang:1.24-alpine AS backend
+FROM golang:1.27.1-alpine AS backend
 WORKDIR /src
+# Tossi-libs (backend/go.mod: replace => ../tossi-libs); the build script copies it into tossi-libs/ first
+COPY tossi-libs/ /tossi-libs/
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
 COPY --from=ui /src/out/ ./ui/frontend_files/
-RUN CGO_ENABLED=0 go build -tags ui -trimpath -ldflags "-s -w" -o /webconsole ./server.go
+# the version and build the NMS's TossiCore start line names (set by the image build)
+ARG TOSSI_LDFLAGS
+RUN CGO_ENABLED=0 go build -tags ui -trimpath -ldflags "-s -w ${TOSSI_LDFLAGS}" -o /webconsole ./server.go
 
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates

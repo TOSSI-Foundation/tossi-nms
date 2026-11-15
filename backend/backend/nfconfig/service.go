@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/crl-core/webconsole/backend/factory"
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/crl-core/webconsole/configmodels"
 	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.uber.org/zap"
 )
@@ -68,7 +68,7 @@ func NewNFConfigServer(config *factory.Config) (NFConfigInterface, error) {
 		return nil, fmt.Errorf("failed to sync NF configuration data: %w", err)
 	}
 
-	logger.InitLog.Infoln("Setting up NFConfig routes")
+	logger.InitLog.Infow("Setting up the NF configuration API")
 	nfconfigServer.setupRoutes()
 	return nfconfigServer, nil
 }
@@ -83,16 +83,16 @@ func (n *NFConfigServer) Start(ctx context.Context, syncChan <-chan struct{}) er
 	serverErrChan := make(chan error, 1)
 	go func() {
 		if n.config.NfConfigTLS != nil && n.config.NfConfigTLS.Key != "" && n.config.NfConfigTLS.PEM != "" {
-			logger.NfConfigLog.Infoln("Starting HTTPS server on", addr)
+			logger.NfConfigLog.Infow("NF configuration API starting (HTTPS)", "addr", addr)
 			serverErrChan <- srv.ListenAndServeTLS(n.config.NfConfigTLS.PEM, n.config.NfConfigTLS.Key)
 		} else {
-			logger.NfConfigLog.Infoln("Starting HTTP server on", addr)
+			logger.NfConfigLog.Infow("NF configuration API starting (HTTP)", "addr", addr)
 			serverErrChan <- srv.ListenAndServe()
 		}
 	}()
 	select {
 	case <-ctx.Done():
-		logger.NfConfigLog.Infoln("NFConfig context cancelled, shutting down server.")
+		logger.NfConfigLog.Infow("NF configuration API stopping")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		return srv.Shutdown(shutdownCtx)
@@ -117,7 +117,7 @@ func (n *NFConfigServer) startSyncWorker(ctx context.Context, syncChan <-chan st
 			case <-syncChan:
 				// Cancel current sync if running
 				if currentCancel != nil {
-					logger.NfConfigLog.Infoln("Cancelling ongoing sync due to new trigger")
+					logger.NfConfigLog.Infow("Configuration sync restarted: a newer change arrived")
 					currentCancel()
 				}
 
@@ -132,19 +132,19 @@ func (n *NFConfigServer) startSyncWorker(ctx context.Context, syncChan <-chan st
 func (n *NFConfigServer) syncWithRetry(ctx context.Context) {
 	n.syncMutex.Lock()
 	defer n.syncMutex.Unlock()
-	logger.NfConfigLog.Debugln("Starting in-memory NF configuration synchronization with new context")
+	logger.NfConfigLog.Debugw("Starting in-memory NF configuration synchronization with new context")
 	interval := 0 * time.Second
 	for {
 		select {
 		case <-ctx.Done():
-			logger.NfConfigLog.Infoln("No-op. Sync in-memory configuration was cancelled")
+			logger.NfConfigLog.Infow("Configuration sync cancelled")
 			return
 		case <-time.After(interval):
 			err := syncInMemoryConfigFunc(n)
 			if err == nil {
 				return
 			}
-			logger.NfConfigLog.Warnf("Sync in-memory configuration failed, retrying: %v", err)
+			logger.NfConfigLog.Warnw("Configuration sync failed, retrying", "error", err)
 			interval = 3 * time.Second
 		}
 	}
@@ -164,12 +164,12 @@ func (n *NFConfigServer) syncInMemoryConfig() error {
 	for _, rawSlice := range rawSlices {
 		var s configmodels.Slice
 		if err = json.Unmarshal(configmodels.MapToByte(rawSlice), &s); err != nil {
-			logger.NfConfigLog.Warnf("Failed to unmarshal slice: %+v. Raw slice will be ignored", err)
+			logger.NfConfigLog.Warnw("Network slice record could not be decoded: ignored", "error", err)
 			continue
 		}
 		slices = append(slices, s)
 	}
-	logger.NfConfigLog.Debugf("Retrieved %d network slices", len(slices))
+	logger.NfConfigLog.Debugw("Retrieved network slices", "slices_count", len(slices))
 
 	rawDeviceGroups, err := dbadapter.CommonDBClient.RestfulAPIGetMany(devGroupDataColl, bson.M{})
 	if err != nil {
@@ -180,16 +180,16 @@ func (n *NFConfigServer) syncInMemoryConfig() error {
 	for _, rawDG := range rawDeviceGroups {
 		var dg configmodels.DeviceGroups
 		if err = json.Unmarshal(configmodels.MapToByte(rawDG), &dg); err != nil {
-			logger.NfConfigLog.Warnf("Failed to unmarshal device group: raw=%+v, error=%v", rawDG, err)
+			logger.NfConfigLog.Warnw("Device group record could not be decoded: ignored", "record", fmt.Sprintf("%+v", rawDG), "error", err)
 			continue
 		}
 		if dg.DeviceGroupName == "" {
-			logger.NfConfigLog.Warnf("Skipping device group: %+v with empty name", dg)
+			logger.NfConfigLog.Warnw("Device group with no name skipped")
 			continue
 		}
 		deviceGroups[dg.DeviceGroupName] = dg
 	}
-	logger.NfConfigLog.Debugf("Parsed %d device groups", len(deviceGroups))
+	logger.NfConfigLog.Debugw("Parsed device groups", "device_groups_count", len(deviceGroups))
 
 	n.inMemoryConfig.syncPlmn(slices)
 	n.inMemoryConfig.syncPlmnSnssai(slices)
@@ -197,7 +197,7 @@ func (n *NFConfigServer) syncInMemoryConfig() error {
 	n.inMemoryConfig.syncSessionManagement(slices, deviceGroups)
 	n.inMemoryConfig.syncPolicyControl(slices, deviceGroups)
 	n.inMemoryConfig.syncImsiQos(deviceGroups)
-	logger.NfConfigLog.Infoln("Updated NF in-memory configuration")
+	logger.NfConfigLog.Infow("NF configuration updated")
 	return nil
 }
 
@@ -241,7 +241,7 @@ func enforceAcceptJSON() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		acceptHeader := c.GetHeader("Accept")
 		if acceptHeader != "application/json" {
-			logger.NfConfigLog.Warnf("Invalid Accept header value: '%s'. Expected 'application/json'", acceptHeader)
+			logger.NfConfigLog.Warnw("Accept header not supported: only application/json", "accept", acceptHeader)
 			c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
 				"error": "Accept header must be 'application/json'",
 			})
