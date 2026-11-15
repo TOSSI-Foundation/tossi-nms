@@ -1,12 +1,12 @@
 "use client";
 
-import { RanUeSim } from "@/components/tossi/ran/ops/UeSim";
+import { RanUePods } from "@/components/tossi/ran/ops/UePods";
 
-// TOSSI RAN, UE simulator: a test tool, OAI nrUEs against the rfsim gNB, their attach state, radio KPIs and logs.
+// TOSSI RAN, UE simulator: the simulated UE pods of the rfsim stacks, their attach state, radio KPIs and consoles.
 export default function RanUeSimPage() {
   return (
-    <div className="t-ran-ops">
-      <RanUeSim />
+    <div className="t-ran-ops t-ran-tabs">
+      <RanUePods />
     </div>
   );
 }

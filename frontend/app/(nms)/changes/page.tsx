@@ -15,7 +15,6 @@ import { JournalView } from "@/components/tossi/JournalView";
 import { LearnedView } from "@/components/tossi/LearnedView";
 import { MlStale, Scroll } from "@/components/tossi/ml/MlUi";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
-import { ConBars, ConShare, Console, buckets, type ConCounter } from "@/components/tossi/console/Console";
 
 type Filter = "active" | "finished" | "all";
 const ACTIVE: ChangeStatus[] = ["awaiting-approval", "paused", "planned", "running"];
@@ -26,6 +25,28 @@ const SUB = "Planned changes: checked, applied, rolled back if needed.";
 // the request's exact parameter changes ("- ocudu-cu: cu_cp.amf.addrs: 10.10.1.115 -> 10.10.1.111")
 const isParam = (l: string) => /^\s*-\s/.test(l);
 const param = (l: string) => l.replace(/^\s*-\s*/, "").replace(/\s*->\s*/g, " → ");
+/** A change request as the agents write it: a sentence (the drawer's title), "Exactly these changes…", one line per
+ *  parameter, "Keep as it is (already so): …", "Change nothing else…", "(The operator's own words: "…")". */
+function readAsk(intent: string) {
+  const lines = intent.split("\n").map((l) => l.trim()).filter(Boolean);
+  const params: string[] = [];
+  const kept: string[] = [];
+  const other: string[] = [];
+  let words = "";
+  for (const l of lines.slice(1)) {
+    if (isParam(l)) params.push(param(l));
+    else if (/^Keep as it is/i.test(l)) kept.push(l.replace(/^Keep as it is( \(already so\))?:\s*/i, ""));
+    else if (/^\(The operator's own words:/i.test(l)) words = l.replace(/^\(The operator's own words:\s*"?/i, "").replace(/"?\)\s*$/, "");
+    else if (/^(Exactly these changes|Change nothing else)/i.test(l)) continue;
+    else other.push(l);
+  }
+  return { first: lines[0] ?? "", params, kept, words, other };
+}
+/** "ocu-cu: cu_cp.amf.addrs: 192.168.1.115 → 192.168.1.111" as its field, old value and new value */
+function diffOf(p: string): { field: string; from: string; to: string } | null {
+  const m = p.match(/^(.*?):\s*([^:]*?)\s*→\s*(.*)$/);
+  return m ? { field: m[1], from: m[2], to: m[3] } : null;
+}
 const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 
@@ -49,143 +70,6 @@ function interruption(c: ChangeRecord, d: ChangeDetail | null): string {
   if (!imp) return c.disruption;
   const t = imp.seconds ? dur(imp.seconds) : "";
   return `${imp.disruption}${t ? (imp.interrupts ? ` for about ${t}` : `; it takes about ${t}`) : ""}${imp.restarts.length ? `; it restarts ${and(imp.restarts)}` : ""}.`;
-}
-
-// the changes at a glance: what runs now, what waits for an admin, how the finished ones ended, and the agents'
-// requests nobody answered
-function ChangesConsole({
-  here,
-  others,
-  site,
-  requests,
-  live: answering,
-  unread,
-}: {
-  here: ChangeRecord[];
-  others: ChangeRecord[];
-  site?: string;
-  requests: ApprovalRequest[];
-  live: boolean;
-  /** TOSSI Agents answered without their change list: `here` is its last answer, or none */
-  unread?: PartUnread;
-}) {
-  const now = Date.now();
-  // the change list's last answer is last known; one that never came is not known at all (no count, not 0)
-  const live = answering && !unread;
-  const known = !unread || !!unread.since;
-  // with a server picked in the top bar, what the other servers hold, which the sidebar and the Overview count
-  const othersWaiting = others.filter((c) => c.status === "awaiting-approval" || c.status === "paused").length;
-  const scope =
-    site && others.length
-      ? `Showing ${site} only, as picked in the top bar: ${others.length} more ${others.length === 1 ? "change" : "changes"} on other servers${
-          othersWaiting ? `, ${othersWaiting} waiting for an admin` : ""
-        }.`
-      : undefined;
-  const n = (s: ChangeStatus) => here.filter((c) => c.status === s).length;
-  const running = n("running");
-  const waiting = n("awaiting-approval");
-  // stopped part-way by their executor: each waits for an admin to resume it, or to cancel it and roll it back
-  const paused = n("paused");
-  const planned = n("planned");
-  const done = n("done");
-  const back = n("rolled-back");
-  // their window closed before they ran (nobody approved them, or their executor never took them): they do not run
-  const expired = n("expired");
-  const lapsedApproval = here.filter((c) => c.status === "expired" && c.lapsed !== "run").length;
-  // a change record has no finish time: this counts the last 24 hours' requests that are done
-  const done24 = here.filter((c) => c.status === "done" && now - Date.parse(c.at) < DAY).length;
-  const expired24 = requests.filter((r) => r.decision === "expired" && now - Date.parse(r.decidedAt ?? r.at) < DAY).length;
-  const pending = requests.filter((r) => !r.decision).length;
-  const latest = here
-    .map((c) => c.at)
-    .sort()
-    .slice(-1)[0];
-  const title = lastKnownTitle(
-    here.length === 0
-      ? site
-        ? `No changes on ${site}`
-        : "No changes yet"
-      : paused
-        ? `${paused} ${paused === 1 ? "change is" : "changes are"} paused part-way, waiting for an admin${running ? ` · ${running} running` : ""}${waiting ? ` · ${waiting} waiting for approval` : ""}`
-        : running
-          ? `${running} ${running === 1 ? "change" : "changes"} running${waiting ? ` · ${waiting} waiting for approval` : ""}`
-          : waiting
-            ? `${waiting} ${waiting === 1 ? "change waits" : "changes wait"} for approval`
-            : planned
-              ? `${planned} planned ${planned === 1 ? "change waits" : "changes wait"} to run`
-              : `Nothing running${done24 ? `, ${done24} of the last 24 hours' ${done24 === 1 ? "request" : "requests"} done` : ""}`,
-    live,
-  );
-  const counters: ConCounter[] = [
-    { key: "run", label: "running", value: running, stale: !live },
-    {
-      key: "wait",
-      label: "waiting for approval",
-      value: waiting,
-      tone: waiting ? "attn" : "none",
-      stale: !live,
-      title: lapsedApproval
-        ? `Not counted: ${lapsedApproval} whose approval window closed with nobody approving, so ${lapsedApproval === 1 ? "it does" : "they do"} not run`
-        : undefined,
-    },
-    ...(paused
-      ? [
-          {
-            key: "paused",
-            label: "paused, waiting for an admin",
-            value: paused,
-            tone: "attn" as const,
-            stale: !live,
-            title: "Stopped part-way: resume, or cancel and roll back",
-          },
-        ]
-      : []),
-    { key: "plan", label: "planned", value: planned, stale: !live, title: "Approved, waiting for the agent that applies them" },
-    { key: "done", label: "done", value: done, stale: !live, title: "Applied, and their checks held" },
-    { key: "back", label: "rolled back", value: back, tone: back ? "warn" : "none", stale: !live, title: "Their checks failed after applying, so they were undone" },
-    {
-      key: "expired",
-      label: "requests expired, 24 h",
-      value: expired24,
-      tone: expired24 ? "warn" : "none",
-      stale: !answering,
-      href: "#approvals",
-      title: `Agents' requests for an admin that nobody decided in time, in the last 24 hours${pending ? `; ${pending} waiting now` : ""}`,
-    },
-  ];
-  return (
-    <Console
-      label="Changes at a glance"
-      title={known ? title : "TOSSI Agents' change list cannot be read"}
-      sub={scope}
-      side={!answering ? "TOSSI Agents not answering" : unread ? "Change list not read" : latest ? `Last request ${ago(latest)}` : undefined}
-      counters={known ? counters : counters.map((c) => (c.key === "expired" ? c : { ...c, value: null }))}
-    >
-      <ConBars title="Requested, last 24 hours" a={buckets(here.map((c) => c.at))} aName="requested" />
-      <ConShare
-        title="By status"
-        unit="changes"
-        parts={[
-          { key: "done", label: "done", value: done, tone: "ok" },
-          { key: "run", label: "running", value: running, tone: "info" },
-          { key: "plan", label: "planned", value: planned, tone: "teal" },
-          { key: "wait", label: "waiting for approval", value: waiting, tone: "attn" },
-          { key: "paused", label: "paused", value: paused, tone: "attn" },
-          { key: "expired", label: "expired, never run", value: expired, tone: "warn" },
-          { key: "back", label: "rolled back", value: back, tone: "warn" },
-          { key: "stop", label: "refused, cancelled or replaced", value: n("refused") + n("cancelled") + n("replaced"), tone: "idle" },
-        ]}
-      />
-      <ConShare
-        title="By impact"
-        unit="changes"
-        parts={[
-          { key: "may", label: "may interrupt service", value: here.filter((c) => c.risk !== "low").length, tone: "warn" },
-          { key: "none", label: "no interruption expected", value: here.filter((c) => c.risk === "low").length, tone: "ok" },
-        ]}
-      />
-    </Console>
-  );
 }
 
 function Section({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
@@ -215,10 +99,17 @@ const STATE_WORD: Record<string, string> = {
 };
 function runWords(e: ChangeDetail["run"][number]): string {
   if (e.kind === "received") return "Received by the executor";
-  if (e.kind === "state") return [STATE_WORD[e.to ?? ""] ?? (e.to ? e.to : "State changed"), e.text.replace(/^checking:\s*/i, "")].filter(Boolean).join(": ");
-  if (e.kind === "snapshot") return `Rollback point kept: ${e.text}`;
-  if (e.kind === "applied") return `Applied: ${e.text}`;
-  if (e.kind === "stage-verified") return `Checks held: ${e.text}`;
+  if (e.kind === "state") {
+    const w = STATE_WORD[e.to ?? ""] ?? (e.to ? e.to : "State changed");
+    // what it checks or applies is listed above; the step keeps only a short result ("83 fact(s) ok before the change")
+    return e.to === "verifying" || e.to === "applying" || e.to === "committed" ? w : [w, e.text].filter(Boolean).join(": ");
+  }
+  if (e.kind === "snapshot") return "Rollback point saved";
+  if (e.kind === "applied") return `Applied${/: ([^:]+)$/.test(e.text) ? ` (${e.text.match(/: ([^:]+)$/)?.[1]})` : ""}`;
+  if (e.kind === "stage-verified") {
+    const t = e.text.match(/\((\d+)\s*s\)/);
+    return `All checks held${t ? ` (${t[1]} s)` : ""}`;
+  }
   return e.text || e.kind;
 }
 
@@ -228,6 +119,7 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
+  const ask = readAsk(c.intent);
   const imp = d?.impact ?? null;
   const exp = d?.expiresAt ?? c.expiresAt;
   const closed = !!exp && Date.parse(exp) < now;
@@ -248,18 +140,42 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
           )}
         </div>
       )}
-      <Section title="Asked for">
-        <div className="t-chg-ask">
-          {lines.map((l, k) =>
-            isParam(l) ? (
-              <div key={k} className="t-chg-param t-mono">
-                {param(l)}
-              </div>
-            ) : (
-              <p key={k}>{l}</p>
-            ),
-          )}
-        </div>
+      <Section title="The change">
+        {ask.params.length > 0 ? (
+          <div className="t-chg-diffs">
+            {ask.params.map((p) => {
+              const df = diffOf(p);
+              return df ? (
+                <div key={p} className="t-chg-diff">
+                  <span className="t-chg-diff__field t-mono">{df.field}</span>
+                  <span className="t-chg-diff__vals t-mono">
+                    <span className="t-chg-diff__from">{df.from}</span>
+                    <Icon.chevronRight size={14} />
+                    <b className="t-chg-diff__to">{df.to}</b>
+                  </span>
+                </div>
+              ) : (
+                <div key={p} className="t-chg-param t-mono">{p}</div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="t-chg-plain">{ask.first || lines[0]}</p>
+        )}
+        {ask.kept.length > 0 && (
+          <div className="t-chg-kept">
+            <span>Unchanged</span> <span className="t-mono">{ask.kept.join("; ")}</span>
+          </div>
+        )}
+        {ask.other.map((l) => (
+          <p key={l} className="t-chg-plain">{l}</p>
+        ))}
+        {ask.words && (
+          <blockquote className="t-chg-quote">
+            <span>Asked in your words</span>
+            {ask.words}
+          </blockquote>
+        )}
       </Section>
       {reading && <span className="t-muted">Reading its plan from TOSSI Agents…</span>}
       {failed && <div className="t-banner t-banner--down">Its plan could not be read.</div>}
@@ -270,7 +186,7 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
             ...(imp?.ues.length ? ([["UEs affected", imp.ues.join(", ")]] as [string, string][]) : []),
             ...(imp?.dependents.length ? ([["Also affects", imp.dependents.join(", ")]] as [string, string][]) : []),
             ...(imp?.disturbed.length
-              ? ([["Checks held back", `${and(imp.disturbed)}: expected to fail while it runs, so they raise no incident then`]] as [string, string][])
+              ? ([["Checks paused", `${and(imp.disturbed)} (expected to fail while it runs)`]] as [string, string][])
               : []),
           ]}
         />
@@ -288,12 +204,9 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
                 <span className="t-mono" style={{ fontSize: 14.5, overflowWrap: "anywhere" }}>
                   {x.what}
                 </span>
-                {x.stage ? (
-                  <span className="t-muted" style={{ fontSize: 14.5 }}>
-                    Changed in stage {x.stage}, as part of this change{x.why ? `: ${x.why}` : "."}
-                  </span>
-                ) : (
-                  x.why && <span className="t-muted" style={{ fontSize: 14.5 }}>{x.why}</span>
+                {x.stage && d.stages.length > 1 && <span className="t-muted" style={{ fontSize: 14.5 }}>Stage {x.stage}</span>}
+                {x.why && x.why.trim() !== (ask.first || "").trim() && !x.stage && (
+                  <span className="t-muted" style={{ fontSize: 14.5 }}>{x.why}</span>
                 )}
               </div>
             ))}
@@ -304,7 +217,7 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
         <Section title="How it is checked">
           {d.preconditions.length > 0 && (
             <>
-              <div className="t-chg-sub">Before it applies</div>
+              <div className="t-chg-sub">Before applying</div>
               <ul className="t-chg-list t-chg-checks">
                 {d.preconditions.map((p, k) => (
                   <li key={k}>
@@ -323,8 +236,7 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
               s.verify.length > 0 && (
                 <div key={k}>
                   <div className="t-chg-sub">
-                    {d.stages.length > 1 ? `Stage ${k + 1}${s.changes.length ? `, ${and(s.changes)}` : ""}: ` : ""}it is kept only if all of these hold{s.canary ? " (on a canary first)" : ""}; otherwise
-                    it is rolled back
+                    {d.stages.length > 1 ? `Stage ${k + 1}: ` : ""}After applying: kept only if all hold{s.canary ? " (on a canary first)" : ""}, else rolled back
                   </div>
                   <ul className="t-chg-list">
                     {s.verify.map((v) => (
@@ -344,7 +256,7 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
         </Section>
       )}
       {d && d.run.length > 0 && (
-        <Section title="Run log" meta={`times in ${zoneOf()}`}>
+        <Section title="Steps" meta={`times in ${zoneOf()}`}>
           <ol className="t-chg-run">
             {d.run.map((e, k) => (
               <li key={k}>
@@ -369,8 +281,8 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
                 : !["planned", "running", "paused", "done", "rolled-back"].includes(c.status)
                   ? `Not applied: ${lowerFirst(CHANGE_MEANS[c.status])}`
                   : c.risk === "low"
-                    ? "Approved when it was confirmed on Intent: a change with no interruption needs nothing more."
-                    : "Approved, but TOSSI Agents keep no approver's name: they record every request as from the operator."}
+                    ? "Approved when confirmed on Intent (no interruption)."
+                    : "Approved (the agents record no approver's name)."}
           {d?.refusal && <div className="t-banner t-banner--down" style={{ marginTop: 8 }}>Refused: {d.refusal}</div>}
         </div>
       </Section>
@@ -647,7 +559,6 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
         }
       />
       {tabs}
-      <ChangesConsole here={here} others={elsewhere} site={site === ALL_SITES ? undefined : site} requests={data.approvals ?? []} live={q.status === "success"} unread={data.changesUnread} />
       <MlStale q={q} what="changes" />
       {q.status === "success" && (
         <PartBanner

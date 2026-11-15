@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 import { ALL_SITES, useAgents, useSite } from "@/utils/agents/hooks";
 import { Icon } from "./Icon";
@@ -10,7 +9,6 @@ import { FindButton } from "./Search";
 import { AlarmBar } from "./Severity";
 import { Toast, ago, isUtc, setUtc } from "./ui";
 import { ChangePasswordModal } from "@/app/(nms)/users/modals";
-import { getTargets } from "@/utils/deploy";
 import { useMlEvaluations } from "@/utils/ml";
 import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { setCoreServer } from "@/utils/core";
@@ -57,26 +55,26 @@ function Menu({ button, title, children, width = 320 }: { button: (open: boolean
   );
 }
 
-// The TossiCore(s) this NMS configures, shown once one is deployed. One NMS: their subscribers, slices and gNodeBs are
-// all kept here, so there is nothing to switch between.
-function CoreSelect() {
-  const targets = useQuery({ queryKey: ["deploy", "targets"], queryFn: getTargets, retry: false, refetchInterval: 30000 });
-  const cores = (targets.data ?? []).filter((t) => t.deployed).sort((a, b) => Number(b.host) - Number(a.host));
-  useEffect(() => setCoreServer(""), []);           // an earlier NMS passed calls on to the core's own NMS: never again
-  if (cores.length === 0) return null;
-  return (
-    // a click opens Deploy, where that core's state, network functions and last deploy are
-    <Link href="/deploy" className="t-topbar__meta" title="TossiCore on this NMS: open its deploy and status">
-      <Icon.core size={16} />
-      TossiCore · {cores.map((t) => t.name).join(", ")}
-    </Link>
-  );
+// An earlier NMS passed calls on to the core's own NMS: never again (the old choice is cleared once). The TossiCore chip
+// that stood here is gone (operator 2026-11-13): the site selector already says which network this is.
+function ClearCoreServer() {
+  useEffect(() => setCoreServer(""), []);
+  return null;
 }
 
 function SiteSelect() {
   const { data } = useAgents();
   const { site, setSite } = useSite();
-  const sites = (data?.sites ?? []).filter((s) => !s.host && (s.state === "online" || s.state === "offline"));
+  // this server (the TOSSI platform's) is a site too (operator 2026-11-13: "in sites I can't see the host server"): the
+  // host site the agents report (the servers listing's own entry, named by its address), so choosing it filters like any
+  // other. Not the master agent's target: that reads "TOSSI host", no address (live 2026-11-13: the host never showed)
+  const me = (data?.sites ?? []).find((s) => s.host);
+  const hostAddr = me?.address || "";
+  const host = me ? [{ id: me.id, name: me.address || "This server", role: me.address ? "This server" : "" }] : [];
+  const sites = [
+    ...host,
+    ...(data?.sites ?? []).filter((s) => !s.host && (s.state === "online" || s.state === "offline") && s.id !== hostAddr && s.name !== hostAddr),
+  ];
   return (
     <Menu
       title="Site"
@@ -249,11 +247,6 @@ export function ThemeToggle() {
   );
 }
 
-// which build is running (next.config.js puts the package version and build date in)
-const BUILD = process.env.NEXT_PUBLIC_NMS_VERSION
-  ? `TOSSI NMS ${process.env.NEXT_PUBLIC_NMS_VERSION}${process.env.NEXT_PUBLIC_NMS_BUILT ? ` · built ${process.env.NEXT_PUBLIC_NMS_BUILT}` : ""}`
-  : "";
-
 function UserMenu() {
   const { user, logout } = useAuth();
   const name = user?.username ?? "";
@@ -318,7 +311,6 @@ function UserMenu() {
               <Icon.logout size={16} />
               Sign out
             </button>
-            {BUILD && <div className="t-popover__note t-faint">{BUILD}</div>}
           </>
         )}
       </Menu>
@@ -341,7 +333,7 @@ export default function TopBar() {
   return (
     <div className="t-topbar">
       <SiteSelect />
-      <CoreSelect />
+      <ClearCoreServer />
       <FindButton />
       {SAMPLE && <SampleNote />}
       <AlarmBar />

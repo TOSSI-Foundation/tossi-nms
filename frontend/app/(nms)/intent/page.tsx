@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 import { agentName, agentsGet, agentsPost } from "@/utils/agents/live";
-import { ALL_SITES, onSite, standing, useAgents, useSite } from "@/utils/agents/hooks";
+import { standing, useAgents } from "@/utils/agents/hooks";
 import { Card, CardHead, Empty, PageHead, Pill, Term, Toast, ago, stampZ, useNow } from "@/components/tossi/ui";
 import { getNetworkSlices } from "@/utils/networkSliceOperations";
 import { queryKeys } from "@/utils/queryKeys";
 import { Icon } from "@/components/tossi/Icon";
 import { agentByName } from "@/components/tossi/agentsUi";
-import { ConBars, ConShare, Console, buckets, type ConCounter } from "@/components/tossi/console/Console";
 
 // examples that fit this network: the change names one of its own slices ("internet" is a DNN, not a slice)
 const suggest = (slice?: string) => [
@@ -38,7 +37,7 @@ type Reading = {
   reading?: { reading?: string; kind?: string; changes?: { target?: string; to?: string }[]; unknowns?: { question?: string; options?: string[] }[] };
 };
 type Step = { skill?: string; description?: string; agent?: string; status: string; outcome?: string; answer?: string; error?: string };
-type Run = { ok?: boolean; execution_id: string; intent?: string; status: string; outcome?: string; answer?: string; error?: string; steps?: Step[] };
+type Run = { ok?: boolean; execution_id: string; intent?: string; status: string; outcome?: string; answer?: string; error?: string; steps?: Step[]; understood?: string };
 type Recent = { execution_id: string; intent: string; status?: string; started?: number };
 
 const DONE = new Set(["success", "completed", "failed", "error", "cancelled"]);
@@ -88,7 +87,46 @@ function ChangeProgress({ rd }: { rd: Reading }) {
   );
 }
 
-function RunView({ eid }: { eid: string }) {
+// the model writes its answers with **bold** and "- " lists: shown as such (built as elements, never as HTML)
+function inline(t: string) {
+  return t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((x, i) =>
+    x.startsWith("**") && x.endsWith("**") && x.length > 4 ? (
+      <strong key={i}>{x.slice(2, -2)}</strong>
+    ) : x.startsWith("`") && x.endsWith("`") && x.length > 2 ? (
+      <code key={i}>{x.slice(1, -1)}</code>
+    ) : (
+      x
+    ),
+  );
+}
+function Prose({ text }: { text: string }) {
+  const out: ReactNode[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    if (list.length) out.push(<ul key={`l${out.length}`}>{list.map((x, i) => <li key={i}>{inline(x)}</li>)}</ul>);
+    list = [];
+  };
+  for (const line of text.split("\n")) {
+    const item = line.match(/^\s*(?:[-*\u2022]|\d+[.)])\s+(.*)$/);
+    if (item) {
+      list.push(item[1]);
+      continue;
+    }
+    flush();
+    if (line.trim()) out.push(<p key={`p${out.length}`}>{inline(line.trim())}</p>);
+  }
+  flush();
+  return <div className="t-prose">{out}</div>;
+}
+// "... Sources: [kpi:x, nf-ready:amf]" at the end of an answer: the facts it cites, shown apart from the answer
+function splitSources(answer: string): { body: string; sources: string[] } {
+  const m = answer.match(/\n?\s*Sources?:\s*\[?([^\]\n]*)\]?\s*$/i);
+  if (!m || m.index === undefined) return { body: answer.trim(), sources: [] };
+  return { body: answer.slice(0, m.index).trim(), sources: m[1].split(",").map((x) => x.trim()).filter(Boolean) };
+}
+const ids = (t?: string) => (t ?? "").split(/,\s*/).map((x) => x.trim()).filter(Boolean);
+
+function RunView({ eid, read }: { eid: string; read?: string }) {
   const run = standing(
     ["agents", "intent-run", eid],
     useQuery({
@@ -102,127 +140,90 @@ function RunView({ eid }: { eid: string }) {
   if (run.isError) return <div className="t-banner t-banner--down">This run could not be read from TOSSI Agents.</div>;
   if (!r) return <span className="t-muted">Following the run…</span>;
   const live = !DONE.has(r.status);
+  const steps = r.steps ?? [];
+  const { body, sources } = splitSources(r.answer || "");
+  const understood = read || r.understood;
+  const factsStep = (s: Step) => /live facts/i.test(s.skill || "");
+  const list = (
+    <ol className="t-runsteps">
+      {steps.map((s, i) => (
+        <li key={i}>
+          <span className="t-runsteps__what">
+            {s.skill || s.description || `Step ${i + 1}`}
+            <span className="t-faint">{[s.agent ? agentName(s.agent) : "", s.status].filter(Boolean).map((x) => ` · ${x}`).join("")}</span>
+          </span>
+          {factsStep(s) ? (
+            <span className="t-factchips">
+              {ids(s.answer).map((f) => (
+                <code key={f} className="t-factchip">
+                  {f}
+                </code>
+              ))}
+            </span>
+          ) : (
+            (s.answer || s.outcome || s.error) && <span className={s.error ? "t-runsteps__err" : "t-muted"}>{s.error || s.answer || s.outcome}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
   return (
-    <div style={{ display: "grid", gap: 10 }}>
-      <div className="t-row" style={{ gap: 8 }}>
+    <div style={{ display: "grid", gap: 12 }}>
+      {body && <Prose text={body} />}
+      <div className="t-row t-faint" style={{ gap: 10, flexWrap: "wrap", fontSize: 13.5 }}>
         <Pill tone={live ? "info" : r.status === "success" || r.status === "completed" ? "ok" : "danger"} dot={false}>
           {live ? "Running" : r.outcome || cap(statusWord(r.status))}
         </Pill>
-        <span className="t-mono t-faint" style={{ fontSize: 13 }}>{r.execution_id}</span>
+        {body && eid.startsWith("local-") && <span>from the live network, by the master agent</span>}
+        <span className="t-mono">{r.execution_id}</span>
       </div>
-      {(r.steps ?? []).length > 0 && (
-        <div style={{ display: "grid", gap: 6 }}>
-          {(r.steps ?? []).map((s, i) => (
-            <div key={i} className="t-box" style={{ padding: "8px 12px", display: "grid", gap: 2 }}>
-              <span style={{ fontWeight: 600, fontSize: 15.5 }}>
-                {s.skill || s.description || `Step ${i + 1}`}
-                <span className="t-faint" style={{ fontWeight: 500 }}>
-                  {[s.agent ? agentName(s.agent) : "", s.status].filter(Boolean).map((x) => ` · ${x}`).join("")}
+      {!body && steps.length > 0 && list}
+      {body && (steps.length > 0 || sources.length > 0 || understood) && (
+        <details className="t-how">
+          <summary>How it was answered</summary>
+          <div className="t-how__body">
+            {understood && (
+              <div>
+                <span className="t-faint">Understood as: </span>
+                {understood}
+              </div>
+            )}
+            {steps.length > 0 && list}
+            {sources.length > 0 && (
+              <div>
+                <span className="t-faint">The facts the answer cites: </span>
+                <span className="t-factchips">
+                  {sources.map((f) => (
+                    <code key={f} className="t-factchip">
+                      {f}
+                    </code>
+                  ))}
                 </span>
-              </span>
-              {s.description && s.skill && <span className="t-muted" style={{ fontSize: 14.5 }}>{s.description}</span>}
-              {(s.answer || s.outcome || s.error) && <span style={{ fontSize: 14.5 }}>{s.error || s.answer || s.outcome}</span>}
-            </div>
-          ))}
-        </div>
-      )}
-      {r.answer && (
-        <div className="t-box" style={{ padding: "10px 14px", whiteSpace: "pre-wrap", fontSize: 15.5, lineHeight: 1.55 }}>
-          {r.answer}
-        </div>
+              </div>
+            )}
+          </div>
+        </details>
       )}
       {r.error && <div className="t-banner t-banner--down">{r.error}</div>}
     </div>
   );
 }
 
-const DAY = 86400e3;
 const ANSWERED = new Set(["success", "completed"]);
 const FAILED = new Set(["failed", "error"]);
 const statusWord = (s: string) => (ANSWERED.has(s) ? "done" : FAILED.has(s) ? "failed" : s === "cancelled" ? "cancelled" : "in progress");
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-// intents at a glance: what was asked in the last 24 hours and how it ended, and whether the agents are there to
-// answer and act (the agents snapshot the sidebar already reads, so nothing more is fetched)
-function IntentConsole({ list, failed }: { list: Recent[] | null; failed: boolean }) {
+// the page stays clean: the list of intents is below; only what stops an intent is said up here
+function IntentStatus() {
   const q = useAgents();
-  const { site } = useSite();
-  const now = Date.now();
-  const known = list !== null;
-  const stale = failed && known;
-  const recent = list ?? [];
-  const at = (x: Recent) => (x.started ? x.started * 1000 : null);
-  const day = recent.filter((x) => {
-    const t = at(x);
-    return t !== null && now - t < DAY;
-  });
-  const answered = recent.filter((x) => ANSWERED.has(String(x.status))).length;
-  const failedN = recent.filter((x) => FAILED.has(String(x.status))).length;
-  const cancelled = recent.filter((x) => x.status === "cancelled").length;
-  const running = recent.filter((x) => !DONE.has(String(x.status))).length;
-  const latest = Math.max(0, ...recent.map((x) => at(x) ?? 0));
-  const A = q.data;
-  const agents = A ? A.agents.filter((a) => a.domain === "master" || onSite(a.target, site)) : [];
-  const reporting = agents.filter((a) => a.state !== "unreachable").length;
-  // the change list's last answer is last known; one that never came is not known (no count, never 0), as the sidebar
-  // and the Changes page read it
-  const unread = A?.changesUnread;
-  const waiting = A && (!unread || unread.since) ? A.changes.filter((c) => c.status === "awaiting-approval" && onSite(c.target, site)).length : null;
-  // the coordinating agent reads every intent
-  const master = agents.find((a) => a.domain === "master");
-  const title = !known
-    ? failed
-      ? "Intents cannot be read from TOSSI Agents"
-      : "Reading intents…"
-    : recent.length === 0
-      ? "No intents yet"
-      : running
-        ? `${running} ${running === 1 ? "intent" : "intents"} in progress`
-        : `${day.length} ${day.length === 1 ? "intent" : "intents"} in the last 24 hours`;
-  const counters: ConCounter[] = [
-    { key: "day", label: "intents in 24 h", value: known ? day.length : null, stale },
-    { key: "run", label: "in progress", value: known ? running : null, stale },
-    { key: "ok", label: "answered or done", value: known ? answered : null, stale },
-    { key: "failed", label: "failed", value: known ? failedN : null, tone: failedN ? "danger" : "none", stale },
-    {
-      key: "agents",
-      label: site === ALL_SITES ? "agents reporting" : `agents reporting on ${site}`,
-      value: A ? reporting : null,
-      of: A ? agents.length : null,
-      tone: A && agents.length ? (reporting === 0 ? "danger" : reporting < agents.length ? "warn" : "none") : "none",
-      stale: !!A && q.status !== "success",
-      href: "/agents",
-    },
-    {
-      key: "wait",
-      label: site === ALL_SITES ? "changes waiting for approval" : `changes waiting for approval on ${site}`,
-      value: waiting,
-      tone: waiting ? "attn" : "none",
-      stale: !!A && (q.status !== "success" || !!unread),
-      href: "/changes",
-      title: unread ? `TOSSI Agents' change list is not read now (${unread.why})${unread.since ? "" : ": what waits is not known"}` : undefined,
-    },
-  ];
+  const master = q.data?.agents.find((a) => a.domain === "master");
+  if (master?.state !== "unreachable") return null;
   return (
-    <Console
-      label="Intents at a glance"
-      title={title}
-      sub={master?.state === "unreachable" ? "The coordinating agent is not reporting: a new intent waits until it is back." : undefined}
-      side={failed ? "TOSSI Agents not answering" : latest ? `Last asked ${ago(new Date(latest).toISOString())}` : undefined}
-      counters={counters}
-    >
-      <ConBars title="Intents, last 24 hours" a={buckets(recent.map(at))} aName="intents" />
-      <ConShare
-        title="Where they stand"
-        unit="intents"
-        parts={[
-          { key: "ok", label: "answered or done", value: answered, tone: "ok" },
-          { key: "run", label: "in progress", value: running, tone: "info" },
-          { key: "failed", label: "failed", value: failedN, tone: "danger" },
-          { key: "cancelled", label: "cancelled", value: cancelled, tone: "idle" },
-        ]}
-      />
-    </Console>
+    <div className="t-banner t-banner--warn" style={{ marginBottom: 16 }}>
+      <Icon.alert size={17} />
+      <span>The coordinating agent is not reporting: a new intent waits until it is back.</span>
+    </div>
   );
 }
 
@@ -331,7 +332,7 @@ export default function IntentPage() {
           </>
         }
       />
-      <IntentConsole list={recent.data ?? null} failed={recent.isError} />
+      <IntentStatus />
 
       <div className="t-mainside">
         <div className="t-stack">
@@ -364,17 +365,17 @@ export default function IntentPage() {
 
           {(rid || eid) && (
             <Card bar="navy">
-              <CardHead title="This intent" meta={rd?.intent || undefined} />
+              <CardHead title="This intent" meta={rd?.intent || recent.data?.find((x) => x.execution_id === eid)?.intent || undefined} />
               <div className="t-card__body" style={{ display: "grid", gap: 12 }}>
                 {rid && !rd && !reading.isError && <span className="t-muted">Sent. TOSSI Agents are reading it against the live network…</span>}
                 {reading.isError && <div className="t-banner t-banner--down">The reading could not be followed from TOSSI Agents.</div>}
                 {rd && ["understanding", "confirmed", "planning", "running"].includes(rd.status) && !runId && (
                   <span className="t-muted">{rd.phase ? `${rd.phase[0].toUpperCase()}${rd.phase.slice(1)}…` : "Reading it…"}</span>
                 )}
-                {rd?.reading?.reading && (
-                  <div className="t-box" style={{ padding: "10px 14px", display: "grid", gap: 6 }}>
+                {rd?.reading?.reading && !(runId && rd.reading.kind === "question") && (
+                  <div style={{ display: "grid", gap: 4 }}>
                     <span className="t-faint" style={{ fontSize: 13 }}>How TOSSI Agents read it{rd.reading.kind ? ` · ${rd.reading.kind}` : ""}</span>
-                    <span style={{ fontSize: 15.5 }}>{rd.reading.reading}</span>
+                    <span style={{ fontSize: 16 }}>{rd.reading.reading}</span>
                     {(rd.reading.changes ?? []).map((c, i) => (
                       <span key={i} className="t-mono" style={{ fontSize: 14.5 }}>
                         {c.target} → {c.to}
@@ -463,7 +464,7 @@ export default function IntentPage() {
                 )}
                 {rd?.status === "failed" && !rd.change_state && <div className="t-banner t-banner--down">{rd.error || "TOSSI Agents could not read it."}</div>}
                 {rd?.status === "cancelled" && <span className="t-muted">Cancelled. Nothing was changed.</span>}
-                {runId && <RunView eid={runId} />}
+                {runId && <RunView eid={runId} read={rd?.reading?.reading} />}
               </div>
             </Card>
           )}
@@ -506,19 +507,19 @@ export default function IntentPage() {
         <Card bar="rose">
           <CardHead title="What you can do" />
           <div className="t-card__body" style={{ display: "grid", gap: 14 }}>
-            <div className="t-box">
+            <div>
               <div className="t-item__title">Ask</div>
               <div className="t-item__text" style={{ marginTop: 2 }}>
                 A question, e.g. &ldquo;Why does a UE have no data session?&rdquo; Nothing changes.
               </div>
             </div>
-            <div className="t-box">
+            <div>
               <div className="t-item__title">Change</div>
               <div className="t-item__text" style={{ marginTop: 2 }}>
                 A change, e.g. &ldquo;Point the CU at the AMF&rdquo;. The agents show exactly what will change.
               </div>
             </div>
-            <div className="t-box">
+            <div>
               <div className="t-item__title">What happens next</div>
               <ol className="t-intent-steps">
                 <li>The agents check it against the live network.</li>

@@ -13,7 +13,7 @@ import { getTargets } from "@/utils/deploy";
 import { Card, CardHead, Drawer, Empty, Kv, PageHead, Pill, Term, Toast, ago, stampZ, useNow } from "@/components/tossi/ui";
 import { AgentChip, AgentGlyph, CheckMark, HealthMark } from "@/components/tossi/agentsUi";
 import { Icon } from "@/components/tossi/Icon";
-import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPartTone } from "@/components/tossi/console/Console";
+import { type ConPartTone } from "@/components/tossi/console/Console";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 
 const SUB = "Servers the agents watch, and their health.";
@@ -396,93 +396,6 @@ const CELL: Record<Health, ConPartTone> = { ok: "ok", warn: "warn", down: "dange
 const workTone = (running: number, count: number): ConPartTone => (running >= count ? "ok" : running ? "warn" : "danger");
 
 // the fleet at a glance, on the page console: how many servers are up, what runs on them and how their checks stand
-function FleetConsole({ fleet, found, network, live }: { fleet: Site[]; found: Site[]; network?: string; live: boolean }) {
-  const n = fleet.length;
-  const count = (h: Health) => fleet.filter((s) => healthOf(s) === h).length;
-  const [up, warn, down, pending] = [count("ok"), count("warn"), count("down"), count("pending")];
-  const stacks = fleet.flatMap((s) => s.stacks.filter((k) => !!k.count).map((k) => ({ s, k, running: k.running ?? 0, of: k.count ?? 0 })));
-  const running = stacks.reduce((t, x) => t + x.running, 0);
-  const total = stacks.reduce((t, x) => t + x.of, 0);
-  // the servers' own checks and their stacks' checks, every server together
-  const checks = fleet.flatMap((s) => [...(s.checks ?? []), ...(s.stackChecks ?? [])]);
-  const pass = checks.filter((r) => r.healthy === true).length;
-  const fail = checks.filter((r) => r.healthy === false).length;
-  const agents = new Set(fleet.flatMap((s) => (s.agents ?? []).map((a) => a.id))).size;
-  const seen = fleet.map((s) => s.checkedAt).filter((x): x is string => !!x).sort().slice(-1)[0];
-  const of = (k: number) => `${k} of ${n} servers`;
-  const title = !n
-    ? "No servers yet"
-    : down
-      ? `${of(down)} down`
-      : warn
-        ? `${of(warn)} need attention`
-        : pending
-          ? `${of(pending)} not connected yet`
-          : n === 1
-            ? "The server is up"
-            : `All ${n} servers up`;
-  const state = (s: Site) => {
-    const h = healthOf(s);
-    return h === "ok" ? (s.rttMs ? `up, SSH ${s.rttMs} ms` : "up") : h === "warn" ? s.causes?.[0]?.what ?? "needs attention" : h === "down" ? "down" : h === "pending" ? "not connected" : "found on the LAN, not managed";
-  };
-  const counters: ConCounter[] = [
-    { key: "up", label: "servers up", value: up, of: n, stale: !live },
-    { key: "warn", label: "need attention", value: warn, tone: warn ? "warn" : "none", stale: !live },
-    { key: "down", label: "down", value: down, tone: down ? "danger" : "none", stale: !live },
-    { key: "work", label: "workloads running", value: total ? running : null, of: total || null, tone: running < total ? "warn" : "none", stale: !live, title: "Pods and processes of the stacks found on these servers" },
-    { key: "checks", label: "checks passing", value: checks.length ? pass : null, of: checks.length || null, tone: fail ? "warn" : "none", stale: !live, title: fail ? `${fail} failing` : undefined },
-    { key: "agents", label: "agents watching", value: agents, stale: !live, href: "/agents" },
-  ];
-  return (
-    <Console
-      label="Servers at a glance"
-      title={live ? title : `Last known: ${title}`}
-      sub={
-        network || found.length ? (
-          <>
-            {network && (
-              <>
-                On the LAN <span className="t-mono">{network}</span>
-              </>
-            )}
-            {found.length ? `${network ? " · " : ""}${found.length} more found there, not managed` : ""}
-          </>
-        ) : undefined
-      }
-      side={!live ? "TOSSI Agents not answering" : seen ? `Checked ${ago(seen)}` : undefined}
-      counters={counters}
-    >
-      <ConCells
-        title="Servers"
-        meta={[`${up} up`, warn && `${warn} need attention`, down && `${down} down`, found.length && `${found.length} found`].filter(Boolean).join(" · ")}
-        cells={[...fleet, ...found].map((s) => ({ key: s.id, label: s.host ? `${s.address || s.name} · host` : s.name, value: 1, tone: CELL[healthOf(s)], title: `${s.name}: ${state(s)}` }))}
-      />
-      <ConMeters
-        title="Workloads running"
-        meta={total ? `${running} of ${total}` : undefined}
-        rows={stacks.map((x) => ({
-          key: `${x.s.id}/${x.k.name}`,
-          label: `${x.k.name} on ${x.s.host ? "the host" : x.s.name}`,
-          value: x.running,
-          max: x.of,
-          unit: `/${x.of}`,
-          tone: workTone(x.running, x.of),
-          title: x.k.how || undefined,
-        }))}
-      />
-      <ConShare
-        title="Health checks"
-        unit="checks"
-        parts={[
-          { key: "ok", label: "passing", value: pass, tone: "ok" },
-          { key: "bad", label: "failing", value: fail, tone: "danger" },
-          { key: "none", label: "no reading yet", value: checks.length - pass - fail, tone: "idle" },
-        ]}
-      />
-    </Console>
-  );
-}
-
 function ServersView() {
   useNow(1000);
   // one Servers page: the servers TOSSI watches and the machines found on the LAN, no TOSSI/RAN switch (user, 11-03)
@@ -628,7 +541,6 @@ function ServersView() {
       />
 
       {tabs}
-      <FleetConsole fleet={host ? [host, ...servers] : servers} found={available} network={data.network?.name} live={agentsStatus === "success"} />
       {agentsStatus !== "success" && (
         <div className="t-banner t-banner--warn" role="status" style={{ marginBottom: 16 }}>
           <Icon.info size={18} style={{ flex: "0 0 auto" }} />
@@ -636,7 +548,7 @@ function ServersView() {
         </div>
       )}
 
-      <Card>
+      <Card className="t-topocard">
         <CardHead
           title="Fleet topology"
           meta={`${servers.length} managed${available.length ? ` · ${available.length} available` : ""}${down ? ` · ${down} down` : ""}${warn ? ` · ${warn} need attention` : ""}`}

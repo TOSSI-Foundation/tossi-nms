@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { Card, CardHead, CopyCode, dur as duration, Empty, Field, PageHead, Pill, Seg, useNow, zoneOf, type Tone } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
+import { AgentGlyph } from "@/components/tossi/agentsUi";
+import { useAgents } from "@/utils/agents/hooks";
 import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPartTone } from "@/components/tossi/console/Console";
 import { RanProblem, RanStale } from "@/components/tossi/ran/RanGate";
 import {
@@ -14,6 +16,7 @@ import {
   stampS,
   useRanPoll,
   useRanRefresh,
+  type Agent as RanAgent,
   type AgentsState,
   type ChatMsg,
   type Episode,
@@ -1180,6 +1183,127 @@ function RanAgentsConsole({ s, stale }: { s: AgentsState; stale: boolean }) {
 }
 
 /** The RAN tab of the Agents page. */
+// ---- the RAN agent network: the supervisor and its specialists, by the part of the RAN each one watches --------------
+// (under TOSSI's master agent when it reaches them); the same shape as the TOSSI agent network
+const SIDES = [
+  { key: "cu", title: "CU side", sub: "PDCP / SDAP, RRC", layers: ["pdcp", "sdap", "rrc"] },
+  { key: "du", title: "DU side", sub: "PHY, MAC, RLC, slices", layers: ["phy", "mac", "rlc"] },
+  { key: "other", title: "RU and operations", sub: "fronthaul, process healing", layers: [] as string[] },
+];
+const LAYER_NAME: Record<string, string> = { phy: "PHY", mac: "MAC", rlc: "RLC", pdcp: "PDCP", sdap: "SDAP", rrc: "RRC", ru: "RU", ops: "Operations", all: "Every layer" };
+// "You watch the upper PHY: ..." (the specialist's own prompt) -> "Watches the upper PHY"
+const role = (d: string) => {
+  const first = (d.split(/(?<=[.:])\s/)[0] ?? "").replace(/\s*\([^)]*\)/g, "").replace(/[.:]$/, "");
+  return first.replace(/^You (\w+)/, (_, v: string) => v.charAt(0).toUpperCase() + v.slice(1) + (/(ch|sh|s|x)$/.test(v) ? "es" : "s"));
+};
+
+function RanCard({ a }: { a: RanAgent }) {
+  const state = a.status === "running" ? "Working" : a.status === "error" ? "Error" : "Idle";
+  return (
+    <div className="t-agent t-dom--ran t-ranag">
+      <div className="t-agent__band">
+        <AgentGlyph domain="ran" size={36} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="t-agent__name">{a.title}</div>
+          <div className="t-agent__where">{LAYER_NAME[a.layer] ?? a.layer}</div>
+        </div>
+      </div>
+      <div className="t-agent__body">
+        <div className={`t-ranag__state is-${a.status}`}>
+          {state} · {GRANT_LABEL[a.grant] ?? "Observe"}
+        </div>
+        <div className="t-agent__role">{role(a.description || "")}</div>
+        {a.status === "error" && a.error && <div className="t-ranag__err">{a.error}</div>}
+      </div>
+      <div className="t-agent__foot">
+        <Icon.clock size={14} stroke="var(--text-faint)" />
+        <span>{a.last_run ? `Last ran ${agoS(a.last_run)}` : "Not run yet"}</span>
+      </div>
+    </div>
+  );
+}
+
+function RanNetwork({ s }: { s: AgentsState }) {
+  const agentsData = useAgents().data;
+  const bridge = agentsData?.ranBridge;
+  const master = agentsData?.agents.find((a) => a.domain === "master");
+  const stateQ = useRanPoll<{ cells: unknown[]; links: { up: boolean | null }[] }>("/api/state", 15000);
+  const sup = s.agents.find((a) => a.layer === "all");
+  const rest = s.agents.filter((a) => a !== sup);
+  const side = (a: RanAgent) => SIDES.find((x) => x.layers.includes(a.layer))?.key ?? "other";
+  const fed = stateQ.data ? (stateQ.data.cells ?? []).length > 0 || (stateQ.data.links ?? []).some((l) => l.up) : null;
+  return (
+    <Card>
+      <CardHead title="RAN agent network" meta={`${s.agents.length} agents${bridge?.answering ? " · connected to the TOSSI master agent" : ""}`} />
+      <div className="t-agentnet t-ranet">
+        {bridge?.answering && (
+          <>
+            <div className="t-agentnet__top">
+              <div className="t-ranet__sup">
+                <div className="t-agent t-dom--master t-ranag">
+                  <div className="t-agent__band">
+                    <AgentGlyph domain="master" size={36} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="t-agent__name">Master agent</div>
+                      <div className="t-agent__where">{master?.target || "TOSSI host"}</div>
+                    </div>
+                  </div>
+                  <div className="t-agent__body">
+                    <div className="t-ranag__state">{master && master.state === "unreachable" ? "Not reporting" : "Reporting"}</div>
+                    <div className="t-agent__role">Reads every RAN agent and holds the change lock they share with TOSSI&apos;s agents</div>
+                  </div>
+                  <div className="t-agent__foot">
+                    <Icon.clock size={14} stroke="var(--text-faint)" />
+                    <span>{bridge.at ? `Read them ${agoS(bridge.at)}` : "Not read yet"}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="t-agentnet__trunk" />
+          </>
+        )}
+        {sup && (
+          <div className="t-agentnet__top">
+            <div className="t-ranet__sup">
+              <RanCard a={sup} />
+            </div>
+          </div>
+        )}
+        <div className="t-agentnet__trunk" />
+        <div className="t-agentnet__bus" />
+        <div className="t-agentnet__cols">
+          {SIDES.map((c) => {
+            const list = rest.filter((a) => side(a) === c.key);
+            return (
+              <div key={c.key} className="t-agentcol t-dom--ran">
+                <div className="t-agentcol__drop" />
+                <div className="t-agentcol__head">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="t-agentcol__title">{c.title}</div>
+                    <div className="t-agentcol__sub">{c.sub}</div>
+                  </div>
+                  <span className="t-agentcol__count">{list.length}</span>
+                </div>
+                <div className="t-agentcol__list">
+                  {list.map((a) => (
+                    <RanCard key={a.name} a={a} />
+                  ))}
+                  {list.length === 0 && <div className="t-agentcol__empty">No agent here.</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {fed === false && (
+          <div className="t-faint" style={{ marginTop: 14 }}>
+            No RAN feeds these agents now (no cell, no gNB control link): they wait for a running TossiRAN gNB.
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function RanAgentsView({ tabs }: { tabs: ReactNode }) {
   useNow(1000);
   const { admin, why } = useRanAdmin();
@@ -1260,6 +1384,7 @@ function RanAgentsView({ tabs }: { tabs: ReactNode }) {
         </div>
       )}
       <div className="t-ran-col">
+        <RanNetwork s={s} />
         <RightNow s={s} />
         <Supervisor s={s} llm={llm} onChange={refresh} admin={admin} why={why} />
         <Card>

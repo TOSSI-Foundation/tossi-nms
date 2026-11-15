@@ -1,16 +1,23 @@
 /** @type {import('next').NextConfig} */
 // Theme package: `npm run dev:mock` sets TOSSI_MOCK=1 — the NMS's API paths go to the mock backend (mock/server.mjs)
 // with sample data. Without it, this is the NMS's own build config (a static export the NMS backend serves).
+// `npm run dev:live` (live/dev.mjs) sets TOSSI_NMS_URL instead: the same paths go to a running NMS backend (the
+// webconsole), and nothing shows sample data.
 const mock = process.env.TOSSI_MOCK === "1";
-const backend = process.env.MOCK_URL || "http://127.0.0.1:4010";
+const nmsUrl = (process.env.TOSSI_NMS_URL || "").replace(/\/+$/, "");
+const live = !mock && !!nmsUrl;
+const backend = live ? nmsUrl : process.env.MOCK_URL || "http://127.0.0.1:4010";
 const toMock = (source) => ({ source, destination: `${backend}${source}` });
 // TOSSI RAN pages: the RAN backend's /api/... under /api/ran/... TOSSI_RAN_URL is a running RAN backend
 // (nms/run.sh serve in the OCUDU-RAN tree, e.g. http://10.0.0.5:8100); without it the mock's sample RAN answers.
 const ranUrl = (process.env.TOSSI_RAN_URL || "").replace(/\/+$/, "");
-const toRan = ranUrl ? { source: "/api/ran/:path*", destination: `${ranUrl}/api/:path*` } : toMock("/api/ran/:path*");
+const toRan = ranUrl ? [{ source: "/api/ran/:path*", destination: `${ranUrl}/api/:path*` }] : live ? [] : [toMock("/api/ran/:path*")];
+// TOSSI_RAN_DEPLOY_URL: the RAN Deploy tab's /api/deploy/... goes to that deploy runner (the automation dashboard
+// backend, e.g. http://127.0.0.1:8000) even while the rest of TOSSI RAN answers from the mock.
+const ranDeployUrl = (process.env.TOSSI_RAN_DEPLOY_URL || "").replace(/\/+$/, "");
+const toRanDeploy = ranDeployUrl ? [{ source: "/api/ran/deploy/:path*", destination: `${ranDeployUrl}/api/deploy/:path*` }] : [];
 
-// The account menu shows which build is running: the package version and the day it was built. The top bar says
-// when the NMS shows sample data (utils/sample.ts): every page in this preview build, and TOSSI RAN unless
+// The top bar says when the NMS shows sample data (utils/sample.ts): every page in this preview build, and TOSSI RAN unless
 // TOSSI_RAN_URL names a real RAN backend. The day the recorded part was taken comes from the sample itself.
 const day = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const sampleFrom = (() => {
@@ -28,7 +35,7 @@ const env = {
   NEXT_PUBLIC_TOSSI_SAMPLE_FROM: mock ? sampleFrom : "",
 };
 
-module.exports = mock
+module.exports = mock || live
   ? {
       env,
       async rewrites() {
@@ -42,7 +49,8 @@ module.exports = mock
             toMock("/api/deploy/:path*"),
             toMock("/api/subscriber"),
             toMock("/api/subscriber/:path*"),
-            toRan,
+            ...toRanDeploy,
+            ...toRan,
           ],
         };
       },

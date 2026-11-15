@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { isStale, useMlDatasets, useMlRuns, type MlDataset, type MlField, type MlRun } from "@/utils/ml";
 import { Card, CardHead, Drawer, Empty, Kv, PageHead, Term, ago, useNow, zoneOf } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
-import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPartTone } from "@/components/tossi/console/Console";
+import { type ConPartTone } from "@/components/tossi/console/Console";
 import { Idents, KIND_LABEL, PiiPill, RunStatusPill, Scroll, Share, SourceLabel, fmtCount, fmtDay, fmtMb, fmtWhen, fmtWhenZ, mlState, MlStale, pctShare } from "@/components/tossi/ml/MlUi";
 
 const SUB =
@@ -49,71 +49,6 @@ const PII_ORDER: [MlDataset["pii"]["state"], string][] = [
   ["none", "with none"],
   ["review", "not checked yet"],
 ];
-
-// every dataset, whatever the kind filter shows: how much TOSSI learns from, how much of it is labelled, and what has
-// stopped collecting
-function DatasetsConsole({ all, stale, now }: { all: MlDataset[]; stale: boolean; now: number }) {
-  const rows = all.reduce((n, d) => n + d.rows, 0);
-  const mb = all.reduce((n, d) => n + d.sizeMb, 0);
-  const old = all.filter((d) => isStale(d, now));
-  const review = all.filter((d) => d.pii.state === "review").length;
-  const used = new Set(all.flatMap((d) => d.usedBy)).size;
-  const labelled = all.filter((d) => d.labels.coverage !== null);
-  const counters: ConCounter[] = [
-    { key: "sets", label: "datasets", value: all.length, stale },
-    rows >= 1e6 ? { key: "rows", label: "rows", value: Math.round(rows / 1e5) / 10, decimals: 1, unit: "M", stale } : { key: "rows", label: "rows", value: rows, stale },
-    mb >= 1000 ? { key: "size", label: "stored", value: Math.round(mb / 102.4) / 10, decimals: 1, unit: "GB", stale } : { key: "size", label: "stored", value: Math.round(mb), unit: "MB", stale },
-    { key: "old", label: "without new data", value: old.length, tone: old.length ? "warn" : "none", stale, title: old.map((d) => d.name).join(", ") || undefined },
-    { key: "pii", label: "not checked for personal data", value: review, tone: review ? "warn" : "none", stale },
-    { key: "runs", label: "training runs used them", value: used, href: "/ml/runs", stale },
-  ];
-  const pii = PII_ORDER.map(([k, word]) => [all.filter((d) => d.pii.state === k).length, word] as const).filter(([n]) => n > 0);
-  const sets = `${all.length} ${all.length === 1 ? "dataset" : "datasets"}`;
-  return (
-    <Console
-      label="Datasets at a glance"
-      title={!all.length ? "No datasets yet" : old.length ? `${sets}, ${old.length} without new data` : `${sets}, all up to date`}
-      sub={
-        pii.length
-          ? `Personal data: ${pii.map(([n, word], i) => `${n} ${i === 0 ? (n === 1 ? "dataset " : "datasets ") : ""}${word}`).join(", ")}.`
-          : undefined
-      }
-      counters={counters}
-    >
-      <ConShare
-        title="Stored, by kind"
-        note={fmtMb(mb)}
-        parts={(["timeseries", "events", "text"] as const).map((k) => ({
-          key: k,
-          label: `MB ${KIND_LABEL[k].toLowerCase()}`,
-          value: Math.round(all.filter((d) => d.kind === k).reduce((n, d) => n + d.sizeMb, 0)),
-          tone: KIND_TONE[k],
-        }))}
-      />
-      <ConMeters
-        title="Labelled"
-        meta="share of each dataset"
-        rows={labelled.map((d) => {
-          const v = (d.labels.coverage ?? 0) * 100;
-          // one decimal under 10%, as pctShare writes it in the table and the drawer
-          const small = v > 0 && v < 9.95;
-          return { key: d.id, label: d.name, value: small ? Math.round(v * 10) / 10 : Math.round(v), decimals: small ? 1 : 0, unit: " %", title: `${pctShare(d.labels.coverage ?? 0)} ${d.labels.of}` };
-        })}
-      />
-      <ConCells
-        title="Collecting"
-        meta={`${all.length - old.length} up to date${old.length ? ` · ${old.length} without new data` : ""}`}
-        cells={all.map((d) => ({
-          key: d.id,
-          label: d.name,
-          value: d.rows,
-          tone: (isStale(d, now) ? "warn" : d.to ? "idle" : "ok") as ConPartTone,
-          title: `${d.name}: ${isStale(d, now) ? `no new data for ${d.updatedAt ? ago(d.updatedAt, now).replace(/ ago$/, "") : "a while"}` : d.updatedAt ? `updated ${ago(d.updatedAt, now)}` : d.refresh}`,
-        }))}
-      />
-    </Console>
-  );
-}
 
 function DatasetDrawer({ d, runs, now, onClose }: { d: MlDataset | null; runs: MlRun[] | undefined; now: number; onClose: () => void }) {
   const stale = d ? isStale(d, now) : false;
@@ -312,7 +247,6 @@ function DatasetsInner() {
   return (
     <>
       {head}
-      <DatasetsConsole all={all} stale={q.isError} now={now} />
       <MlStale q={q} what="datasets" />
       {kinds.length > 1 && (
         <div className="t-row" style={{ marginBottom: 16, gap: 6, flexWrap: "wrap" }}>

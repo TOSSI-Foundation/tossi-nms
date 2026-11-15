@@ -199,8 +199,11 @@ export function useAlarms() {
   );
 
   const ranToken = ran.error instanceof RanUnauthorized;
+  // the RAN backend's alarms (and its silence) count only for a RAN the operator watches (chosen on Servers) or deployed:
+  // one the agents merely found, an old test RAN, never raises an alarm here (operator 2026-11-13)
+  const ranOn = !!aq.data?.sites?.some((s) => s.stacks.some((k) => k.domain === "ran" && k.watched));
   const list: NmsAlarm[] = [];
-  if (ran.data) {
+  if (ran.data && ranOn) {
     const seen = new Set<number>();
     for (const a of [...(ran.data.active ?? []), ...(ran.data.history ?? [])])
       if (a.kind === "alarm" && !seen.has(a.id)) {
@@ -220,7 +223,7 @@ export function useAlarms() {
           "/ran/overview",
         ),
       );
-  } else if (ran.isError)
+  } else if (ran.isError && ranOn)
     list.push(
       lost(
         "lost-ran",
@@ -292,7 +295,7 @@ export function useAlarms() {
   const state = (q: { data?: unknown; isError: boolean; isPending: boolean }): AlarmSource["state"] =>
     q.data !== undefined ? (q.isError ? "lost" : "ok") : q.isPending ? "reading" : "none";
   const sources: AlarmSource[] = [
-    { name: "TOSSI RAN", state: state(ran), at: ran.dataUpdatedAt, token: ranToken },
+    ...(ranOn ? [{ name: "TOSSI RAN" as const, state: state(ran), at: ran.dataUpdatedAt, token: ranToken }] : []),
     { name: "TOSSI Agents", state: state(aq), at: aq.dataUpdatedAt },
     // with no core deployed, the deploy agent's answer (no core) is all it has to report
     { name: "Deploy agent", state: core ? (workQ.isError || (workQ.data && !workQ.data.ok) ? "lost" : state(workQ)) : state(targetsQ), at: core ? workQ.dataUpdatedAt : targetsQ.dataUpdatedAt },

@@ -65,7 +65,7 @@ export interface DeployRequest {
 export interface DeployOptions {
   defaults: DeployRequest;
   /** tbd: shown so operators see what is planned, never picked (TossiCore does not serve it yet) */
-  dnns: { name: string; label: string; ue_pool: string; qos: DeployQos; tbd?: boolean }[];
+  dnns: { name: string; label: string; ue_pool: string; qos: DeployQos; tbd?: boolean; why?: string }[];
   upf_modes: { mode: UpfMode; label: string; needs: string }[];
   five_qi: { v: number; t: string }[];
   presets: { id: string; label: string; imsi: string; key: string; opc: string }[];
@@ -97,7 +97,10 @@ export interface DeployStatus {
   /** the server a deploy runs on now (any server), else null */
   busy_on?: string | null;
   lines: string[];
-  last: { ok?: boolean; changed?: boolean; stopped_at?: string | null; why?: string };
+  /** what runs on this server now, or ran last: a deploy or a destroy */
+  action?: "deploy" | "destroy" | null;
+  /** ended_at: when the last one ended (epoch seconds), for saying so for a while after */
+  last: { ok?: boolean; changed?: boolean; stopped_at?: string | null; why?: string; action?: "deploy" | "destroy"; ended_at?: number };
   deployed: boolean;
   record?: Json | null;
   plan?: { step: string; title: string; status: string; detail?: string }[];
@@ -117,6 +120,10 @@ export interface DeployTarget {
   deployed: boolean;
   /** what was deployed there (PLMN, slice, DNN, UE pool, subscribers, UPF; never a key) */
   record?: Json | null;
+  /** the answers the deployed core was made from (every data network with its QoS, PLMN, TAC, user plane; never a
+   * subscriber or key): kept by its last deploy, or read back from its record and this NMS. null: not deployed or not
+   * readable */
+  answers?: Json | null;
 }
 
 function token(): string {
@@ -125,7 +132,7 @@ function token(): string {
 }
 
 // `answer`: an ok:false reply that carries its reasons is an answer, not an error (the check: "not yet, because …")
-async function call<T>(path: string, body?: Json, answer = false): Promise<T> {
+async function call<T>(path: string, body?: Json, answer = false, timeoutMs = 15000): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/deploy${path}`, {
@@ -134,10 +141,10 @@ async function call<T>(path: string, body?: Json, answer = false): Promise<T> {
       body: body ? JSON.stringify(body) : undefined,
       // a read the deploy agent does not answer in 15 s fails ("not answering"); an action (check, apply, destroy) may
       // take longer and is never cut off
-      signal: body ? undefined : AbortSignal.timeout(15000),
+      signal: body ? undefined : AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {
-    if (e instanceof DOMException && e.name === "TimeoutError") throw new Error("The deploy agent did not answer in 15 s.");
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new Error(`The deploy agent did not answer in ${timeoutMs / 1000} s.`);
     throw e;
   }
   const j: Json = await res.json().catch(() => ({}));
@@ -148,21 +155,29 @@ async function call<T>(path: string, body?: Json, answer = false): Promise<T> {
   return j as T;
 }
 
-// theme package: dummy keys (the real NMS has its own presets); the NMS shows them so SIMs can be programmed
-// with them, and sends them as ordinary blocks, so the agent's own preset list is not needed
+// test SIM sets the wizard offers (operator 2026-11-14: "you removed my test sims option"); set 1 starts at the
+// operator's own test SIMs, IMSI 001010100007487 with SD-Core's sample K and OPc (as his core had them, 2026-11-14)
 const PRESETS = [
-  { id: "set1", label: "Test SIMs · set 1", imsi: "001010000000101", key: "00112233445566778899aabbccddeeff", opc: "ffeeddccbbaa99887766554433221100" },
+  { id: "set1", label: "Test SIMs · set 1", imsi: "001010100007487", key: "5122250214c33e723a5dd523fc145fc0", opc: "981d464c7c52eb6e5036234984ad0bcf" },
   { id: "set2", label: "Test SIMs · set 2", imsi: "001010000000001", key: "0f0e0d0c0b0a09080706050403020100", opc: "000102030405060708090a0b0c0d0e0f" },
 ];
+
 
 // data networks the wizard offers (tbd: planned, shown as To be done and not selectable); the agent takes any DNN name. Each has a private pool of its own (RFC 1918), so none
 // overlaps another and no default trips the wizard's own check for public address space.
 const DNNS = [
   { name: "internet", label: "Internet", ue_pool: "10.45.0.0/16", qos: { five_qi: 9, arp: 6, uplink_mbps: 200, downlink_mbps: 1000 } },
   { name: "ims", label: "IMS (voice over NR)", ue_pool: "10.46.0.0/16", qos: { five_qi: 5, arp: 1, uplink_mbps: 50, downlink_mbps: 50 } },
-  { name: "sos", label: "Emergency calls (SOS)", ue_pool: "10.47.0.0/16", qos: { five_qi: 5, arp: 1, uplink_mbps: 10, downlink_mbps: 10 }, tbd: true },
-  { name: "mcx", label: "Mission-critical (MCX)", ue_pool: "10.48.0.0/16", qos: { five_qi: 7, arp: 1, uplink_mbps: 50, downlink_mbps: 50 }, tbd: true },
-  { name: "iot", label: "IoT devices", ue_pool: "10.49.0.0/16", qos: { five_qi: 9, arp: 8, uplink_mbps: 10, downlink_mbps: 10 }, tbd: true },
+  // emergency calls: real (an emergency DNN set in the AMF and SMF; the phone names none, TS 23.502), but it needs IMS
+  // emergency calling (emergency registration, an E-CSCF and a PSAP) that TossiCore does not have yet
+  { name: "sos", label: "Emergency calls (SOS)", ue_pool: "10.47.0.0/16", qos: { five_qi: 5, arp: 1, uplink_mbps: 10, downlink_mbps: 10 }, tbd: true,
+    why: "Needs IMS emergency calling (emergency registration, E-CSCF, a PSAP), not in TossiCore yet." },
+  // (no "mcx" network: TossiCore MCX runs on ims or internet, as 3GPP allows (TS 23.280 5.2.7) and FirstNet does; its
+  // QoS comes per call over N5 (signalling 69, voice 65, video 67), not from a data network)
+  // IoT: real (operators give IoT devices a private APN of their own: isolation, own pool, own QoS); here it waits for
+  // the UPF to give each data network its own address pool, without which it would isolate nothing
+  { name: "iot", label: "IoT devices", ue_pool: "10.49.0.0/16", qos: { five_qi: 9, arp: 8, uplink_mbps: 10, downlink_mbps: 10 }, tbd: true,
+    why: "Comes once the user plane gives each data network its own address pool (its isolation)." },
 ];
 
 const UPF_NEEDS: Record<string, string> = {
@@ -206,15 +221,36 @@ export function optionsFrom(q: Json): DeployOptions {
 }
 
 /** the wizard's form as the deploy agent's answers */
+/** The form for the answers a deployed core was made from (DeployTarget.answers), on top of `base` (its subscribers
+ * and RAN choice are kept: the answers never hold them). The inverse of toAnswers. */
+export function fromAnswers(a: Json, base: DeployRequest): DeployRequest {
+  const plmn = String(a.plmn ?? "");
+  const dnns: DeployDnn[] = (Array.isArray(a.dnns) ? a.dnns : []).map((x: Json) => ({
+    name: String(x.dnn),
+    ue_pool: String(x.ue_pool),
+    qos: { five_qi: Number(x.five_qi), arp: Number(x.arp), uplink_mbps: Number(x.ambr_ul_mbps), downlink_mbps: Number(x.ambr_dl_mbps) },
+  }));
+  return {
+    ...base,
+    plmn: /^\d{5,6}$/.test(plmn) ? { mcc: plmn.slice(0, 3), mnc: plmn.slice(3) } : base.plmn,
+    tac: Number.isInteger(Number(a.tac)) && Number(a.tac) > 0 ? Number(a.tac) : base.tac,
+    upf: a.upf_mode ? { type: a.upf_type === "eupf" ? "eupf" : "bess", mode: a.upf_mode as UpfMode } : base.upf,
+    dnns: dnns.length ? dnns : base.dnns,
+    core_gateway: String(a.core_gateway ?? base.core_gateway ?? ""),
+  };
+}
+
 export function toAnswers(req: DeployRequest, own: { first: Sim; count: number } | null, presets = PRESETS): Json {
   const plmn = req.plmn.mcc + req.plmn.mnc;
   const d = req.dnns[0] ?? DNNS[0];
   const blocks = [
+    // a set kept in an older form whose preset is gone (the NMS's own test presets were removed) is left out: never a
+    // crash on a saved draft (live 2026-11-13: "reading 'imsi'" took the Deploy page down)
     ...req.subscribers.sets
       .filter((x) => x.count > 0)
-      .map((x) => {
-        const p = presets.find((y) => y.id === x.preset)!;
-        return { first_imsi: onPlmn(p.imsi, plmn), count: x.count, key: p.key, opc: p.opc };
+      .flatMap((x) => {
+        const p = presets.find((y) => y.id === x.preset);
+        return p ? [{ first_imsi: onPlmn(p.imsi, plmn), count: x.count, key: p.key, opc: p.opc }] : [];
       }),
     ...(own && own.count > 0 ? [{ first_imsi: own.first.imsi, count: own.count, key: own.first.key, opc: own.first.opc }] : []),
   ];
@@ -311,3 +347,62 @@ export function imsiPlus(imsi: string, n: number): string {
   const v = (BigInt(imsi) + BigInt(n)).toString();
   return v.length > imsi.length ? "" : v.padStart(imsi.length, "0");
 }
+
+// ---- TossiCore and TossiRAN connected (the deploy agent's ranlink.py) ----
+/** one thing connecting changes: the setting, what it is in plain words, its value now and after */
+export interface LinkRow { what: string; about: string; now: string; new: string; same: boolean }
+/** one RAN stack (on a server) and one TossiCore: connected or not, and what connecting them does */
+export interface LinkOffer {
+  id: string;
+  /** linked: already uses this core | differs: this core's AMF, other settings | other-core: no core or another one | unknown: its gNB config not readable */
+  status: "linked" | "differs" | "other-core" | "unknown";
+  why: string;
+  ran: { server: string; where: string; stack: string | null; desc: string; foreign: boolean; ue_only?: boolean; releases: string[]; candidates: string[] };
+  core: { server: string; where: string; amf: string; amf_from?: string; upf_n3: string; plmn: string; tac: string };
+  changes: { ran: LinkRow[]; network: LinkRow[]; core: LinkRow[] };
+  impact: string;
+  checks: string[];
+  can_apply: boolean;
+  cannot: string;
+}
+/** how the RAN agents on this server reach one server: through its Kubernetes API, or why not and the fix */
+export interface LinkAccess { server: string; where: string; ok: boolean; how: string; why: string; fix: string }
+export interface LinkJob { id: string; state: "running" | "ok" | "failed"; lines: string[]; started: number; ended?: number }
+export interface LinksView {
+  offers: LinkOffer[];
+  access?: LinkAccess[];
+  /** one line when there is nothing to pair (only a core, only a RAN, or neither) */
+  summary: string;
+  errors: string[];
+  job: LinkJob | null;
+  links: Record<string, { at: number; core: string; ran: string; stack: string }>;
+  read_at?: number;
+}
+// the read asks every server's Helm: up to 90 s the first time (the deploy agent keeps it 20 s)
+export const getLinks = (fresh = false) => call<LinksView>(`/links${fresh ? "?fresh=1" : ""}`, undefined, false, 90000);
+
+// TossiKB on this server (the deploy agent's kb_local): the packs it needs follow the stacks it runs
+export type KbPack = { name: string; about: string; bytes: number | null; pieces: number | null; wanted: boolean; loaded: boolean };
+export type KbJob = { state: "running" | "ok" | "failed"; lines: string[]; started: number; ended?: number };
+export type KbLocalView = {
+  source: string;
+  version: string;
+  manifest_error: string;
+  stacks: string[];
+  packs: KbPack[];
+  why: string;
+  running: boolean;
+  loaded: { version?: string; packs?: string[]; pieces?: number; at?: number; source?: string };
+  job: KbJob | null;
+};
+export const getKbLocal = () => call<KbLocalView>("/kb", undefined, false, 30000);
+export const runKbLocal = (packs: string[]) => call<{ ok: boolean; job: KbJob; why?: string }>("/kb/run", { packs });
+export const connectLink = (id: string) => call<{ ok: boolean; job: LinkJob }>("/links/connect", { id });
+// a RAN stack set up for a deployed TossiCore before its deploy (ranlink prepare): the cores it can use, the values each
+// gives it (never a key), and whether its saved settings already reach one
+export type PrepareCore = { server: string; where: string; settings: Record<string, string>; same_server: boolean; matches: boolean };
+export type PrepareView = { stack: string; server: string; cores: PrepareCore[]; saved: Record<string, string>; errors: string[]; job: LinkJob | null };
+export const getLinkPrepare = (stack: string, server: string) =>
+  call<PrepareView>(`/links/prepare?stack=${encodeURIComponent(stack)}&server=${encodeURIComponent(server)}`, undefined, false, 60000);
+export const runLinkPrepare = (core: string, server: string, stack: string) =>
+  call<{ ok: boolean; job: LinkJob }>("/links/prepare", { core, server, stack });

@@ -502,7 +502,7 @@ function RfsimGnb({ st, now, onToast, admin, why }: { st: SimState; now: number;
         {!g.binaries.length ? (
           <div className="t-banner t-banner--warn">
             <span>
-              No gNB build with rfsim here. Build one with <span className="t-mono">-DENABLE_RFSIM=ON</span> (<Link href="/deploy?view=ran">Deploy → RAN stacks</Link> → rfsim-multi-ue → Build).
+              No gNB build with rfsim here. Build one with <span className="t-mono">-DENABLE_RFSIM=ON</span> (<Link href="/deploy?view=ran">Deploy → TossiRAN</Link> → rfsim-multi-ue → Build).
             </span>
           </div>
         ) : (

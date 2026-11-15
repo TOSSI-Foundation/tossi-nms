@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
 import { Card, Empty, PageHead } from "@/components/tossi/ui";
 import { Console, ConCells, ConShare, type ConCounter, type ConPart, type ConPartTone } from "@/components/tossi/console/Console";
 import { RanProblem, RanStale } from "@/components/tossi/ran/RanGate";
@@ -92,9 +93,10 @@ function Ues() {
   return (
     <>
       <PageHead
-        title="UEs"
+        title="RAN overview"
         sub="UEs seen in the last 15 minutes."
       />
+      <RanNetTabs />
       {!ues ? (
         q.error ? (
           <RanProblem error={q.error} what="UEs" />

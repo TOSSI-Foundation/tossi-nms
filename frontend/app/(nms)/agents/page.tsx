@@ -61,6 +61,22 @@ function Health({ checks, silent }: { checks: KpiReading[]; silent?: boolean }) 
   );
 }
 
+// the hierarchy inside a column: an agent's parent among the column's agents (a RAN layer agent under the DU or CU
+// agent, those under the RAN supervisor), drawn as an org chart in the RAN column
+const parentIn = (a: Agent, list: Agent[]) => (a.parent && list.some((x) => x.id === a.parent) ? a.parent : undefined);
+// the RAN in its own order: the DU, CU and RU agents, then each one's layers up the stack (PHY, MAC, RLC; PDCP/SDAP,
+// RRC); any other agent after them, by name
+const RANK = ["du-agent", "cu-agent", "ran-ru-agent", "ran-phy-agent", "ran-mac-agent", "ran-rlc-agent", "ran-slice-agent", "ran-pdcp-agent", "ran-rrc-agent"];
+const rank = (id: string) => (RANK.includes(id) ? RANK.indexOf(id) : RANK.length);
+const kidsIn = (id: string | undefined, list: Agent[]) =>
+  list.filter((a) => parentIn(a, list) === id).sort((x, y) => rank(x.id) - rank(y.id) || x.name.localeCompare(y.name));
+const treeOrder = (list: Agent[]) => {
+  const out: Agent[] = [];
+  const walk = (id?: string) => kidsIn(id, list).forEach((a) => (out.push(a), walk(a.id)));
+  walk(undefined);
+  return out.length === list.length ? out : list;
+};
+
 function AgentCard({ a, onOpen, master }: { a: Agent; onOpen: () => void; master?: boolean }) {
   const checks = a.checks ?? [];
   const top = ordered(checks).slice(0, master ? 0 : 3);
@@ -101,6 +117,88 @@ function AgentCard({ a, onOpen, master }: { a: Agent; onOpen: () => void; master
         )}
       </div>
     </button>
+  );
+}
+
+// a layer agent's short name in its little box: "MAC / scheduler agent" -> "MAC", "PDCP / SDAP agent" -> "PDCP/SDAP"
+const shortName = (name: string) => {
+  const t = name.replace(/\s+agent$/i, "");
+  const [x, y] = t.split(" / ");
+  return y && /^[A-Z0-9]+$/.test(x) && /^[A-Z0-9]+$/.test(y) ? `${x}/${y}` : x;
+};
+
+// a layer agent as a little box, all of them one size: its short name and when it last reported; only a problem says
+// a word ("Failing", "Not reporting"). It opens like a card.
+function Mini({ a, onOpen }: { a: Agent; onOpen: (a: Agent) => void }) {
+  const bad = (a.checks ?? []).find((r) => r.healthy === false);
+  const silent = a.state === "unreachable";
+  return (
+    <button
+      type="button"
+      className={`t-org__mini${bad ? " is-bad" : ""}`}
+      onClick={() => onOpen(a)}
+      title={`${a.name}: ${bad ? bad.detail : silent ? "not reporting" : a.role}${a.lastSeen ? ` (last report ${stampZ(a.lastSeen)})` : ""}`}
+    >
+      <span className="t-org__mini-name">{shortName(a.name)}</span>
+      <span className="t-org__mini-state">{silent ? "Not reporting" : bad ? "Failing" : a.lastSeen ? ago(a.lastSeen) : "No report yet"}</span>
+    </button>
+  );
+}
+
+// an agent's sub-agents with none of their own (the DU's PHY, MAC, RLC; the CU's PDCP/SDAP, RRC; the supervisor's RU,
+// healer): in pairs on both sides of its line, every box half a card wide; `through`: the line goes on below them to
+// the agents that have their own (the DU and CU agents under the supervisor)
+function Hang({ list, onOpen, through, top }: { list: Agent[]; onOpen: (a: Agent) => void; through?: boolean; top?: boolean }) {
+  return (
+    <div className={`t-org__hang${through ? " is-through" : ""}${top ? " is-top" : ""}`}>
+      {list.map((k, i) => (
+        <div key={k.id} className={`t-org__hk ${i % 2 === 0 ? "is-left" : "is-right"}`}>
+          <Mini a={k} onOpen={onOpen} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// what is under an agent: its sub-agents with none of their own hanging on its line, then the ones that have their own
+// (the DU and CU agents): their cards side by side in one row, one column wide each and one height (the grid's row),
+// and what is under each of them in the next row
+function Under({ a, all, onOpen, top }: { a: Agent; all: Agent[]; onOpen: (a: Agent) => void; top?: boolean }) {
+  const kids = kidsIn(a.id, all);
+  const big = kids.filter((k) => kidsIn(k.id, all).length > 0);
+  const small = kids.filter((k) => kidsIn(k.id, all).length === 0);
+  return (
+    <>
+      {small.length > 0 && <Hang list={small} onOpen={onOpen} through={big.length > 0} top={top} />}
+      {big.length > 0 && (
+        <div className="t-org__kids" style={{ gridTemplateColumns: `repeat(${big.length}, minmax(0, 1fr))` }}>
+          {big.map((k) => (
+            <div key={k.id} className="t-org__kid">
+              <div className="t-org__node">
+                <AgentCard a={k} onOpen={() => onOpen(k)} />
+              </div>
+            </div>
+          ))}
+          {big.map((k) => (
+            <div key={`${k.id}:under`} className="t-org__under">
+              <Under a={k} all={all} onOpen={onOpen} />
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+// one agent at the top of a column's chart and everything under it
+function Branch({ a, all, onOpen, top }: { a: Agent; all: Agent[]; onOpen: (a: Agent) => void; top?: boolean }) {
+  return (
+    <div className="t-org__branch">
+      <div className={`t-org__node${top ? " is-top" : ""}`}>
+        <AgentCard a={a} onOpen={() => onOpen(a)} />
+      </div>
+      <Under a={a} all={all} onOpen={onOpen} top={top} />
+    </div>
   );
 }
 
@@ -291,7 +389,8 @@ function AgentsView() {
       </>
     );
 
-  const here = data.agents.filter((a) => a.domain === "master" || onSite(a.target, site));
+  // TOSSI's own agents; the RAN team's layer agents (ran-*) are on the RAN agents tab, as their own network
+  const here = data.agents.filter((a) => !a.id.startsWith("ran-") && (a.domain === "master" || onSite(a.target, site)));
   const masters = here.filter((a) => a.domain === "master");
   const reporting = here.filter((a) => a.state !== "unreachable").length;
   // the drawer follows the latest snapshot, not the agent as it was when it opened
@@ -311,7 +410,7 @@ function AgentsView() {
 
       <Card>
         <CardHead title="Agent network" meta={`${here.length} agents · ${reporting} reporting`} />
-        <div className="t-agentnet">
+        <div className={`t-agentnet${here.some((a) => a.domain === "ran" && a.parent && here.some((p) => p.id === a.parent && p.domain === "ran")) ? " has-org" : ""}`}>
           <div className="t-agentnet__top" style={{ gap: 14, flexWrap: "wrap" }}>
             {masters.map((a) => (
               <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />
@@ -321,10 +420,12 @@ function AgentsView() {
           <div className="t-agentnet__bus" />
           <div className="t-agentnet__cols">
             {COLS.map((c) => {
-              const list = here.filter((a) => a.domain === c.domain);
+              const all = treeOrder(here.filter((a) => a.domain === c.domain));
+              const org = all.some((a) => parentIn(a, all));
+              const list = all;
               const stacks = Array.from(new Set(list.map((a) => a.stack).filter(Boolean)));
               return (
-                <div key={c.domain} className={`t-agentcol t-dom--${c.domain}`}>
+                <div key={c.domain} className={`t-agentcol t-dom--${c.domain}${org ? " t-agentcol--org" : ""}`}>
                   <div className="t-agentcol__drop" />
                   <div className="t-agentcol__head">
                     <AgentGlyph domain={c.domain} size={34} />
@@ -332,12 +433,18 @@ function AgentsView() {
                       <div className="t-agentcol__title">{c.title}</div>
                       <div className="t-agentcol__sub">{stacks.length ? stacks.join(" · ") : c.sub}</div>
                     </div>
-                    <span className="t-agentcol__count">{list.length}</span>
+                    <span className="t-agentcol__count">{all.length}</span>
                   </div>
                   <div className="t-agentcol__list">
-                    {list.map((a) => (
-                      <AgentCard key={a.id} a={a} onOpen={() => setOpen(a)} />
-                    ))}
+                    {org ? (
+                      <div className="t-org">
+                        {kidsIn(undefined, all).map((r) => (
+                          <Branch key={r.id} a={r} all={all} onOpen={setOpen} top />
+                        ))}
+                      </div>
+                    ) : (
+                      list.map((a) => <AgentCard key={a.id} a={a} onOpen={() => setOpen(a)} />)
+                    )}
                     {list.length === 0 && <div className="t-agentcol__empty">No {c.title} agents on this site.</div>}
                   </div>
                 </div>

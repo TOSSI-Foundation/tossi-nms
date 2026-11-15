@@ -207,3 +207,16 @@ $con-tones: (ok: var(--ok-solid), warn: var(--warn-solid), danger: var(--danger-
   .t-con__share { height: 24px; }
   .t-con__meter { height: 8px; }
 }
+
+/* the console's content as a normal card (Servers, operator 2026-11-13: "remove the blue box", the summary stays): the
+   page's own colours in either theme, the same calm edge as every card, no navy panel */
+.t-con.t-con--plain {
+  @include tokens.tossi-light;
+  background: var(--surface);
+  border: 1px solid var(--card-edge);
+  box-shadow: var(--card-shadow);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .t-con.t-con--plain { @include tokens.tossi-dark; }
+}
+:root[data-theme="dark"] .t-con.t-con--plain { @include tokens.tossi-dark; }

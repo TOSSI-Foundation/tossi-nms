@@ -16,7 +16,8 @@ import TossiLogo from "./Logo";
 // badgeTone colours the badge by what it counts (the worst alarm's severity); without it the badge is neutral.
 // A badge is a count, or "?" when what it counts cannot be read.
 // every item has an icon for the collapsed bar; open, only the showIcon ones show it (Overview, Deploy, Servers, AI model, Knowledge base)
-type Item = { href: string; label: string; icon: IconName; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean };
+// sep: a divider above the item; also: other pages that light it (the tabs of its page)
+type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?: string[]; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean };
 // A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
 type Section = { id: string; label?: string; items: Item[] };
 
@@ -61,13 +62,14 @@ const NAV: Section[] = [
     id: "ran",
     label: "TOSSI RAN",
     items: [
-      { href: "/ran/overview", label: "RAN overview", icon: "activity" },
-      { href: "/ran/cells", label: "Cells", icon: "cell" },
-      { href: "/ran/ues", label: "UEs", icon: "phone" },
-      { href: "/ran-kpis", label: "RAN KPIs", icon: "signal" },
+      { href: "/ran/overview", label: "KPIs", icon: "activity", also: ["/ran-kpis", "/ran/cells", "/ran/ues"] },
       { href: "/ran/alarms", label: "Alarms & events", icon: "bell" },
       { href: "/ran/logs", label: "Logs", icon: "logs" },
       { href: "/ran/uesim", label: "UE simulator", icon: "phones" },
+      { href: "/ran/scenario-builder", label: "Scenario builder", icon: "plus", sep: true },
+      { href: "/ran/scenarios", label: "Scenarios", icon: "journal" },
+      { href: "/isac", label: "ISAC", icon: "radio", sep: true },
+      { href: "/ai-studio", label: "AI studio", icon: "dataset" },
     ],
   },
   {
@@ -101,10 +103,14 @@ const NAV: Section[] = [
 /** every page in the menu, plus the Glossary, with its section: what Find (components/tossi/Search.tsx) offers */
 export const PAGES: { href: string; label: string; section: string; adminOnly?: boolean }[] = [
   ...NAV.flatMap((s) => s.items.map((it) => ({ href: it.href, label: it.label, section: s.label ?? "Start", adminOnly: it.adminOnly }))),
+  { href: "/ran-kpis", label: "RAN KPIs", section: "TOSSI RAN" },
+  { href: "/ran/cells", label: "Cells", section: "TOSSI RAN" },
+  { href: "/ran/ues", label: "UEs", section: "TOSSI RAN" },
+  { href: "/deploy?view=isac", label: "ISAC deploy", section: "Start" },
   { href: "/glossary", label: "Glossary", section: "Help" },
 ];
 // the pages that are not in the menu
-const OTHER_PAGES: Record<string, string> = { "/kpis": "KPIs", "/ml": "ML Training", "/glossary": "Glossary", "/login": "Sign in", "/initialize": "Set up" };
+const OTHER_PAGES: Record<string, string> = { "/ran-kpis": "RAN KPIs", "/ran/cells": "Cells", "/ran/ues": "UEs", "/kpis": "KPIs", "/ml": "ML Training", "/glossary": "Glossary", "/login": "Sign in", "/initialize": "Set up" };
 
 /** a page's name, for the browser tab */
 export function pageName(pathname: string): string | undefined {
@@ -218,18 +224,22 @@ export default function Sidebar() {
     }),
   }));
 
-  const isActive = (href: string) => {
+  // a page lights its own item; a section's parent path (/isac) gives way to a menu item that matches the page more
+  // closely (/isac/config)
+  const under = (path: string) => pathname === path || pathname.startsWith(path + "/");
+  const isActive = ({ href, also }: Item) => {
     const path = href.split("?")[0];
-    return pathname === path || pathname.startsWith(path + "/");
+    if (also?.some(under)) return true;
+    return under(path) && !NAV.some((sec) => sec.items.some((it) => { const p = it.href.split("?")[0]; return p.length > path.length && p.startsWith(path) && under(p); }));
   };
 
   const renderItem = (it: Item) => {
     const I = Icon[it.icon];
-    const active = isActive(it.href);
+    const active = isActive(it);
     // the name a screen reader hears: the label, never just the badge number (icon-only mode has no text)
     const name = it.badge ? `${it.label}, ${it.badgeText ?? it.badge}` : it.label;
     return (
-      <li key={it.href}>
+      <li key={it.href} className={it.sep ? "t-nav__gap" : undefined}>
         <Link
           href={it.href}
           className={`t-nav__item${active ? " is-active" : ""}`}
@@ -305,7 +315,7 @@ export default function Sidebar() {
           }
 
           // The section holding the current page always shows open.
-          const holdsPage = items.some((it) => isActive(it.href));
+          const holdsPage = items.some((it) => isActive(it));
           const open = holdsPage || openState[s.id] !== false;
           // Folded, the header carries its items' badges so alerts are never hidden.
           const badged = items.filter((it) => !!it.badge && it.badge !== "?");

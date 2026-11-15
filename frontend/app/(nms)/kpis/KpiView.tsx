@@ -1,5 +1,6 @@
 "use client";
 
+import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useAgents } from "@/utils/agents/hooks";
@@ -35,6 +36,12 @@ const KPI_INFO: Record<string, Info> = {
   "N4 association stable": { label: "N4 association stable", means: "The SMF–UPF PFCP link has not reset." },
   "Nwdaf nf load": { label: "Highest NF load (NWDAF)", means: "The busiest core function's load, as the NWDAF reports it." },
   "Nwdaf slice load": { label: "Fullest slice (NWDAF)", means: "The fullest slice's PDU sessions, as a share of what the slice is sized for." },
+  "Nwdaf nsi load": { label: "Fullest network slice instance", means: "The fullest network slice instance's load, as the NWDAF reports it." },
+  "Nwdaf registered UES": { label: "Registered UEs", means: "UEs registered in every slice, as the AMF reports them to the NWDAF." },
+  "Nwdaf slice DL bps": { label: "Slice DL throughput", means: "Downlink traffic of every slice, as the UPFs report it to the NWDAF." },
+  "Nwdaf slice UL bps": { label: "Slice UL throughput", means: "Uplink traffic of every slice, as the UPFs report it to the NWDAF." },
+  "Nwdaf slice sessions": { label: "Sessions with traffic", means: "PDU sessions the UPFs report user-plane traffic for." },
+  "Nwdaf data sources": { label: "Data sources reporting", means: "Of the AMF, SMF and UPF, how many report their events to the NWDAF (3 is all)." },
   // the user plane (UPF agent)
   "Active PFCP sessions": { label: "Active PFCP sessions", means: "Sessions the UPF holds now: about one per PDU session." },
   "UPF throughput bps": { label: "UPF throughput", means: "Traffic through the UPF, downlink plus uplink." },
@@ -79,7 +86,8 @@ export function formatReading(r: Pick<KpiReading, "name" | "value" | "detail"> &
     return { text: ok ? "OK" : "Failing", none: false, check: ok ? "ok" : "failing" };
   }
   const as = (x: number, unit: string, digits = 1): ReadingText => ({ text: x.toFixed(digits), unit, none: false, num: x });
-  if (/ bps$/.test(n)) return as(v / 1e6, "Mbit/s");
+  // below 1 Mbit/s in kbit/s: a few UEs' traffic would read 0.0 Mbit/s
+  if (/ bps$/.test(n)) return v < 1e6 ? as(v / 1e3, "kbit/s") : as(v / 1e6, "Mbit/s");
   if (/ mbps$/.test(n)) return as(v, "Mbit/s");
   if (/\/s\b/.test(r.detail) && !/bit\/s/i.test(r.detail)) return { text: num(v, 2), unit: "msg/s", none: false, num: v };
   if (/ success rate$/.test(n)) return as(v <= 1 ? v * 100 : v, "%");
@@ -153,7 +161,7 @@ const HEAD: Record<KpiScope, { title: string; sub: ReactNode; none: string; sile
     silent: (t) => `The core agents have not reported for ${t}.`,
   },
   ran: {
-    title: "RAN KPIs",
+    title: "RAN overview",
     sub: (
       <>
         Readings from the gNB&apos;s <Term t="CU" /> and <Term t="DU" /> agents. Per-cell radio KPIs: <Link href="/ran/cells">Cells</Link>.
@@ -398,6 +406,24 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
       return { key: g.agent, title: g.title, meta: "", readings: g.readings, agent, stale: isStale(agent) };
     });
 
+  // /core-kpis: the NWDAF's analytics and what it collects in a section of their own (the control-plane agent reads
+  // them, so they come in its group)
+  if (scope === "core") {
+    const isNwdaf = (r: KpiReading) => /^Nwdaf /.test(r.name);
+    const from = shown.find((g) => g.readings.some(isNwdaf));
+    if (from) {
+      shown.splice(shown.indexOf(from) + 1, 0, {
+        key: `nwdaf-${from.key}`,
+        title: "Network analytics (NWDAF)",
+        meta: <>from the core&apos;s NWDAF</>,
+        readings: from.readings.filter(isNwdaf),
+        agent: from.agent,
+        stale: from.stale,
+      });
+      from.readings = from.readings.filter((r) => !isNwdaf(r));
+    }
+  }
+
   // /core-kpis also shows the core server's own checks from its infra agent (the server the core agents run on)
   if (scope === "core") {
     const coreServers = new Set(agents.filter((a) => a.domain === "core" && a.server).map((a) => norm(a.server)));
@@ -438,6 +464,7 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
   return (
     <>
       <PageHead title={head.title} sub={head.sub} />
+      {scope === "ran" && <RanNetTabs />}
       {shown.length > 0 && <KpiConsole scope={scope} shown={shown} live={live} now={now} lastSeen={lastSeen} />}
       {shown.length ? (
         <>

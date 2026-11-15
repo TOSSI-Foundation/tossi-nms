@@ -62,10 +62,14 @@ abbr.t-abbr {
 /* Find (Ctrl+K): the top bar's button, then a dialog over the page */
 .t-findbtn {
   min-width: 0;
+  flex-shrink: 0;            /* a crowded or zoomed-in top bar never squeezes it: "Ctrl" and "K" stay on one line */
+  white-space: nowrap;
   color: var(--text-muted);
   border-color: var(--border) !important;
 }
 .t-findbtn__kbd {
+  white-space: nowrap;
+  flex-shrink: 0;
   padding: 0 5px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -132,6 +136,10 @@ abbr.t-abbr {
   span { font-size: 13px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .t-find__kind { flex: 0 0 auto; font-size: 13px; color: var(--text-faint); }
+/* zoomed in (Ctrl +) or a narrow window: the key hint goes first, then the word; the button stays a clean pill */
+@media (max-width: 1180px) {
+  .t-findbtn__kbd { display: none; }
+}
 @media (max-width: 760px) {
   .t-findbtn__text, .t-findbtn__kbd { display: none; }
 }

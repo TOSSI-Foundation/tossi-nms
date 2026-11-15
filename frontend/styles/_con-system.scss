@@ -11,8 +11,7 @@
 /* Deploy, Destroy: what it does to service, what goes and what stays, then the typed name and the shared confirm */
 .t-destroy {
   display: grid;
-  gap: 12px;
-  max-width: 640px;
+  gap: 12px;                /* the whole width of the card, as the deploy's own panels (it was squeezed to one side) */
   padding: 16px;
   border-color: var(--danger-solid);
 }
@@ -104,5 +103,6 @@
   li > svg { flex: 0 0 auto; margin-top: 2px; }
   li.is-ok > svg { color: var(--ok-fg); }
   li.is-warn > svg { color: var(--warn-fg); }
-  li.is-bad > svg { color: var(--danger-fg); }
+  /* an outage the deploy causes is a consequence of the operator's choice, not an error: amber, never red */
+  li.is-bad > svg { color: var(--warn-fg); }
 }

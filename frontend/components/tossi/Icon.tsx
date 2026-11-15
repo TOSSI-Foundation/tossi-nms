@@ -71,6 +71,8 @@ const Line = {
   cpu: svg(<><rect x="6.5" y="6.5" width="11" height="11" rx="2.4" /><path d="M9.5 3.5v2M14.5 3.5v2M9.5 18.5v2M14.5 18.5v2M3.5 9.5h2M3.5 14.5h2M18.5 9.5h2M18.5 14.5h2" /><circle cx="12" cy="12" r="2.2" /></>),
   core: svg(<><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></>),
   radio: svg(<><path d="M12 10v10M8 20l4-10 4 10M6.5 8a7 7 0 0111 0M4 5.5a11 11 0 0116 0" /></>, 1.8),
+  // a radio tower sending to both sides: TossiRAN (the radio network as a whole)
+  tower: svg(<><path d="M12 9.6L8 20.5M12 9.6l4 10.9M9.4 16.6h5.2" /><circle cx="12" cy="7.6" r="1.7" /><path d="M8.6 4.6a4.9 4.9 0 000 6M15.4 4.6a4.9 4.9 0 010 6M6 2.6a8.3 8.3 0 000 10M18 2.6a8.3 8.3 0 010 10" /></>, 1.8),
   // a sector antenna on its mast: RAN cells
   cell: svg(<><path d="M12 11.5L5.2 5a9.6 9.6 0 0113.6 0z" /><path d="M12 11.5v9M8.5 20.5h7" /></>),
   // a handset with its signal: UEs

@@ -20,6 +20,9 @@ export interface Agent {
   checks?: KpiReading[];
   lastSeen?: string;
   openIncidents?: number;
+  /** the agent it sits under (the DU agent for the PHY agent, the RAN supervisor for the DU agent): the nearest of the
+   * parents it reports that runs; none for the master */
+  parent?: string;
 }
 
 export type IncidentStatus = "fixing" | "needs-you" | "fixed" | "failed";
@@ -377,6 +380,8 @@ export interface AgentsSnapshot {
   sites: Site[];
   network?: { name: string; detail: string } | null;
   serversFull?: boolean;
+  /** the master's bridge to the TOSSI RAN layer agents: it reaches their service, a RAN feeds them (null: not set up) */
+  ranBridge?: { answering: boolean; watching: boolean; at: number } | null;
   /** gNodeBs that completed NG Setup with the AMF, as TOSSI Agents see it (the AMF's SCTP associations, else its NGAP log) */
   gnb?: { count: number; source: string; list: { name: string; addr?: string; since?: number; /** its TAC as the AMF reports it ("000001") */ tac?: string }[] } | null;
   /** TOSSI Agents' restricted SSH key line, for a server's authorized_keys (the way without a password) */

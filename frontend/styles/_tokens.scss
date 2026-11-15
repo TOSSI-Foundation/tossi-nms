@@ -8,8 +8,8 @@
 @mixin tossi-light {
   color-scheme: light;
 
-  /* ground and surfaces */
-  --app-bg: #f4f6f8;
+  /* ground and surfaces: the ground is a light tone of the sidebar's navy, so page and sidebar read as one */
+  --app-bg: #eef2f6;
   --surface: #ffffff;
   --surface-muted: #f1f4f7;
   --surface-hover: #f1f4f7;
@@ -20,6 +20,9 @@
   --divider: #e6ebf0;
   --border-strong: #b3bfca;
   --input-border: #7b8895;
+  /* every box's edge: one calm line in the navy family and a faint shadow (actions, links and lines stay navy) */
+  --card-edge: #c9d3dd;
+  --card-shadow: 0 1px 2px rgba(20, 50, 74, 0.06);
 
   /* text */
   --ink: #17222d;
@@ -108,6 +111,8 @@
   --divider: #1f2d3d;
   --border-strong: #3b4f64;
   --input-border: #5f7489;
+  --card-edge: #2a3d52;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 
   --ink: #e2e9f0;
   --heading: #f1f5f9;

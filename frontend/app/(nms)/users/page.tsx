@@ -2,7 +2,7 @@
 
 import { Button, Icon, List, MainTable } from "@canonical/react-components"
 import { ChangePasswordModal, CreateUserModal, DeleteModal } from "@/app/(nms)/users/modals"
-import { ConCells, ConShare, Console, type ConPartTone } from "@/components/tossi/console/Console"
+import { type ConPartTone } from "@/components/tossi/console/Console";
 import { Toast } from "@/components/tossi/ui"
 import { is401UnauthorizedError, is403ForbiddenError } from "@/utils/errors"
 import { accountProblem, listUsers } from "@/utils/accountQueries"
@@ -143,36 +143,6 @@ export default function Users() {
           Create user
         </Button>
       </PageHeader>
-      <Console
-        label="Accounts at a glance"
-        title={`${plural(users.length, "account")}: ${plural(admins, "admin")}, ${plural(others, "user")}`}
-        sub="Admins run everything; users edit subscribers."
-        side={auth.user ? `Signed in as ${auth.user.username}` : undefined}
-        counters={[
-          { key: "all", label: "accounts", value: users.length },
-          { key: "admins", label: "admins", value: admins },
-          { key: "users", label: "users", value: others },
-        ]}
-      >
-        <ConShare
-          title="By role"
-          unit="accounts"
-          parts={[
-            { key: "admin", label: "admins", value: admins, tone: "teal" },
-            { key: "user", label: "users", value: others, tone: "info" },
-          ]}
-        />
-        <ConCells
-          title="Accounts"
-          cells={users.map((u) => ({
-            key: u.username,
-            label: u.username === me ? `${u.username} · you` : u.username,
-            value: 1,
-            tone: roleTone(u.role),
-            title: `${u.username}: ${u.role == 1 ? "admin" : "user"}`,
-          }))}
-        />
-      </Console>
       <PageContent>
         <MainTable
           sortable

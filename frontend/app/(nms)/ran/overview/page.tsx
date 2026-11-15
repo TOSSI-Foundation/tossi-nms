@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
 import Link from "next/link";
 import { Card, dur, Empty, PageHead, Pill, Term } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
@@ -189,6 +190,7 @@ function Overview() {
     return (
       <>
         <PageHead title="RAN overview" sub="Live from the RAN backend: the gNB, its cells and every UE." />
+        <RanNetTabs />
         {q.error ? (
           <RanProblem error={q.error} what="RAN state" />
         ) : (
@@ -224,6 +226,7 @@ function Overview() {
         title="RAN overview"
         sub="Live gNB, cells and UEs."
       />
+      <RanNetTabs />
       <OverviewConsole s={s} failing={failing} />
       <RanStale show={failing} at={q.dataUpdatedAt} error={q.error} />
       {!failing && cells.length > 0 && !live.length && (

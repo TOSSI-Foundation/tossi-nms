@@ -34,8 +34,17 @@ const addrOf = (agent: string) => {
 // An agent's name says it is an agent and what it looks after; an infra agent's says which server ("this server" was
 // the agents' own point of view, which an operator does not share). Every page names agents through this, so a name
 // matches everywhere (incidents, the journal, changes).
+// the titles agents report of themselves (the TOSSI RAN layer agents: "PHY agent", "RAN supervisor"), learned from
+// their snapshots, so every page names them the same
+const TITLES = new Map<string, string>();
+
 export function agentName(id: string): string {
   if (id === "master" || id === "Master" || id.startsWith("master")) return "Master agent";
+  const told = TITLES.get(id);
+  if (told) return told;
+  if (id === "ran-supervisor-agent") return "RAN supervisor";
+  const layer = id.match(/^ran-([a-z0-9]+)-agent$/);
+  if (layer) return `${layer[1].toUpperCase()} agent`;
   if (id.startsWith("infra-agent@")) return `Infra agent · ${id.slice(12)}`;
   if (id === "tossicore-cp-agent" || id === "sdcore-cp-agent") return "Core control-plane agent";   // sdcore-*: agents older than the rename
   if (id === "tossicore-upf-agent" || id === "sdcore-upf-agent") return "Core user-plane agent";
@@ -48,7 +57,7 @@ export function agentName(id: string): string {
 
 export function domainOf(id: string): Domain {
   if (id.startsWith("tossicore") || id.startsWith("sdcore")) return "core";
-  if (id === "cu-agent" || id === "du-agent") return "ran";
+  if (id === "cu-agent" || id === "du-agent" || id.startsWith("ran-")) return "ran";
   if (id.startsWith("infra")) return "infra";
   return "master";
 }
@@ -470,16 +479,18 @@ export function changeDetail(r: Json | null | undefined): ChangeDetail {
 const SILENT_S = 180;
 // the agents' own stack: "tossi-an" ("openan" from agents older than the rename)
 export const isAgentsStack = (id?: string): boolean => id === "tossi-an" || id === "openan";
-const STACK_LABEL: Record<string, string> = { tossicore: "TossiCore", sdcore: "TossiCore", "tossi-an": "TOSSI Agents", openan: "TOSSI Agents", ocudu: "OCUDU" };
-// What the UI calls a stack: the core is always TossiCore; a RAN keeps the name
-// of the stack the agents found (whatever RAN was deployed), never a fixed one.
+const STACK_LABEL: Record<string, string> = { tossicore: "TossiCore", tossiran: "TossiRAN", sdcore: "SD-Core", "tossi-an": "TOSSI Agents", openan: "TOSSI Agents", ocudu: "OCUDU" };
+// What the UI calls a stack: TossiCore and TossiRAN only for what is named so (ours); any other core or RAN keeps the
+// name of the stack the agents found (operator 2026-11-13: SD-Core in aether-5gc showed as "TossiCore running").
 export const stackName = (s?: string): string => {
   if (!s) return "";
   if (STACK_LABEL[s]) return STACK_LABEL[s];
-  if (/^(sd-?core|tossi-?core)$/i.test(s)) return "TossiCore";
+  if (/^tossi-?core$/i.test(s)) return "TossiCore";
+  if (/^tossi-?ran$/i.test(s)) return "TossiRAN";
+  if (/^sd-?core$/i.test(s)) return "SD-Core";
   return s;
 };
-const STACK_DOMAIN: Record<string, Domain> = { tossicore: "core", sdcore: "core", ocudu: "ran", "tossi-an": "master", openan: "master" };
+const STACK_DOMAIN: Record<string, Domain> = { tossicore: "core", sdcore: "core", tossiran: "ran", ocudu: "ran", "tossi-an": "master", openan: "master" };
 const stackDomain = (label: string): Domain | undefined =>
   STACK_DOMAIN[label] ?? (/core/i.test(label) ? "core" : /ocudu|oai|ran|gnb|cu|du/i.test(label) ? "ran" : undefined);
 
@@ -861,7 +872,8 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       return { address: srv?.address || (onHost ? hostAddr : /^\d+(-\d+){3}$/.test(key) ? idAddr(key) : key), stack: stackName(f.stack) };
     }
     if (id.startsWith("infra-agent-")) return { address: addrOf(id), stack: "" };
-    if (id === "infra-agent" || domainOf(id) === "master") return { address: hostAddr, stack: "" };
+    // the master, the host infra agent and the TOSSI RAN layer agents (the platform's ran-services) run on the TOSSI host
+    if (id === "infra-agent" || domainOf(id) === "master" || id.startsWith("ran-")) return { address: hostAddr, stack: "" };
     return placed[id] || { address: "", stack: "" };
   };
 
@@ -873,6 +885,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       detail: String((r as Json).detail || ""),
     }));
 
+  for (const [id, v] of Object.entries(kpiAgents)) if ((v as Json)?.title) TITLES.set(id, String((v as Json).title));
   const agents: Agent[] = ids.map((id) => {
     const name = agentName(id);
     const last = activity.filter((a) => a.agent === id || agentName(a.agent) === name).sort((a, b) => b.ts - a.ts)[0];
@@ -887,7 +900,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       id,
       name,
       domain: domainOf(id),
-      role: ROLE[domainOf(id) === "infra" ? "infra" : id] || (checks.length ? `Reports ${checks.length} live readings.` : "Coordinates the other agents."),
+      role: String(kpiAgents[id]?.role || "") || ROLE[domainOf(id) === "infra" ? "infra" : id] || (checks.length ? `Reports ${checks.length} live readings.` : "Coordinates the other agents."),
       target: where || "—",
       server: place.address || undefined,
       stack: place.stack || undefined,
@@ -902,6 +915,15 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       openIncidents: mine.filter((i) => i.status !== "fixed").length,
     };
   });
+
+  // where each agent sits: the nearest parent it reports that runs, else the agent that takes it under it (the RAN
+  // supervisor takes the CU and DU agents); the master has none
+  const running = new Set(agents.map((a) => a.id));
+  for (const a of agents) {
+    if (a.id === "master") continue;
+    const ups: string[] = Array.isArray(kpiAgents[a.id]?.parents) ? kpiAgents[a.id].parents.map(String) : [];
+    a.parent = ups.find((p) => running.has(p)) ?? agents.find((b) => (kpiAgents[b.id]?.adopts || []).includes(a.id))?.id;
+  }
 
   const ORDER = ["tossicore-cp-agent", "sdcore-cp-agent", "tossicore-upf-agent", "sdcore-upf-agent", "cu-agent", "du-agent"];
   const order = (id: string) => (ORDER.indexOf(id) === -1 ? 9 : ORDER.indexOf(id));
@@ -1004,6 +1026,10 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
     needsYou,
     sites,
     serversFull: !!servers,
+    ranBridge:
+      status.ran_bridge && typeof status.ran_bridge === "object" && status.ran_bridge.url
+        ? { answering: status.ran_bridge.answering === true, watching: status.ran_bridge.watching === true, at: Number(status.ran_bridge.at || 0) }
+        : null,
     gnb: status.gnb
       ? {
           count: Number(status.gnb.count || 0),

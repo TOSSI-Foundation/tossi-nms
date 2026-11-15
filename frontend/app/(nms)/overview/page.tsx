@@ -84,10 +84,12 @@ const CHECK_LABEL: Record<string, string> = {
 };
 const checkLabel = (name: string) => CHECK_LABEL[name] ?? `${readingLabel(name)} failing`;
 
-const STEPS: { n: string; title: string; text: string; href: string }[] = [
-  { n: "1", title: "Deploy the network", text: "Pick your PLMN, SIMs and user plane. TOSSI sets up the whole core.", href: "/deploy" },
-  { n: "2", title: "Connect your gNB", text: "Point its N2 at the core with the network's TAC; it shows up once connected.", href: "/inventory" },
-  { n: "3", title: "Add more subscribers", text: "Add SIMs any time after the deploy.", href: "/subscribers" },
+// what the operator builds and grows the network with, always at hand (operator 2026-11-13: options stay available even
+// when something runs, another stack may be added; no numbering, no ticks; the whole row opens its page)
+// Build your network: what the operator deploys first (TossiCore, TossiRAN), then the setup the agents need
+const PRODUCTS = [
+  { key: "core", name: "TossiCore", tag: "TOSSI Core Stack", href: "/deploy" },
+  { key: "ran", name: "TossiRAN", tag: "TOSSI RAN Stacks", href: "/deploy?view=ran" },
 ];
 
 const norm = (a?: string) => (a && /^\d+-\d+-\d+-\d+$/.test(a) ? a.replace(/-/g, ".") : a ?? "");
@@ -132,6 +134,11 @@ type NfRow = { nf: string; label: string; pods: LiveNf[]; state: "ok" | "warn" |
 const nfLabel = (nf: string) => (nf === "mongodb" ? "MongoDB" : nf === "eupf" ? "eUPF" : nf.toUpperCase());
 const isUserPlane = (nf: string) => /^(upf|eupf|bess)/.test(nf);
 const CRITICAL = ["amf", "smf", "ausf", "udm", "udr", "pcf", "nssf", "nrf", "mongodb"];
+// the 5G core's network-function types (3GPP TS 23.501 section 6.2, the LMF of TS 23.273); any other workload of the core's
+// namespace (its database, message bus, helpers) supports the NFs and is not counted as one
+const NF_TYPES = new Set(["amf", "smf", "upf", "nrf", "ausf", "udm", "udr", "pcf", "nssf", "nef", "nwdaf", "lmf", "chf", "bsf", "scp", "sepp", "smsf", "n3iwf", "nssaaf", "udsf", "gmlc", "tngf", "twif", "nsacf", "easdf", "mbsmf", "mbsf", "dccf", "adrf", "mfaf", "eir"]);
+const isNf = (r: NfRow) => NF_TYPES.has(r.nf.toLowerCase().replace(/-\d+$/, ""));
+
 function nfRows(nfs: LiveNf[]): NfRow[] {
   const by: Record<string, LiveNf[]> = {};
   const order: string[] = [];
@@ -466,11 +473,13 @@ export default function OverviewPage() {
   const siteOf = (addr: string) => (addr ? A?.sites.find((s) => norm(s.address) === addr || norm(s.key) === addr || s.id === addr) : undefined);
   const coreSite = siteOf(coreServer);
   const ranSite = siteOf(ranServer);
-  const ranStacks = (A?.sites ?? []).flatMap((s) => s.stacks.filter((k) => k.domain === "ran").map((k) => ({ name: k.name, address: s.address || s.name })));
+  // only the RAN stacks the operator watches (chosen on Servers) or deployed count: one the agents merely detected (an
+  // old test RAN) is never shown as the network's RAN (live 2026-11-13: "OAI on 192.168.1.111" and a "Healthy" RAN tile)
+  const ranStacks = (A?.sites ?? []).flatMap((s) => s.stacks.filter((k) => k.domain === "ran" && k.watched).map((k) => ({ name: k.name, address: s.address || s.name })));
 
   // the UEs TOSSI RAN's backend sees connected now (RAN overview's count), while it answers. After a failed read the
   // query keeps its last answer, which is no longer "now": the DU agent's readings stand in, as when it never answered.
-  const ranLiveUes = ranUes.data && !ranUes.isError ? (ranUes.data.ues ?? []).filter((u) => u.live) : undefined;
+  const ranLiveUes = ranStacks.length && ranUes.data && !ranUes.isError ? (ranUes.data.ues ?? []).filter((u) => u.live) : undefined;
 
   const gnbMeasured = A?.gnb?.source === "amf-kernel-sctp";
   const gnbCount = A?.gnb?.count ?? 0;
@@ -660,8 +669,9 @@ export default function OverviewPage() {
     const base = { key: "core", name: "TOSSI Core", icon: "core" as IconName, href: "/core-kpis", page: "Core KPIs", attention: needs(needInc("core")) };
     // the slices can show a deployed network while the deploy agent does not answer: the core is there, its
     // functions are just not read. "No core deployed" only when the deploy agent answered with none.
-    const fnFact = rows
-      ? fact(`${rows.filter((r) => r.state === "ok").length} of ${rows.length} core functions up${rowsOld ? ", last known" : ""}`, undefined)
+    const nfs = rows ? rows.filter(isNf) : null;
+    const fnFact = nfs
+      ? fact(`${nfs.filter((r) => r.state === "ok").length} of ${nfs.length} network functions up${rowsOld ? ", last known" : ""}`, undefined)
       : workWhy
         ? fact(`Functions not read: ${workWhy}`)
         : targetsQ.isError
@@ -698,7 +708,10 @@ export default function OverviewPage() {
         ? { ...base, ...rollup([elRAN]), href: base.href, facts: ranLive ? [stackFact, agentsFact] : [agentsFact] }
         : { ...base, tone: "idle", word: "Not measured", facts: [fact(tacs.length ? `TAC ${tacs.join(", ")} configured` : "No TAC configured yet"), agentsFact] };
     }
-    // a RAN backend that sees UEs is a RAN, whatever the agents watch
+    // no RAN watched or deployed: nothing to rate (a RAN the agents only detected is not the network's); a gNB that is
+    // connected to the core is a fact of the core, said as such
+    if (ranAgents.length === 0 && !ranStacks.length)
+      return { ...base, href: "/servers", page: "Servers", tone: "idle", word: "No RAN watched", facts: [fact(gnbMeasured && gnbCount > 0 ? `${plural(gnbCount, "gNB")} connected to the core (N2)` : "No RAN deployed or watched"), fact("Deploy one from Deploy, or watch one on Servers")] };
     if (ranAgents.length === 0 && (!gnbMeasured || gnbCount === 0) && !ranLive?.length && !ranAlarms.length && !ranLost)
       return { ...base, href: "/inventory", page: "gNB inventory", tone: "idle", word: "No RAN yet", facts: [fact("A gNB shows up once it completes NG Setup"), fact(tacs.length ? `TAC ${tacs.join(", ")} configured` : "No TAC configured yet")] };
     const r = rollup([elRAN, asEl(lkN2, "/ran-kpis"), asEl(lkUu, "/ran-kpis")]);
@@ -1062,10 +1075,7 @@ export default function OverviewPage() {
   const waitingTotal = qCounts.incidents + qCounts.changes + qCounts.approvals + qCounts.ran + qCounts.models;
 
   // ---- setup steps
-  const stepDone = [deployed === true, gnbMeasured && gnbCount > 0, !!sims && sims.length > 0];
-  const stepOpen = [deployed === false, gnbMeasured && gnbCount === 0, !!sims && sims.length === 0];
   const showGetStarted = deployed === false;
-  const showFinish = deployed === true && !agentsPending && (stepOpen[1] || stepOpen[2]);
 
   // ---- head
   const sliceText = (s: NetworkSlice) => s["slice-name"] || s.name;
@@ -1130,7 +1140,8 @@ export default function OverviewPage() {
   const alarmHours = alarmsKnown
     ? { raised: buckets(alarms.list.map((a) => a.raised), 24, 3600e3, now), cleared: buckets(alarms.list.map((a) => a.cleared), 24, 3600e3, now) }
     : null;
-  const fnOk = rows ? rows.filter((r) => r.state === "ok").length : null;
+  const nfRowsOnly = rows ? rows.filter(isNf) : null;           // network functions only (not MongoDB, Kafka, helpers)
+  const fnOk = nfRowsOnly ? nfRowsOnly.filter((r) => r.state === "ok").length : null;
   const worstSev = SEVERITIES.find((s) => alarms.count[s] > 0);
   // UEs and traffic from the RAN backend when it answers (what RAN overview shows), else the DU agent's readings
   const duUes = pick(duR, "UES connected");
@@ -1183,10 +1194,10 @@ export default function OverviewPage() {
     },
     {
       key: "nf",
-      label: "core functions up",
+      label: "network functions up",
       value: fnOk,
-      of: rows ? rows.length : null,
-      tone: rows && fnOk !== null && fnOk < rows.length ? (rows.some((r) => r.state === "bad") ? "danger" : "warn") : "none",
+      of: nfRowsOnly ? nfRowsOnly.length : null,
+      tone: nfRowsOnly && fnOk !== null && fnOk < nfRowsOnly.length ? (nfRowsOnly.some((r) => r.state === "bad") ? "danger" : "warn") : "none",
       stale: rowsOld,
       href: "/deploy",
       title: rows
@@ -1214,7 +1225,6 @@ export default function OverviewPage() {
     <>
       <PageHead
         title="Overview"
-        sub={<span className="t-ov-ident">{ident}</span>}
         actions={
           <>
             {selected && (
@@ -1258,8 +1268,7 @@ export default function OverviewPage() {
         />
       )}
 
-      {showGetStarted && <Setup mode="start" done={stepDone} open={stepOpen} isAdmin={isAdmin} deploying={deploying ? busyOn : null} noSims={!!sims && sims.length === 0} primary />}
-      {showFinish && <Setup mode="finish" done={stepDone} open={stepOpen} isAdmin={isAdmin} deploying={null} noSims={!!sims && sims.length === 0} primary={false} />}
+      <Setup deploying={deploying ? busyOn : null} coreOn={deployed === true ? coreServer || "this server" : ""} servers={servers.length} />
 
       <Sections sections={sections} />
 
@@ -1568,38 +1577,41 @@ function Verdict({ v, waitingTotal, nothingWaits }: { v: VerdictModel; waitingTo
   );
 }
 
-function Setup({ mode, done, open, isAdmin, deploying, noSims, primary }: { mode: "start" | "finish"; done: boolean[]; open: boolean[]; isAdmin: boolean; deploying: string | null; noSims: boolean; primary: boolean }) {
-  const current = done.findIndex((d) => !d);
-  const steps = STEPS.map((s, i) => ({
-    ...s,
-    i,
-    title: i === 2 && noSims ? "Add subscribers" : s.title,
-    text: i === 0 && deploying !== null ? `Deploying on ${deploying}…` : i === 0 && !isAdmin ? "An admin deploys the network from Deploy" : s.text,
-  }));
-  const list = mode === "start" ? steps : steps.filter((s) => open[s.i]);
-  const nDone = done.filter(Boolean).length;
+function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreOn: string; servers: number }) {
+  const state = (k: string) => (k !== "core" ? "" : deploying !== null ? `Deploying on ${deploying}` : coreOn ? `Running on ${coreOn}` : "");
   return (
-    <Card className={`t-ov-setup t-ov-setup--${mode}`}>
-      <CardHead title={<span role="heading" aria-level={2}>{mode === "start" ? "Get started" : "Finish setting up"}</span>} meta={mode === "start" ? `${nDone} of 3 done` : `${list.length} left`} />
+    <Card className="t-ov-setup">
+      <CardHead title={<span role="heading" aria-level={2}>Build your network</span>} meta="Deploy your 5G network, then set up what the agents need." />
       <div className="t-card__body">
-        {list.map((s) => {
-          const isDone = done[s.i];
-          const isCurrent = s.i === current;
-          return (
-            <Link key={s.n} href={s.href} className={`t-box t-row t-ov-step${isDone ? " is-done" : isCurrent ? " is-current" : ""}`} aria-current={isCurrent ? "step" : undefined}>
-              <span className="t-stepnum">
-                <span aria-hidden>{isDone ? <Icon.check size={14} width={2.6} /> : s.n}</span>
-                <span className="u-off-screen">{isDone ? `Step ${s.n}, done:` : `Step ${s.n}:`}</span>
+        <div className="t-ov-products">
+          {PRODUCTS.map((p) => (
+            <Link key={p.key} href={p.href} className="t-ov-product">
+              <span style={{ minWidth: 0 }}>
+                <span className="t-ov-product__name">{p.name}</span>
+                <span className="t-ov-product__tag">{p.tag}</span>
+                {state(p.key) && <span className="t-ov-product__state">{state(p.key)}</span>}
               </span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="t-item__title">{s.title}</span>
-                <span className="t-item__text">{s.text}</span>
+              <span className="t-ov-product__go">
+                Deploy <Icon.chevronRight size={15} />
               </span>
-              {s.i === 0 && isCurrent && isAdmin && deploying === null && primary && <span className="t-btn t-btn--primary t-btn--sm">Deploy the network</span>}
-              <Icon.chevronRight size={16} />
             </Link>
-          );
-        })}
+          ))}
+        </div>
+        <div className="t-ov-setups">
+          {[
+            { key: "servers", name: "Servers", text: servers > 0 ? `${servers} connected` : "Add the servers your network runs on", href: "/servers" },
+            { key: "model", name: "AI model", text: "The model the agents reason with", href: "/models" },
+            { key: "kb", name: "Knowledge base", text: "3GPP and O-RAN references", href: "/knowledge" },
+          ].map((x) => (
+            <Link key={x.key} href={x.href} className="t-ov-setupbox">
+              <span style={{ minWidth: 0 }}>
+                <span className="t-ov-setupbox__name">{x.name}</span>
+                <span className="t-ov-setupbox__text">{x.text}</span>
+              </span>
+              <Icon.chevronRight size={15} />
+            </Link>
+          ))}
+        </div>
       </div>
     </Card>
   );

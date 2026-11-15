@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/tossi/Icon";
 import { Card, Drawer, Empty, Field, PageHead, Seg, Term, zoneOf } from "@/components/tossi/ui";
@@ -482,8 +483,9 @@ function CellsView() {
     router.replace(`${pathname}?${oneEp ? "" : `ep=${encodeURIComponent(c.endpoint)}&`}pci=${c.pci}`, { scroll: false });
   };
   const head = (
+    <>
     <PageHead
-      title="Cells"
+      title="RAN overview"
       sub="Live: each cell's settings, KPIs and controls."
       actions={
         cells.length > 4 ? (
@@ -502,6 +504,8 @@ function CellsView() {
         )
       }
     />
+    <RanNetTabs />
+    </>
   );
 
   if (!s)

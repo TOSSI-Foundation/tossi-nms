@@ -63,9 +63,10 @@ export function ConfirmBox({
         {question}
       </span>
       {detail && (
-        <span className="t-ranconfirm__detail" id={detailId}>
+        // a div: a detail can be a list of what changes (the Deploy page's)
+        <div className="t-ranconfirm__detail" id={detailId}>
           {detail}
-        </span>
+        </div>
       )}
       <span className="t-ranconfirm__btns">
         <button

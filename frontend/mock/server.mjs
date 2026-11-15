@@ -216,6 +216,7 @@ const routes = [
     return DEPLOY[m[1]] ? [200, DEPLOY[m[1]]] : [200, {}];
   }],
   ["POST", /^\/api\/deploy\/check$/, () => [200, DEPLOY.check]],
+  ["POST", /^\/api\/deploy\/links\/connect$/, () => [200, { ok: false, why: "Sample data: nothing is connected. This NMS is not connected to a real deploy agent." }]],
   // sample data: nothing is deployed or removed, and the answers say so (the Deploy page shows an ok:false's why)
   ["POST", /^\/api\/deploy\/apply$/, () => [200, { ok: false, why: "Sample data: nothing is deployed. This NMS is not connected to a real deploy agent." }]],
   ["POST", /^\/api\/deploy\/destroy$/, (m, b) => b.confirm === "destroy" ? [200, { ok: false, why: "Sample data: nothing is removed. This NMS is not connected to a real deploy agent." }] : [200, DEPLOY.destroy]],

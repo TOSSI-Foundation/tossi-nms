@@ -9,7 +9,6 @@ import { Card, Empty, Pill, Seg, Term, AgentsOffline, ago, stamp, stampZ, useNow
 import { AgentsReading, PartBanner, actionWords, isRestart, lastKnownTitle } from "@/components/tossi/agentsUi";
 import { Icon } from "@/components/tossi/Icon";
 import { MlStale, Scroll } from "@/components/tossi/ml/MlUi";
-import { ConBars, ConMeters, ConShare, Console, buckets, type ConCounter } from "@/components/tossi/console/Console";
 
 type Who = "all" | "agent" | "user";
 type Outcome = "changed" | "noop" | "failed";
@@ -46,73 +45,6 @@ function download(name: string, text: string) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-// the journal at a glance: how much the agents did in the last 24 hours, how much of it changed something, and who did most
-function JournalConsole({ here, site, live: answering, unread }: { here: JournalEntry[]; site?: string; live: boolean; unread?: PartUnread }) {
-  const now = Date.now();
-  // the journal's last answer is last known; one that never came is not known at all (no count, not 0)
-  const live = answering && !unread;
-  const known = !unread || !!unread.since;
-  const day = here.filter((j) => now - Date.parse(j.at) < DAY);
-  const by = (k: JournalEntry["actorKind"]) => day.filter((j) => j.actorKind === k);
-  const n = (o: Outcome) => day.filter((j) => outcomeOf(j) === o).length;
-  const changed = n("changed");
-  const noop = n("noop");
-  const failed = n("failed");
-  const restarts = day.filter(isRestart).length;
-  const latest = here
-    .map((j) => j.at)
-    .sort()
-    .slice(-1)[0];
-  // the busiest actors of the day
-  const tally = new Map<string, number>();
-  for (const j of day) tally.set(j.actor, (tally.get(j.actor) ?? 0) + 1);
-  const top = Array.from(tally.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
-  const title = lastKnownTitle(
-    here.length === 0
-      ? site
-        ? `Nothing recorded on ${site}`
-        : "Nothing recorded yet"
-      : day.length === 0
-        ? "No action in the last 24 hours"
-        : `${day.length} ${day.length === 1 ? "action" : "actions"} in the last 24 hours: ${changed} changed something, ${noop} found nothing to change${failed ? `, ${failed} failed` : ""}`,
-    live,
-  );
-  const counters: ConCounter[] = [
-    { key: "all", label: "actions in 24 h", value: day.length, stale: !live },
-    { key: "changed", label: "changed something", value: changed, stale: !live },
-    { key: "noop", label: "nothing to change", value: noop, stale: !live, title: "Repairs that checked and found everything already right (no-op)" },
-    { key: "failed", label: "failed", value: failed, tone: failed ? "danger" : "none", stale: !live, title: "Wholly or in part" },
-    { key: "restarts", label: "restarts", value: restarts, tone: restarts ? "warn" : "none", stale: !live, title: "Actions that restarted something (a node agent, the UPF): each one interrupts what it restarts" },
-    { key: "people", label: "by people", value: by("user").length, stale: !live },
-  ];
-  return (
-    <Console
-      label="Journal at a glance"
-      title={known ? title : "TOSSI Agents' journal cannot be read"}
-      side={!answering ? "TOSSI Agents not answering" : unread ? "Journal not read" : latest ? `Last entry ${ago(latest)}` : undefined}
-      sub={site ? `Showing ${site} only, as picked in the top bar.` : undefined}
-      counters={known ? counters : counters.map((c) => ({ ...c, value: null }))}
-    >
-      <ConBars title="Actions, last 24 hours" a={buckets(by("user").map((j) => j.at))} aName="by people" b={buckets(by("agent").map((j) => j.at))} bName="by agents" />
-      <ConShare
-        title="Outcome, last 24 hours"
-        unit="actions"
-        parts={[
-          { key: "changed", label: "changed something", value: changed, tone: "ok" },
-          { key: "noop", label: "nothing to change", value: noop, tone: "idle" },
-          { key: "failed", label: "failed", value: failed, tone: "danger" },
-        ]}
-      />
-      <ConMeters
-        title="Most active, last 24 hours"
-        rows={top.map(([name, k]) => ({ key: name, label: name, value: k, max: top[0][1], tone: "teal", title: `${name}: ${k} ${k === 1 ? "action" : "actions"}` }))}
-      />
-    </Console>
-  );
 }
 
 /** The journal (Changes > History): `head` is the page's own heading and tabs, shown above it. */
@@ -161,7 +93,6 @@ export function JournalView({ head }: { head: ReactNode }) {
           Export CSV
         </button>
       </div>
-      <JournalConsole here={here} site={site === ALL_SITES ? undefined : site} live={q.status === "success"} unread={data.journalUnread} />
       <MlStale q={q} what="journal entries" />
       {q.status === "success" && (
         <PartBanner

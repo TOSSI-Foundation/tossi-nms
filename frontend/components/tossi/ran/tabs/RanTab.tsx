@@ -8,20 +8,34 @@ import { useAuth } from "@/utils/auth";
 // its servers, its stacks). The tab is ?view=ran in the URL, so a link or a reload keeps it. The pages that read it sit
 // in a Suspense boundary (useSearchParams).
 
-/** Whether the page shows its RAN tab, and a setter that keeps the rest of the query. */
-export function useRanTab(): [boolean, (on: boolean) => void] {
+/** The page's view (?view=, "main" when unset), and a setter that keeps the rest of the query. */
+export function useView(): [string, (v: string) => void] {
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-  const ran = params.get("view") === "ran";
-  const set = (on: boolean) => {
+  const set = (v: string) => {
     const q = new URLSearchParams(params.toString());
-    if (on) q.set("view", "ran");
+    if (v !== "main") q.set("view", v);
     else q.delete("view");
     const s = q.toString();
     router.replace(s ? `${path}?${s}` : path, { scroll: false });
   };
-  return [ran, set];
+  return [params.get("view") || "main", set];
+}
+
+/** Whether the page shows its RAN tab, and a setter that keeps the rest of the query. */
+export function useRanTab(): [boolean, (on: boolean) => void] {
+  const [view, set] = useView();
+  return [view === "ran", (on) => set(on ? "ran" : "main")];
+}
+
+/** A switch of more than two views (Deploy: TossiCore, TossiRAN, ISAC). */
+export function ViewSwitch({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  return (
+    <div className="t-ran-tabswitch">
+      <Seg options={options} value={options.some((o) => o.value === value) ? value : "main"} onChange={onChange} />
+    </div>
+  );
 }
 
 /** The switch under the page head: the page's own view, or its RAN tab. */
@@ -55,6 +69,23 @@ export function ErrLine({ text }: { text: string }) {
   return (
     <div role="alert" className="t-ran-err">
       {text}
+    </div>
+  );
+}
+
+/** RAN overview's tabs. Each is its own page, so links such as /ran/cells?pci=1 keep working. */
+const RAN_NET_TABS = [
+  { value: "/ran/overview", label: "Overview" },
+  { value: "/ran-kpis", label: "KPIs" },
+  { value: "/ran/cells", label: "Cells" },
+  { value: "/ran/ues", label: "UEs" },
+];
+export function RanNetTabs() {
+  const path = usePathname();
+  const router = useRouter();
+  return (
+    <div className="t-ran-tabswitch">
+      <Seg label="RAN overview" options={RAN_NET_TABS} value={path} onChange={(v) => router.push(v)} />
     </div>
   );
 }
