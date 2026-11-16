@@ -266,7 +266,7 @@ body {
 }
 .t-brand__name {
   font-size: 19px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 22px;
   color: var(--sidebar-text-strong);
 }
@@ -432,7 +432,7 @@ html[data-nav-collapsed] .t-sidebar-wrap:not(.is-ready) {
   padding: 0 12px;
   border-radius: var(--radius-md);
   font-size: 14.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 20px;
   color: var(--sidebar-text) !important;
@@ -445,7 +445,7 @@ html[data-nav-collapsed] .t-sidebar-wrap:not(.is-ready) {
   &.is-active {
     background-color: var(--sidebar-active-bg);
     color: var(--sidebar-text-strong) !important;
-    font-weight: 600;
+    font-weight: 700;
     &::before {
       content: "";
       position: absolute;
