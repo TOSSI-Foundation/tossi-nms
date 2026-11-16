@@ -186,7 +186,8 @@ body {
 .t-sidebar-wrap {
   width: var(--sidebar-w);
   flex: 0 0 var(--sidebar-w);
-  background: var(--sidebar-bg);
+  background-color: var(--sidebar-bg);
+  background-image: var(--sidebar-bg-image, none);
   border-right: 1px solid var(--sidebar-edge);
   z-index: 20;
   transition: width 0.2s ease, flex-basis 0.2s ease;

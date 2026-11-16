@@ -44,17 +44,18 @@
   --selected-tint: #e6f2f5;
 
   /* sidebar: the logo's navy */
-  --sidebar-bg: #ffffff;
-  --sidebar-edge: #e2e7eb;
-  --sidebar-divider: rgba(16, 24, 40, 0.08);
-  --sidebar-text: #344054;
-  --sidebar-text-strong: #101828;
-  --sidebar-muted: #667085;
-  --sidebar-hover: #f2f5f7;
-  --sidebar-active-bg: #e6f2f5;
-  --sidebar-indicator: #0e6680;
-  --sidebar-badge-bg: #e4e9ed;
-  --sidebar-focus: #0e6680;
+  --sidebar-bg: #2c6d9c;
+  --sidebar-bg-image: linear-gradient(180deg, #175d80 0%, #2c6d9c 100%);   /* tossi.org's band */
+  --sidebar-edge: #175d80;
+  --sidebar-divider: rgba(255, 255, 255, 0.14);
+  --sidebar-text: #f3f8fb;
+  --sidebar-text-strong: #ffffff;
+  --sidebar-muted: #e4eef4;
+  --sidebar-hover: rgba(255, 255, 255, 0.10);
+  --sidebar-active-bg: rgba(8, 40, 60, 0.35);
+  --sidebar-indicator: #a6ecf7;
+  --sidebar-badge-bg: rgba(8, 40, 60, 0.45);
+  --sidebar-focus: #ffffff;
 
   --topbar-bg: var(--surface);
 
@@ -130,17 +131,19 @@
   --selected: #3fc4dc;
   --selected-tint: #0f2531;
 
-  --sidebar-bg: #0e0f1c;
-  --sidebar-edge: #1d1f2e;
-  --sidebar-divider: #1d1f2e;
-  --sidebar-text: #c8cadc;
+  --sidebar-bg: #2c6d9c;
+
+  --sidebar-bg-image: linear-gradient(180deg, #175d80 0%, #2c6d9c 100%);   /* tossi.org's band */
+  --sidebar-edge: #175d80;
+  --sidebar-divider: rgba(255, 255, 255, 0.14);
+  --sidebar-text: #f3f8fb;
   --sidebar-text-strong: #ffffff;
-  --sidebar-muted: #8b8ea8;
-  --sidebar-hover: #171929;
-  --sidebar-active-bg: #1b1e30;
-  --sidebar-indicator: #3fc4dc;
-  --sidebar-badge-bg: #24273a;
-  --sidebar-focus: #4fcfe8;
+  --sidebar-muted: #e4eef4;
+  --sidebar-hover: rgba(255, 255, 255, 0.10);
+  --sidebar-active-bg: rgba(8, 40, 60, 0.35);
+  --sidebar-indicator: #a6ecf7;
+  --sidebar-badge-bg: rgba(8, 40, 60, 0.45);
+  --sidebar-focus: #ffffff;
 
   --topbar-bg: var(--surface);
 

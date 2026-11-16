@@ -251,6 +251,9 @@ function UserMenu() {
   const { user, logout } = useAuth();
   const name = user?.username ?? "";
   const role = user?.role === 1 ? "Admin" : "User";
+  // one label (operator 2026-11-16: "admin / Admin" twice touched the button's edges): the name, or the role
+  // when both are the same word; "Signed in as" in the menu says both
+  const label = !name ? "…" : name.toLowerCase() === role.toLowerCase() ? role : name;
   const initials = name.trim().slice(0, 2).toUpperCase() || "U";
   // the own-password window (the NMS backend decides whether a user may; a refusal shows in the window)
   const [pw, setPw] = useState(false);
@@ -270,11 +273,10 @@ function UserMenu() {
         title="Account"
         width={280}
         button={(open, toggle) => (
-          <button id="t-account-btn" className={`t-topbtn${open ? " is-open" : ""}`} aria-expanded={open} onClick={toggle} style={{ paddingLeft: 5 }}>
+          <button id="t-account-btn" className={`t-topbtn${open ? " is-open" : ""}`} aria-expanded={open} onClick={toggle} title={`${name} (${role.toLowerCase()})`} style={{ paddingLeft: 5 }}>
             <span className="t-avatar">{initials}</span>
             <span className="t-topuser">
-              <span className="t-topuser__name">{name || "…"}</span>
-              <span className="t-topuser__role">{role}</span>
+              <span className="t-topuser__name">{label}</span>
             </span>
             <Icon.chevronDown size={14} />
           </button>
