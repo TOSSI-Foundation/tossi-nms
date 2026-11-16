@@ -23,7 +23,7 @@
 .t-ov-none { padding: 4px 16px 12px; font-size: 14.5px; line-height: 18px; color: var(--text-muted); }
 .t-skin a.t-ov-inline { color: var(--text-link); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; border-radius: var(--radius-sm);
   &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } }
-.t-ov-anchor { scroll-margin-top: 72px; }
+.t-ov-anchor { scroll-margin-top: 84px; }
 
 /* ---- verdict: the page's one large element, a flat band with the status edge the tiles use */
 .t-ov-verdict { --ov-fg: var(--text-muted); --ov-solid: transparent; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
