@@ -95,7 +95,7 @@ const NAV: Section[] = [
     id: "system",
     label: "System",
     items: [
-      { href: "/servers", label: "Servers", icon: "servers", showIcon: true },
+      { href: "/servers", label: "Servers", icon: "servers" },
       { href: "/users", label: "Users", icon: "users", adminOnly: true },
     ],
   },
