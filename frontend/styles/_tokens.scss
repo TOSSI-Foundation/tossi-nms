@@ -44,9 +44,9 @@
   --selected-tint: #e6f2f5;
 
   /* sidebar: the logo's navy */
-  --sidebar-bg: #112e48;
-  --sidebar-bg-image: none;   /* one solid colour, no band */
-  --sidebar-edge: #0d2539;
+  --sidebar-bg: #104a64;
+  --sidebar-bg-image: linear-gradient(180deg, #0d3144 0%, #104a64 100%);   /* tossi.org's band */
+  --sidebar-edge: #0d3144;
   --sidebar-divider: rgba(255, 255, 255, 0.10);
   --sidebar-text: #e8f1f6;
   --sidebar-text-strong: #ffffff;
@@ -131,10 +131,10 @@
   --selected: #3fc4dc;
   --selected-tint: #0f2531;
 
-  --sidebar-bg: #112e48;
+  --sidebar-bg: #104a64;
 
-  --sidebar-bg-image: none;   /* one solid colour, no band */
-  --sidebar-edge: #0d2539;
+  --sidebar-bg-image: linear-gradient(180deg, #0d3144 0%, #104a64 100%);   /* tossi.org's band */
+  --sidebar-edge: #0d3144;
   --sidebar-divider: rgba(255, 255, 255, 0.10);
   --sidebar-text: #e8f1f6;
   --sidebar-text-strong: #ffffff;
