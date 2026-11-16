@@ -44,17 +44,17 @@
   --selected-tint: #e6f2f5;
 
   /* sidebar: the logo's navy */
-  --sidebar-bg: #2c6d9c;
-  --sidebar-bg-image: linear-gradient(180deg, #175d80 0%, #2c6d9c 100%);   /* tossi.org's band */
-  --sidebar-edge: #175d80;
-  --sidebar-divider: rgba(255, 255, 255, 0.14);
-  --sidebar-text: #f3f8fb;
+  --sidebar-bg: #104a64;
+  --sidebar-bg-image: linear-gradient(180deg, #0d3144 0%, #104a64 100%);   /* tossi.org's band */
+  --sidebar-edge: #0d3144;
+  --sidebar-divider: rgba(255, 255, 255, 0.10);
+  --sidebar-text: #e8f1f6;
   --sidebar-text-strong: #ffffff;
-  --sidebar-muted: #e4eef4;
-  --sidebar-hover: rgba(255, 255, 255, 0.10);
-  --sidebar-active-bg: rgba(8, 40, 60, 0.35);
-  --sidebar-indicator: #a6ecf7;
-  --sidebar-badge-bg: rgba(8, 40, 60, 0.45);
+  --sidebar-muted: #b8cfdc;
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-active-bg: rgba(255, 255, 255, 0.12);
+  --sidebar-indicator: #7fdcec;
+  --sidebar-badge-bg: rgba(255, 255, 255, 0.14);
   --sidebar-focus: #ffffff;
 
   --topbar-bg: var(--surface);
@@ -131,18 +131,18 @@
   --selected: #3fc4dc;
   --selected-tint: #0f2531;
 
-  --sidebar-bg: #2c6d9c;
+  --sidebar-bg: #104a64;
 
-  --sidebar-bg-image: linear-gradient(180deg, #175d80 0%, #2c6d9c 100%);   /* tossi.org's band */
-  --sidebar-edge: #175d80;
-  --sidebar-divider: rgba(255, 255, 255, 0.14);
-  --sidebar-text: #f3f8fb;
+  --sidebar-bg-image: linear-gradient(180deg, #0d3144 0%, #104a64 100%);   /* tossi.org's band */
+  --sidebar-edge: #0d3144;
+  --sidebar-divider: rgba(255, 255, 255, 0.10);
+  --sidebar-text: #e8f1f6;
   --sidebar-text-strong: #ffffff;
-  --sidebar-muted: #e4eef4;
-  --sidebar-hover: rgba(255, 255, 255, 0.10);
-  --sidebar-active-bg: rgba(8, 40, 60, 0.35);
-  --sidebar-indicator: #a6ecf7;
-  --sidebar-badge-bg: rgba(8, 40, 60, 0.45);
+  --sidebar-muted: #b8cfdc;
+  --sidebar-hover: rgba(255, 255, 255, 0.08);
+  --sidebar-active-bg: rgba(255, 255, 255, 0.12);
+  --sidebar-indicator: #7fdcec;
+  --sidebar-badge-bg: rgba(255, 255, 255, 0.14);
   --sidebar-focus: #ffffff;
 
   --topbar-bg: var(--surface);
