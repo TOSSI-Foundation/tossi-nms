@@ -158,4 +158,14 @@ pd.mkdir()
 png = sionna_bridge.plan_preview(pd)
 assert png and png[:8] == b"\x89PNG\r\n\x1a\n" and (pd / "preview.png").exists()
 assert sionna_bridge.plan_preview(work / "nothing-here") is None
+# a UE on a route: n receivers evenly along it in the scene's ENU, the gNB kept, the route's ends included
+m = {"crs": {"origin_lonlat": [77.0, 28.0]},
+     "nodes": [{"type": "gnb", "name": "g", "enu_m": [0, 0, 20]},
+               {"type": "ue", "name": "UE-1", "route_id": "r1", "enu_m": [5, 5, 1.5], "height_agl_m": 1.5}],
+     "routes": [{"id": "r1", "points": [[77.0, 28.0], [77.001, 28.0], [77.001, 28.001]]}]}
+rp = ai_ran.route_package(m, 5)
+ues = [x for x in rp["manifest"]["nodes"] if x["type"] == "ue"]
+assert len(ues) == 5 and any(x["type"] == "gnb" for x in rp["manifest"]["nodes"])
+assert ues[0]["enu_m"][:2] == [0.0, 0.0] and abs(ues[-1]["enu_m"][1] - 111.32) < 0.1 and abs(rp["length_m"] - 209.6) < 0.5
+assert ai_ran.route_package({**m, "routes": []}) is None and ai_ran._speed("x") == 3.0 and ai_ran._speed(99) == 30.0
 print("ok")

@@ -8,8 +8,9 @@ publishes them on the DU's live= feed, in the same wire format (isac_live_channe
 
     python comm_live_channel.py channel.npz --rx 0 --tx 0 --bind tcp://0.0.0.0:5566
 
-ponytail: one static snapshot of the link, republished; a channel that follows the UE's route (the scene's saved
-route, as isac_live_channel's Timeline does) is the upgrade for mobility datasets.
+A UE on a route (--route-step-s): the export holds a receiver at each point along it; the link walks through them, back
+and forth, each at its own gain relative to the route's best point, so the DU sees the UE's SNR and multipath change.
+ponytail: steps between points, no interpolation; finer points (the export's ROUTE_POINTS) are the upgrade.
 """
 import argparse
 import json
@@ -88,13 +89,28 @@ def main():
     ap.add_argument("--half", type=int, default=4, help="sinc kernel half-length, taps")
     ap.add_argument("--republish-s", type=float, default=0.5)
     ap.add_argument("--status", default="", help="write the link's KPIs here, as JSON")
+    ap.add_argument("--route-step-s", type=float, default=0.0,
+                    help="a UE on its route: seconds at each receiver of the export, walking back and forth (0: --rx alone)")
     a = ap.parse_args()
     d = np.load(a.channel)
-    c, t = link(d["a"], d["tau"], a.rx, a.tx)
-    taps = taps_from(c, t, a.fs, a.max_taps, a.half)
-    # the numbers of the channel the DU gets: the paths within its taps (the rest are dropped)
-    win = within(t, a.fs, a.max_taps, a.half)
-    k = {**kpis(c[win], t[win]), "paths_traced": int(len(c)), "paths_beyond_taps": int((~win).sum())}
+    walk = a.route_step_s > 0 and d["a"].shape[0] > 1
+    rxs = list(range(d["a"].shape[0])) if walk else [a.rx]
+    steps = []                                          # (taps, kpis) per receiver, the walk's points in order
+    for rx in rxs:
+        c, t = link(d["a"], d["tau"], rx, a.tx)
+        # the numbers of the channel the DU gets: the paths within its taps (the rest are dropped)
+        win = within(t, a.fs, a.max_taps, a.half)
+        steps.append((taps_from(c, t, a.fs, a.max_taps, a.half),
+                      {**kpis(c[win], t[win]), "paths_traced": int(len(c)), "paths_beyond_taps": int((~win).sum())}))
+    if walk:
+        # each point at its own strength: relative to the route's best point (0 dB), so the SNR follows the UE
+        best = max((s_["gain_db"] for _t, s_ in steps if "gain_db" in s_), default=0.0)
+        steps = [(tp * 10 ** ((s_.get("gain_db", best) - best) / 20.0), s_) for tp, s_ in steps]
+    taps, k = steps[0]
+    if walk:
+        g = [s_.get("gain_db") for _t, s_ in steps]
+        k = {**k, "route": {"points": len(steps), "step_s": a.route_step_s,
+                            "gain_db_range": [min(x for x in g if x is not None), max(x for x in g if x is not None)]}}
     import zmq
     sock = zmq.Context().socket(zmq.PUB)
     sock.bind(a.bind)                                   # first: a port in use ends this before any status is written
@@ -102,8 +118,12 @@ def main():
         Path(a.status).write_text(json.dumps({**k, "rx": a.rx, "tx": a.tx, "taps": a.max_taps, "bind": a.bind}))
     print(json.dumps({"publishing": a.bind, **k}), flush=True)
     seq = 0
+    order = list(range(len(steps))) + list(range(len(steps) - 2, 0, -1))   # there and back: no jump at the end
+    i, since = 0, time.time()
     while True:
-        sock.send(encode(taps, a.fs, seq, a.republish_s, True))
+        if walk and time.time() - since >= a.route_step_s:
+            i, since = (i + 1) % len(order), time.time()
+        sock.send(encode(steps[order[i]][0], a.fs, seq, a.republish_s, True))
         seq += 1
         time.sleep(a.republish_s)
 

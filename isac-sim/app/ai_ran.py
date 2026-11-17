@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import os
 import re
 import subprocess
@@ -70,6 +71,49 @@ def _exports(d: Path) -> list:
     return out
 
 
+def _speed(v) -> float:
+    """A route walk's speed in m/s, 0.5 to 30 (3 when not given or not a number)."""
+    try:
+        return min(30.0, max(0.5, float(v or 3.0)))
+    except (TypeError, ValueError):
+        return 3.0
+
+
+ROUTE_POINTS = 16          # receivers along a UE's route, traced in one pass (the export already takes several)
+
+
+def route_package(m: dict, n: int = ROUTE_POINTS) -> Optional[dict]:
+    """The scene's UE on its route: the manifest with the UE replaced by n receivers evenly along the route (the UE's own
+    route_id, else the first route), in the scene's ENU as build_scene.to_enu places them. None without a UE or route.
+    ponytail: each point at the UE's own height above its own ground; per-point terrain is the upgrade for hilly scenes."""
+    ues = [x for x in m.get("nodes") or [] if x.get("type") == "ue"]
+    routes = {r.get("id"): r for r in m.get("routes") or [] if len(r.get("points") or []) >= 2}
+    origin = (m.get("crs") or {}).get("origin_lonlat")
+    if not ues or not routes or not origin:
+        return None
+    ue = next((u for u in ues if u.get("route_id") in routes), ues[0])
+    pts = (routes.get(ue.get("route_id")) or next(iter(routes.values())))["points"]
+    lon0, lat0 = origin
+    kx, ky = 111320.0 * math.cos(math.radians(lat0)), 111320.0          # build_scene's m_per_deg_lon, M_PER_DEG_LAT
+    seg = [math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky) for a, b in zip(pts, pts[1:])]
+    total = sum(seg)
+    if total <= 0:
+        return None
+    z = float((ue.get("enu_m") or [0, 0, ue.get("height_agl_m") or 1.5])[2])
+    nodes = [x for x in m["nodes"] if x.get("type") != "ue"]
+    for k in range(n):
+        want, i = total * k / (n - 1), 0
+        while i < len(seg) - 1 and want > seg[i]:
+            want -= seg[i]
+            i += 1
+        f = min(1.0, want / seg[i]) if seg[i] else 0.0
+        lon = pts[i][0] + f * (pts[i + 1][0] - pts[i][0])
+        lat = pts[i][1] + f * (pts[i + 1][1] - pts[i][1])
+        nodes.append({**ue, "id": f"route{k}", "name": f"{ue.get('name', 'UE')}-route-{k:02d}", "lonlat": [lon, lat],
+                      "enu_m": [round((lon - lon0) * kx, 2), round((lat - lat0) * ky, 2), z], "route_id": None})
+    return {"manifest": {**m, "nodes": nodes}, "points": n, "length_m": round(total, 1)}
+
+
 @router.post("/channel-export")
 async def channel_export(req: Request):
     body = await _json(req)
@@ -91,14 +135,23 @@ async def channel_export(req: Request):
     cell, _why = real_du_cell(d)
     scs = float(cell.get("scs_khz") or 30.0) * 1e3
     sub = sub or int(cell.get("prb") or 106) * 12
-    cmd = [SIONNA_PY, "-u", str(SCENE_BUILDER / "channel_export.py"), str(d / "package.json"), "--scene", str(d / "scene" / "scene.xml"),
+    # a UE on a route: the channel at points along it, traced at once, which the publisher walks through (a moving UE)
+    pkg = json.loads((d / "package.json").read_text())
+    route = route_package(pkg.get("manifest", pkg))
+    pkg_path = out / "route_package.json" if route else d / "package.json"
+    cmd = [SIONNA_PY, "-u", str(SCENE_BUILDER / "channel_export.py"), str(pkg_path), "--scene", str(d / "scene" / "scene.xml"),
            "--out", str(out / "channel.npz"), "--kpi", "--json", "--subcarriers", str(sub), "--subcarrier-spacing", str(scs)] \
         + _solver_flags(sionna_params(d))
 
     def work(job: Job) -> dict:
         out.mkdir(parents=True, exist_ok=True)
-        job.set(pct=20, message="Tracing and keeping the channel…")
+        if route:
+            pkg_path.write_text(json.dumps({**pkg, "manifest": route["manifest"]} if "manifest" in pkg else route["manifest"]))
+        job.set(pct=20, message=f"Tracing the channel at {route['points']} points along the UE's {route['length_m']:g} m route…"
+                if route else "Tracing and keeping the channel…")
         res = json.loads(_stream(job, cmd, EXPORT_TIMEOUT).strip().splitlines()[-1])
+        if route:
+            res["route"] = {"points": route["points"], "length_m": route["length_m"]}
         (out / "summary.json").write_text(json.dumps(res, indent=1, default=str))
         job.set(message="Channel kept")
         return {"export": out.name, **res}
@@ -163,7 +216,8 @@ class Run:
             self.rdir.mkdir(parents=True, exist_ok=True)
             self.state, self.steps, self.stop_ev, self.job = "starting", [], threading.Event(), None
             self.info = {"run_id": run_id, "stack": stack, "ml_mode": mode, "scene_id": d.name, "export": ex[0]["id"],
-                         "model": body.get("model") or None, "ues": ues, "started": time.time()}
+                         "model": body.get("model") or None, "ues": ues, "started": time.time(),
+                         "speed_mps": _speed(body.get("speed_mps"))}
         threading.Thread(target=self._go, args=(d / "ai" / ex[0]["id"], self.stop_ev, self.rdir), daemon=True).start()
         return {"ok": True, **self.view()}
 
@@ -204,10 +258,19 @@ class Run:
             if not self._restore():
                 raise RuntimeError("the settings of an earlier run could not be put back: is the deploy agent up?")
             link = rdir / "link.json"
+            # an export along the UE's route: the publisher walks it at the run's speed (default 3 m/s), point to point
+            try:
+                route = json.loads((ex / "summary.json").read_text()).get("route")
+            except (OSError, ValueError):
+                route = None
+            walk = []
+            if route and route.get("points", 0) > 1:
+                step = route["length_m"] / (route["points"] - 1) / max(0.1, float(self.info.get("speed_mps") or 3.0))
+                walk = ["--route-step-s", f"{step:.2f}"]
             with (rdir / "publisher.log").open("w") as log:
                 pub = self.pub = subprocess.Popen([sys.executable, "-u", str(SCENE_BUILDER / "comm_live_channel.py"), str(ex / "channel.npz"),
-                                                   "--bind", f"tcp://0.0.0.0:{AI_PORT}", "--max-taps", str(MAX_TAPS), "--status", str(link)],
-                                                  stdout=log, stderr=subprocess.STDOUT)
+                                                   "--bind", f"tcp://0.0.0.0:{AI_PORT}", "--max-taps", str(MAX_TAPS), "--status", str(link)]
+                                                  + walk, stdout=log, stderr=subprocess.STDOUT)
             # the publisher writes its status only once it holds the port: a port in use ends it instead
             for _ in range(50):
                 if link.exists() or pub.poll() is not None:
@@ -217,7 +280,10 @@ class Run:
                 raise RuntimeError(f"the channel publisher did not start on port {AI_PORT}: " + (rdir / "publisher.log").read_text()[-300:])
             self.info["link"] = json.loads(link.read_text())
             addr = f"{here()}:{AI_PORT}"
-            self.step(f"Channel published at {addr}: {self.info['link'].get('paths')} paths, {self.info['link'].get('gain_db')} dB")
+            lr = self.info["link"].get("route")
+            self.step(f"Channel published at {addr}: " + (f"UE walking {route['length_m']:g} m back and forth, {lr['points']} points, "
+                      f"gain {lr['gain_db_range'][0]:.0f} to {lr['gain_db_range'][1]:.0f} dB" if lr else
+                      f"{self.info['link'].get('paths')} paths, {self.info['link'].get('gain_db')} dB"))
             cfg = agent("GET", f"/stacks/{st}/configs")
             if cfg.get("ok") is False:
                 raise RuntimeError(cfg["error"])
