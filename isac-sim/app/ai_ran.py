@@ -33,7 +33,7 @@ from fastapi.responses import FileResponse
 from .auth import require_user
 from .isac_live import LIVE_PORT, MAX_TAPS, _UE_METRIC, _num, _rate, agent, here
 from .sionna_bridge import (SCENE_BUILDER, SIONNA_PY, WORK, Job, _apply_gnb_configs, _bad, _job_response, _json, _scene_dir,
-                            _sionna_ready, _solver_flags, _stream, sionna_params, submit)
+                            _sionna_ready, _solver_flags, _stream, real_du_cell, sionna_params, submit)
 
 router = APIRouter(prefix="/api/ai", tags=["ai-studio"], dependencies=[Depends(require_user)])
 
@@ -86,8 +86,14 @@ async def channel_export(req: Request):
         return _bad("subcarriers: 0 to 4096")
     out = _ai_dir(d) / time.strftime("%Y%m%d-%H%M%S")
     _apply_gnb_configs(d)
+    # the KPIs need a frequency response: the cell's own grid (its PRBs x 12 at its subcarrier spacing) unless given;
+    # with none --kpi refused every export (AI studio's page sends none)
+    cell, _why = real_du_cell(d)
+    scs = float(cell.get("scs_khz") or 30.0) * 1e3
+    sub = sub or int(cell.get("prb") or 106) * 12
     cmd = [SIONNA_PY, "-u", str(SCENE_BUILDER / "channel_export.py"), str(d / "package.json"), "--scene", str(d / "scene" / "scene.xml"),
-           "--out", str(out / "channel.npz"), "--kpi", "--json"] + (["--subcarriers", str(sub)] if sub else []) + _solver_flags(sionna_params(d))
+           "--out", str(out / "channel.npz"), "--kpi", "--json", "--subcarriers", str(sub), "--subcarrier-spacing", str(scs)] \
+        + _solver_flags(sionna_params(d))
 
     def work(job: Job) -> dict:
         out.mkdir(parents=True, exist_ok=True)
