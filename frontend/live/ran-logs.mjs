@@ -10,8 +10,9 @@
 //
 // Runs: every minute each running RAN pod's files (its app log folder and the folders its environment names for output:
 // *.log *.csv *.npz *.npy *.json *.jsonl *.pcap *.txt) are copied to TOSSI_RAN_RUNS_DIR/<release>/<start>_<pod>/; a
-// container that restarted has its previous console kept too. The newest KEEP_RUNS runs of each release stay.
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+// container that restarted has its previous console kept too. The newest KEEP_RUNS runs of each release stay, and the
+// runs AI studio keeps (ran-ai.mjs).
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 const RUNS_DIR = process.env.TOSSI_RAN_RUNS_DIR || "";
@@ -20,6 +21,7 @@ const MAX_FILE = 256 << 20;                 // a bigger file: its newest 64 MB (
 const LOG_TAIL = 64 << 20;
 const KEEP = /\.(log|csv|npz|npy|json|jsonl|pcap|txt)$/i;
 const BINARY = /\.(npz|npy|pcap)$/i;
+const LOGLIKE = /\.(log|txt|out)$/i;        // appended to as they grow; data files (CSV...) are copied whole, atomically
 const TEL_MAX = 20000;
 const TEL_AGE_S = 3600;
 // a metrics report's section -> the page's layer (OCUDU names them by layer: cells = the scheduler, du_low = PHY, ...)
@@ -35,6 +37,18 @@ const short = (v) => {
   return s.length > 160 ? `${s.slice(0, 157)}...` : s;
 };
 const ANSI = /\x1b\[[0-9;]*m/g;
+
+/** The newest `keep` runs of each release stay, every run AI studio was told to keep (its `keep` file): a dataset
+ *  someone trains on is never pruned under them, and every run of a pod still running (`active`, run directories). */
+export function prune(dir, keep, active = new Set()) {
+  if (!existsSync(dir)) return;
+  for (const rel of readdirSync(dir)) {
+    const rd = join(dir, rel);
+    if (!statSync(rd).isDirectory()) continue;
+    const runs = readdirSync(rd).filter((r) => !existsSync(join(rd, r, "keep"))).sort().reverse();
+    for (const old of runs.slice(keep).filter((r) => !active.has(join(rd, r)))) rmSync(join(rd, old), { recursive: true, force: true });
+  }
+}
 
 export function makeLogs({ procs, ctx, run, LOG_LINE, say = console.log }) {
   const tel = [];                              // newest last
@@ -170,14 +184,18 @@ export function makeLogs({ procs, ctx, run, LOG_LINE, say = console.log }) {
       return reply(r.stdout, r.stdout.length, r.stdout.length, `kubectl logs ${p.id}`);
     }
     if (!p.log_file) return [404, { detail: `${p.id} writes no app log (its config names none)` }];
-    const r = await kexec(p, `${nowFile(p.log_file)}; stat -c %s "$f"; tail -c ${bytes} "$f"`).catch((e) => ({ stdout: e.stdout || "" }));
+    // some levels only (the console's error and warning counts, a filtered view): grep them in the pod, so a busy gNB's
+    // window of info and debug lines never crosses kubectl exec to be parsed here. The tag counts then cover those lines.
+    const lv = levels.split(",").filter((x) => /^[IWED]$/.test(x));
+    const pre = lv.length && lv.length < 4 ? ` | grep -E '\\] \\[(${lv.join("|")})\\] '` : "";
+    const r = await kexec(p, `${nowFile(p.log_file)}; stat -c %s "$f"; tail -c ${bytes} "$f"${pre}; true`).catch((e) => ({ stdout: e.stdout || "" }));
     const [first, ...rest] = r.stdout.split("\n");
     const text = rest.join("\n");
     return reply(text, Number(first) || 0, text.length, p.log_file);
   }
 
   // ---- every run's files, saved ---------------------------------------------------------------------------- //
-  const copied = new Map();                    // run dir + file -> size copied
+  const copied = new Map();                    // run dir + file -> how much of the pod's file the copy has (bytes)
   const restarts = new Map();                  // pod uid -> restarts seen
   async function ranPods() {
     try {
@@ -190,6 +208,7 @@ export function makeLogs({ procs, ctx, run, LOG_LINE, say = console.log }) {
   }
   async function save() {
     if (!RUNS_DIR) return;
+    const live = new Set();                    // the run directories of the pods there now: never pruned
     for (const pod of await ranPods()) {
       const md = pod.metadata;
       const started = pod.status?.startTime;
@@ -198,6 +217,7 @@ export function makeLogs({ procs, ctx, run, LOG_LINE, say = console.log }) {
       const p = { id: md.name, namespace: md.namespace };
       const rel = safe(md.labels?.["app.kubernetes.io/instance"] || md.name);
       const dir = join(RUNS_DIR, rel, `${started.replace(/[:]/g, "-")}_${safe(md.name)}`);
+      live.add(dir);
       mkdirSync(dir, { recursive: true });
       const meta = join(dir, "run.json");
       if (!existsSync(meta))
@@ -225,23 +245,34 @@ export function makeLogs({ procs, ctx, run, LOG_LINE, say = console.log }) {
         if (!m || !KEEP.test(m[2]) || !/^\/[\w.\/-]+$/.test(m[2])) continue;   // plain paths only: they go into a shell
         const [size, path] = [Number(m[1]), m[2]];
         const key = `${dir}|${path}`;
-        if (copied.get(key) === size) continue;
-        const big = size > MAX_FILE;
+        const dst = join(dir, safe(path.replace(/^\//, "").replace(/\//g, "__")));
+        if (copied.get(key) === size && existsSync(dst)) continue;   // copied, and not deleted since
+        const have = copied.get(key);
+        // a growing log: only its new bytes, appended (a busy gNB writes ~40 MB a minute: copying it whole every round
+        // is what loaded this service). A rotated or truncated file, a gap past LOG_TAIL, or a copy past MAX_FILE is
+        // copied afresh below.
+        if (have != null && size > have && size - have <= LOG_TAIL && LOGLIKE.test(path) && existsSync(dst)
+            && statSync(dst).size + (size - have) <= MAX_FILE) {
+          const r = await kexec(p, `tail -c +${have + 1} "${path}" | head -c ${size - have}`, { encoding: "buffer" }).catch(() => null);
+          if (!r) continue;
+          appendFileSync(dst, r.stdout);
+          copied.set(key, have + r.stdout.length);
+          continue;
+        }
+        const big = size > MAX_FILE || (have != null && LOGLIKE.test(path) && size > LOG_TAIL);
         if (big && BINARY.test(path)) continue;          // a huge capture is listed by the stack, never copied whole
-        const sh = big ? `tail -c ${LOG_TAIL} "${path}"` : `cat "${path}"`;
+        // a big CSV keeps its header line above its newest rows (the first, partial line of the tail dropped)
+        const sh = !big ? `cat "${path}"` : /\.csv$/i.test(path)
+          ? `head -n 1 "${path}"; tail -c ${LOG_TAIL} "${path}" | tail -n +2` : `tail -c ${LOG_TAIL} "${path}"`;
         const r = await kexec(p, sh, { encoding: "buffer" }).catch(() => null);
         if (!r) continue;
-        writeFileSync(join(dir, safe(path.replace(/^\//, "").replace(/\//g, "__"))), r.stdout);
+        // whole or not at all: a download or a training job reading the copy never sees it half written
+        writeFileSync(`${dst}.part`, r.stdout);
+        renameSync(`${dst}.part`, dst);
         copied.set(key, size);
       }
     }
-    // the newest KEEP_RUNS runs of each release stay
-    if (!existsSync(RUNS_DIR)) return;
-    for (const rel of readdirSync(RUNS_DIR)) {
-      const rd = join(RUNS_DIR, rel);
-      if (!statSync(rd).isDirectory()) continue;
-      for (const old of readdirSync(rd).sort().reverse().slice(KEEP_RUNS)) rmSync(join(rd, old), { recursive: true, force: true });
-    }
+    prune(RUNS_DIR, KEEP_RUNS, live);
   }
   if (RUNS_DIR) {
     try {

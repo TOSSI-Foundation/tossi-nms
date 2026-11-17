@@ -1,0 +1,8 @@
+# The service's own venv (the Sionna, PHY and realsite envs it runs scripts in are separate: SKYLINE_*_PYTHON)
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.20
+numpy                       # terrain_tiles.py
+Pillow                      # terrain_tiles.py: tiles are PNGs (missing in skyline's list)
+pyzmq==27.2.0               # Live Simulation: the channel publisher's socket
+mapbox-vector-tile==2.2.0   # roads.py: the scene's roads from the basemap's vector tiles

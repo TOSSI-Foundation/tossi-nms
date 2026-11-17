@@ -340,6 +340,24 @@ function ScanProgress({ scan, since }: { scan: LanScan; since: number }) {
 
 // copying works on plain http too (the clipboard API needs https): the text is selected and copied the old way
 type Way = "password" | "key";
+const portOk = (p: string) => /^\d{1,5}$/.test(p.trim()) && +p > 0 && +p < 65536;
+
+// The SSH login: user and port (22 unless the server's sshd listens elsewhere)
+function SshIn({ user, setUser, port, setPort }: { user: string; setUser: (s: string) => void; port: string; setPort: (s: string) => void }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 110px", gap: 12 }}>
+      <label className="t-field">
+        <span className="t-field__label">SSH user</span>
+        <input className="t-input" name="ssh-user" autoComplete="off" spellCheck={false} placeholder="the login on that server, e.g. ubuntu" value={user} onChange={(e) => setUser(e.target.value)} />
+      </label>
+      <label className="t-field">
+        <span className="t-field__label">SSH port</span>
+        <input className="t-input t-mono" name="ssh-port" autoComplete="off" inputMode="numeric" spellCheck={false} placeholder="22" value={port} onChange={(e) => setPort(e.target.value)} aria-invalid={!portOk(port)} />
+        {!portOk(port) && <span className="t-field__hint" style={{ color: "var(--danger-fg)" }}>1 to 65535</span>}
+      </label>
+    </div>
+  );
+}
 
 // How TOSSI gets onto a server: the SSH password once (TOSSI installs its own restricted key and forgets the
 // password), or the operator puts that key line into the server's authorized_keys and no password is given at all.
@@ -407,6 +425,7 @@ function ServersView() {
   const [toast, setToast] = useState<string | null>(null);
   const [addr, setAddr] = useState("");
   const [sshUser, setSshUser] = useState("");
+  const [sshPort, setSshPort] = useState("22");
   const [pw, setPw] = useState("");
   const [way, setWay] = useState<Way>("password");
   const [busy, setBusy] = useState(false);
@@ -665,7 +684,7 @@ function ServersView() {
               </button>
             )
           ) : open?.state === "available" ? (
-            <button className="t-btn t-btn--primary" disabled={!isAdmin || !sshUser.trim() || (way === "password" && !pw) || busy} title={isAdmin ? undefined : "Only admins can add servers"} onClick={() => act({ op: "add", address: open.address, user: sshUser.trim(), ...(way === "password" ? { password: pw } : {}) }, closeOpen)}>
+            <button className="t-btn t-btn--primary" disabled={!isAdmin || !sshUser.trim() || !portOk(sshPort) || (way === "password" && !pw) || busy} title={isAdmin ? undefined : "Only admins can add servers"} onClick={() => act({ op: "add", address: open.address, user: sshUser.trim(), port: +sshPort, ...(way === "password" ? { password: pw } : {}) }, closeOpen)}>
               <Icon.plus size={16} /> {busy ? "Adding" : "Add and connect"}
             </button>
           ) : undefined
@@ -819,10 +838,7 @@ function ServersView() {
                 </div>
                 {isAdmin ? (
                   <>
-                    <label className="t-field">
-                      <span className="t-field__label">SSH user</span>
-                      <input className="t-input" name="ssh-user" autoComplete="off" spellCheck={false} placeholder="the login on that server, e.g. ubuntu" value={sshUser} onChange={(e) => setSshUser(e.target.value)} />
-                    </label>
+                    <SshIn user={sshUser} setUser={setSshUser} port={sshPort} setPort={setSshPort} />
                     <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} />
                   </>
                 ) : (
@@ -858,7 +874,7 @@ function ServersView() {
         onClose={() => { setAdding(false); setErr(""); setPw(""); }}
         title="Add a server"
         foot={
-          <button className="t-btn t-btn--primary" disabled={!addrOk || !sshUser.trim() || (way === "password" && !pw) || busy} onClick={() => act({ op: "add", address: addr.trim(), user: sshUser.trim(), ...(way === "password" ? { password: pw } : {}) }, () => { setAdding(false); setAddr(""); })}>
+          <button className="t-btn t-btn--primary" disabled={!addrOk || !sshUser.trim() || !portOk(sshPort) || (way === "password" && !pw) || busy} onClick={() => act({ op: "add", address: addr.trim(), user: sshUser.trim(), port: +sshPort, ...(way === "password" ? { password: pw } : {}) }, () => { setAdding(false); setAddr(""); })}>
             <Icon.link size={16} /> {busy ? "Adding" : "Add and connect"}
           </button>
         }
@@ -869,10 +885,7 @@ function ServersView() {
             <input className="t-input t-mono" name="server-address" autoComplete="off" inputMode="decimal" spellCheck={false} placeholder="IPv4 address on the LAN, e.g. 10.10.1.114" value={addr} onChange={(e) => setAddr(e.target.value)} aria-invalid={!!addr.trim() && !addrOk} />
             {!!addr.trim() && !addrOk && <span className="t-field__hint" style={{ color: "var(--danger-fg)" }}>An IPv4 address, four numbers from 0 to 255 with dots between.</span>}
           </label>
-          <label className="t-field">
-            <span className="t-field__label">SSH user</span>
-            <input className="t-input" name="ssh-user" autoComplete="off" spellCheck={false} placeholder="the login on that server, e.g. ubuntu" value={sshUser} onChange={(e) => setSshUser(e.target.value)} />
-          </label>
+          <SshIn user={sshUser} setUser={setSshUser} port={sshPort} setPort={setSshPort} />
           <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} />
           <div className="t-box" style={{ padding: "10px 14px", fontSize: 14.5, lineHeight: 1.5 }}>
             <b>What adding does.</b> The agents log in over SSH with TOSSI&apos;s key (a password is used once, not kept). Then you

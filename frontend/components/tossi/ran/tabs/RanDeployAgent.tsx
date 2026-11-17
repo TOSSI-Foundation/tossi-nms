@@ -44,6 +44,10 @@ const CHANGE: Record<string, string> = {
   save_settings: "Save these settings for the stack",
   run_action: "Run this job",
   delete_pod: "Delete this pod (its controller starts a new one)",
+  // AI studio's ML agent
+  train_model: "Train a model on these datasets",
+  set_ml_mode: "Set this ML mode and model (applies at the next deploy)",
+  run_ai_action: "Run this job",
 };
 
 // the agent writes light markdown: **bold** and `code` inline, "## heading" lines as bold; the rest stays text (line
@@ -116,8 +120,10 @@ export function Readiness({ stack }: { stack: string }) {
   );
 }
 
-function Chat({ stack, admin, why }: { stack?: string; admin: boolean; why: string }) {
-  const q = useRanPoll<ChatView>("/api/deploy/agent", 2000);
+/** A chat with the deploy agent: `base` its conversation (/api/deploy/agent, or AI studio's ML agent at
+ *  /api/deploy/agent/ml), `hint` the empty conversation's line, `chips` questions a click sends. */
+export function AgentChat({ stack, admin, why, base = "/api/deploy/agent", hint, chips = [] }: { stack?: string; admin: boolean; why: string; base?: string; hint?: string; chips?: string[] }) {
+  const q = useRanPoll<ChatView>(base, 2000);
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -130,21 +136,30 @@ function Chat({ stack, admin, why }: { stack?: string; admin: boolean; why: stri
     if (box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [n, v?.pending, v?.running]);
   const post = (path: string, json: unknown) =>
-    ranApi<ChatView>(`/api/deploy/agent${path}`, { method: "POST", json })
+    ranApi<ChatView>(`${base}${path}`, { method: "POST", json })
       .then(() => {
         setErr("");
         q.refetch();
       })
       .catch((e: Error) => setErr(e.message));
-  const send = () => {
-    if (!text.trim()) return;
-    post("/message", { text, stack }).then(() => setText(""));
+  const send = (say = text) => {
+    if (!say.trim()) return;
+    post("/message", { text: say, stack }).then(() => setText(""));
   };
   if (!v) return <Empty icon={q.isError ? "info" : "spinner"} title={q.isError ? "The deploy agent is not answering" : "Reading the conversation"} />;
   return (
     <div className="t-ran-agent__chat">
       <div className="t-ran-agent__items" aria-live="polite" ref={box}>
-        {!n && <div className="t-faint">Ask the deploy agent to check, deploy, debug or stop a stack, e.g. “why is the UE not attaching?”</div>}
+        {!n && <div className="t-faint">{hint ?? "Ask the deploy agent to check, deploy, debug or stop a stack, e.g. “why is the UE not attaching?”"}</div>}
+        {!n && chips.length > 0 && (
+          <div className="t-row" style={{ flexWrap: "wrap", gap: 8 }}>
+            {chips.map((c) => (
+              <button key={c} type="button" className="t-btn t-btn--sm" disabled={v.running || !!v.pending} onClick={() => send(c)}>
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
         {v.items.map((it, i) =>
           it.role === "user" ? (
             <div key={i} className="t-ran-agent__msg is-user">
@@ -203,7 +218,7 @@ function Chat({ stack, admin, why }: { stack?: string; admin: boolean; why: stri
           }}
         />
         <div className="t-ran-fields__go">
-          <button type="button" className="t-btn t-btn--primary" disabled={v.running || !!v.pending || !text.trim()} onClick={send}>
+          <button type="button" className="t-btn t-btn--primary" disabled={v.running || !!v.pending || !text.trim()} onClick={() => send()}>
             Send
           </button>
           {v.running && (
@@ -234,7 +249,7 @@ export function DeployAgentCard({ stack, admin, why }: { stack?: string; admin: 
         }
       />
       <div className="t-card__body t-ran-agent">
-        <Chat stack={stack} admin={admin} why={why} />
+        <AgentChat stack={stack} admin={admin} why={why} />
       </div>
     </Card>
   );

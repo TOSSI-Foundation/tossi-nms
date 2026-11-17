@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import YAML from "yaml";
 import { makeLogs } from "./ran-logs.mjs";
+import { makeAi } from "./ran-ai.mjs";
 const parseYaml = (text) => YAML.parse(text);
 
 const run = promisify(execFile);
@@ -313,6 +314,7 @@ const cellView = (c, t) => ({
 const LOG_LINE = /^(\d{4}-\d\d-\d\dT[0-9:.]+) \[([A-Za-z0-9_-]+)\s*\] \[([IWED])\] (?:\[\s*[0-9.]+\] )?(.*)$/;
 // the Logs page (layer telemetry, log files) and every run's files saved: ran-logs.mjs
 const logs = makeLogs({ procs, ctx, run, LOG_LINE });
+const ai = makeAi();                              // AI studio's data lake: the datasets in the runs logs keeps
 const asText = (l) => `${l.t} [${l.layer.padEnd(8)}] [${l.level}] ${l.text}`;
 /** The UE's gNB, its DU UE index, and its lines from the gNB's log (the newest `max`), read in the pod. */
 async function ueLines(rnti, max = 20000) {
@@ -508,6 +510,8 @@ async function uesim(method, path, query, body) {
 export async function ranApi(method, path, query, body) {
   const lg = await logs.api(method, path, query);   // /api/logs/telemetry, /sources, /file
   if (lg) return lg;
+  const a = await ai.api(method, path, query, body);   // /api/ai/...
+  if (a) return a;
   const t = now();
   if (path === "/api/uesim" || path.startsWith("/api/uesim/")) return uesim(method, path, query, body);
   if (method === "GET" && path === "/api/health") return [200, { ok: true, auth: false }];

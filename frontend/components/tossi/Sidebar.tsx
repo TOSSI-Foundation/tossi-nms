@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/utils/auth";
 import { ALL_SITES, useAgents, useSite } from "@/utils/agents/hooks";
-import { useMlEvaluations } from "@/utils/ml";
 import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { SEVERITIES, SEVERITY_LABEL, useAlarms } from "@/utils/alarms";
 import { Icon, type IconName } from "./Icon";
@@ -67,7 +66,7 @@ const NAV: Section[] = [
       { href: "/ran/logs", label: "Logs", icon: "logs" },
       { href: "/ran/uesim", label: "UE simulator", icon: "phones" },
       { href: "/ran/scenario-builder", label: "Scenario builder", icon: "plus", sep: true },
-      { href: "/ran/scenarios", label: "Scenarios", icon: "journal" },
+      { href: "/ran/scenes", label: "Scenes", icon: "journal" },
       { href: "/isac", label: "ISAC", icon: "radio", sep: true },
       { href: "/ai-studio", label: "AI studio", icon: "dataset" },
     ],
@@ -80,15 +79,6 @@ const NAV: Section[] = [
       { href: "/incidents", label: "Incidents", icon: "incidents" },
       { href: "/changes", label: "Changes", icon: "changes" },
       { href: "/intent", label: "Intent", icon: "ask" },
-    ],
-  },
-  {
-    id: "ml",
-    label: "ML Training",
-    items: [
-      { href: "/ml/runs", label: "Training runs", icon: "trainRun" },
-      { href: "/ml/datasets", label: "Datasets", icon: "dataset" },
-      { href: "/ml/evaluations", label: "Evaluations", icon: "evaluation" },
     ],
   },
   {
@@ -130,7 +120,6 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { user } = useAuth();
   const { data } = useAgents();
-  const evals = useMlEvaluations();
   const { site } = useSite();
   const [collapsed, setCollapsed] = useState(false);
   const [openState, setOpenState] = useState<Record<string, boolean>>({});
@@ -177,7 +166,6 @@ export default function Sidebar() {
   // changes waiting for an admin: to approve, or paused part-way to resume or cancel
   const waitingChanges = data?.changes.filter((c) => c.status === "awaiting-approval" || c.status === "paused").length ?? 0;
   // candidate model versions waiting for an admin to promote them (as the Overview counts them)
-  const waitingModels = (evals.data ?? []).filter((m) => m.decision?.state === "awaiting-approval").length;
   // every source's active alarms (utils/alarms.ts), on the top-level Alarms item only, so none is counted twice
   const alarms = useAlarms();
   const alarmCount = alarms.active.length;
@@ -208,10 +196,6 @@ export default function Sidebar() {
       data?.changesUnread && !data.changesUnread.since
         ? { badge: "?", badgeText: "TOSSI Agents' change list cannot be read: what waits for an admin is not known" }
         : { badge: waitingChanges, badgeText: `${waitingChanges} waiting for an admin` },
-    "/ml/evaluations":
-      !evals.data && evals.isError
-        ? { badge: "?", badgeText: "ML Training is not answering: model versions waiting for a decision are not known" }
-        : { badge: waitingModels, badgeText: `${waitingModels} waiting for approval` },
   };
   // these count every site: with one picked in the top bar, what they say names that
   const every = site === ALL_SITES ? "" : " (every site)";

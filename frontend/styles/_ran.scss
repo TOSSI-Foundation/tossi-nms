@@ -71,4 +71,13 @@
 }
 .t-ranconfirm__question { font-weight: 700; color: var(--heading); }
 .t-ranconfirm__detail { font-size: 14.5px; color: var(--text-muted); }
+.t-ranconfirm__error { color: var(--danger-fg); }
 .t-ranconfirm__btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+/* Logs: the log files by size, below the console (a long run leaves hundreds) */
+.t-ran-logfiles { margin: 16px 0; }
+.t-ran-logfiles__list { list-style: none; margin: 0; padding: 4px 18px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); column-gap: 28px; row-gap: 6px; }
+.t-ran-logfiles__list li { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: baseline; min-width: 0; }
+.t-ran-logfiles__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.t-ran-logfiles__size { font-size: 12.5px; color: var(--text-muted); }
+.t-ran-logfiles__bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--primary); opacity: .6; }

@@ -133,14 +133,13 @@ function UeLogs({ u }: { u: UeInfo }) {
   );
 }
 
-/** UE boxes; a click opens that UE below them: call flow and logs side by side, then its radio KPIs. The open UE is
+/** UE boxes; a click opens that UE below them: its radio KPIs first, then call flow and logs side by side. The open UE is
  *  in the address (?ep=…&rnti=…), so a UE can be linked to (Cells does). Needs a Suspense boundary above it. */
 export function UeExplorer() {
   const { data, error } = useRanUes();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [kpis, setKpis] = useState(false);
   const ues = data?.ues ?? [];
   // the open UE: ?rnti= (decimal), with ?ep= when the link knows the endpoint; without it (the top bar's Find), the
   // connected UE with that RNTI first, then one that left
@@ -164,7 +163,7 @@ export function UeExplorer() {
         <h2 className="t-ran-h2">UEs</h2>
         <Pill tone={live ? "ok" : "idle"} dot={false}>{`${live} connected`}</Pill>
         {ues.length > live && <Pill tone="idle" dot={false}>{`${ues.length - live} left in the last 15 min`}</Pill>}
-        <span className="t-faint t-ran-hint">Click a UE for its call flow, logs and KPIs. Marked: BLER &gt; 10 %, CQI &lt; 7 or SNR &lt; 5 dB.</span>
+        <span className="t-faint t-ran-hint">Click a UE for its radio KPIs, call flow and logs. Marked: BLER &gt; 10 %, CQI &lt; 7 or SNR &lt; 5 dB.</span>
       </div>
       {!data ? (
         <Card>
@@ -202,6 +201,9 @@ export function UeExplorer() {
               </button>
             </div>
             <div className="t-card__body">
+              <div className="t-ran-ues__kpis">
+                <UeDashboard rnti={cur.rnti} title="Radio KPIs" />
+              </div>
               <div className="t-ran-ues__split">
                 <div>
                   <h3 className="t-ran-h3">Call flow</h3>
@@ -211,13 +213,6 @@ export function UeExplorer() {
                   <h3 className="t-ran-h3">Logs of this UE</h3>
                   <UeLogs u={cur} />
                 </div>
-              </div>
-              <div className="t-ran-ues__kpis">
-                <button type="button" className="t-btn" onClick={() => setKpis(!kpis)} aria-expanded={kpis}>
-                  {kpis ? <Icon.chevronDown size={16} /> : <Icon.chevronRight size={16} />}
-                  {kpis ? "Hide" : "Show"} radio KPIs
-                </button>
-                {kpis && <UeDashboard rnti={cur.rnti} title="Radio KPIs" />}
               </div>
             </div>
           </Card>

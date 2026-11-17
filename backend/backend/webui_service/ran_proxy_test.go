@@ -157,3 +157,41 @@ func TestTheRanPagesAreSignedInByTheNmsCookieFromTheNmsOnly(t *testing.T) {
 		t.Fatalf("no sign-in at all: %d, want 401", got)
 	}
 }
+
+// The ISAC simulation service is reached under /api/ran/isac-sim with its own token, its paths as they are there
+// (the map module's /sionna-map/ and /api/map/), and a mesh bigger than a RAN call still gets through.
+func TestTheIsacSimulationServiceIsReachedUnderItsPrefix(t *testing.T) {
+	sim, backend := echo(t), echo(t)
+	t.Setenv("TOSSI_ISAC_SIM_URL", sim.URL)
+	t.Setenv("TOSSI_ISAC_SIM_TOKEN", "isac-sim-token")
+	t.Setenv("TOSSI_RAN_URL", backend.URL)
+	srv := ranRouter(t, nil)
+	st, b := do(t, http.MethodGet, srv.URL+"/api/ran/isac-sim/api/map/scenes?x=1")
+	if st != 200 || b != "GET /api/map/scenes?x=1 auth=Bearer isac-sim-token cookie=" {
+		t.Fatalf("isac-sim: %d %q", st, b)
+	}
+	if st, b = do(t, http.MethodGet, srv.URL+"/api/ran/isac-sim/sionna-map/index.html"); st != 200 || !strings.HasPrefix(b, "GET /sionna-map/index.html?") {
+		t.Fatalf("map module: %d %q", st, b)
+	}
+	if st, b = do(t, http.MethodGet, srv.URL+"/api/ran/isac-simx"); st != 200 || !strings.HasPrefix(b, "GET /api/isac-simx?") {
+		t.Fatalf("a look-alike path left the RAN backend: %d %q", st, b)
+	}
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/ran/isac-sim/api/map/models", strings.NewReader(strings.Repeat("x", 5<<20)))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 200 {
+		t.Fatalf("a 5 MB upload: %d", res.StatusCode)
+	}
+}
+
+// Without TOSSI_ISAC_SIM_URL the pages are told in plain words what is missing.
+func TestAnUnconnectedIsacSimulationServiceSaysSo(t *testing.T) {
+	t.Setenv("TOSSI_RAN_URL", echo(t).URL)
+	srv := ranRouter(t, nil)
+	if st, b := do(t, http.MethodGet, srv.URL+"/api/ran/isac-sim/api/map/scenes"); st != 503 || !strings.Contains(b, "TOSSI_ISAC_SIM_URL") {
+		t.Fatalf("%d %q", st, b)
+	}
+}

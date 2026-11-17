@@ -1,13 +1,6 @@
-import { Card, Empty, PageHead } from "@/components/tossi/ui";
+import { redirect } from "next/navigation";
 
-// TOSSI RAN, Scenarios: empty for now
+// Scenarios became Scenes (the scene library): an old link goes there
 export default function Page() {
-  return (
-    <>
-      <PageHead title="Scenarios" />
-      <Card>
-        <Empty icon="journal" title="Nothing here yet" />
-      </Card>
-    </>
-  );
+  redirect("/ran/scenes");
 }
