@@ -1639,6 +1639,16 @@ const routes = [
     return [200, { source: "/tmp/gnb.log", ue_index: u.ue, lines: keep.slice(-lines), total: keep.length }];
   }],
   ["GET", /^\/logs\/sources$/, () => [200, { sources: logSources() }]],
+  // AI studio's data lake (live: ran-ai.mjs): two sample datasets of an ai-ran-bsr run
+  ["GET", /^\/ai\/datasets$/, () => {
+    const t = Math.floor(NOW()), run = "2026-11-15T09-20-01Z_ai-bsr-du-0";
+    const ds = (file, feature, rows, bytes, ago) => ({ id: `run:ai-bsr/${run}/var__log__tossi-ran__ml__${file}`, source: "ran",
+      release: "ai-bsr", run, pod: "ai-bsr-du-0", node: "node1", image: "adityagairola23/tossi-ran-rfsim-du:latest",
+      started: "2026-11-15T09:20:01Z", file, kind: "csv", feature, bytes, mtime: t - ago, rows,
+      columns: ["timestamp_ms", "rnti", "bsr_bytes", "periodicity_sf", "scenario"], keep: false });
+    return [200, { runs_dir: true, datasets: [ds("bsr_ml_dataset_20261115_092001.csv", "bsr", 11191, 912384, 300),
+      ds("csi_ml_dataset_20261115_070339.csv", "csi", 16063, 2215040, 7200)] }];
+  }],
   ["GET", /^\/logs\/file$/, (m, q) => {
     const t = NOW(), src = logSources(t).find((x) => x.id === q.get("src"));
     if (!src) throw new Bad(400, "unknown log source");
@@ -1781,6 +1791,24 @@ const routes = [
     stackOf(m[1]);
     throw new Bad(404, `unknown action '${m[2]}'`);
   }],
+  // AI studio's training (live: the deploy agent's /api/deploy/ml): one trained BSR model, one CSI model with its benchmark
+  ["GET", /^\/deploy\/ml\/models$/, () => {
+    const t = Math.floor(NOW());
+    const spec = (variant, label, file, args, gpu) => ({ variant, label, file, args, gpu });
+    return [200, { runs_dir: true, image: "docker.io/adityagairola23/tossi-ran-ml:0.1.0-ba333", image_cuda: null, models: [
+      { id: "20261115-101500-a1b2", name: "svr 15 Nov 10:15", stack: "ai-ran-bsr", feature: "bsr_ml", variant: "svr", file: "bsr_periodicity.model", bytes: 67140,
+        sha256: "", created: t - 3600, source: "trained", rows: 11191, metrics: { MAE: 6.02, median: 5.46 }, baselines: {}, node: "node1", gpu: false, in_use_by: ["ai-ran-bsr"] },
+      { id: "20261115-111200-c3d4", name: "gru 15 Nov 11:12", stack: "ai-ran-csi", feature: "csi_ml", variant: "gru", file: "csi_gru.model", bytes: 18684,
+        sha256: "", created: t - 1800, source: "trained", rows: 16063, metrics: { MAE: 0.412 }, baselines: { "ZOH MAE": 0.53 }, node: "node1", gpu: false, in_use_by: [] }],
+      stacks: {
+        "ai-ran-bsr": { feature: "bsr_ml", prefix: "bsr_ml_dataset_", hot_swap: true, modes: ["collect", "shadow", "closed-loop"], models: [spec("svr", "SVR (random Fourier features)", "bsr_periodicity.model", ["window-size", "test-frac", "svr-c"])] },
+        "ai-ran-csi": { feature: "csi_ml", prefix: "csi_ml_dataset_", hot_swap: false, modes: ["collect", "shadow", "closed-loop"], models: [spec("gru", "GRU", "csi_gru.model", ["epochs", "hidden"], true), spec("wiener", "Wiener", "csi_wiener.model", ["window-size"])] },
+        "ai-ran-mcs": { feature: "ml_mcs", prefix: "ul_mcs_dataset_", hot_swap: true, modes: ["collect", "closed-loop"], models: [spec("gbm", "Gradient-boosted trees", "mcs_ml.model", ["n-estimators", "max-depth"])] } } }];
+  }],
+  ["GET", /^\/deploy\/ml\/benchmarks$/, () => [200, { benchmarks: [{ id: "20261115-111300-e5f6", t: Math.floor(NOW()) - 1700, stack: "ai-ran-csi", model: "20261115-111200-c3d4",
+    kind: "offline", data: "1 dataset(s), held-out split", metric: "MAE", unit: "CQI", lower_is_better: true, rows: 16063, by: "trainer",
+    results: [{ name: "GRU", value: 0.412, model: true }, { name: "ZOH", value: 0.53, model: false, note: "the last report held" }] }] }]],
+  ["GET", /^\/deploy\/agent\/ml$/, () => [200, { items: [], running: false, pending: null, error: null, llm: { provider: "openai", model: "sample-model", key_set: true } }]],
   ["GET", /^\/deploy\/jobs$/, (m, q) => {
     const t = NOW(), limit = clamp(num(q, "limit", 30), 1, 200);
     return [200, [...jobs.values()].map((j) => jobView(j, t)).sort((a, b) => b.started - a.started).slice(0, limit)];

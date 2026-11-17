@@ -1,0 +1,17 @@
+{"plan": [-26, 26, -22, 28], "plan_z": [-4, 12], "zlim": [-4.5, 12], "zstep": 0.5,
+ "sections": [
+  {"axis": "v", "at": -9.5, "from": -22, "to": 28, "half": 0.4},
+  {"axis": "v", "at": 7.5, "from": -22, "to": 28, "half": 0.4},
+  {"axis": "v", "at": -1, "from": -22, "to": 28, "half": 0.3},
+  {"axis": "v", "at": 4, "from": -22, "to": 28, "half": 0.3},
+  {"axis": "v", "at": -16, "from": -22, "to": 28, "half": 0.4},
+  {"axis": "v", "at": 15, "from": -22, "to": 28, "half": 0.4},
+  {"axis": "u", "at": 11.5, "from": -26, "to": 26, "half": 0.3},
+  {"axis": "u", "at": 7, "from": -26, "to": 26, "half": 0.3},
+  {"axis": "u", "at": 2.2, "from": -26, "to": 26, "half": 0.3},
+  {"axis": "u", "at": -2.3, "from": -26, "to": 26, "half": 0.3},
+  {"axis": "u", "at": 16, "from": -26, "to": 26, "half": 0.4},
+  {"axis": "u", "at": 21, "from": -26, "to": 26, "half": 0.4},
+  {"axis": "u", "at": -8, "from": -26, "to": 26, "half": 0.4},
+  {"axis": "u", "at": -13, "from": -26, "to": 26, "half": 0.4}
+ ]}

@@ -1,13 +1,15 @@
-import { Card, Empty, PageHead } from "@/components/tossi/ui";
+"use client";
 
-// TOSSI RAN, Scenario builder: empty for now
+import { Suspense } from "react";
+import { ScreenTwin, SkylinePage } from "@/components/tossi/skyline/Skyline";
+
+// TOSSI RAN, Scenario builder: design a scene on the map and build it in Sionna (skyline's Scenario Builder)
 export default function Page() {
   return (
-    <>
-      <PageHead title="Scenario builder" />
-      <Card>
-        <Empty icon="plus" title="Nothing here yet" />
-      </Card>
-    </>
+    <SkylinePage fill>
+      <Suspense fallback={null}>
+        <ScreenTwin />
+      </Suspense>
+    </SkylinePage>
   );
 }

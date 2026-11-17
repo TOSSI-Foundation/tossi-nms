@@ -1,0 +1,1 @@
+{"plan": [12, 50, -24, 24], "sections": [{"axis": "u", "at": 2, "from": 12, "to": 50}, {"axis": "u", "at": 8, "from": 12, "to": 50}, {"axis": "v", "at": 32, "from": -24, "to": 24}, {"axis": "v", "at": 20, "from": -24, "to": 24}, {"axis": "v", "at": 27, "from": -24, "to": 24}]}

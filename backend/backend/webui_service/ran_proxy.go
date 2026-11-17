@@ -23,6 +23,8 @@ import (
 //	                     its token (TOSSI_RAN_DEPLOY_TOKEN) added server side
 //	/api/ran/agents*  -> the TOSSI RAN layer agents (ran-agents) at TOSSI_RAN_AGENTS_URL + /api/agents*, their token
 //	                     (TOSSI_RAN_AGENTS_TOKEN) added server side: agents, agents-..., agents/... as the dev gate routes
+//	/api/ran/isac-sim/* -> the TOSSI ISAC simulation service (nms185/isac-sim, on a GPU host) at TOSSI_ISAC_SIM_URL + /*:
+//	                     scenes, scenario builder, ISAC simulations, its map module; its token (TOSSI_ISAC_SIM_TOKEN)
 //	/api/ran/*        -> the TOSSI RAN live backend at TOSSI_RAN_URL + /api/* (gNB, cells, UEs, alarms), its token
 //	                     (TOSSI_RAN_LIVE_TOKEN) added server side
 //
@@ -33,10 +35,15 @@ func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	deploy := ranUpstream("TOSSI_RAN_DEPLOY_URL", os.Getenv("TOSSI_RAN_DEPLOY_TOKEN"), "/api/ran/deploy", "/api/deploy")
 	agents := ranUpstream("TOSSI_RAN_AGENTS_URL", os.Getenv("TOSSI_RAN_AGENTS_TOKEN"), "/api/ran", "/api")
 	backend := ranUpstream("TOSSI_RAN_URL", os.Getenv("TOSSI_RAN_LIVE_TOKEN"), "/api/ran", "/api")
+	isacSim := ranUpstream("TOSSI_ISAC_SIM_URL", os.Getenv("TOSSI_ISAC_SIM_TOKEN"), "/api/ran/isac-sim", "")
 	handle := func(c *gin.Context) {
 		p := c.Param("path")
 		target, missing := backend, "the TOSSI RAN backend is not connected to this NMS (TOSSI_RAN_URL)"
+		limit := int64(4 << 20)
 		switch {
+		case p == "/isac-sim" || strings.HasPrefix(p, "/isac-sim/"):
+			// mesh uploads (the service takes up to 64 MB) and scene snapshots are bigger than a RAN call
+			target, missing, limit = isacSim, "the TOSSI ISAC simulation service is not connected to this NMS (TOSSI_ISAC_SIM_URL)", 64<<20
 		case p == "/deploy" || strings.HasPrefix(p, "/deploy/"):
 			target, missing = deploy, "the TOSSI RAN deploy agent is not connected to this NMS (TOSSI_RAN_DEPLOY_URL)"
 		case agentsPath.MatchString(p):
@@ -47,7 +54,7 @@ func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 			return
 		}
 		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
-			body, err := io.ReadAll(io.LimitReader(c.Request.Body, 4<<20))
+			body, err := io.ReadAll(io.LimitReader(c.Request.Body, limit))
 			if err != nil {
 				c.JSON(http.StatusBadRequest, gin.H{"ok": false, "why": "the request could not be read"})
 				return

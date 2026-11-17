@@ -1,0 +1,7 @@
+# scene_builder (M1) dependencies — install into your Sionna env:
+#   ~/sionna-rt-env/bin/python3 -m pip install -r requirements.txt
+# (sionna-rt and mitsuba are assumed already present in that env)
+shapely>=2.0
+trimesh>=4.0
+mapbox_earcut>=1.0
+numpy

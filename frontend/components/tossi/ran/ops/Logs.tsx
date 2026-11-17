@@ -107,7 +107,7 @@ function LogsConsole({
 }) {
   const counts = tel?.counts ?? {};
   const avail = new Set(tel?.available ?? []);
-  const newest = tel?.records[tel.records.length - 1];
+  const newest = tel?.records?.at(-1);
   // streaming: sent records in the last 2 minutes while records still come in (available only says a layer has reported
   // since the backend started)
   const quiet = !newest || at / 1000 - newest.t > QUIET_S;
@@ -151,7 +151,6 @@ function LogsConsole({
     },
   ];
   const max = Math.max(1, ...Object.values(counts));
-  const biggest = Math.max(1, ...files.map((f) => f.size));
   return (
     <Console
       ran
@@ -192,11 +191,6 @@ function LogsConsole({
                   : `${l.label}: no data yet (${l.flag})`,
           };
         })}
-      />
-      <ConMeters
-        title="Log files by size"
-        empty="No log file yet"
-        rows={files.map((f) => ({ key: f.id, label: labelOf(f, procs), value: Number(mb(f.size)), unit: " MB", max: Number(mb(biggest)), decimals: f.size >= 10 * 1048576 ? 0 : 1 }))}
       />
     </Console>
   );
@@ -329,10 +323,10 @@ function TelemetryView() {
               <Chip
                 key={l.id}
                 label={l.label}
-                count={data?.counts[l.id]}
+                count={data?.counts?.[l.id]}
                 on={on.includes(l.id)}
                 quiet={!!data && !avail.has(l.id)}
-                title={data && avail.has(l.id) ? `${l.label}: ${data.counts[l.id] ?? 0} records in this window` : undefined}
+                title={data && avail.has(l.id) ? `${l.label}: ${data.counts?.[l.id] ?? 0} records in this window` : undefined}
                 onClick={() => setOn(on.includes(l.id) ? on.filter((x) => x !== l.id) : [...on, l.id])}
               />
             ))}
@@ -604,6 +598,42 @@ function FileView({ src, procs }: { src?: Sources; procs?: Proc[] }) {
   );
 }
 
+// the files a long run leaves can be hundreds: the biggest few, the rest on request
+const FILES_SHOWN = 8;
+
+/** Every log file the RAN backend knows, biggest first: below the console, so the console stays one screen. */
+function LogFiles({ src, procs }: { src?: Sources; procs?: Proc[] }) {
+  const [all, setAll] = useState(false);
+  const files = useMemo(() => [...(src?.sources ?? [])].filter((f) => f.size > 0).sort((a, b) => b.size - a.size), [src]);
+  if (!files.length) return null;
+  const biggest = files[0].size;
+  const shown = all ? files : files.slice(0, FILES_SHOWN);
+  return (
+    <Card className="t-ran-logfiles">
+      <CardHead
+        title="Log files by size"
+        meta={`${files.length} files, biggest first`}
+        actions={
+          files.length > FILES_SHOWN && (
+            <button type="button" className="t-btn t-btn--sm t-btn--ghost" onClick={() => setAll(!all)} aria-expanded={all}>
+              {all ? `Show the biggest ${FILES_SHOWN}` : `Show all ${files.length}`}
+            </button>
+          )
+        }
+      />
+      <ul className="t-ran-logfiles__list">
+        {shown.map((f) => (
+          <li key={f.id} title={f.label}>
+            <span className="t-ran-logfiles__name">{labelOf(f, procs)}</span>
+            <span className="t-mono t-ran-logfiles__size">{mb(f.size)} MB</span>
+            <span className="t-ran-logfiles__bar" style={{ width: `${Math.max(1, (100 * f.size) / biggest)}%` }} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export function RanLogs() {
   const [view, setView] = useState<View>("telemetry");
   const now = useNow(5000);
@@ -646,6 +676,7 @@ export function RanLogs() {
       {head}
       <LogsConsole tel={tel.data} src={src.data} log={log} errors={errors.data} warnings={warnings.data} failing={tel.isError || src.isError} now={now} at={tel.dataUpdatedAt} procs={procs} />
       <RanStale show={tel.isError || src.isError} at={(tel.isError ? tel : src).dataUpdatedAt} error={tel.error ?? src.error} />
+      <LogFiles src={src.data} procs={procs} />
       {view === "telemetry" ? <TelemetryView /> : <FileView src={src.data} procs={procs} />}
     </>
   );

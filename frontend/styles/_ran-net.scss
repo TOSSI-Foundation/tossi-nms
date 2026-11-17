@@ -165,7 +165,7 @@
     display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 18px; align-items: start;
     > div { min-width: 0; }
   }
-  .t-ran-ues__kpis { display: grid; gap: 12px; justify-items: start; margin-top: 18px; > section { justify-self: stretch; } }
+  .t-ran-ues__kpis { display: grid; gap: 12px; margin-bottom: 18px; > section { justify-self: stretch; } }
 
   /* call flow ladder */
   .t-ran-flow__bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }

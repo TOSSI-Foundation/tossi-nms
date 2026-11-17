@@ -38,6 +38,9 @@ const env = {
 module.exports = mock || live
   ? {
       env,
+      // the dev server proxies the rewrites below: a slow answer (the ISAC simulation service's first canopy trees for an
+      // area take over a minute) must not end in its default 30 s "Internal Server Error"
+      experimental: { proxyTimeout: 600_000 },
       async rewrites() {
         return {
           // POST /login (the sign-in call) and the page /login share a path: the call carries a body, the page does not
