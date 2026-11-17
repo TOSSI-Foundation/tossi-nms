@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getLinkPrepare, runLinkPrepare } from "@/utils/deploy";
+import { getLinkPrepare, getLinks, runLinkPrepare } from "@/utils/deploy";
 import { Card, CardHead, Drawer, dur as duration, Empty, Field, PageHead, Pill, Seg, useNow, type Tone } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { useAgents } from "@/utils/agents/hooks";
@@ -59,7 +59,7 @@ const placeText = (p?: Record<string, string>) => {
   return Object.entries(p ?? {}).map(([rel, c]) => `${rel.toUpperCase()} ${serverName(c)}`).join(", ");
 };
 type JobState = "running" | "ok" | "failed" | "cancelled" | "orphaned" | "lost";
-type Job = { id: string; stack: string; action: string; cmd: string; state: JobState; rc: number | null; started: number; ended: number | null };
+export type Job = { id: string; stack: string; action: string; cmd: string; state: JobState; rc: number | null; started: number; ended: number | null };
 type Stacks = { tree: string; groups: string[]; stacks: Stack[] };
 type Knob = { key: string; choices: string[]; label: string; help: string; value: string; when: [string, string] | null };
 type Slot = {
@@ -238,7 +238,8 @@ function Term({ text, title, state, tall }: { text: string; title: ReactNode; st
   );
 }
 
-function JobLog({ job, onCancel, admin, why }: { job?: Job; onCancel: (id: string) => void; admin: boolean; why: string }) {
+/** A job's log as it runs, with Cancel (also AI studio's training jobs). */
+export function JobLog({ job, onCancel, admin, why }: { job?: Job; onCancel: (id: string) => void; admin: boolean; why: string }) {
   const [text, setText] = useState("");
   const [st, setSt] = useState<Job | undefined>(job);
   const off = useRef(0);
@@ -1068,6 +1069,9 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false }: { stack
   }, [name]);
   // this server first, then the others by name
   const servers = [...(tq.data?.targets ?? v?.servers ?? [])].sort((x, y) => Number(y === "host") - Number(x === "host") || x.localeCompare(y));
+  // the servers TossiCore reaches that TossiRAN cannot deploy on yet, with why and the fix (the deploy agent's access rows)
+  const links = useQuery({ queryKey: ["deploy", "links"], queryFn: () => getLinks(), staleTime: 60000, refetchInterval: 120000 });
+  const unusable = (links.data?.access ?? []).filter((a) => !a.ok && !servers.includes(a.server) && !a.where.endsWith("(this server)"));
   if (!servers.length) return null;
   const site = (c: string) => (c === "host" ? sites.find((x) => x.host) : sites.find((x) => !x.host && (x.address === serverName(c) || x.key === c || x.id === c)));
   const label = (c: string) => (c === "host" ? "This server" : serverName(c));
@@ -1131,6 +1135,16 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false }: { stack
               {c === "host" && address(c) ? <span className="t-mono">{address(c)}</span> : <span>{c === "host" ? "TOSSI runs here" : "Managed server"}</span>}
               <span>{runs(c)}</span>
             </button>
+          ))}
+          {unusable.map((a) => (
+            <div key={a.server} className="t-choice" aria-disabled="true" style={{ cursor: "default", opacity: 0.9, maxWidth: 520 }}>
+              <b className="t-ranserver__name">
+                <Icon.servers size={16} />
+                {serverName(a.server)}
+              </b>
+              <span>Not usable yet: {a.why}</span>
+              {a.fix && <span className="t-faint" style={{ wordBreak: "break-word" }}>Fix: {a.fix}</span>}
+            </div>
           ))}
         </div>
         {v?.splittable ? (

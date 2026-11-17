@@ -291,7 +291,17 @@ export async function ranApi<T = unknown>(path: string, init: RequestInit & { js
     cache: "no-store",
   });
   if (r.status === 401) throw new RanUnauthorized("The RAN backend needs its access token");
-  const body = await r.json().catch(() => ({}));
+  // an answer cut short or not JSON (a proxy's error page, a backend under load) is an error, never an empty answer:
+  // a page reading `{}` as data crashes on its first field (the Logs page did on counts.phy)
+  const raw = await r.text();
+  let body: unknown = {};
+  if (raw.trim()) {
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      if (r.ok) throw new Error(`the RAN backend's answer was cut short or not JSON (${r.status}, ${raw.length} bytes)`);
+    }
+  }
   if (!r.ok) {
     // FastAPI sends a string, or for a request that fails validation (422) a list of { loc, msg }
     const d = (body as { detail?: unknown }).detail;

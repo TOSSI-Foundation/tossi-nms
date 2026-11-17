@@ -1,0 +1,48 @@
+// TOSSI RAN › AI studio (components/tossi/ai): the data lake, training and simulation tabs. Tokens only, so light and
+// dark both hold; every rule is under .t-ai, the page's root beside .t-ran-tabs.
+
+.t-ai {
+  .t-ai-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .t-ai-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .t-ai-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 16px 12px; }
+  .t-ai-bar .t-input { margin: 0; width: auto; min-width: 160px; }
+  .t-ai-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-muted); }
+  .t-ai-bar .t-ai-pick .t-input { width: 170px !important; }
+  .t-ai-nowrap { white-space: nowrap; }
+  /* a table cell stays one (display: flex on a td drops its row border): its buttons sit inline */
+  .t-ai-actions { white-space: nowrap; text-align: right; }
+  .t-ai-actions > * + * { margin-left: 4px; }
+  .t-table td.t-mono { white-space: nowrap; }
+  .t-ai-row { cursor: pointer; }
+  .t-ai-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+    border-top: 1px solid var(--divider); }
+
+  /* Training: the datasets / models / benchmarks card beside the ML agent, the job dock under both */
+  .t-ai-studio { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: stretch; }
+  @media (max-width: 1100px) { .t-ai-studio { grid-template-columns: minmax(0, 1fr); } }
+  .t-ai-studio > * { min-width: 0; }
+  .t-ai-tall { max-height: 460px; overflow: auto; }
+  .t-ai-dock { margin-top: 16px; }
+  .t-ai-params { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  /* the global .t-field / .t-input are full width (!important): here they sit side by side */
+  .t-ai-params .t-field { flex: 0 0 auto; width: auto !important; margin: 0; }
+  .t-ai-params .t-input { width: 130px !important; margin: 0; }
+  .t-ai-params select.t-input { width: 300px !important; }
+  .t-ai-bar .t-input { width: 200px !important; }
+
+  /* a benchmark's results as bars, the model's in the brand colour */
+  .t-ai-bars { display: flex; flex-direction: column; gap: 6px; }
+  .t-ai-bars__row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 90px; gap: 8px; align-items: center; font-size: 14px; }
+  .t-ai-bars__track { height: 10px; border-radius: 5px; background: var(--surface-muted); overflow: hidden; }
+  .t-ai-bars__fill { height: 100%; background: var(--text-faint); }
+  .t-ai-bars__row.is-model .t-ai-bars__fill { background: var(--primary); }
+  .t-ai-bars__row.is-model { font-weight: 600; }
+
+  /* Simulation: the scene and run card beside the channel card */
+  .t-ai-sim { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .t-ai-sim { grid-template-columns: minmax(0, 1fr); } }
+  .t-ai-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+  .t-ai-form { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
+  .t-ai-form .t-input { margin: 0; }
+}

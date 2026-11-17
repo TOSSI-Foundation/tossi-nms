@@ -11,6 +11,7 @@
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { ranApi } from "./ran-backend.mjs";
+import { sendFile } from "./ran-ai.mjs";
 
 const [host, port] = (process.env.TOSSI_RAN_LIVE_ADDR || "127.0.0.1:8102").split(/:(?=\d+$)/);
 const token = Buffer.from(`Bearer ${process.env.TOSSI_RAN_LIVE_TOKEN || ""}`);
@@ -41,6 +42,7 @@ http
       }
       const url = new URL(req.url, "http://ran");
       const [code, out] = await ranApi(req.method, url.pathname, url.searchParams, body);
+      if (out?.$file) return await sendFile(res, out);           // a dataset download (ran-ai.mjs)
       send(code, out);
     } catch (e) {
       send(500, { detail: `the live RAN backend failed: ${e?.message ?? e}` });

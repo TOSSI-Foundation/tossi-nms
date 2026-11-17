@@ -32,6 +32,7 @@ export function ConfirmBox({
   busy?: boolean;
 }) {
   const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState("");
   const cancel = useRef<HTMLButtonElement>(null);
   const questionId = useId();
   const detailId = useId();
@@ -68,6 +69,11 @@ export function ConfirmBox({
           {detail}
         </div>
       )}
+      {failed && (
+        <div className="t-ranconfirm__detail t-ranconfirm__error" role="alert">
+          {failed}
+        </div>
+      )}
       <span className="t-ranconfirm__btns">
         <button
           type="button"
@@ -75,8 +81,12 @@ export function ConfirmBox({
           disabled={waiting}
           onClick={async () => {
             setWorking(true);
+            setFailed("");
             try {
               await onYes();
+            } catch (e) {
+              // a refusal (404, 403, 409) is said in the box, which stays open: never a silent no-op
+              setFailed(e instanceof Error ? e.message : String(e));
             } finally {
               setWorking(false);
             }

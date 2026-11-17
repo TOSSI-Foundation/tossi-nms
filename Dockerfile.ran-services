@@ -15,7 +15,7 @@ WORKDIR /opt/tossi
 COPY ran-agents/requirements.txt ran-agents/requirements.txt
 RUN python3 -m venv /opt/tossi/venv && /opt/tossi/venv/bin/pip install --no-cache-dir -r ran-agents/requirements.txt
 COPY ran-agents ran-agents
-COPY frontend/live/ran-backend.mjs frontend/live/ran-serve.mjs frontend/live/ran-logs.mjs live/
+COPY frontend/live/ran-backend.mjs frontend/live/ran-serve.mjs frontend/live/ran-logs.mjs frontend/live/ran-ai.mjs live/
 # the live backend\x27s one package, at the version the NMS frontend pins (package-lock.json)
 RUN cd live && npm init -y >/dev/null && npm install --no-audit --no-fund --omit=dev yaml@1.10.2 >/dev/null
 # beside the platform: each gNB through the cluster\x27s API, on the cluster picked in the RAN Deploy tab
