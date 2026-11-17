@@ -47,3 +47,16 @@
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.82); }
 }
+
+// Dark theme: skyline's screens are light-only (inline colours from its own app), so in the dark theme they sit on a
+// light panel of their own instead of drawing dark text on the dark page. The full-height pages (--fill) keep their size.
+@mixin skyline-light-panel {
+  background: #f4f7f8;
+  border-radius: 12px;
+  color-scheme: light;
+  &:not(.t-skyline--fill) { padding: 16px 18px; }
+}
+:root[data-theme="dark"] .t-skyline { @include skyline-light-panel; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .t-skyline { @include skyline-light-panel; }
+}

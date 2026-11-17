@@ -26,7 +26,7 @@ export function SkylinePage({ children, fill = false }: { children: ReactNode; f
   }, [fill]);
   if (!fill) return <div className="t-skyline">{children}</div>;
   return (
-    <div ref={box} className="t-skyline" style={{ position: "relative", height: height ?? "70vh", borderRadius: 12, overflow: "hidden" }}>
+    <div ref={box} className="t-skyline t-skyline--fill" style={{ position: "relative", height: height ?? "70vh", borderRadius: 12, overflow: "hidden" }}>
       {children}
     </div>
   );
