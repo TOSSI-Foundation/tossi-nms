@@ -1154,7 +1154,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
     });
   const put = (json: Record<string, string>) => run(async () => name && setV(await ranApi<Place>(`/api/deploy/stacks/${name}/placement`, { method: "PUT", json })));
   const where = pending
-    ? `${label(pending)} (Kubernetes is installed there first)`
+    ? label(pending)
     : v && apart ? `CU on ${label(v.placement.cu)} · DU on ${label(v.placement.du)}` : current ? `${label(current)}${address(current) && current === "host" ? ` · ${address(current)}` : ""}` : "";
   const row = (part: "cu" | "du") =>
     v && (
@@ -1189,9 +1189,9 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
             const bare = !!a?.install;
             const can = t.connected && bare;
             const note = !t.connected
-              ? "Not reached yet. TOSSI Agents reach it once its SSH key is in."
+              ? "Not reached yet"
               : bare
-                ? "No Kubernetes yet: the deploy installs it first, as a TossiCore deploy does"
+                ? "No Kubernetes yet"
                 : a && !a.ok
                   ? `Not usable yet: ${a.why}`
                   : "Being read…";
@@ -1212,7 +1212,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
         {kube && (
           <div style={{ display: "grid", gap: 4 }}>
             <span>
-              <b>Installing Kubernetes on {label(kube.server)}…</b> the same checks and steps as a TossiCore deploy (10–20 min); the stack deploys right after
+              <b>Installing Kubernetes on {label(kube.server)}…</b>
             </span>
             {kube.lines.slice(-3).map((l, i) => (
               <span key={i} className="t-faint t-mono" style={{ wordBreak: "break-word" }}>
@@ -2232,7 +2232,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
     // a server picked that has no Kubernetes yet: deploying installs it there first, as a TossiCore deploy does; a check
     // alone changes nothing on it
     if (pending && a.key === "check") {
-      setErr(`${serverName(pending)} has no Kubernetes yet: Check, pull & deploy installs it there first, then checks and deploys.`);
+      setErr(`${serverName(pending)} has no Kubernetes yet: use Check, pull & deploy.`);
       return;
     }
     setStarting(a.key);
