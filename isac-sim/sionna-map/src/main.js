@@ -1219,6 +1219,23 @@ if (!window.__skFetchWrapped) {
   }
 
   let lastCoverage = null;
+  let covVisible = false;
+  /* The Navigation panel's Coverage switch: whether this map holds a coverage map, and whether it shows. */
+  function paintCovBtn() {
+    const b = document.getElementById('btnCov');
+    if (!b) return;
+    b.classList.toggle('active', covVisible);
+    b.style.opacity = lastCoverage ? '' : '.45';
+    b.style.cursor = lastCoverage ? '' : 'default';
+    document.getElementById('covLabel').textContent =
+      !lastCoverage ? 'Coverage: none' : covVisible ? 'Coverage: shown' : 'Coverage: hidden';
+  }
+  const covBtn = document.getElementById('btnCov');
+  if (covBtn) covBtn.onclick = () => {
+    if (!lastCoverage) return;
+    applyCoverage(covVisible ? null : lastCoverage);
+    toHost({ type: 'sk-coverage-shown', on: covVisible });   // the page's own "on the map" box follows
+  };
   /* Which metric is showing. One solve produced all of them, so this only swaps the image. */
   let covMetric = 'path_gain';
 
@@ -1247,6 +1264,8 @@ if (!window.__skFetchWrapped) {
       renderCoverageControls(null);
       if (info) info.textContent = lastCoverage ? 'Coverage hidden — Show coverage puts it back.'
                                                 : 'Coverage hidden.';
+      covVisible = false;
+      paintCovBtn();
       return;
     }
     lastCoverage = ov;
@@ -1257,6 +1276,8 @@ if (!window.__skFetchWrapped) {
     const s = api.loadCoverage(ov, covMetric);
     renderCoverageControls(ov);
     if (info) info.textContent = coverageSummary(ov, s);
+    covVisible = true;
+    paintCovBtn();
   }
   /** Put back the overlay this map already has; ask for a file only if it has none. */
   function showCoverage() {
@@ -1748,7 +1769,8 @@ if (!window.__skFetchWrapped) {
           package: { manifest: rf.manifest(), buildings: fc }
         });
       } else if (d.type === 'sk-load-coverage' && d.overlay) {
-        applyCoverage(d.overlay);                // paint it, and remember it for Show coverage
+        // paint it, and remember it (and its scene) for Show coverage and the Navigation switch
+        applyCoverage(d.sceneId ? Object.assign({}, d.overlay, { sceneId: d.sceneId }) : d.overlay);
       } else if (d.type === 'sk-load-rays' && d.paths) {
         /* A solve, drawn. The origin travels with it: the paths were traced against one
            frame and the selection box may have moved since. */
@@ -1853,7 +1875,13 @@ if (!window.__skFetchWrapped) {
         const box2 = document.getElementById('rayShow');
         if (box2) box2.checked = false;
       } else if (d.type === 'sk-hide-coverage') {
-        applyCoverage(null);
+        /* forget: another scene opened, its predecessor's coverage goes for good - unless what is held is
+           already the opened scene's own (except), which its page may have sent before this arrived. */
+        if (d.forget && d.except && lastCoverage && lastCoverage.sceneId === d.except) { /* keep it */ }
+        else {
+          applyCoverage(null);
+          if (d.forget) { lastCoverage = null; paintCovBtn(); }
+        }
       } else if (d.type === 'sk-load-manifest' && d.manifest) {
         // Reopen a previously built scene: restore its area, nodes and edits, and fly there.
         try {

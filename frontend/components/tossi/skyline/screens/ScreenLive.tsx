@@ -183,7 +183,7 @@ export function ScreenLive() {
     try { localStorage.setItem('sk-live-view-range', String(r)) } catch { /* private window */ }
   }
   const [opts, setOpts] = useState({ isolation_db: 0, speed: 1, start_s: 0, cpi: 32, unfold: false, replay: 'loop' as 'loop' | 'once',
-    noise: true, clutter: true, clutter_rank: 2, node: '' })
+    noise: true, clutter: true, clutter_rank: 2, node: '', tx_power: '3gpp' as '3gpp' | 'ran' })
   // the cluster nodes the RAN (CU, DU, ISAC UE) can run on, as the deploy agent sees them; '' lets the agent pick
   const [nodes, setNodes] = useState<{ name: string; ips?: string[]; agent?: boolean }[] | null>(null)
   useEffect(() => { void getJson<{ nodes: { name: string; ips?: string[]; agent?: boolean }[] }>(`${SK}/api/isac/live/nodes`).then((r) => setNodes(r?.nodes ?? [])) }, [])
@@ -341,6 +341,9 @@ export function ScreenLive() {
   // targets this stack cannot see in any traced frame (Live's own channel, measured limits)
   const unseen = ((chan?.fresh && chan?.visibility) || []).filter((v: any) => !v.seen_frames)
   const ready = !!scene && nTargets > 0
+  // why Start is off, said under it (a greyed button alone told nothing)
+  const startWhy = !scene ? 'Choose a built scene first.'
+    : chan && nTargets === 0 ? 'No saved target in this scene.' : null
   // ---------------------------------------------------------------- pieces shared by the tabs
   const scoreTable = (big: boolean) => sc ? (
     <div style={{ display: 'grid', gridTemplateColumns: 'auto repeat(3, 1fr)', gap: big ? '6px 12px' : '4px 10px', alignItems: 'baseline', fontVariantNumeric: 'tabular-nums' }}>
@@ -615,8 +618,6 @@ export function ScreenLive() {
               <Pick label="Run the RAN on" value={opts.node} onChange={(v) => setOpts({ ...opts, node: v })}
                 options={[{ v: '', label: 'any node (the deploy agent picks)' },
                           ...(nodes ?? []).map((n) => ({ v: n.name, label: `${n.name}${n.ips?.length ? ` · ${n.ips[0]}` : ''}${n.agent ? ' (the deploy agent’s)' : ''}` }))]} />
-              {nodes && nodes.length < 2 && <Hint>{nodes.length ? 'The cluster has one node.' : 'The deploy agent lists no nodes.'} A server joins as a
-                Kubernetes node of the deploy agent’s cluster to show here.</Hint>}
               <div style={{ height: 8 }} />
               <Label>Real-world channel</Label>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: 6, margin: '4px 0', fontSize: 12, fontWeight: 650 }}>
@@ -636,6 +637,8 @@ export function ScreenLive() {
                   options={[{ v: 'loop' as const, label: 'loop: play it again' }, { v: 'once' as const, label: 'once: the target stops' }]} />
                 <Pick label="Timeline speed" value={opts.speed} onChange={(v) => setOpts({ ...opts, speed: v })}
                   options={[{ v: 1, label: 'real time' }, { v: 0.5, label: 'half' }, { v: 0, label: 'hold (frozen)' }]} />
+                <Pick label="Transmit power" value={opts.tx_power} onChange={(v) => setOpts({ ...opts, tx_power: v })}
+                  options={[{ v: '3gpp' as const, label: 'Real cell (TR 38.901)' }, { v: 'ran' as const, label: 'DU config SSB power' }]} />
                 <Pick label="Clutter filter" value={opts.clutter_rank} onChange={(v) => setOpts({ ...opts, clutter_rank: v })}
                   options={[{ v: 2, label: "subspace, rank 2" }, { v: 4, label: "subspace, rank 4 (often nulls the target)" }, { v: 0, label: "subspace, adaptive (README; nulls close targets)" }, { v: -1, label: "moving mean (zero Doppler only)" }]} />
                 <div>
@@ -656,8 +659,12 @@ export function ScreenLive() {
                 ? <button className="sk-btn-ghost" data-live-stop style={{ flex: 1, justifyContent: 'center', padding: '10px 0', fontSize: 13.5 }}
                     disabled={status?.state === 'stopping'} onClick={() => void stop()}>{status?.state === 'stopping' ? 'Stopping…' : 'Stop live run'}</button>
                 : <button className="sk-btn-primary" data-live-start style={{ flex: 1, justifyContent: 'center', padding: '10px 0', fontSize: 13.5, opacity: ready ? 1 : 0.5 }}
-                    disabled={!ready} onClick={() => void start()}>Start live run</button>}
+                    disabled={!ready} title={ready ? undefined : startWhy ?? undefined} onClick={() => void start()}>Start live run</button>}
             </Actions>
+            {!running && !busy && startWhy && (
+              <Hint>{startWhy}{scene && <>{' '}<a href={`/ran/scenario-builder?scene=${encodeURIComponent(scene.scene_id)}`}
+                style={{ color: '#0E7C86', fontWeight: 700 }}>Add one</a></>}</Hint>
+            )}
             {error && <Hint tone="warn">{error}</Hint>}
           </div>
           {/* ---------------- the stack, always open: what is up and what is not, while it comes up and runs */}
@@ -674,13 +681,13 @@ export function ScreenLive() {
                   <span data-live-stack-count style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 800,
                                                        color: up === parts.length ? '#0B6B4A' : busy ? '#8A5B0B' : T.mut }}>{up}/{parts.length} up</span>
                 </div>
-                <StackRow ok={!!st?.core} label="5G core" detail="the deploy agent's core (checked before the deploy)" />
-                <StackRow ok={!!st?.publisher} busy={busy} label="Channel publisher" detail={st?.publisher && frame?.truth ? `${frame.truth.nonzero_taps} live taps of ${frame.truth.taps}` : 'isac_live_channel.py'} />
-                <StackRow ok={!!st?.cu} busy={busy} label="CU" detail="OCUDU, TOSSI image (Helm)" />
-                <StackRow ok={!!st?.du} busy={busy} label="DU" detail="OCUDU, Sionna radio driver, TOSSI image (Helm)" />
-                <StackRow ok={!!st?.ue_attached} busy={busy && !!st?.ue} label="UE with the sensing tap" detail={status?.ue_ip ? `attached · ${status.ue_ip}` : st?.ue ? 'attaching' : 'OAI nrUE, isac-node image (Helm)'} />
-                <StackRow ok={!!st?.receiver} busy={busy} label="Sensing receiver" detail={st?.receiver && ln ? `${ln.snapshots} snapshots` : 'ISAC_node_nrUE'} />
-                <StackRow ok={!!st?.keepalive} busy={busy} label="Keep-alive ping" detail="CSI-RS needs RRC_CONNECTED" />
+                <StackRow ok={!!st?.core} label="5G core" />
+                <StackRow ok={!!st?.publisher} busy={busy} label="Channel publisher" detail={st?.publisher && frame?.truth ? `${frame.truth.nonzero_taps} of ${frame.truth.taps} taps` : undefined} />
+                <StackRow ok={!!st?.cu} busy={busy} label="CU" />
+                <StackRow ok={!!st?.du} busy={busy} label="DU" />
+                <StackRow ok={!!st?.ue_attached} busy={busy && !!st?.ue} label="ISAC UE" detail={status?.ue_ip ? status.ue_ip : st?.ue ? 'attaching' : undefined} />
+                <StackRow ok={!!st?.receiver} busy={busy} label="Sensing receiver" detail={st?.receiver && ln ? `${ln.snapshots} snapshots` : undefined} />
+                <StackRow ok={!!st?.keepalive} busy={busy} label="Keep-alive ping" />
                 {lastStep && (
                   <div data-live-last-step style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid #EEF3F4', fontSize: 11.5, fontWeight: 650,
                                                     color: lastStep.ok ? T.ink : '#B3272C', lineHeight: 1.45 }}>

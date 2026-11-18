@@ -236,8 +236,8 @@ export function SensingSetupSections({ sceneId, built, mapReady, nodeList, mode,
   useEffect(() => {
     if (!mapReady || !cov || !covShown) return
     const img = cov.images[covMetric]
-    post({ type: 'sk-load-coverage', overlay: { ...cov, metric: covMetric, image: img, images: { [covMetric]: img } } })
-  }, [mapReady, cov, covMetric, covShown, post])
+    post({ type: 'sk-load-coverage', sceneId, overlay: { ...cov, metric: covMetric, image: img, images: { [covMetric]: img } } })
+  }, [mapReady, cov, covMetric, covShown, post, sceneId])
 
   const setTarget = (id: string, key: string, value: unknown) => post({ type: 'sk-set-node-target', id, key, value })
   const setHeight = (id: string, value: number) => post({ type: 'sk-set-node-height', id, value })
@@ -285,24 +285,52 @@ export function SensingSetupSections({ sceneId, built, mapReady, nodeList, mode,
     ? (Object.keys(covRequest) as (keyof typeof covRequest)[]).filter((k) => JSON.stringify((cov.request as any)[k]) !== JSON.stringify(covRequest[k]))
     : []
 
-  async function runCoverage() {
+  function runCoverage() {
     if (!sceneId) return
-    setError(null); setCovBusy(true); setCovMsg('Tracing where a target would be seen…'); setCovPct(null)
+    setCovMsg('Tracing where a target would be seen…')
+    void followCoverage(sceneId, () => mapApi.senseCoverage(sceneId, covRequest))
+  }
+
+  /* A coverage run: started here, or found running for this scene (an earlier visit, another tab) and followed the
+     same way, so its progress and Stop show again and its result lands on the map. */
+  const covFollowing = useRef<string | null>(null)
+  const sceneNow = useRef(sceneId)
+  sceneNow.current = sceneId
+  async function followCoverage(sid: string, start: string | (() => Promise<any>)) {
+    setError(null); setCovBusy(true); setCovPct(null)
     try {
-      const r = await mapApi.senseCoverage(sceneId, covRequest)
-      if (isError(r) || !r.ok) { setError((r as any)?.error || 'the coverage run did not start'); return }
-      setCovJob(r.job_id)
-      const j = await pollJob(r.job_id, (jj) => { setCovMsg(jj.message || jj.state); setCovPct(typeof jj.pct === 'number' ? jj.pct : null) })
+      let id = typeof start === 'string' ? start : null
+      if (!id) {
+        const r = await (start as () => Promise<any>)()
+        if (isError(r) || !r?.ok) { setError((r as any)?.error || 'the coverage run did not start'); return }
+        id = r.job_id as string
+      }
+      covFollowing.current = id
+      setCovJob(id)
+      const j = await pollJob(id, (jj) => { setCovMsg(jj.message || jj.state); setCovPct(typeof jj.pct === 'number' ? jj.pct : null) })
       if (isError(j)) { setError(j.error); return }
       if (j.state === 'cancelled') { setCovMsg('Cancelled.'); return }
       if (j.state !== 'done') { setError(j.error || j.message || `coverage ${j.state}`); return }
-      const c = await mapApi.sceneSenseCoverage(sceneId)
+      if (sceneNow.current !== sid) return             // another scene is open now: this result is not about it
+      const c = await mapApi.sceneSenseCoverage(sid)
       if (!isError(c) && c.result) { setCov(c.result); setCovShown(true); onSenseCoverageComputed() }
       setCovMsg(null)
     } finally {
-      setCovBusy(false); setCovJob(null)
+      setCovBusy(false); setCovJob(null); covFollowing.current = null
     }
   }
+  const followCovRef = useRef(followCoverage)
+  followCovRef.current = followCoverage
+  useEffect(() => {
+    if (!sceneId) return
+    let live = true
+    void mapApi.jobs().then((js) => {
+      if (!live || isError(js) || covFollowing.current) return
+      const j = js.find((x) => x.scene_id === sceneId && x.kind === 'sense-coverage' && (x.state === 'running' || x.state === 'queued'))
+      if (j) { setCovMsg(j.message || 'Mapping…'); void followCovRef.current(sceneId, j.job_id) }
+    })
+    return () => { live = false }
+  }, [sceneId])
 
   const noScene = !sceneId || !built
   const why = !sceneId ? 'Open or build a scene first.' : !built ? 'Build the scene first.' : null
@@ -327,6 +355,7 @@ export function SensingSetupSections({ sceneId, built, mapReady, nodeList, mode,
     function onMsg(e: MessageEvent) {
       if (e.origin !== window.location.origin) return
       const d = e.data || {}
+      if (d.type === 'sk-coverage-shown') { setCovShown(!!d.on); return }   // the map's Navigation switch
       if (d.type !== 'sk-az-pick' || !cfg) return
       const des = cfg.design.find((x) => x.name === d.gnb)
       if (des) setAzimuth(d.gnb, Number(d.deg), des.azimuth_deg ?? 0)
@@ -693,8 +722,14 @@ export function SceneSaved({ sceneId, mapReady, post }: { sceneId: string | null
     if (!mapReady || cov === undefined) return
     if (!cov || !shown) { post({ type: 'sk-hide-coverage' }); return }
     const img = cov.images[metric]
-    post({ type: 'sk-load-coverage', overlay: { ...cov, metric, image: img, images: { [metric]: img } } })
-  }, [mapReady, cov, shown, metric, post])
+    post({ type: 'sk-load-coverage', sceneId, overlay: { ...cov, metric, image: img, images: { [metric]: img } } })
+  }, [mapReady, cov, shown, metric, post, sceneId])
+  // the map's Navigation switch: this page's "on the map" box follows it
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === 'sk-coverage-shown') setShown(!!e.data.on) }
+    window.addEventListener('message', onMsg)
+    return () => window.removeEventListener('message', onMsg)
+  }, [])
   if (!sceneId) return null
   const az = readAzimuths(sceneId)
   const routed = (targets ?? []).filter((t) => t.route && t.route.length >= 2).length

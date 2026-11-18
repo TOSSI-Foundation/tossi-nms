@@ -48,7 +48,7 @@ function SceneThumb({ id, built }: { id: string; built: boolean }) {
   const [url, setUrl] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!built) return
+    // every scene asks: the service draws a plan from the package when there is no photograph (an unbuilt draft too)
     let live = true
     let made: string | null = null
     fetch(`${SK}/api/map/scenes/${id}/thumb`, { headers: authHeader() })

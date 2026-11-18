@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { IsacMapPage } from "@/components/tossi/isac/Isac";
 import { useView, ViewSwitch } from "@/components/tossi/ran/tabs/RanTab";
 import { Card, Empty, PageHead } from "@/components/tossi/ui";
-import { ScreenLive, ScreenSensing, SkylinePage } from "@/components/tossi/skyline/Skyline";
+import { ScreenLive, ScreenRecordings, ScreenSensing, SkylinePage } from "@/components/tossi/skyline/Skyline";
 
 // TOSSI RAN, ISAC: the live stack (the ISAC node's range-Doppler map), the Sionna RT simulation and the live simulation
 const TABS = [
   { value: "main", label: "Live stack" },
   { value: "sim", label: "Simulation" },
   { value: "rt", label: "RT simulation" },
+  { value: "runs", label: "Runs" },
 ];
 
 function Isac() {
@@ -37,6 +38,17 @@ function Isac() {
         {tabs}
         <SkylinePage fill>
           <ScreenSensing />
+        </SkylinePage>
+      </>
+    );
+  // Runs: every live and RT simulation run kept, with its KPIs, charts, settings and files (skyline's Runs)
+  if (view === "runs")
+    return (
+      <>
+        <PageHead title="ISAC" />
+        {tabs}
+        <SkylinePage fill>
+          <ScreenRecordings />
         </SkylinePage>
       </>
     );

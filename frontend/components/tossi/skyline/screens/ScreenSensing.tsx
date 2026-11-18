@@ -25,7 +25,7 @@ import { ScatterStudy } from './scatterStudy'
 import { FrameStrip, FramePlan, RangeTime, PlayerLegend } from './framePlayer'
 import { Enlargeable } from './surface3d'
 import { PageHeader } from '../components/PageHeader'
-import type { CommResult, CommRunSummary } from '../lib/mapApi'
+import type { CommResult, CommRunSummary, Job } from '../lib/mapApi'
 import { type MapTarget, toSaved, Label, Pick, Chip, compass, readAzimuths, syncAzimuths, ScenePicker, SceneSaved } from './sensingSetup'
 
 const MAP_URL = `${SK}/sionna-map/index.html?v=${Date.now()}&chrome=operate`
@@ -174,7 +174,7 @@ export function ScreenSensing() {
      earlier visit to this page, so its log is not in this page's state yet). */
   const attached = useRef<string | null>(null)
   const attachJob = useCallback(async (id: string) => {
-    if (attached.current === id) return
+    if (attached.current === id || following.current === id) return   // already followed as this page's run
     attached.current = id
     setJobId((cur) => cur ?? id)
     const j = await pollJob(id, (jj) => { setJobMsg(jj.message || jj.state); setJobPct(typeof jj.pct === 'number' ? jj.pct : null); if (jj.log) setJobLog(jj.log) })
@@ -399,8 +399,7 @@ export function ScreenSensing() {
     if (longest <= 0) { setTimingFitted(null); return }
     const iv = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15].find((x) => 29 * x >= longest) ?? 15
     setOpts((o) => (o.frames === 30 && o.frame_interval_s === iv ? o : { ...o, frames: 30, frame_interval_s: iv }))
-    setTimingFitted(`Set to 30 frames ${iv} s apart so the run covers the route (${longest.toFixed(0)} s to fly it`
-      + `${29 * iv < longest ? '; 435 s (30 frames, 15 s apart) is the longest run, so only part of it' : ''}). Change Frames or Time between frames to choose yourself.`)
+    setTimingFitted(`30 frames, ${iv} s apart: covers the ${longest.toFixed(0)} s route${29 * iv < longest ? ' in part' : ''}.`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeKey, timingSetByUser])
 
@@ -435,7 +434,24 @@ export function ScreenSensing() {
   }, [error])
   useEffect(() => { activityEnd.current?.scrollIntoView({ block: 'nearest' }) }, [activity.length])
 
-  async function run(setId?: string, keep = false): Promise<boolean | void> {
+  // A job of this page's, started here or found running (an earlier visit, another tab): its id, or how to start it.
+  type Start = string | (() => Promise<any>)
+  async function started(start: Start, what: string): Promise<string | null> {
+    if (typeof start === 'string') return start
+    const r = await start()
+    if (isError(r) || !r?.ok) { setError((r as any)?.error || `the ${what} did not start`); return null }
+    return r.job_id
+  }
+  const following = useRef<string | null>(null)
+
+  function run(setId?: string, keep = false): Promise<boolean | void> {
+    if (!scene) return Promise.resolve()
+    setError(null); setJobMsg('Starting the radar…')
+    const sid = scene.scene_id
+    return followSense(() => mapApi.sense(sid, { ...opts, waveform: signal, ...(setId ? { set_id: setId } : {}) } as any), keep)
+  }
+
+  async function followSense(start: Start, keep = false): Promise<boolean | void> {
     if (!scene) return
     // While it runs nothing of the last run shows (map, Charts, Communication, Logs); a Stop or a failure puts
     // the last result back. keep ("Sense with it" on the Charts): everything stays until the new run is in.
@@ -443,12 +459,13 @@ export function ScreenSensing() {
     let finished = false
     setKeepView(keep)
     if (!keep) { setResult(null); setCommShown(false); setSensShown(false) }
-    setError(null); setBusy('sense'); setJobMsg('Starting the radar…')
+    setBusy('sense')
     try {
-      const r = await mapApi.sense(scene.scene_id, { ...opts, waveform: signal, ...(setId ? { set_id: setId } : {}) } as any)
-      if (isError(r) || !r.ok) { setError((r as any)?.error || 'the sensing run did not start'); return }
-      setJobId(r.job_id)
-      const j = await pollJob(r.job_id, (jj) => { setJobMsg(jj.message || jj.state); setJobPct(typeof jj.pct === 'number' ? jj.pct : null); if (jj.log) setJobLog(jj.log) })
+      const id = await started(start, 'sensing run')
+      if (!id) return
+      following.current = id
+      setJobId(id)
+      const j = await pollJob(id, (jj) => { setJobMsg(jj.message || jj.state); setJobPct(typeof jj.pct === 'number' ? jj.pct : null); if (jj.log) setJobLog(jj.log) })
       if (isError(j)) { setError(j.error); return }
       if (j.state === 'cancelled') { setJobMsg('Stopped. The last result is unchanged.'); return }
       if (j.state !== 'done') { setError(j.error || j.message || `sensing ${j.state}`); return }
@@ -473,18 +490,27 @@ export function ScreenSensing() {
       setKeepView(false)
       setBusy(null)
       setJobId(null)
+      following.current = null
     }
   }
 
-  async function runSensitivity(setId?: string) {
+  function runSensitivity(setId?: string) {
     if (!scene) return
-    setError(null); setSensBusy(true); setJobMsg('Starting the scattering study…')
+    setError(null); setJobMsg('Starting the scattering study…')
+    const { waveform: _w, capture_ms: _c, ...o } = { ...opts } as SenseOptions
+    const sid = scene.scene_id
+    return followSensitivity(() => mapApi.senseSensitivity(sid, { ...o, ...(setId ? { set_id: setId } : {}) } as any))
+  }
+
+  async function followSensitivity(start: Start) {
+    if (!scene) return
+    setSensBusy(true)
     try {
-      const { waveform: _w, capture_ms: _c, ...o } = { ...opts } as SenseOptions
-      const r = await mapApi.senseSensitivity(scene.scene_id, { ...o, ...(setId ? { set_id: setId } : {}) } as any)
-      if (isError(r) || !r.ok) { setError((r as any)?.error || 'the scattering study did not start'); return }
-      setJobId(r.job_id)
-      const j = await pollJob(r.job_id, (jj) => { setJobMsg(jj.message || jj.state); setJobPct(typeof jj.pct === 'number' ? jj.pct : null); if (jj.log) setJobLog(jj.log) })
+      const id = await started(start, 'scattering study')
+      if (!id) return
+      following.current = id
+      setJobId(id)
+      const j = await pollJob(id, (jj) => { setJobMsg(jj.message || jj.state); setJobPct(typeof jj.pct === 'number' ? jj.pct : null); if (jj.log) setJobLog(jj.log) })
       if (isError(j)) { setError(j.error); return }
       if (j.state === 'cancelled') { setJobMsg('Stopped.'); return }
       if (j.state !== 'done') { setError(j.error || j.message || `scattering study ${j.state}`); return }
@@ -495,17 +521,26 @@ export function ScreenSensing() {
     } finally {
       setSensBusy(false)
       setJobId(null)
+      following.current = null
     }
   }
 
-  async function runComm(setId?: string) {
+  function runComm(setId?: string) {
     if (!scene) return
-    setError(null); setCommBusy(true); setJobMsg('Starting the communication simulation…')
+    setError(null); setJobMsg('Starting the communication simulation…')
+    const sid = scene.scene_id
+    return followComm(() => mapApi.comm(sid, { ...commOpts, azimuth_deg: opts.azimuth_deg, ...(setId ? { set_id: setId } : {}) } as any))
+  }
+
+  async function followComm(start: Start) {
+    if (!scene) return
+    setCommBusy(true)
     try {
-      const r = await mapApi.comm(scene.scene_id, { ...commOpts, azimuth_deg: opts.azimuth_deg, ...(setId ? { set_id: setId } : {}) } as any)
-      if (isError(r) || !r.ok) { setError((r as any)?.error || 'the communication simulation did not start'); return }
-      setJobId(r.job_id)
-      const j = await pollJob(r.job_id, (jj) => { setJobMsg(jj.message || jj.state); setJobPct(typeof jj.pct === 'number' ? jj.pct : null); if (jj.log) setJobLog(jj.log) })
+      const id = await started(start, 'communication simulation')
+      if (!id) return
+      following.current = id
+      setJobId(id)
+      const j = await pollJob(id, (jj) => { setJobMsg(jj.message || jj.state); setJobPct(typeof jj.pct === 'number' ? jj.pct : null); if (jj.log) setJobLog(jj.log) })
       if (isError(j)) { setError(j.error); return }
       if (j.state === 'cancelled') { setJobMsg('Stopped.'); return }
       if (j.state !== 'done') { setError(j.error || j.message || `communication simulation ${j.state}`); return }
@@ -518,8 +553,31 @@ export function ScreenSensing() {
     } finally {
       setCommBusy(false)
       setJobId(null)
+      following.current = null
     }
   }
+
+  /* A run of this scene already going (started on an earlier visit to this page, or in another tab): followed here
+     as if started here, so its progress, Stop and result show again. Checked whenever the scene changes. */
+  function follow(j: Job) {
+    if (following.current === j.job_id) return
+    if (j.kind === 'comm') void followComm(j.job_id)
+    else if (j.label === 'Scattering study') void followSensitivity(j.job_id)
+    else void followSense(j.job_id)
+  }
+  const followRef = useRef(follow)
+  followRef.current = follow
+  useEffect(() => {
+    const sid = scene?.scene_id
+    if (!sid) return
+    let live = true
+    void mapApi.jobs().then((js) => {
+      if (!live || isError(js) || following.current) return
+      const j = js.find((x) => x.scene_id === sid && (x.state === 'running' || x.state === 'queued') && (x.kind === 'sense' || x.kind === 'comm'))
+      if (j) followRef.current(j)
+    })
+    return () => { live = false }
+  }, [scene?.scene_id])
 
   async function openCommRun(run: string) {
     if (!scene) return
@@ -626,27 +684,27 @@ export function ScreenSensing() {
       const outside = geo.filter((g_) => g_.off > 50).length / geo.length
       if (outside > 0.1)
         out.push({ title: `${Math.round(100 * outside)}% of ${t.name}${t.target.route ? '\u2019s route' : ''} is outside the antenna\u2019s view`,
-                   detail: `More than 50° off ${compass(az)}, where it is mostly missed. Keep it ${compass(az)} of the gNB, or turn the antenna.`, fix: 'builder' })
+                   detail: `Keep it ${compass(az)} of the gNB, or turn the antenna.`, fix: 'builder' })
       if (opts.panel === '4x4') {
         const low = geo.filter((g_) => g_.el < 10)
         if (low.length / geo.length > 0.1) {
           const h = (r[0][2] as number) - hG
           const dMax = h > 0 ? h / Math.tan((10 * Math.PI) / 180) : 0
           out.push({ title: `${Math.round((100 * low.length) / geo.length)}% of ${t.name}${t.target.route ? '\u2019s route' : ''} is under 10° elevation`,
-                     detail: `${dMax > 0 ? `Beyond about ${Math.round(dMax)} m at this height its` : 'Its'} height and position will be off (echoes off nearby roofs). Keep it closer, or fly higher.`, fix: 'builder' })
+                     detail: `Position less accurate${dMax > 0 ? ` beyond ${Math.round(dMax)} m` : ''}. Keep it closer, or fly higher.`, fix: 'builder' })
         }
       }
       if (t.target.route && !t.target.route_loop)
         out.push({ title: `${t.name}\u2019s route does not loop`,
-                   detail: 'It stops at the end, and a stopped target is filtered out with the buildings. Tick \u201cloop\u201d on the target.', fix: 'builder' })
+                   detail: 'A stopped target is filtered out. Tick \u201cloop\u201d.', fix: 'builder' })
       if (t.target.cls === 'uav-small')
         out.push({ title: `${t.name} is a small drone`,
-                   detail: 'It reflects very little (−12.8 dBsm) and is often missed beyond about 150 m. A Large drone or a Car is easier.', fix: 'builder' })
+                   detail: 'Often missed beyond ~150 m.', fix: 'builder' })
     })
     if (opts.pfa > 1e-5)
-      out.push({ title: 'False-alarm rate is high', detail: '1 noise peak in every 10,000 cells: false alarms in every frame, more with a beam panel.', fix: 'pfa' })
+      out.push({ title: 'False-alarm rate is high', detail: 'Expect false alarms every frame.', fix: 'pfa' })
     else if (opts.panel !== 'own' && opts.pfa > 1e-9)
-      out.push({ title: `Expect false alarms with the ${opts.panel} panel`, detail: 'It checks millions of cells per frame (every beam), so noise will be a large share of the reports.', fix: 'pfa' })
+      out.push({ title: `Expect false alarms with the ${opts.panel} panel`, detail: 'Lower the false-alarm rate.', fix: 'pfa' })
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapTargets, mapGnbs, cfg, opts.panel, opts.pfa, opts.azimuth_deg])
@@ -669,7 +727,7 @@ export function ScreenSensing() {
     })
     const falseAlarms = pair.frames.reduce((s, f) => s + (f.metrics.false_alarms || 0), 0)
     const tip = total && below > 0.3 * total
-      ? `most misses were weak echoes. Move the target ${facing ? `${facing} of the gNB, in front of its antenna,` : 'in front of the gNB antenna'} or closer to it; a Large drone or a Car reflects more; the 4×4 panel adds about 20 dB.`
+      ? `most misses were weak echoes: move the target ${facing ? `${facing} of the gNB` : 'in front of the gNB'} or closer.`
       : null
     // Position error, split: across the map (bearing) and height (elevation), from each detection against the truth.
     let pos: { horiz: number; vert: number } | null = null
@@ -981,6 +1039,8 @@ export function ScreenSensing() {
                   {sensBusy ? 'Running the study…' : sens ? 'Run wall roughness study again' : 'Run wall roughness study'}</button>} />
               {sensBusy && jobId && <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4, marginBottom: 8 }}>
                 <button data-stop style={{ ...{ border: '1px solid #E7B9BB', background: '#FFF6F6', color: '#B3272C', fontWeight: 750, borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit' }, padding: '6px 16px' }} onClick={() => void cancel()}>Stop</button></div>}
+              <div style={{ fontSize: 12, color: T.mut, fontWeight: 600, margin: '-2px 0 8px' }}>
+                4 roughness values × 6 frames, about a minute.</div>
               {sens && sensShown && sens.rows.length > 0 && <ScatterStudy sens={sens} />}
             </div>
           </div>

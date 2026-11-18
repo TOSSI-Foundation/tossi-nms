@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getLinkPrepare, getLinks, runLinkPrepare } from "@/utils/deploy";
+import { getDeployStatus, getLinkPrepare, getLinks, installKubernetes, runLinkPrepare } from "@/utils/deploy";
 import { Card, CardHead, Drawer, dur as duration, Empty, Field, PageHead, Pill, Seg, useNow, type Tone } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { useAgents } from "@/utils/agents/hooks";
@@ -1043,6 +1043,71 @@ type Place = { placement: Record<string, string>; splittable: boolean; servers: 
 /** The server TossiRAN deploys on, at the top of the tab as TossiCore has it: one tile per server the deploy agent
  *  reaches (its default for every stack), with its address and what already runs there; a CU/DU stack may put its CU
  *  and its DU on servers of their own. A running stack keeps its server until it is stopped. */
+/** A server TossiRAN cannot use because it has no Kubernetes: TOSSI installs it there as a TossiCore deploy does (the
+ *  deploy agent's own checks and kubeadm step, the host fixes after this yes), then the server is picked for TossiRAN
+ *  (operator 2026-11-17: "like our core agent"). Its progress is the deploy agent's status for that server. */
+function KubeInstall({ server, admin, why, onReady }: { server: string; admin: boolean; why: string; onReady: (server: string) => Promise<void> }) {
+  const [ask, setAsk] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [err, setErr] = useState("");
+  const st = useQuery({ queryKey: ["deploy", "status", server], queryFn: () => getDeployStatus(server), enabled: started, refetchInterval: started ? 3000 : false });
+  const s = st.data;
+  const mine = s?.action === "kubernetes";
+  const ended = started && !!s && mine && !s.running && s.last?.action === "kubernetes";
+  const ok = ended && !!s?.last?.ok;
+  const told = useRef(false);
+  useEffect(() => {
+    if (ok && !told.current) {
+      told.current = true;
+      void onReady(server);
+    }
+  }, [ok, server, onReady]);
+  const start = async () => {
+    setErr("");
+    setAsk(false);
+    told.current = false;
+    try {
+      const r = await installKubernetes(server);
+      if (!r.ok) throw new Error(r.why || "the deploy agent refused it");
+      setStarted(true);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  if (started && !ended) {
+    return (
+      <div style={{ display: "grid", gap: 4 }}>
+        <span><b>Installing Kubernetes…</b> the same checks and steps as a TossiCore deploy (10–20 min)</span>
+        {(s?.lines ?? []).slice(-3).map((l, i) => (
+          <span key={i} className="t-faint t-mono" style={{ wordBreak: "break-word" }}>{l}</span>
+        ))}
+      </div>
+    );
+  }
+  if (ok) return <span><b>Kubernetes runs on it.</b> It is a TossiRAN server now.</span>;
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      {ended && <span className="t-ran-where__err">Stopped: {s?.last?.why}</span>}
+      {err && <span className="t-ran-where__err">{err}</span>}
+      {ask ? (
+        <div style={{ display: "grid", gap: 6 }}>
+          <span>TOSSI installs Kubernetes on {serverName(server)} (kubeadm, Calico, Multus): it turns swap off and sets the kernel settings Kubernetes needs first.</span>
+          <span style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="t-btn t-btn--primary t-btn--sm" onClick={() => void start()}>Install</button>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => setAsk(false)}>Cancel</button>
+          </span>
+        </div>
+      ) : (
+        <span>
+          <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin} title={admin ? undefined : why} onClick={() => setAsk(true)}>
+            {ended ? "Try again" : "Install Kubernetes"}
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
 function RanServer({ stack, stacks, admin, why, onSaved, isac = false }: { stack?: Stack; stacks: Stack[]; admin: boolean; why: string; onSaved: () => void; isac?: boolean }) {
   const what = isac ? "ISAC" : "TossiRAN";
   const tq = useRanPoll<{ targets: string[]; selected: string }>("/api/deploy/targets", 30000);
@@ -1106,6 +1171,13 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false }: { stack
       setApart(false);
       await tq.refetch();
     });
+  const ready = (server: string) =>
+    run(async () => {
+      await links.refetch();
+      const t = await ranApi<{ targets: string[] }>("/api/deploy/targets");
+      if ((t.targets ?? []).includes(server)) await ranApi("/api/deploy/targets", { method: "POST", json: { name: server } });
+      await tq.refetch();
+    });
   const put = (json: Record<string, string>) => run(async () => name && setV(await ranApi<Place>(`/api/deploy/stacks/${name}/placement`, { method: "PUT", json })));
   const where = v && apart ? `CU on ${label(v.placement.cu)} · DU on ${label(v.placement.du)}` : current ? `${label(current)}${address(current) && current === "host" ? ` · ${address(current)}` : ""}` : "";
   const row = (part: "cu" | "du") =>
@@ -1143,7 +1215,11 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false }: { stack
                 {serverName(a.server)}
               </b>
               <span>Not usable yet: {a.why}</span>
-              {a.fix && <span className="t-faint" style={{ wordBreak: "break-word" }}>Fix: {a.fix}</span>}
+              {a.install ? (
+                <KubeInstall server={a.server} admin={admin} why={why} onReady={ready} />
+              ) : (
+                a.fix && <span className="t-faint" style={{ wordBreak: "break-word" }}>Fix: {a.fix}</span>
+              )}
             </div>
           ))}
         </div>

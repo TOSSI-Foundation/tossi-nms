@@ -98,9 +98,9 @@ export interface DeployStatus {
   busy_on?: string | null;
   lines: string[];
   /** what runs on this server now, or ran last: a deploy or a destroy */
-  action?: "deploy" | "destroy" | null;
+  action?: "deploy" | "destroy" | "kubernetes" | null;
   /** ended_at: when the last one ended (epoch seconds), for saying so for a while after */
-  last: { ok?: boolean; changed?: boolean; stopped_at?: string | null; why?: string; action?: "deploy" | "destroy"; ended_at?: number };
+  last: { ok?: boolean; changed?: boolean; stopped_at?: string | null; why?: string; action?: "deploy" | "destroy" | "kubernetes"; ended_at?: number };
   deployed: boolean;
   record?: Json | null;
   plan?: { step: string; title: string; status: string; detail?: string }[];
@@ -276,6 +276,10 @@ export const getQuestions = () => call<Json>("/questions");
 export const getDeployOptions = async () => optionsFrom(await getQuestions());
 export const getTargets = async () => (await call<{ targets: DeployTarget[] }>("/targets")).targets ?? [];
 export const getDeployStatus = (target: string) => call<DeployStatus>(`/status?target=${encodeURIComponent(target)}`);
+// Kubernetes only, on a server TossiRAN cannot use yet: the TossiCore deploy's own checks and kubeadm step (the user's yes
+// = prepare: swap off, kernel modules and settings); its progress is that server's getDeployStatus
+export const installKubernetes = (target: string) =>
+  call<{ ok: boolean; started?: boolean; target?: string; why?: string }>("/kubernetes", { target, prepare: true });
 // the core's network functions on a server now (its pods): ready or not, restarts, since when, version
 export interface LiveNf {
   nf: string;
@@ -366,7 +370,11 @@ export interface LinkOffer {
   cannot: string;
 }
 /** how the RAN agents on this server reach one server: through its Kubernetes API, or why not and the fix */
-export interface LinkAccess { server: string; where: string; ok: boolean; how: string; why: string; fix: string }
+export interface LinkAccess {
+  server: string; where: string; ok: boolean; how: string; why: string; fix: string;
+  /** no Kubernetes there: the deploy agent can install it (installKubernetes) */
+  install?: boolean;
+}
 export interface LinkJob { id: string; state: "running" | "ok" | "failed"; lines: string[]; started: number; ended?: number }
 export interface LinksView {
   offers: LinkOffer[];

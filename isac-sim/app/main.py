@@ -23,6 +23,7 @@ from . import scenes as scenes_mod
 from .auth import USER, require_user
 from .runs_store import BadRunId
 from .ai_ran import router as ai_ran_router
+from .recordings import router as recordings_router
 from .isac_live import router as isac_live_router
 from .sensing_bridge import router as sensing_router
 from .sionna_bridge import MODULE as SIONNA_MAP_DIR, router as sionna_router
@@ -58,6 +59,7 @@ app.include_router(sensing_router)
 app.include_router(isac_live_router)
 app.include_router(terrain_router)
 app.include_router(ai_ran_router)
+app.include_router(recordings_router)
 
 
 class RevalidatingStatic(StaticFiles):
@@ -84,3 +86,19 @@ def _close_orphan_runs() -> None:
             print("closed %d orphaned run(s): %s" % (len(closed), ", ".join(closed)))
     except Exception as e:  # noqa: BLE001 - never block startup on bookkeeping
         print("orphan run sweep failed: %s" % e)
+
+
+# The Overture buildings index (scene_builder/overture_fetch.py): built in the background when the service starts, so
+# the first coverage of a scene reads its buildings in seconds instead of indexing the release then (~2 min, once).
+@app.on_event("startup")
+def _warm_overture_index() -> None:
+    import subprocess
+
+    from .sionna_bridge import SCENE_BUILDER, SIONNA_PY, _sionna_ready
+    if not _sionna_ready():
+        return
+    try:
+        subprocess.Popen([SIONNA_PY, str(SCENE_BUILDER / "overture_fetch.py"), "--index"], cwd=str(SCENE_BUILDER),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except Exception as e:  # noqa: BLE001 - a coverage run builds it itself then
+        print("overture index warm-up not started: %s" % e)

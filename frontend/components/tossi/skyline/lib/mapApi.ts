@@ -559,8 +559,9 @@ export interface SenseOptions {
 
 export interface Job {
   job_id: string
-  kind: 'build' | 'trace' | 'coverage' | 'sense'
+  kind: 'build' | 'trace' | 'coverage' | 'sense' | 'sense-coverage' | 'comm' | 'channel-export'
   scene_id: string | null
+  created?: number
   label: string
   state: JobState
   pct: number

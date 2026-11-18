@@ -648,6 +648,11 @@ HYPOTHETICAL_CELLS = {"fr2-28ghz": {"freq_hz": 28e9, "scs_khz": 120.0, "prb": 66
 
 
 SENSITIVITY_DEFAULT = [0.0, 0.1, 0.3, 0.5]
+# The study's frames per roughness value, whatever the Sensing run uses: it traces and processes every frame once per
+# value side by side on the same cores (4x4 panel, 256 symbols: ~7.5 s a frame each with 4 at once), so 30 frames took
+# 8-10 min and 8 took 64 s (TEST3, 2026-11-17); 6 keep it under a minute. The comparison between values is what it
+# shows, and it is the same 6 frames for each.
+SENSITIVITY_FRAMES = 6
 
 
 @router.post("/sense-sensitivity")
@@ -680,6 +685,10 @@ async def sense_sensitivity(req: Request):
     if body.get("waveform") == "captured":
         return sb._bad("the sensitivity study uses the modelled waveform (a capture is one moment of the real cell)")
     b2 = {k: v for k, v in body.items() if k not in ("values", "waveform")}
+    try:
+        b2["frames"] = min(sb._bounded(body, "frames", 8, 1, 30, int), SENSITIVITY_FRAMES)
+    except ValueError as exc:
+        return sb._bad(str(exc))
     built = _sense_command(d, cell, b2, d / "sense_sensitivity_run.json")
     if not isinstance(built, dict):
         return built

@@ -159,6 +159,7 @@ export const RAMP_CSS = `linear-gradient(90deg, ${RAMP.map(([x, c]) => `rgb(${c.
 export type RDFrame = {
   map: { db: number[][]; ranges_m: number[]; velocities_mps: number[]; noise_ceiling_db: number }
   tracks: { id: number; range_m: number; velocity_mps: number; snr_db: number }[]
+  detections?: { range_m: number; velocity_mps: number; snr_db: number }[]
   radar: { v_unamb_mps: number; min_range_m: number; unfold: boolean }
   score: { truth_range_m: number | null; truth_velocity_folded_mps: number | null }
 }
@@ -171,7 +172,7 @@ export function RangeDopplerMap({ frame, compact = false, truthColor = '#d946ef'
   const L = compact ? 40 : 52, B = compact ? 30 : 40, R = 10, TP = 10
   const pw = W - L - R, ph = H - TP - B
   const vMin = vs[0], vMax = vs[vs.length - 1], rMax = rs[rs.length - 1]
-  // the scale: from the noise ceiling (dark) to the strongest cell, at least 15 dB
+  // the scale: from the noise ceiling (dark: only what clears the noise lights up) to the strongest cell, at least 15 dB
   const { lo, hi } = useMemo(() => {
     let mx = -Infinity
     for (const col of db) for (const x of col) if (x > mx) mx = x
@@ -239,6 +240,11 @@ export function RangeDopplerMap({ frame, compact = false, truthColor = '#d946ef'
             </g>
           )
         })()}
+        {/* every detection this map (a confirmed track is ringed as well): a small white diamond */}
+        {(frame.detections ?? []).filter((d) => d.range_m <= rMax).map((d, i) => {
+          const x = X(d.velocity_mps), y = Y(d.range_m), k = compact ? 4 : 5
+          return <path key={'d' + i} d={`M${x},${y - k} L${x + k},${y} L${x},${y + k} L${x - k},${y} Z`} fill="none" stroke="#fff" strokeWidth={1.5} />
+        })}
         {frame.tracks.map((t) => (
           <g key={t.id}>
             <circle cx={X(t.velocity_mps)} cy={Y(t.range_m)} r={compact ? 6 : 9} fill="none" stroke="#fff" strokeWidth={2} />
@@ -263,6 +269,7 @@ export function RangeDopplerMap({ frame, compact = false, truthColor = '#d946ef'
         <span style={{ flex: compact ? '0 0 80px' : '0 0 150px', height: 8, borderRadius: 4, background: RAMP_CSS }} />
         <span>{(hi - ceil).toFixed(0)} dB over the noise</span>
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 10 }}>
+          <span><span style={{ display: 'inline-block', width: 8, height: 8, border: '1.5px solid #5B6E77', transform: 'rotate(45deg)', verticalAlign: 'middle' }} /> detection</span>
           <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 5, border: '2px solid #5B6E77', verticalAlign: 'middle' }} /> track</span>
           <span><span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: 5, border: `2px solid ${truthColor}`, verticalAlign: 'middle' }} /> truth</span>
         </span>

@@ -128,13 +128,34 @@ export function ScreenTwin() {
   const [showConsole, setShowConsole] = useState(false)
   /* The running bar's View log lands here: open the job console on that job and follow it (it may have been
      started on an earlier visit, so this page has not been polling it). */
+  /* A build already running (started on an earlier visit, or in another tab) is followed the same way, so its
+     console, Stop and the scene it makes come back: the page never offers a second build while one runs. */
   useEffect(() => {
-    const follow = (id: string) => { setShowConsole(true); void pollJob(id, (j) => setJob(j)) }
+    let followed: string | null = null
+    const follow = (id: string) => {
+      if (followed === id) return
+      followed = id
+      setShowConsole(true); setBusy(true)
+      void pollJob(id, (j) => setJob(j)).then(async (final) => {
+        if (isError(final) || final.state !== 'done' || final.kind !== 'build') return
+        const sid = final.result?.scene_id ?? final.scene_id
+        if (!sid) return
+        restoredRef.current = null
+        setSceneId(sid)
+        await refreshScenes()
+      }).finally(() => { if (followed === id) { followed = null; setBusy(false) } })
+    }
     const id = new URLSearchParams(window.location.search).get('job')
     if (id) follow(id)
+    void mapApi.jobs().then((js) => {
+      if (isError(js)) return
+      const j = js.find((x) => x.kind === 'build' && (x.state === 'running' || x.state === 'queued'))
+      if (j) follow(j.job_id)
+    })
     const on = (e: Event) => { const d = (e as CustomEvent).detail || {}; if (!d.live && d.jobId) follow(d.jobId) }
     window.addEventListener('sk-open-logs', on)
     return () => window.removeEventListener('sk-open-logs', on)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   /* Which step is open. One at a time: the panel is a pipeline, and all six expanded at
@@ -423,7 +444,7 @@ export function ScreenTwin() {
       'Clear the map and start a new scene? What is on it now has not been built, so it '
       + 'will be lost.')) return
     post({ type: 'sk-clear' })
-    post({ type: 'sk-hide-coverage' })
+    post({ type: 'sk-hide-coverage', forget: true })
     // Rays drawn by an earlier version of this page are a separate layer from the scene.
     post({ type: 'sk-hide-rays' })
     restoredRef.current = null
@@ -505,9 +526,10 @@ export function ScreenTwin() {
       post({ type: 'sk-load-manifest', manifest: pkg.manifest ?? pkg, sceneId: id })
       setSceneEpoch((n) => n + 1)
       setTargetsKey((n) => n + 1)
-      setStatus(`Opened ${id} — area, nodes and edits restored on the map.`)
-      // An overlay left by the scene being replaced is not about this one.
-      post({ type: 'sk-hide-coverage' })
+      setStatus(`Opened ${id}.`)
+      // An overlay left by the scene being replaced is not about this one (this scene's own, if its page sent it
+      // already, stays: except)
+      post({ type: 'sk-hide-coverage', forget: true, except: id })
       // A scene with no card picture (made outside the Builder, or the capture after its build missed): take it now,
       // once the map has drawn it, so the Dashboard and Scenes cards are never a grey box.
       void mapApi.scenes().then((all) => {
@@ -1026,7 +1048,7 @@ export function ScreenTwin() {
                   {du.bw_mhz ? <Readout label="Bandwidth" mono value={`${du.bw_mhz} MHz`} /> : null}
                 </div>
               ) : (
-                <Hint tone="warn">No O-DU config found. Sensing needs one: it takes the radar&apos;s carrier and bandwidth from it.</Hint>
+                <Hint tone="warn">No O-DU config found: sensing needs one.</Hint>
               )}
             </Section>
 

@@ -857,6 +857,65 @@ async def scene_snapshot_set(scene_id: str, req: Request):
     return {"ok": True, "scene_id": scene_id, "bytes": len(raw)}
 
 
+def plan_preview(d: Path, w: int = 640, h: int = 400) -> Optional[bytes]:
+    """The scene seen from above, drawn from its package: the area, the building footprints, the gNBs and UEs, and the
+    saved targets with their routes. PNG bytes (kept as preview.png until the package or targets change), or None
+    without a package. Only for a scene the browser never photographed (snapshot.jpg is preferred)."""
+    pkg_p = d / "package.json"
+    if not pkg_p.exists():
+        return None
+    out = d / "preview.png"
+    newest = max(pkg_p.stat().st_mtime, (d / "targets.json").stat().st_mtime if (d / "targets.json").exists() else 0)
+    if out.exists() and out.stat().st_mtime >= newest:
+        return out.read_bytes()
+    try:
+        import io
+        import math
+        from PIL import Image, ImageDraw
+        pkg = json.loads(pkg_p.read_text())
+        m = pkg.get("manifest", pkg)
+        bb = m.get("bbox") or {}
+        lon0, lon1, lat0, lat1 = bb["min_lon"], bb["max_lon"], bb["min_lat"], bb["max_lat"]
+        kx = math.cos(math.radians((lat0 + lat1) / 2))            # metres east per degree vs north, near enough
+        span_x, span_y = (lon1 - lon0) * kx * 1.15, (lat1 - lat0) * 1.15  # 15 % margin round the area
+        scale = min(w / span_x, h / span_y)
+        cx, cy = (lon0 + lon1) / 2, (lat0 + lat1) / 2
+
+        def xy(lon, lat):
+            return w / 2 + (lon - cx) * kx * scale, h / 2 - (lat - cy) * scale
+
+        img = Image.new("RGB", (w, h), (236, 242, 243))
+        g = ImageDraw.Draw(img)
+        g.rectangle([*xy(lon0, lat1), *xy(lon1, lat0)], fill=(224, 238, 240), outline=(14, 124, 134), width=2)
+        for f in (pkg.get("buildings") or {}).get("features") or []:
+            geo = f.get("geometry") or {}
+            polys = [geo.get("coordinates")] if geo.get("type") == "Polygon" else geo.get("coordinates") or []
+            for poly in polys:
+                if poly and len(poly[0]) >= 3:
+                    g.polygon([xy(p[0], p[1]) for p in poly[0]], fill=(150, 162, 170), outline=(108, 120, 128))
+        try:
+            tj = json.loads((d / "targets.json").read_text())
+            targets = tj.get("targets", []) if isinstance(tj, dict) else tj
+        except Exception:  # noqa: BLE001
+            targets = []
+        for t in targets:
+            route = [xy(p[0], p[1]) for p in t.get("route") or []]
+            if len(route) >= 2:
+                g.line(route, fill=(217, 70, 239), width=3)
+        dots = [(n.get("lonlat"), {"gnb": (229, 62, 62), "tower": (229, 140, 40)}.get(n.get("type"), (34, 190, 220)), 7)
+                for n in m.get("nodes") or [] if n.get("lonlat")]
+        dots += [(t.get("lonlat"), (217, 70, 239), 6) for t in targets if t.get("lonlat")]
+        for ll, col, r in dots:
+            x, y = xy(ll[0], ll[1])
+            g.ellipse([x - r, y - r, x + r, y + r], fill=col, outline=(255, 255, 255), width=2)
+        buf = io.BytesIO()
+        img.save(buf, "PNG", optimize=True)
+        out.write_bytes(buf.getvalue())
+        return buf.getvalue()
+    except Exception:  # noqa: BLE001 - a card without a picture is better than a 500
+        return None
+
+
 @router.get("/scenes/{scene_id}/thumb")
 def scene_thumb(scene_id: str, metric: str = "rss"):
     """The scene's preview image for the Scenes library's cards.
@@ -891,7 +950,11 @@ def scene_thumb(scene_id: str, metric: str = "rss"):
                 break  # fall through to the overlay rather than 500 on a half-written file
 
     if not (d / "coverage.json").exists():
-        return _bad("no coverage or snapshot for this scene", 404)
+        # no map photo and no overlay: a plan drawn here from the scene's own package, so every card has a picture
+        png = plan_preview(d)
+        if png is None:
+            return _bad("no coverage or snapshot for this scene", 404)
+        return Response(content=png, media_type="image/png", headers={"Cache-Control": "no-cache"})
     try:
         cov = json.loads((d / "coverage.json").read_text())
     except (OSError, ValueError) as exc:

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ALL_SITES, SiteContext } from "@/utils/agents/hooks";
 import Sidebar, { pageName } from "./Sidebar";
 import TopBar from "./TopBar";
+import { RunningBar } from "./skyline/RunningBar";
 
 const BARE = ["/login", "/initialize"];
 
@@ -37,6 +38,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <main className="t-main" id="t-main" tabIndex={-1}>
           <div className="t-page">
             <TopBar />
+            {/* what runs on the ISAC simulation service, on every page: open it, see its log, cancel it */}
+            <RunningBar />
             {children}
           </div>
         </main>

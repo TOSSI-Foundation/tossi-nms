@@ -411,6 +411,12 @@ class Receiver:
         self.noise: Optional[dict] = None
         self._rng = np.random.default_rng()
         self._hc = None
+        # the radio's delay: the rfsimulator runs slower than real time, so the CSI the radar maps shows the target as it
+        # was a while before the truth the publisher writes now. Measured from the radar's own hits (a time shift only,
+        # never a range offset): the truth over time, the hits, the shift that lines them up best.
+        self._th: collections.deque = collections.deque(maxlen=900)   # (wall s, range m, velocity m/s)
+        self._hits: collections.deque = collections.deque(maxlen=60)  # (CPI middle wall s, estimated range m)
+        self._lag = 0.0
         self.thread = threading.Thread(target=self._run, name="isac-receiver", daemon=True)
 
     def start(self):
@@ -443,6 +449,7 @@ class Receiver:
         last_seq = None
         n_since = 0
         rate_win: collections.deque = collections.deque(maxlen=400)
+        cpi_times: collections.deque = collections.deque(maxlen=max(2, int(p["cpi"])))   # when the CPI's snapshots came
         while not self.stop_flag.is_set():
             try:
                 data = sock.recv(65536)
@@ -496,6 +503,7 @@ class Receiver:
                 args = _Args(p["max_range"], min_range)
             self.link["kept"] += 1
             proc.add(snap, geo["slot_us"])
+            cpi_times.append(now)
             self.link["resyncs"] = proc.discontinuities
             if not proc.ready():
                 continue
@@ -524,8 +532,18 @@ class Receiver:
             keep = ranges <= p["max_range"]
             ceil = float(t.noise_ceiling_db(mag_db.shape[0] * int(keep.sum())))
             truth = _read_truth()
+            tnow = time.time()
+            t_mid = 0.5 * (cpi_times[0] + cpi_times[-1]) if cpi_times else tnow   # the map is the CPI's
+            t0 = next((x for x in (truth or {}).get("targets") or [] if x.get("channel_range_m") is not None), None)
+            if t0 is not None:
+                self._th.append((tnow, float(t0["channel_range_m"]), float(t0["channel_velocity_mps"])))
+            at = self._truth_at(t_mid - self._lag)
             frame = self._frame(mag_db[:, keep], ranges[keep], vels, dets, confirmed, truth, v_unamb, cpi_s,
-                                rate_unamb, ceil, proc, geo)
+                                rate_unamb, ceil, proc, geo, at, tnow - t_mid + self._lag)
+            est = frame["score"].get("est_range_m")
+            if at is not None and est is not None and abs(est - at[0]) < 15.0:
+                self._hits.append((t_mid, est))
+                self._calibrate()
             frame = _plain(frame)
             with self.lock:
                 self.latest = frame
@@ -539,7 +557,43 @@ class Receiver:
         sock.close()
         self.link["listening"] = False
 
-    def _frame(self, mag_db, ranges, vels, dets, confirmed, truth, v_unamb, cpi_s, rate_unamb, ceil, proc, geo):
+    def _truth_at(self, t: float) -> Optional[tuple]:
+        """(range, velocity) of the target at wall time t, from the truth history: linear between two readings, the
+        nearer one across a jump (the route's loop starting over)."""
+        th = self._th
+        if not th or t < th[0][0]:
+            return None
+        if t >= th[-1][0]:
+            return th[-1][1], th[-1][2]
+        lo, hi = 0, len(th) - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if th[mid][0] <= t:
+                lo = mid
+            else:
+                hi = mid
+        (ta, ra, va), (tb, rb, vb) = th[lo], th[hi]
+        if abs(rb - ra) > 30.0 or tb <= ta:
+            return (ra, va) if t - ta < tb - t else (rb, vb)
+        w = (t - ta) / (tb - ta)
+        return ra + w * (rb - ra), va + w * (vb - va)
+
+    def _calibrate(self):
+        """The radio's delay: the shift (0-2 s) that puts the recent hits closest to the truth (median error)."""
+        if len(self._hits) < 8:
+            return
+        best, cost = self._lag, None
+        for lag in np.arange(0.0, 2.001, 0.05):
+            errs = [abs(est - a[0]) for tm, est in self._hits if (a := self._truth_at(tm - lag)) is not None]
+            if len(errs) < 8:
+                continue
+            c = float(np.median(errs))
+            if cost is None or c < cost:
+                best, cost = float(lag), c
+        self._lag = 0.7 * self._lag + 0.3 * best
+
+    def _frame(self, mag_db, ranges, vels, dets, confirmed, truth, v_unamb, cpi_s, rate_unamb, ceil, proc, geo, at=None,
+               lag=0.0):
         # A map small enough to send twice a second: max-pool the range axis to <= 240 columns.
         n_r = mag_db.shape[1]
         step = max(1, int(np.ceil(n_r / 240)))
@@ -554,10 +608,12 @@ class Receiver:
                  "est_range_m": None, "est_velocity_mps": None, "est_snr_db": None, "source": None,
                  "range_error_m": None, "velocity_error_mps": None, "tracks": len(confirmed), "detections": len(dets),
                  # where the target truly is, for the map (ENU metres from the sensing run's origin)
-                 "truth_name": None, "truth_enu_m": None, "truth_agl_m": None}
+                 "truth_name": None, "truth_enu_m": None, "truth_agl_m": None, "truth_lag_s": round(lag, 3)}
         if t0 is not None:
-            vt = float(t0["channel_velocity_mps"])
-            score["truth_range_m"] = float(t0["channel_range_m"])
+            # where the target was when the radio saw what this map shows (at: the truth lag seconds back); the truth
+            # read now is further on (a 9 m/s drone ~4-8 m, which read as a constant "off by" on every estimate)
+            vt = float(at[1]) if at is not None else float(t0["channel_velocity_mps"])
+            score["truth_range_m"] = float(at[0]) if at is not None else float(t0["channel_range_m"])
             score["truth_name"] = t0.get("name")
             score["truth_enu_m"] = t0.get("enu_m")
             score["truth_agl_m"] = t0.get("agl_m")
@@ -574,7 +630,9 @@ class Receiver:
                 src, r, v, snr = min(pool, key=lambda x: abs(x[1] - score["truth_range_m"]))
                 score.update({"est_range_m": float(r), "est_velocity_mps": float(v), "est_snr_db": float(snr), "source": src,
                               "range_error_m": float(r - score["truth_range_m"]),
-                              "velocity_error_mps": float(v - score["truth_velocity_folded_mps"])})
+                              # round the fold: -1.10 and +0.60 m/s are 0.50 apart on a +-1.10 axis, not 1.70
+                              "velocity_error_mps": float(v - score["truth_velocity_folded_mps"]) if self.p["unfold"] else
+                              float((v - score["truth_velocity_folded_mps"] + v_fold) % (2 * v_fold) - v_fold)})
         st = proc.sampling_stats()
         return {
             "t": time.time(),
@@ -602,12 +660,21 @@ def _noise_level(ch: dict, p: dict) -> Optional[dict]:
         pair = next(x for x in ch["pairs"] if x.get("mode") == "monostatic")
         floor = pair.get("floor_dbm_per_re")
         epre, coupling = cfg.get("tx_epre_dbm"), (pair.get("leakage") or {}).get("coupling_db")
+        source = "the gNB's broadcast SSB power (its DU config)"
+        if p.get("tx_power", "3gpp") == "3gpp" and cfg.get("scs_hz"):
+            # A real cell's power: the DU config's SIB1 ss-PBCH-BlockPower (-16 dBm/RE in the OCUDU configs) is a
+            # nominal value with no amplifier behind it in the rfsimulator; with it every echo sat ~33 dB under the
+            # noise per CSI value and the live radar (106 values x a 32-snapshot CPI, ~35 dB) found nothing.
+            from .sensing_bridge import TR38901_BW_HZ, TR38901_TX_DBM
+            epre = TR38901_TX_DBM - 10 * np.log10(TR38901_BW_HZ / float(cfg["scs_hz"]))
+            source = "TR 38.901 sensing calibration (56 dBm per 100 MHz)"
         if floor is None or epre is None or coupling is None:
             return None
         snr_re = float(epre) + float(coupling) - float(p.get("isolation_db") or 0.0) - float(floor)
         return {"snr_re_db": round(snr_re, 1), "snr_value_db": round(snr_re + 10 * np.log10(3.0), 1),
                 "floor_dbm_per_re": floor, "coupling_dbm_per_re": round(float(epre) + float(coupling), 1),
-                "nf_db": cfg.get("noise_figure_db"), "pilots_per_value": 3}
+                "nf_db": cfg.get("noise_figure_db"), "pilots_per_value": 3,
+                "tx_epre_dbm": round(float(epre), 1), "tx_power_source": source}
     except Exception:
         return None
 
@@ -808,6 +875,8 @@ class LiveRun:
         jid = (r.get("job") or {}).get("id") or r.get("id")
         if not jid:
             raise RuntimeError(f"the deploy agent did not {what}: {r.get('error') or r}")
+        if action == "all":
+            self._deploy_job = jid                     # Stop cancels it (stop()): a stop mid-deploy leaves no stack up
         t0 = time.time()
         while time.time() - t0 < timeout_s:
             j = agent("GET", f"/jobs/{jid}", timeout=20)
@@ -839,10 +908,9 @@ class LiveRun:
             p["azimuth_deg"] = az
             st = channel_state(scene_dir, az)
             if st["fresh"]:
-                self.log(f"live channel: the trace for these targets ({st['frames']} frames, {st['frame_interval_s']} s apart)")
+                self.log(f"Live channel ready ({st['frames']} frames)")
             else:
-                self.log(f"tracing this scene's live channel with Sionna ({st['frames_planned']} frames, "
-                         f"{st['interval_planned_s']} s apart) - the first start for these targets takes a while")
+                self.log(f"Tracing the live channel ({st['frames_planned']} frames)…")
                 self.tracing = []
                 t0 = time.time()
                 self.trace_msg = "starting the tracer"
@@ -855,7 +923,7 @@ class LiveRun:
                 self.tracing = None
                 if self.state != "starting":
                     return
-                self.log(f"live channel traced in {time.time() - t0:.0f} s")
+                self.log(f"Live channel traced in {time.time() - t0:.0f} s")
             ch = json.loads((scene_dir / LIVE_CHANNEL).read_text())
             pair = next(x for x in ch["pairs"] if x.get("mode") == "monostatic")
             self.scene.update(channel_traced_at=(ch.get("inputs") or {}).get("traced_at"),
@@ -865,7 +933,7 @@ class LiveRun:
             ip = here()
             # A run before this one (or by hand) may still hold the stack: each start is a fresh DU and UE
             if any(c.get("name") for c in self.components(fresh=True)):
-                self.log("the live stack is still deployed: stopping it first")
+                self.log("Stopping the previous stack…")
                 self._job("stop", "stop the live stack", 300)
             STATUS_FILE.unlink(missing_ok=True)
             cmd = [sys.executable, str(PUBLISHER), "--sense", str(scene_dir / LIVE_CHANNEL), "--bind", f"tcp://0.0.0.0:{LIVE_PORT}",
@@ -880,24 +948,28 @@ class LiveRun:
                 time.sleep(0.25)
             if self.pub.poll() is not None:
                 raise RuntimeError("the channel publisher exited: " + PUB_LOG.read_text()[-400:])
-            self.log(f"channel publisher streaming the scene's sensing channel on tcp://{ip}:{LIVE_PORT} (at most {MAX_TAPS} taps)")
+            self.log("Channel publisher started")
             self.rx = Receiver(p)
             self.rx.noise = _noise_level(ch, p) if p.get("noise", True) else None
             if self.rx.noise:
-                self.log(f"thermal noise on: {self.rx.noise['snr_value_db']:.1f} dB below the coupling per CSI value "
-                         f"({self.rx.noise['snr_re_db']:.1f} dB per resource element, noise figure {self.rx.noise['nf_db']:g} dB)")
+                self.log(f"Noise on, transmit {self.rx.noise['tx_epre_dbm']:g} dBm/RE")
+            # where the route takes a target past what the DU's taps carry: there its echo is not in the channel at all
+            far = max((t.get("range_m") or 0 for f in pair.get("frames") or [] for t in f.get("truth") or []), default=0)
+            if far > MAX_RANGE_M:
+                self.log(f"Route reaches {far:.0f} m: only detectable within {MAX_RANGE_M} m")
             self.rx.recorder = self._new_recording(scene_dir)
             self.rx.start()
-            self.log(f"sensing receiver listening on UDP {ip}:{UDP_PORT}")
+            self.log("Sensing receiver listening")
             node = {"NODE": p["node"]} if p.get("node") else {}
             r = agent("PUT", f"/stacks/{STACK}/settings", {"settings": {"LIVE_CHANNEL": f"{ip}:{LIVE_PORT}", "ISAC_RX": ip, **node}})
             if r.get("ok") is False:
                 raise RuntimeError(f"the deploy agent refused the live settings: {r.get('error')}")
-            self.log(f"deploying the RAN from the TOSSI images ({STACK}: CU, DU with the Sionna driver, ISAC UE): check, pull, deploy")
+            self.log("Deploying CU, DU and ISAC UE…")
             self._job("all", "deploy the live stack", 900)
+            self._deploy_job = None
             if self.state != "starting":
                 return
-            self.log("CU, DU and ISAC UE deployed (Helm)")
+            self.log("CU, DU and ISAC UE deployed")
             t0 = time.time()
             while time.time() - t0 < 180 and self.state == "starting":
                 for ln in _pod_lines(self.pod("ue"), "nr-ue", 3000):
@@ -908,11 +980,13 @@ class LiveRun:
                     break
                 time.sleep(3)
             if not self.ue_ip:
-                raise RuntimeError("the ISAC UE did not attach within 180 s (no PDU session in its log) - see Logs > ue")
-            self.log(f"ISAC UE attached ({self.ue_ip}); its keepalive ping holds it RRC_CONNECTED")
+                raise RuntimeError("ISAC UE did not attach within 180 s (see Logs > UE)")
+            self.log(f"ISAC UE attached ({self.ue_ip})")
             self.started_at = time.time()
             self.state = "running"
         except Exception as e:                        # noqa: BLE001
+            if self.state in ("stopping", "idle"):    # Stop came first: stop() tears down, this is not an error
+                return
             self.error = str(e)
             self.log(str(e), ok=False)
             try:
@@ -928,6 +1002,16 @@ class LiveRun:
                 return
             self.state = "stopping"
         rec = self.rx.recorder if self.rx else None
+        # the RAN still deploying: cancel that job and wait for it, or it installs the stack after the teardown looked
+        jid, self._deploy_job = getattr(self, "_deploy_job", None), None
+        if jid:
+            agent("POST", f"/jobs/{jid}/cancel", {})
+            t0 = time.time()
+            while time.time() - t0 < 60:
+                j = agent("GET", f"/jobs/{jid}", timeout=20)
+                if (j.get("job") or j).get("state") not in ("running", "queued", "pending"):
+                    break
+                time.sleep(2)
         for j in (self.tracing or []):                     # a channel trace in progress
             j.cancelled = True
             if j.proc and j.proc.poll() is None:
@@ -938,7 +1022,7 @@ class LiveRun:
         except Exception:                                 # noqa: BLE001
             self._keep_logs = None
         self._teardown()
-        self.log("stopped")
+        self.log("Stopped")
         if rec is not None:
             self._finish_recording(rec)
         self.state = "idle"
@@ -961,13 +1045,13 @@ class LiveRun:
     def _finish_recording(self, rec: Recorder):
         meta = rec.close()
         if not rec.n:
-            self.log("nothing to keep: the receiver made no map")
+            self.log("Nothing recorded")
             return
         self._keep_record(rec)                            # link.json, comm.json, logs first: the summary reads them
         summ = _summarise(rec.dir) | {"files": {"recording": str(rec.dir)}}
         self._row(rec.run_id, meta, summ, "done")
         rstore.write_manifest(rec.run_id)
-        self.log(f"run kept as {rec.run_id}")
+        self.log(f"Run kept ({rec.run_id})")
 
     def _logs_now(self) -> dict:
         out = {"publisher": _tail_lines(PUB_LOG, 8_000_000)[-20000:]}
@@ -1207,6 +1291,9 @@ async def live_start(req: Request):
         "clutter": body.get("clutter", True) is not False,
         "unfold_max_v": num("unfold_max_v", 12.0, 2.5, 43.0),
         "csi_type": str(body.get("csi_type") or "trs") if str(body.get("csi_type") or "trs") in ("trs", "csirs") else "trs",
+        # the transmit power the thermal noise is set against: a real cell's (TR 38.901 sensing calibration), or the
+        # DU config's broadcast SSB power (nominal in the rfsimulator: echoes stay under the noise)
+        "tx_power": "ran" if body.get("tx_power") == "ran" else "3gpp",
         "azimuth_deg": _az(body.get("azimuth_deg")),
         # the cluster node the CU, DU and UE run on (GET /live/nodes); empty: the deploy agent picks
         "node": str(body.get("node") or "") if re.fullmatch(r"[\w.-]{0,253}", str(body.get("node") or "")) else "",
