@@ -278,6 +278,9 @@ export const getTargets = async () => (await call<{ targets: DeployTarget[] }>("
 export const getDeployStatus = (target: string) => call<DeployStatus>(`/status?target=${encodeURIComponent(target)}`);
 // Kubernetes only, on a server TossiRAN cannot use yet: the TossiCore deploy's own checks and kubeadm step (the user's yes
 // = prepare: swap off, kernel modules and settings); its progress is that server's getDeployStatus
+// only what runs on that server and how its last run ended (no plan: nothing read over SSH), polled while a step runs
+export const getDeployProgress = (target: string) =>
+  call<DeployStatus>(`/status?target=${encodeURIComponent(target)}&light=1`, undefined, false, 30000);
 export const installKubernetes = (target: string) =>
   call<{ ok: boolean; started?: boolean; target?: string; why?: string }>("/kubernetes", { target, prepare: true });
 // the core's network functions on a server now (its pods): ready or not, restarts, since when, version

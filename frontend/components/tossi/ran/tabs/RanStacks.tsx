@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getDeployStatus, getLinkPrepare, getLinks, getTargets, installKubernetes, runLinkPrepare, type DeployStatus } from "@/utils/deploy";
+import { getDeployProgress, getLinkPrepare, getLinks, getTargets, installKubernetes, runLinkPrepare, type DeployStatus } from "@/utils/deploy";
 import { Card, CardHead, Drawer, dur as duration, Empty, Field, PageHead, Pill, Seg, useNow, type Tone } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { useAgents } from "@/utils/agents/hooks";
@@ -1052,13 +1052,16 @@ async function kubeFirst(server: string, show: (lines: string[]) => void): Promi
   const r = await installKubernetes(server);
   if (!r.ok) throw new Error(r.why || "the deploy agent did not start installing Kubernetes");
   const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
+  let missed = 0;
   for (let i = 0; ; i++) {
     if (i > 1200) throw new Error(`Kubernetes on ${serverName(server)}: no end after an hour (see the Deploy page)`);
     await wait(3000);
     let st: DeployStatus;
     try {
-      st = await getDeployStatus(server);
-    } catch {
+      st = await getDeployProgress(server);
+      missed = 0;
+    } catch (e) {
+      if (++missed >= 10) throw new Error(`The deploy agent stopped answering while it installed Kubernetes on ${serverName(server)}: ${(e as Error).message}`);
       continue;
     }
     show(st.lines ?? []);
@@ -1209,18 +1212,6 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
             );
           })}
         </div>
-        {kube && (
-          <div style={{ display: "grid", gap: 4 }}>
-            <span>
-              <b>Installing Kubernetes on {label(kube.server)}…</b>
-            </span>
-            {kube.lines.slice(-3).map((l, i) => (
-              <span key={i} className="t-faint t-mono" style={{ wordBreak: "break-word" }}>
-                {l}
-              </span>
-            ))}
-          </div>
-        )}
         {v?.splittable ? (
           <div className="t-ranserver__split">
             <div className="t-ranserver__row">
@@ -2324,7 +2315,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
           </span>
         </div>
       )}
-      <ErrLine text={err} />
+      {!stack && <ErrLine text={err} />}
       {!admin && <div className="t-faint">{`${why} You can read the stacks, their jobs, logs and processes here; check, build, deploy, stop, cancel and config changes are for admins.`}</div>}
 
       <div className="t-ran-col">
@@ -2352,6 +2343,17 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
                   />
                 ))}
               </div>
+              {kube && (
+                <div style={{ display: "grid", gap: 4 }}>
+                  <b>Installing Kubernetes on {serverName(kube.server)}…</b>
+                  {kube.lines.slice(-4).map((l, i) => (
+                    <span key={i} className="t-faint t-mono" style={{ wordBreak: "break-word" }}>
+                      {l}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <ErrLine text={err} />
               </>
             )
           }
