@@ -14,7 +14,7 @@ import TossiLogo from "./Logo";
 // badgeText says what the badge counts, for screen readers and the folded header ("1 open").
 // badgeTone colours the badge by what it counts (the worst alarm's severity); without it the badge is neutral.
 // A badge is a count, or "?" when what it counts cannot be read.
-// every item has an icon for the collapsed bar; open, only the showIcon ones show it (Overview, Deploy, Servers, AI model, Knowledge base)
+// every item has an icon for the collapsed bar; open, only the showIcon ones show it (Overview, Deploy)
 // sep: a divider above the item; also: other pages that light it (the tabs of its page)
 type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?: string[]; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean };
 // A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
@@ -34,8 +34,8 @@ const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(localStorage.g
 // before paint in the browser; the server has no layout to wait for
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-// Everyday order: see the network, its alarms, deploy it, and the AI model and knowledge base the agents think with;
-// the core and the RAN; the agents that run them; the models they learn; then settings. The gNB inventory is the core's configuration (the gNBs it accepts), so it sits
+// Everyday order: see the network, its alarms, deploy it; the core and the RAN; the agents that run them; then the
+// platform (System): its servers, users, and the AI model and knowledge base every agent thinks with. The gNB inventory is the core's configuration (the gNBs it accepts), so it sits
 // with the core; the UE simulator is a test tool, so it comes last in TOSSI RAN.
 const NAV: Section[] = [
   {
@@ -44,8 +44,6 @@ const NAV: Section[] = [
       { href: "/overview", label: "Overview", icon: "overview", showIcon: true },
       { href: "/alarms", label: "Alarms", icon: "alert" },
       { href: "/deploy", label: "Deploy", icon: "play", showIcon: true },
-      { href: "/models", label: "AI model", icon: "cpu", showIcon: true },
-      { href: "/knowledge", label: "Knowledge base", icon: "docs", showIcon: true },
     ],
   },
   {
@@ -87,6 +85,8 @@ const NAV: Section[] = [
     items: [
       { href: "/servers", label: "Servers", icon: "servers" },
       { href: "/users", label: "Users", icon: "users", adminOnly: true },
+      { href: "/models", label: "AI model", icon: "cpu" },
+      { href: "/knowledge", label: "Knowledge base", icon: "docs" },
     ],
   },
 ];
