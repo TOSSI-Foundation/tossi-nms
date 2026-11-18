@@ -119,3 +119,34 @@ func TestCoreRanLinksAreReadByAllAndConnectedByAdminsOnly(t *testing.T) {
 		t.Fatalf("kb run by a non-admin: %d, want 403", res.StatusCode)
 	}
 }
+
+// Kubernetes on a server for TossiRAN (live 2026-11-18: "no such deploy endpoint"): an admin's, like a deploy
+func TestKubernetesOnAServerIsForwardedForAdminsOnly(t *testing.T) {
+	srv := deployRouter(t)
+	res, err := http.Post(srv.URL+"/api/deploy/kubernetes", "application/json", strings.NewReader(`{"target":"three","prepare":true}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || string(b) != "/api/deploy/kubernetes Bearer deploy-token" {
+		t.Fatalf("admin: %d %q", res.StatusCode, b)
+	}
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "reached") }))
+	t.Cleanup(agent.Close)
+	t.Setenv("TOSSI_DEPLOY_URL", agent.URL)
+	r := gin.New()
+	AddDeployProxy(r, func(h func(*gin.Context)) func(*gin.Context) {
+		return func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) }
+	})
+	other := httptest.NewServer(r)
+	t.Cleanup(other.Close)
+	res, err = http.Post(other.URL+"/api/deploy/kubernetes", "application/json", strings.NewReader(`{"target":"three"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("non-admin: %d, want 403", res.StatusCode)
+	}
+}

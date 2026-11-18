@@ -78,7 +78,8 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 			forward(c)
 		// TossiKB on this server (kb_local): reading it is open, running it is an admin's
 		// a RAN stack set up for a TossiCore before its deploy (ranlink prepare): an admin's, like connecting them
-		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run"):
+		// Kubernetes on a server TossiRAN deploys on that has none (the RAN deploy installs it first): it changes the server
+		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run" || path == "/kubernetes"):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"ok": false, "why": "no such deploy endpoint"})
