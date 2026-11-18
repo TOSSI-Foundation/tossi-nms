@@ -1167,7 +1167,9 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false }: { stack
   const pick = (c: string) =>
     run(async () => {
       await ranApi("/api/deploy/targets", { method: "POST", json: { name: c } });
-      if (name) setV(await ranApi<Place>(`/api/deploy/stacks/${name}/placement`, { method: "PUT", json: { server: "", cu: "", du: "" } }));
+      // a stack's own server only where the RAN deploy agent keeps one (its placement read answered): an agent without
+      // it deploys every stack on the server picked here (live 2026-11-18: "cannot PUT placement on a stack")
+      if (name && v) setV(await ranApi<Place>(`/api/deploy/stacks/${name}/placement`, { method: "PUT", json: { server: "", cu: "", du: "" } }));
       setApart(false);
       await tq.refetch();
     });
