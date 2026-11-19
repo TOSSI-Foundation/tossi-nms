@@ -24,6 +24,7 @@ export const SAMPLE_PARTS: { name: string; text: string }[] = SAMPLE
       RAN_SAMPLE
         ? { name: "TOSSI RAN", text: "A simulated gNB with test UEs (rfsim), running live: its numbers move, and its controls act on the simulation only." }
         : { name: "TOSSI RAN", text: "Live, from the RAN backend this NMS was built for." },
+      { name: "TOSSI SMO", text: "A sample SMO agent: its flavours and prerequisites are the docs', its clusters and pods are made up, and a deploy is a timed simulation that installs nothing." },
       { name: "Sign-in", text: "Any username and password opens an admin session." },
     ]
   : [];

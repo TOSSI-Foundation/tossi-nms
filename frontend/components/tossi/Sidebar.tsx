@@ -36,7 +36,8 @@ const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffe
 
 // Everyday order: see the network, its alarms, deploy it; the core and the RAN; the agents that run them; then the
 // platform (System): its servers, users, and the AI model and knowledge base every agent thinks with. The gNB inventory is the core's configuration (the gNBs it accepts), so it sits
-// with the core; the UE simulator is a test tool, so it comes last in TOSSI RAN.
+// with the core; the UE simulator is a test tool, so it comes last in TOSSI RAN. TOSSI SMO (the O-RAN SC SMO, deployed by
+// its own agent) sits after the RAN it manages.
 const NAV: Section[] = [
   {
     id: "start",
@@ -67,6 +68,15 @@ const NAV: Section[] = [
       { href: "/ran/scenes", label: "Scenes", icon: "journal" },
       { href: "/isac", label: "ISAC", icon: "radio", sep: true },
       { href: "/ai-studio", label: "AI studio", icon: "dataset" },
+    ],
+  },
+  {
+    id: "smo",
+    label: "TOSSI SMO",
+    items: [
+      { href: "/smo/overview", label: "Overview", icon: "coordinator" },
+      { href: "/smo/deploy", label: "Deploy", icon: "play" },
+      { href: "/smo/components", label: "Components", icon: "servers" },
     ],
   },
   {
