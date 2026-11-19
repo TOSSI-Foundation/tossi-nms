@@ -4,7 +4,8 @@
 
 The switches are the ones of smo-install's default flavour (helm-override/default/oran-override.yaml, chart conditions in
 oran_oom/nonrtric/Chart.yaml and oran_oom/smo/Chart.yaml). A choice becomes a flavour folder of its own:
-helm-override/<name>/{onap,oran}-flavour-config.yaml, holding only what differs from the default, as README.md says.
+helm-override/<name>/{onap,oran}-flavour-config.yaml, holding only what differs from the default, as README.md says, plus
+the agent's fixes to the ONAP charts (onap_fixes); the Full SMO too gets a folder of its own (tossi-full) for them.
 Only rules the source proves are hard; the rest is said as a warning.
 """
 from __future__ import annotations
@@ -75,16 +76,46 @@ def problems(sel: dict) -> tuple[list[str], list[str]]:
     return bad, warn
 
 
+# Fixes the agent adds to every flavour that has the ONAP charts (onap-flavour-config.yaml, which 2-install-oran.sh deep-merges
+# over onap-override.yaml).
+#
+# The ACM participants' Kafka users may read only their own consumer group (onap_oom policy-clamp-ac-*-ppnt values.yaml,
+# kafkaUser.acls). The participants' SYNC topic source (acm-ppnt-sync, resources/config/*ParticipantParameters.yaml) sets no
+# group.id, so the Kafka client uses a random one, and Kafka refuses it: GroupAuthorizationException hundreds of times a minute
+# (live 2026-11-19, all five participants). That storm wrote ~150 MB of logs an hour, filled the 500Mi `logs` emptyDir in about
+# 3.5 h and Kubernetes evicted the pod, again and again; and the participants never got ACM's sync messages. The fix: a group ACL
+# `*` (Read) next to the participant's own (verified live: the errors stopped and the sync topic delivers). The participant's own
+# group stays FIRST: the chart uses the first ACL's name as the operation topic's group.id.
+PARTICIPANTS = ("policy-clamp-ac-k8s-ppnt", "policy-clamp-ac-pf-ppnt", "policy-clamp-ac-http-ppnt", "policy-clamp-ac-a1pms-ppnt",
+                "policy-clamp-ac-kserve-ppnt")
+
+
+def onap_fixes() -> dict:
+    return {"policy": {p: {"kafkaUser": {"authenticationType": "scram-sha-512", "acls": [
+        {"name": p, "type": "group", "operations": ["Read"]},
+        {"name": "*", "type": "group", "patternType": "literal", "operations": ["Read"]},
+        {"name": "policy-acruntime-participant", "type": "topic", "operations": ["Read", "Write"]},
+        {"name": "acm-ppnt-sync", "type": "topic", "operations": ["Read", "Write"]}]}} for p in PARTICIPANTS}}
+
+
 def is_full(sel: dict) -> bool:
     return all(sel[k] == FULL[k] for k in FULL)
 
 
 def flavour_name(sel: dict) -> str:
-    """The folder a choice gets: the same choice, the same name."""
+    """The folder a choice gets: the same choice, the same name. The Full SMO (smo-install's default flavour's choice) gets a folder
+    of its own too, so that it gets the agent's fixes (onap_fixes)."""
     if is_full(sel):
-        return "default"
+        return "tossi-full"
     h = hashlib.sha256(json.dumps(sel, sort_keys=True).encode()).hexdigest()[:8]
     return f"tossi-{h}"
+
+
+def _merge(a: dict, b: dict) -> dict:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
 
 
 def _set(doc: dict, path: str, value: bool) -> None:
@@ -99,8 +130,6 @@ def write_flavour(dep_dir: Path, sel: dict) -> str:
     """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour).
     -> the flavour name to give 2-install-oran.sh."""
     name = flavour_name(sel)
-    if name == "default":
-        return name
     root = Path(dep_dir) / "smo-install" / "helm-override"
     out = root / name
     out.mkdir(parents=True, exist_ok=True)
@@ -115,6 +144,8 @@ def write_flavour(dep_dir: Path, sel: dict) -> str:
         onap = yaml.safe_load(src.read_text()) or {}
         if not onap:
             raise ValueError(f"{src} is empty: the ONAP switches cannot be taken from it")
+    if sel["onap"]:
+        onap = _merge(onap, onap_fixes())
     # 2-install-oran.sh needs both files for a flavour other than default
     (out / "oran-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(oran or {}))
     (out / "onap-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(onap or {}))

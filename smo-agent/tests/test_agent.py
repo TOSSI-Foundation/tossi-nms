@@ -108,10 +108,28 @@ class Choice(unittest.TestCase):
         self.assertFalse(components.is_full(sel))
         self.assertNotEqual(FULL_FLAVOUR, "default")
 
-    def test_the_full_smo_is_still_the_default_flavour(self):
+    def test_the_full_smo_is_the_default_flavours_choice_in_a_folder_of_its_own(self):
         sel = components.selection(components.FULL)
         self.assertTrue(components.is_full(sel))
-        self.assertEqual(components.flavour_name(sel), "default")
+        self.assertEqual(components.flavour_name(sel), "tossi-full")       # so that it gets the ONAP fixes too
+        w = World()
+        self.assertEqual(components.write_flavour(w.dep, sel), "tossi-full")
+        import yaml
+        base = w.dep / "smo-install" / "helm-override" / "tossi-full"
+        self.assertEqual(yaml.safe_load((base / "oran-flavour-config.yaml").read_text()) or {}, {})
+        self.assertIn("policy", yaml.safe_load((base / "onap-flavour-config.yaml").read_text()))
+
+    def test_every_acm_participant_may_read_any_consumer_group_and_keeps_its_own_first(self):
+        w = World()
+        name = components.write_flavour(w.dep, components.selection({}))
+        import yaml
+        onap = yaml.safe_load((w.dep / "smo-install" / "helm-override" / name / "onap-flavour-config.yaml").read_text())
+        self.assertEqual(sorted(onap["policy"]), sorted(components.PARTICIPANTS))
+        for p, v in onap["policy"].items():
+            acls = v["kafkaUser"]["acls"]
+            self.assertEqual(acls[0], {"name": p, "type": "group", "operations": ["Read"]})      # the chart's group.id
+            self.assertIn({"name": "*", "type": "group", "patternType": "literal", "operations": ["Read"]}, acls)
+            self.assertEqual({a["name"] for a in acls if a["type"] == "topic"}, {"policy-acruntime-participant", "acm-ppnt-sync"})
 
     def test_the_agent_offers_the_recommended_choice_and_says_what_the_default_flavour_has(self):
         d = deployer(World())
@@ -145,7 +163,7 @@ class Choice(unittest.TestCase):
         base = w.dep / "smo-install" / "helm-override" / name
         self.assertEqual(yaml.safe_load((base / "oran-flavour-config.yaml").read_text()),
                          {"nonrtric": {"installA1simulator": False, "installRanpm": False}, "common": {"enabled": False}})
-        self.assertEqual(yaml.safe_load((base / "onap-flavour-config.yaml").read_text()) or {}, {})
+        self.assertEqual(set(yaml.safe_load((base / "onap-flavour-config.yaml").read_text()) or {}), {"policy"})    # only the ONAP fixes
         # the same choice, the same folder
         self.assertEqual(components.flavour_name(sel), name)
 
