@@ -6,7 +6,7 @@ Resolution (as ran-agents does): the connection set on this agent (POST /api/smo
 else TOSSI_OPS_LLM_URL / _MODEL / _KEY in the environment, else the NMS AI model page's model (the Secret named by TOSSI_AI_MODELS = <context>/<namespace>/<secret>, A2AT_LLM_*, an
 OpenAI-compatible server). With neither the agent still works on rules; it only cannot investigate an unknown issue.
 
-Providers: any OpenAI-compatible /chat/completions server (vLLM, Ollama, ...) and Anthropic (the `anthropic` package).
+Any OpenAI-compatible /chat/completions server (vLLM, Ollama, llama.cpp, ...), as the TossiAN agents and the NMS AI model page use.
 A circuit breaker stops asking a model that does not answer (backoff 60 s up to 300 s).
 """
 from __future__ import annotations
@@ -21,7 +21,6 @@ import urllib.request
 from pathlib import Path
 
 LLM_WAIT = int(os.environ.get("TOSSI_OPS_LLM_WAIT_S", "300"))
-DEFAULT_MODEL = {"anthropic": "claude-opus-5-5", "openai": ""}
 
 
 class LLMError(Exception):
@@ -71,7 +70,7 @@ class Model:
             c = json.loads(self.file.read_text())
         except (OSError, ValueError):
             return None
-        if not (c.get("base_url") or c.get("provider") == "anthropic") or not c.get("model"):
+        if not c.get("base_url") or not c.get("model"):
             return None
         return {**c, "source": "this agent's own connection"}
 
@@ -95,9 +94,9 @@ class Model:
 
     def save(self, c: dict) -> dict:
         provider = c.get("provider") or "openai"
-        if provider not in ("openai", "anthropic"):
-            raise ValueError("provider is openai (any OpenAI-compatible server) or anthropic")
-        if provider == "openai" and not str(c.get("base_url", "")).startswith(("http://", "https://")):
+        if provider != "openai":
+            raise ValueError("only an OpenAI-compatible server is supported (vLLM, Ollama, llama.cpp, ...): give its address, model and key")
+        if not str(c.get("base_url", "")).startswith(("http://", "https://")):
             raise ValueError("base_url must be the server's http(s) address, e.g. http://host:8084/v1")
         if not str(c.get("model", "")).strip():
             raise ValueError("model is needed")
@@ -126,7 +125,7 @@ class Model:
         if time.time() < self.open_until:
             raise Unavailable("the model did not answer a moment ago; not asking again yet")
         try:
-            out = (_anthropic if c["provider"] == "anthropic" else _openai)(c, system, items, tools)
+            out = _openai(c, system, items, tools)
         except LLMError:
             self.fails += 1
             if self.fails >= 2:
@@ -176,37 +175,3 @@ def _openai(cfg: dict, system: str, items: list[dict], tools: list[dict]) -> dic
             args = {"_unparsed": c["function"].get("arguments")}
         calls.append({"id": c.get("id") or f"call_{i}", "name": c["function"]["name"], "input": args})
     return {"text": msg.get("content") or "", "calls": calls}
-
-
-def _anthropic(cfg: dict, system: str, items: list[dict], tools: list[dict]) -> dict:
-    try:
-        import anthropic
-    except ImportError as e:
-        raise LLMError("the anthropic package is not installed (pip install anthropic)") from e
-    base = (cfg.get("base_url") or "").rstrip("/")
-    client = anthropic.Anthropic(api_key=cfg.get("api_key") or None, base_url=None if base in ("", "https://anthropic.com", "https://api.anthropic.com") else base)
-    messages: list[dict] = []
-    for it in items:
-        if it["role"] == "user":
-            messages.append({"role": "user", "content": it["text"]})
-        elif it["role"] == "assistant":
-            content = ([{"type": "text", "text": it["text"]}] if it["text"] else []) + [
-                {"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["input"]} for c in it["calls"]]
-            messages.append({"role": "assistant", "content": content})
-        else:
-            block = {"type": "tool_result", "tool_use_id": it["id"], "content": it["result"]}
-            if messages and messages[-1]["role"] == "user" and isinstance(messages[-1]["content"], list):
-                messages[-1]["content"].append(block)
-            else:
-                messages.append({"role": "user", "content": [block]})
-    kw: dict = {"model": cfg["model"], "max_tokens": 4000, "system": system, "messages": messages}
-    if tools:
-        kw["tools"] = [{"name": t["name"], "description": t["description"], "input_schema": t["params"]} for t in tools]
-    try:
-        r = client.messages.create(**kw)
-    except TypeError as e:
-        raise LLMError("no Anthropic API key is set") from e
-    except Exception as e:  # noqa: BLE001 - the SDK's own error classes all mean: the model did not answer
-        raise LLMError(f"Anthropic: {type(e).__name__}: {str(e)[:300]}") from e
-    return {"text": "".join(b.text for b in r.content if b.type == "text"),
-            "calls": [{"id": b.id, "name": b.name, "input": b.input} for b in r.content if b.type == "tool_use"]}

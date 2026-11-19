@@ -212,10 +212,10 @@ export function smoOps(method, path, q, body) {
       return [200, { ...state.gov, label: LEVELS[state.gov.autonomy], levels: LEVELS }];
     }
     if (path === "/llm") {
-      if (!["openai", "anthropic"].includes(body?.provider || "openai")) return bad("provider is openai (any OpenAI-compatible server) or anthropic");
-      if ((body?.provider || "openai") === "openai" && !/^https?:\/\//.test(body?.base_url || "")) return bad("base_url must be the server's http(s) address, e.g. http://host:8084/v1");
+      if ((body?.provider || "openai") !== "openai") return bad("only an OpenAI-compatible server is supported (vLLM, Ollama, llama.cpp, ...): give its address, model and key");
+      if (!/^https?:\/\//.test(body?.base_url || "")) return bad("base_url must be the server's http(s) address, e.g. http://host:8084/v1");
       if (!String(body?.model || "").trim()) return bad("model is needed");
-      state.llm = { provider: body.provider || "openai", base_url: body.base_url || "", model: body.model.trim(), api_key: body.api_key || state.llm?.api_key || "", source: "this agent's own connection" };
+      state.llm = { provider: "openai", base_url: body.base_url || "", model: body.model.trim(), api_key: body.api_key || state.llm?.api_key || "", source: "this agent's own connection" };
       return [200, status().model];
     }
     if (path === "/llm/test") return state.llm ? [200, { ok: true, reply: "ok" }] : [502, { detail: "no model is set: PUT /api/smo-ops/llm, or save one on the NMS AI model page" }];
