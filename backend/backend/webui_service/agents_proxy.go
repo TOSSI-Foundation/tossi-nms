@@ -48,6 +48,10 @@ var adminWrites = map[string]map[string]bool{
 // a change's decision through the Change Engine: POST /api/v1/agents/change-records/<id>/<op>
 var changeDecision = regexp.MustCompile(`^/api/v1/agents/change-records/[A-Za-z0-9._:-]+/(approve|execute|answer|cancel|resume)$`)
 
+// operatorReads are the read-only views that name servers (the fleet, and the master as MDO and MAO): like the
+// servers listing they need the agents' operator token, which this NMS adds for any signed-in user
+var operatorReads = map[string]bool{"/api/v1/agents/fleet": true, "/api/v1/agents/mdo": true, "/api/v1/agents/mao": true}
+
 // isAdminWrite says whether a path is one the NMS sends for an admin, and the ops its body may carry (nil: any body)
 func isAdminWrite(path string) (map[string]bool, bool) {
 	if ops, ok := adminWrites[path]; ok {
@@ -82,7 +86,7 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		}
 		r.Header.Del("Authorization")
 		r.Header.Del("Cookie")
-		if _, write := isAdminWrite(r.URL.Path); operatorToken != "" && (write || r.URL.Path == "/api/v1/agents/fleet") {
+		if _, write := isAdminWrite(r.URL.Path); operatorToken != "" && (write || operatorReads[r.URL.Path]) {
 			r.Header.Set("Authorization", "Bearer "+operatorToken)
 		}
 		r.Host = upstream.Host

@@ -12,6 +12,7 @@ import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPart }
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
 import { RanTabSwitch, useRanTab } from "@/components/tossi/ran/tabs/RanTab";
+import { Orchestrators, tierOf } from "@/components/tossi/Orchestrators";
 
 const SUB = (
   <>
@@ -22,7 +23,7 @@ const SUB = (
 const COLS: { domain: Domain; title: string; sub: string }[] = [
   { domain: "core", title: "Core", sub: "5G core network functions" },
   { domain: "ran", title: "RAN", sub: "Radio access: CU and DU" },
-  { domain: "infra", title: "Infrastructure", sub: "Servers, Kubernetes, network" },
+  { domain: "infra", title: "Cloud", sub: "Servers, Kubernetes, network" },
 ];
 
 // failing checks first, then the rest
@@ -86,7 +87,7 @@ function AgentCard({ a, onOpen, master }: { a: Agent; onOpen: () => void; master
         <AgentGlyph domain={a.domain} size={master ? 48 : 42} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="t-agent__name">{a.name}</div>
-          <div className="t-agent__where">{a.target}</div>
+          <div className="t-agent__where">{master ? "MDO · MAO" : [tierOf(a.id), a.target].filter(Boolean).join(" · ")}</div>
         </div>
       </div>
       <div className="t-agent__body">
@@ -408,6 +409,7 @@ function AgentsView() {
       <AgentsConsole here={here} journal={data.journal} live={q.status === "success"} journalUnread={data.journalUnread} site={site === ALL_SITES ? undefined : site} />
       <MlStale q={q} what="agents" />
 
+      <Orchestrators />
       <Card>
         <CardHead title="Agent network" meta={`${here.length} agents · ${reporting} reporting`} />
         <div className={`t-agentnet${here.some((a) => a.domain === "ran" && a.parent && here.some((p) => p.id === a.parent && p.domain === "ran")) ? " has-org" : ""}`}>
