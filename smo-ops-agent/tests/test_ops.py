@@ -395,6 +395,38 @@ class AgentRecoveryTests(unittest.TestCase):
         self.assertTrue(inc["investigation"]["recovered"])                    # the model went on, checked, and concluded
         self.assertTrue(str(inc["fixed_by"]).startswith("agent"))
 
+    def test_after_a_change_the_incident_is_watched_before_it_counts_as_resolved_and_no_tidy_up_is_asked_for_a_terminating_pod(self):
+        d = Deploy()
+        calls = [("pod_events", {"namespace": "nonrtric", "pod": "pms-7d9f6b5c8-abcde"}), ("pod_logs", {"namespace": "nonrtric", "pod": "pms-7d9f6b5c8-abcde"}),
+                 ("pod_describe", {"namespace": "nonrtric", "pod": "pms-7d9f6b5c8-abcde"}),
+                 ("restart_workload", {"namespace": "nonrtric", "kind": "deployment", "name": "pms", "evidence": ["a restart clears the hang"]}),
+                 ("clear_failed_pods", {"namespace": "nonrtric", "workload": "pms", "kind": "deployment"})]
+        m = ScriptedModel(self.turns(*calls), d.dir)
+        d2, cl, clock, o = world(model=m)
+        cl.logs["pms-7d9f6b5c8-abcde"] = "ERROR worker hung; a restart clears the hang"
+        old = pod("nonrtric", "pms-7d9f6b5c8-abcde", ready=False, age=600)
+        cl.pods = [old]
+        o.tick()
+        self.assertEqual(o.notifications()[0]["countdown_s"], 600)
+        clock.advance(601)
+        import time as _t
+
+        def rolled():                                                        # what a rollout restart does: a new pod, the old one terminating
+            old["metadata"]["deletionTimestamp"] = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(clock()))
+            cl.pods = [old, pod("nonrtric", "pms-7d9f6b5c8-zzzzz")]
+        cl.on_restart = rolled
+        o.tick()
+        inc = next(iter(o.incidents.values()))
+        self.assertIn("1 of 1 pod(s)", inc["applied"]["detail"])            # the terminating pod is not counted
+        sess = inc["session"]["items"]
+        self.assertTrue(any("Terminating is already going away" in str(i.get("result", "")) for i in sess))
+        cl.pods = [pod("nonrtric", "pms-7d9f6b5c8-zzzzz")]
+        o.tick()
+        self.assertEqual(inc["status"], "verifying")                         # not resolved at once
+        clock.advance(61)
+        o.tick()
+        self.assertEqual(inc["status"], "resolved")
+
     def test_at_l1_the_change_is_refused_and_the_model_is_told_to_put_it_in_its_conclusion(self):
         cl, clock, o, m = self.setup("L1")
         o.tick()

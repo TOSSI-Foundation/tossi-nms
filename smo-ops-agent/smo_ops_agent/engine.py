@@ -127,6 +127,11 @@ class Ops:
                 self._say(inc, f"found: {f['cause']} on {f['kind']} {f['workload']} in {f['namespace']}: {f['detail']}")
             inc.update(pods=f["pods"], detail=f["detail"], healthy_pods=f["healthy_pods"], data=f["data"], seen_at=self.clock())
         for key, inc in mine.items():
+            if key not in by_key and inc.get("applied") and inc["status"] in ("asked", "noticed", "investigating") and not inc.get("verify_at"):
+                # the agent changed something for it: it counts as resolved only once it has STAYED clear for settle_s
+                inc.update(status="verifying", verify_at=self.clock() + self.cfg.settle_s, question=None, pending_write=False)
+                self._say(inc, f"the cause is gone after the change; watching it for {self.cfg.settle_s} s before it counts as resolved")
+                continue
             if key not in by_key and inc["status"] != "verifying" and not (inc["status"] == "investigating" and inc.get("applied_in_session")):
                 inc.update(status="resolved", closed=self.clock())
                 self._say(inc, "it cleared on its own" if not inc.get("fixed_by") else "it is gone")

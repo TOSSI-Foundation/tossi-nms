@@ -64,6 +64,8 @@ class Cluster:
             self.pods = [p for p in self.pods if p["metadata"]["name"] != name]
             return 0, f'pod "{name}" deleted'
         if a[:3] == ["kubectl", "rollout", "restart"]:
+            if getattr(self, "on_restart", None):
+                self.on_restart()
             return 0, "restarted"
         if a[:3] == ["kubectl", "rollout", "status"]:
             return (1, "timed out") if self.fail_restart else (0, "successfully rolled out")
