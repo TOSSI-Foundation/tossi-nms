@@ -12,7 +12,7 @@ import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPart }
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
 import { RanTabSwitch, useRanTab } from "@/components/tossi/ran/tabs/RanTab";
-import { Orchestrators, tierOf } from "@/components/tossi/Orchestrators";
+import { OrchestratorsTop, tierOf, useOrchestrators } from "@/components/tossi/Orchestrators";
 
 const SUB = (
   <>
@@ -380,6 +380,7 @@ function AgentsView() {
   const { data } = q;
   const { site } = useSite();
   const [open, setOpen] = useState<Agent | null>(null);
+  const orch = useOrchestrators();
   if (ran) return <RanAgents tabs={tabs} />;
   if (!data)
     return (
@@ -393,6 +394,8 @@ function AgentsView() {
   // TOSSI's own agents; the RAN team's layer agents (ran-*) are on the RAN agents tab, as their own network
   const here = data.agents.filter((a) => !a.id.startsWith("ran-") && (a.domain === "master" || onSite(a.target, site)));
   const masters = here.filter((a) => a.domain === "master");
+  // the RAN team's layer agents (on the RAN agents tab), counted in the RAN column
+  const layers = data.agents.filter((a) => a.id.startsWith("ran-")).length;
   const reporting = here.filter((a) => a.state !== "unreachable").length;
   // the drawer follows the latest snapshot, not the agent as it was when it opened
   const cur = open ? data.agents.find((a) => a.id === open.id) ?? open : null;
@@ -409,14 +412,22 @@ function AgentsView() {
       <AgentsConsole here={here} journal={data.journal} live={q.status === "success"} journalUnread={data.journalUnread} site={site === ALL_SITES ? undefined : site} />
       <MlStale q={q} what="agents" />
 
-      <Orchestrators />
       <Card>
         <CardHead title="Agent network" meta={`${here.length} agents · ${reporting} reporting`} />
         <div className={`t-agentnet${here.some((a) => a.domain === "ran" && a.parent && here.some((p) => p.id === a.parent && p.domain === "ran")) ? " has-org" : ""}`}>
           <div className="t-agentnet__top" style={{ gap: 14, flexWrap: "wrap" }}>
-            {masters.map((a) => (
-              <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />
-            ))}
+            {orch.mdo && orch.mao ? (
+              <OrchestratorsTop
+                mdo={orch.mdo}
+                mao={orch.mao}
+                onAgent={(id) => {
+                  const a = data.agents.find((x) => x.id === id) ?? (id === "master" ? masters[0] : undefined);
+                  if (a) setOpen(a);
+                }}
+              />
+            ) : (
+              masters.map((a) => <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />)
+            )}
           </div>
           <div className="t-agentnet__trunk" />
           <div className="t-agentnet__bus" />
@@ -434,6 +445,7 @@ function AgentsView() {
                     <div style={{ minWidth: 0 }}>
                       <div className="t-agentcol__title">{c.title}</div>
                       <div className="t-agentcol__sub">{stacks.length ? stacks.join(" · ") : c.sub}</div>
+                      {c.domain === "ran" && layers > 0 && <div className="t-agentcol__sub">+ {layers} RAN layer agents, on the RAN agents tab</div>}
                     </div>
                     <span className="t-agentcol__count">{all.length}</span>
                   </div>
