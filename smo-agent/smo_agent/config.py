@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+"""Settings of the SMO deploy agent: every one has a default and can be set in the environment (the systemd unit)."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+def _int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+@dataclass
+class Config:
+    state_dir: Path = Path("/var/lib/tossi/smo-agent")
+    # the it/dep clone: the n-release branch, pinned to one commit (what the release was tested with)
+    dep_dir: Path = Path("/opt/tossi/smo-agent/it-dep")
+    repo_url: str = "https://gerrit.o-ran-sc.org/r/it/dep"
+    ref: str = "n-release"
+    sha: str = "8f797d67cc00e1130b60be582393cbaabebd93fe"
+    # the deploy: how many install attempts the first deploy gets (an attempt = install, wait, and on trouble clean up)
+    max_cycles: int = 2
+    # after the attempts, an SMO with at least this share of its pods up is "up with problems" (the operator decides), not failing
+    partial_min_up_pct: int = 80
+    # how a deploy judges the pods
+    poll_s: int = 20                # between two looks at the pods
+    settle_samples: int = 3         # this many healthy looks in a row = the SMO is up
+    fail_grace_s: int = 600         # a pod in an error state is given this long (start-up errors clear by themselves)
+    converge_s: int = 3600          # the pods must all be up within this, else the attempt failed
+    monitor_s: int = 60             # after the first success the pods are only watched, never repaired
+    # a dedicated cluster may run uninstall-all.sh as it is (it deletes EVERY PersistentVolume of the cluster);
+    # on a cluster shared with other things (TossiCore, the NMS) the agent cleans only what the SMO made
+    dedicated_cluster: bool = False
+    namespaces: tuple = ("onap", "nonrtric", "smo", "strimzi-system", "mariadb-operator")
+    need_cpu: int = 20              # smo-install README: VM 64GB memory, 20 vCPU, 100GB disk
+    need_mem_gb: int = 64
+    need_disk_gb: int = 100
+    # nothing runs before the namespaces of an earlier uninstall are gone
+    gone_s: int = 600
+    install_timeout_s: int = 5400
+    # Kubernetes on a server that has none: it/dep's tools/setup_k8s/scripts/setup_k8s.sh (kubeadm, containerd, Calico). It
+    # changes the host (swap off, /etc/fstab, sysctl, packages), so it runs only when the deploy asks for it
+    k8s_version: str = "1.32.8"
+    k8s_timeout_s: int = 3600
+    # a new cluster's kubelet pulls images one at a time, and the SMO has dozens: pods wait in that queue for many minutes
+    # (live: an init image took 17 s to pull and 8 min of waiting). A cluster the agent made pulls in parallel.
+    kubelet_config: str = "/var/lib/kubelet/config.yaml"
+    parallel_pulls: int = 5
+    # what means "this server already has Kubernetes or containers": setup_k8s.sh would purge them, so it does not run
+    k8s_leftovers: tuple = ("kubeadm", "kubelet", "kubectl", "containerd", "crictl", "docker")
+    k8s_folders: tuple = ("/etc/kubernetes", "/var/lib/kubelet", "/var/lib/etcd", "/etc/containerd")
+    kubeconfig: str = ""            # KUBECONFIG for every command; empty: the environment's, or the one Kubernetes install makes
+
+    @classmethod
+    def from_env(cls) -> "Config":
+        e = os.environ
+        c = cls()
+        c.state_dir = Path(e.get("TOSSI_SMO_VAR", c.state_dir))
+        c.dep_dir = Path(e.get("TOSSI_SMO_DEP_DIR", c.dep_dir))
+        c.repo_url = e.get("TOSSI_SMO_REPO", c.repo_url)
+        c.ref = e.get("TOSSI_SMO_REF", c.ref)
+        c.sha = e.get("TOSSI_SMO_SHA", c.sha)
+        c.max_cycles = _int("TOSSI_SMO_CYCLES", c.max_cycles)
+        c.partial_min_up_pct = _int("TOSSI_SMO_PARTIAL_PCT", c.partial_min_up_pct)
+        c.poll_s = _int("TOSSI_SMO_POLL_S", c.poll_s)
+        c.settle_samples = _int("TOSSI_SMO_SETTLE", c.settle_samples)
+        c.fail_grace_s = _int("TOSSI_SMO_FAIL_GRACE_S", c.fail_grace_s)
+        c.converge_s = _int("TOSSI_SMO_CONVERGE_S", c.converge_s)
+        c.monitor_s = _int("TOSSI_SMO_MONITOR_S", c.monitor_s)
+        c.dedicated_cluster = e.get("TOSSI_SMO_DEDICATED_CLUSTER", "") == "1"
+        c.gone_s = _int("TOSSI_SMO_GONE_S", c.gone_s)
+        c.k8s_version = e.get("TOSSI_SMO_K8S_VERSION", c.k8s_version)
+        c.kubeconfig = e.get("TOSSI_SMO_KUBECONFIG", c.kubeconfig)
+        return c
