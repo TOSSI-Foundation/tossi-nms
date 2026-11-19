@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { linkCore, ran } from "./ran.mjs";
 import { smo } from "./smo.mjs";
+import { smoOps } from "./smo-ops.mjs";
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const PORT = Number(process.env.MOCK_PORT || 4010);
@@ -253,6 +254,26 @@ async function answer(req, res) {
   // TOSSI RAN: a live sample RAN backend (mock/ran.mjs). Its times are made at "now", so they skip fresh().
   if (path.startsWith("/api/ran/")) {
     const [code, body] = await ran(req.method, path.slice("/api/ran".length), url.searchParams, req.method === "GET" ? {} : await bodyOf(req));
+    res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify(body ?? {}));
+  }
+  // TOSSI SMO ops agent: with TOSSI_SMO_OPS_AGENT_URL set (and its token in TOSSI_SMO_OPS_AGENT_TOKEN, or the file named by
+  // TOSSI_SMO_OPS_AGENT_TOKEN_FILE) the page talks to a REAL ops agent, as the NMS backend will; without it, a sample one (mock/smo-ops.mjs)
+  if (path.startsWith("/api/smo-ops/") && process.env.TOSSI_SMO_OPS_AGENT_URL) {
+    const tok = process.env.TOSSI_SMO_OPS_AGENT_TOKEN || (process.env.TOSSI_SMO_OPS_AGENT_TOKEN_FILE ? readFileSync(process.env.TOSSI_SMO_OPS_AGENT_TOKEN_FILE, "utf8").trim() : "");
+    const body = req.method === "GET" ? undefined : JSON.stringify(await bodyOf(req));
+    try {
+      const r = await fetch(process.env.TOSSI_SMO_OPS_AGENT_URL.replace(/\/+$/, "") + path + url.search, { method: req.method, body, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` } });
+      res.writeHead(r.status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      return res.end(await r.text());
+    } catch (e) {
+      res.writeHead(503, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ detail: `the SMO ops agent is not answering at ${process.env.TOSSI_SMO_OPS_AGENT_URL}: ${e.cause?.code ?? e.message}` }));
+    }
+  }
+  // TOSSI SMO ops agent: a sample (mock/smo-ops.mjs); an applied fix only moves the sample incident along
+  if (path.startsWith("/api/smo-ops/")) {
+    const [code, body] = smoOps(req.method, path.slice("/api/smo-ops".length), url.searchParams, req.method === "GET" ? {} : await bodyOf(req));
     res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify(body ?? {}));
   }

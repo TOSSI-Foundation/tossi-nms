@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
 import { HealthPill, SmoProblem, TargetPick } from "./common";
+import { OpsNoticeBanner } from "./SmoOps";
 import { ComponentsTable, LinksCard, StateBanner } from "./SmoParts";
 import { healthOf, since, upText, useSmoStatus, useTargets } from "@/utils/smo/api";
 
@@ -30,6 +31,7 @@ export function SmoOverview() {
       </div>
 
       <StateBanner status={st} />
+      <OpsNoticeBanner />
 
       {!here ? (
         <Card>
