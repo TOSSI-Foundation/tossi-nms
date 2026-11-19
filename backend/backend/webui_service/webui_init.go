@@ -50,6 +50,7 @@ func setupAuthenticationFeature(subconfig_router *gin.Engine, nfSyncMiddelware g
 	AddAgentsProxy(subconfig_router, adminOnly, authMiddleware)
 	AddDeployProxy(subconfig_router, adminOnly, authMiddleware)
 	AddSmoProxy(subconfig_router, adminOnly, authMiddleware)
+	AddSmoOpsProxy(subconfig_router, adminOnly, authMiddleware)
 	AddRanProxy(subconfig_router, adminOnly, authMiddleware)
 }
 
@@ -65,6 +66,7 @@ func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
 		AddAgentsProxy(subconfig_router, nil)
 		AddDeployProxy(subconfig_router, nil)
 		AddSmoProxy(subconfig_router, nil)
+		AddSmoOpsProxy(subconfig_router, nil)
 		AddRanProxy(subconfig_router, nil)
 	}
 	AddSwaggerUiService(subconfig_router)

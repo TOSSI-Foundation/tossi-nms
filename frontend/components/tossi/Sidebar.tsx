@@ -77,6 +77,7 @@ const NAV: Section[] = [
       { href: "/smo/overview", label: "Overview", icon: "coordinator" },
       { href: "/smo/deploy", label: "Deploy", icon: "play" },
       { href: "/smo/components", label: "Components", icon: "servers" },
+      { href: "/smo/ops", label: "Ops agent", icon: "agents" },
     ],
   },
   {

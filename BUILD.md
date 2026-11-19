@@ -12,6 +12,7 @@ The NMS is **one image**: the web UI (Next.js, `frontend/`) built into static fi
 | Calls to the TOSSI RAN backend | `frontend/utils/ran/api.ts`; its address is `TOSSI_RAN_URL` (`frontend/next.config.js`) |
 | Backend API and proxies | `backend/backend/webui_service/` (core, agents, deploy, RAN and SMO proxies). The SMO deploy agent's is `smo_proxy.go`: `/api/smo` to `TOSSI_SMO_URL`, with `TOSSI_SMO_TOKEN` added there |
 | SMO deploy agent | `smo-agent/` (Python; see its README): installs and watches the O-RAN SC SMO. The TOSSI SMO pages are `frontend/app/(nms)/smo/` and `frontend/components/tossi/smo/` |
+| SMO ops agent | `smo-ops-agent/` (Python, with an LLM for unknown problems; its README): watches the SMO after it is deployed and fixes it, staying out of the deploy agent's way. The NMS side: `backend/backend/webui_service/smo_ops_proxy.go` (`/api/smo-ops` to `TOSSI_SMO_OPS_URL`, with `TOSSI_SMO_OPS_TOKEN` added there; reads for any signed-in user, changes for admins) and the page `frontend/app/(nms)/smo/ops/` (`components/tossi/smo/SmoOps.tsx`) |
 | Backend config example | `examples/config/webuicfg.yaml` |
 
 ## Work on the UI with sample data (no core, no backend)
