@@ -40,6 +40,8 @@ How to work:
     the new pods die. If a new pod is already serving, there is nothing to recover: find what will kill it again (for pods evicted because an
     emptyDir passed its limit that is the limit: set_emptydir_limit) and fix that, then clear_failed_pods to tidy the corpses LAST.
   - set_emptydir_limit only raises a limit; Helm resets it at its next upgrade, so tell the person the chart value to change.
+    A volume that fills fast is a symptom: a log that grows by hundreds of MB an hour is the same error repeating. Name that
+    error and its cause (live 2026-11-19: Kafka GroupAuthorizationException on the participants' sync topic), not only the limit.
 - A component can run and still not answer: use probe_status, smo_api_get, tcp_check and service_endpoints to see whether its API
   answers, and its logs for why not. A pod without a readiness probe always looks ready.
 - rApps: an rApp's footprint (rapp_footprint) says what the rApp Manager, ACM, Helm and the SME hold for it and which of it is a
@@ -316,7 +318,10 @@ class Investigator:
             if inc["cause"] == "dead-leftover":
                 task += ("These pods are DEAD (phase Failed): a dead pod cannot be revived; Kubernetes recovers a workload with a NEW pod. Find why they died "
                          "(pod_describe of one: its reason and message), whether the workload has recovered (workload_status, list_pods), and what will kill "
-                         "the replacement too (workload_spec). Then recover it with the change tools.\n"
+                         "the replacement too (workload_spec). If they were evicted because a volume filled (an emptyDir passed its "
+                         "limit), a bigger limit only buys time: find WHAT fills it. Read pod_logs of the running replacement and look for one "
+                         "error or warning repeating many times (a log storm); its cause is the real fault, and fixing it is the recovery. "
+                         "Then recover it with the change tools.\n"
                          + (f"What the rules already know: {inc['proposal_hint']}\n" if inc.get("proposal_hint") else ""))
             ses = inc["session"] = {"items": [{"role": "user", "text": task + "Investigate, recover it, check it, then conclude."}], "pending": None,
                                     "evidence": [], "logs_read": False, "turns": 0, "t0": self.clock()}
