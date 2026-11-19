@@ -2992,6 +2992,12 @@ body > div:has(> .p-modal) {
   align-items: stretch;
   min-width: 0;
 }
+/* every box in a row is as tall as the tallest one (operator 2026-11-19: "make it symmetric"): a server with many stacks
+   no longer stands taller than the others; its content stays at the top */
+.t-topo__col > .t-srv,
+.t-topo__col > .t-topo__add {
+  flex: 1 1 auto;
+}
 /* a drop is a 2px line in its link's health colour; down and pending are dashed */
 .t-topo__drop {
   position: relative;
