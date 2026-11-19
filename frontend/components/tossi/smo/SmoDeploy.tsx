@@ -1,0 +1,350 @@
+"use client";
+
+import { useState } from "react";
+import { Card, CardHead, Empty, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
+import { Icon } from "@/components/tossi/Icon";
+import { Check } from "@/components/tossi/ran/ops/shared";
+import { ConfirmAction } from "@/components/tossi/ran/Confirm";
+import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
+import { SmoProblem, SmoTerm, TargetPick } from "./common";
+import { StateBanner } from "./SmoParts";
+import {
+  fullSelection, healthOf, ruleProblems, selection, smoApi, whichChoice, useChoices, useFlavours, useJob, useJobs, useSmoAdmin, useSmoRefresh, useSmoStatus, useTargets, VERDICT_TEXT,
+  type Choice, type Job, type Needs, type Report, type Verdict,
+} from "@/utils/smo/api";
+
+const SUB = "Install the O-RAN SC SMO (it/dep, smo-install) on a Kubernetes cluster, by an agent that checks the cluster first, installs what is missing and heals the first install by itself.";
+const VERDICT_TONE = { ready: "ok", prepare: "warn", incompatible: "danger" } as const;
+const JOB_TONE = { running: "info", ok: "ok", failed: "danger", cancelled: "idle" } as const;
+const ACTION_TEXT = { check: "Check", deploy: "Deploy", stop: "Stop", reinstall: "Reinstall" } as const;
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// the choices in groups, as the SMO is built: the Non-RT RIC components, the SMO's own services, and ONAP
+const SMO_KEYS = ["common", "teiv"];
+const ONAP_KEYS = ["onap"];
+
+function Picker({ choices, sel, onChange, disabled }: { choices: Choice[]; sel: Record<string, boolean>; onChange: (s: Record<string, boolean>) => void; disabled: boolean }) {
+  const groups: { title: string; keys: Choice[] }[] = [
+    { title: "Non-RT RIC", keys: choices.filter((c) => !SMO_KEYS.includes(c.key) && !ONAP_KEYS.includes(c.key)) },
+    { title: "SMO services", keys: choices.filter((c) => SMO_KEYS.includes(c.key)) },
+    { title: "ONAP", keys: choices.filter((c) => ONAP_KEYS.includes(c.key)) },
+  ];
+  const bad = ruleProblems(choices, sel);
+  const which = whichChoice(choices, sel);
+  return (
+    <div className="t-stack" style={{ gap: 14 }}>
+      <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+        <Pill tone={which === "recommended" ? "ok" : which === "full" ? "warn" : "info"}>
+          {which === "recommended" ? "Recommended" : which === "full" ? "Full SMO" : "Your own choice"}
+        </Pill>
+        <span className="t-faint">The recommended choice is preselected: the SMO without its common services and RANPM. Turn components on or off as you like.</span>
+        {which !== "recommended" && (
+          <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => onChange(selection(choices))}>
+            Recommended
+          </button>
+        )}
+        {which !== "full" && (
+          <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => onChange(fullSelection(choices))}>
+            Full SMO (smo-install&apos;s default)
+          </button>
+        )}
+      </div>
+      <div className="t-smo-groups">
+        {groups.map((g) => (
+          <div key={g.title} className="t-box t-smo-group">
+            <div className="t-section-title">{g.title}</div>
+            {g.keys.map((c) => (
+              <Check key={c.key} checked={!!sel[c.key]} onChange={(v) => !disabled && onChange({ ...sel, [c.key]: v })}>
+                {c.name}
+                {!c.default && <span className="t-faint">{" (off in the default flavour)"}</span>}
+              </Check>
+            ))}
+          </div>
+        ))}
+      </div>
+      {sel.common && (
+        <div className="t-faint t-smo-note">
+          Heads up: the common services include MinIO, whose images were removed from Docker Hub, so its two pods cannot start. The rest of the SMO still comes up (as
+          &quot;Up with problems&quot;). The recommended choice leaves the common services out, and RANPM with them, because RANPM uses MinIO.
+        </div>
+      )}
+      {bad.length > 0 && (
+        <div className="t-smo-list is-bad" role="alert">
+          <div className="t-section-title">This choice cannot be installed</div>
+          <ul>{bad.map((b) => <li key={b}>{b}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportView({ r }: { r: Report }) {
+  return (
+    <>
+      <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+        <Pill tone={VERDICT_TONE[r.verdict as Verdict]}>{VERDICT_TEXT[r.verdict as Verdict]}</Pill>
+        <span className="t-faint">{`checked ${stamp(r.t * 1000)} on ${r.target || "this server"}`}</span>
+      </div>
+      <div className="t-ran-scroll">
+        <table className="t-table">
+          <thead>
+            <tr>{["Requirement", "Needed", "Found", ""].map((h) => <th key={h}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {r.checks.map((c) => (
+              <tr key={c.name}>
+                <td>{c.name}</td>
+                <td className="t-mono">{c.need}</td>
+                <td className="t-mono">{c.found}</td>
+                <td>{c.ok ? <Pill tone="ok">Met</Pill> : <Pill tone="warn">The deploy sets it up</Pill>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {r.problems.length > 0 && (
+        <div className="t-smo-list is-bad">
+          <div className="t-section-title">What blocks it</div>
+          <ul>{r.problems.map((p) => <li key={p.text}>{p.text}{p.fix && <span className="t-faint">{` ${p.fix}`}</span>}</li>)}</ul>
+        </div>
+      )}
+      {r.prepare.length > 0 && (
+        <div className="t-smo-list">
+          <div className="t-section-title">What the deploy sets up first</div>
+          <ul>{r.prepare.map((p) => <li key={p}>{p}</li>)}</ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function JobView({ id }: { id: string }) {
+  const q = useJob(id);
+  const refresh = useSmoRefresh();
+  const { admin } = useSmoAdmin();
+  const [err, setErr] = useState("");
+  const j = q.data;
+  if (!j) return q.error ? <ErrLine text={q.error.message} /> : <span className="t-faint">Reading the job…</span>;
+  // a job that ended badly marks the step it stopped at
+  const bad = j.state === "failed" || j.state === "cancelled";
+  const steps = j.steps.map((s) => ({ label: s.label, state: (bad && s.state === "current" ? "failed" : s.state) as StepState }));
+  return (
+    <div className="t-stack" style={{ gap: 12 }}>
+      <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+        <Pill tone={JOB_TONE[j.state]}>{j.state === "running" ? "Running" : j.state === "ok" ? "Done" : j.state === "failed" ? "Failed" : "Cancelled"}</Pill>
+        <span>{ACTION_TEXT[j.action]}</span>
+        <span className="t-faint">{`on ${j.target || "this server"}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
+        {j.state === "running" && (
+          <button
+            type="button"
+            className="t-btn t-btn--sm"
+            disabled={!admin}
+            onClick={async () => {
+              setErr("");
+              try {
+                await smoApi(`/jobs/${j.id}/cancel`, {});
+                refresh();
+              } catch (e) {
+                setErr(msg(e));
+              }
+            }}
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+      <ErrLine text={err} />
+      <Stepper steps={steps} />
+      <SmoTerm title={ACTION_TEXT[j.action]} state={j.state === "running" ? "running" : undefined} text={j.log ?? ""} />
+    </div>
+  );
+}
+
+function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onPick: (id: string) => void }) {
+  if (jobs.length < 2) return null;
+  return (
+    <div className="t-ran-scroll">
+      <table className="t-table">
+        <thead>
+          <tr>{["Action", "Cluster", "State", "Duration", "When"].map((h) => <th key={h}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {jobs.slice(0, 8).map((j) => (
+            <tr key={j.id} className={`is-clickable${j.id === current ? " is-selected" : ""}`} onClick={() => onPick(j.id)}>
+              <td>{ACTION_TEXT[j.action]}</td>
+              <td className="t-mono">{j.target || "—"}</td>
+              <td><Pill tone={JOB_TONE[j.state]}>{j.state}</Pill></td>
+              <td>{dur((j.ended ?? Date.now() / 1000) - j.started)}</td>
+              <td>{stamp(j.started * 1000)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** TOSSI SMO, Deploy: choose what to install, check the cluster, start the deploy, watch its job, stop it. */
+export function SmoDeploy() {
+  const fl = useFlavours();
+  const ch = useChoices();
+  const t = useTargets();
+  const target = t.data?.selected;
+  const status = useSmoStatus(target);
+  const jobs = useJobs();
+  const refresh = useSmoRefresh();
+  const { admin, why } = useSmoAdmin();
+  const [picks, setPicks] = useState<Record<string, boolean>>({});
+  const [installK8s, setInstallK8s] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [report, setReport] = useState<Report | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [err, setErr] = useState("");
+
+  if (fl.error && !fl.data) return <SmoProblem error={fl.error} what="flavours" />;
+  if (ch.error && !ch.data) return <SmoProblem error={ch.error} what="components" />;
+  const needs: Needs | undefined = fl.data?.needs;
+  const choices = ch.data?.components ?? [];
+  const sel = selection(choices, picks);
+  const bad = ruleProblems(choices, sel);
+  const key = JSON.stringify([sel, installK8s, target]);
+  // a check is of one choice on one cluster: another choice makes it old
+  const rep = report && (report as Report & { key?: string }).key === key ? report : null;
+  const list = jobs.data ?? [];
+  const running = list.find((j) => j.state === "running");
+  const shown = picked ?? list[0]?.id ?? null;
+  const st = status.data;
+  const h = healthOf(st);
+
+  const run = async (what: () => Promise<unknown>) => {
+    setErr("");
+    try {
+      await what();
+      refresh();
+    } catch (e) {
+      setErr(msg(e));
+    }
+  };
+  // an SMO that is here is changed by a reinstall with the choice made above (its data is wiped); a first deploy is the Deploy button
+  const here = h === "ok" || h === "degraded" || h === "partial";
+  const deployWhy = !admin
+    ? why
+    : running
+      ? `A ${running.action} job is running`
+      : bad.length
+        ? "This choice cannot be installed: see the rules above"
+        : h === "starting"
+          ? "An install is already running"
+          : here
+            ? "An SMO is already here: to change what is installed, use Reinstall with this choice"
+            : "";
+  const reinstallWhy = !admin ? why : running ? `A ${running.action} job is running` : bad.length ? "This choice cannot be installed: see the rules above" : "";
+
+  return (
+    <>
+      <PageHead title="Deploy SMO" sub={SUB} actions={<TargetPick disabled={!!running} />} />
+      <ErrLine text={err} />
+      <StateBanner status={st} />
+
+      <Card>
+        <CardHead title="1 · What to install" meta="What smo-install puts on the cluster" />
+        <div className="t-card__body">
+          {ch.isPending ? <span className="t-faint">Reading the components…</span> : <Picker choices={choices} sel={sel} onChange={setPicks} disabled={!!running || h === "starting"} />}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead
+          title="2 · Is the cluster ready?"
+          meta={needs ? `Docs: ${needs.cpu} vCPU, ${needs.mem_gb} GB memory, ${needs.disk_gb} GB disk, Kubernetes ${needs.k8s}+, Helm ${needs.helm_min}+ (below ${needs.helm_max})` : undefined}
+          actions={
+            <button
+              type="button"
+              className="t-btn t-btn--sm"
+              disabled={!target || checking || !choices.length}
+              onClick={async () => {
+                setErr("");
+                setChecking(true);
+                try {
+                  const r = await smoApi<Report>("/check", { components: sel, install_kubernetes: installK8s });
+                  setReport({ ...r, key } as Report);
+                } catch (e) {
+                  setErr(msg(e));
+                } finally {
+                  setChecking(false);
+                }
+              }}
+            >
+              <Icon.check size={15} /> {checking ? "Checking…" : "Check this cluster"}
+            </button>
+          }
+        />
+        <div className="t-card__body t-stack" style={{ gap: 12 }}>
+          <Check checked={installK8s} onChange={setInstallK8s}>
+            Install Kubernetes on this server if it has none
+            <span className="t-faint">
+              {" "}(Kubernetes 1.32.8 with containerd and Calico; it turns swap off for good, edits /etc/fstab and sysctl, and is never removed by this agent. It is refused where Kubernetes or Docker parts already exist.)
+            </span>
+          </Check>
+          {rep ? <ReportView r={rep} /> : <span className="t-faint">Not checked yet. A check reads the cluster and changes nothing; a deploy runs it first anyway.</span>}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead
+          title="3 · Deploy"
+          meta={st && h !== "none" ? `${target}: ${st.flavour ?? "SMO"} ${h === "starting" ? `(attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2})` : ""}` : undefined}
+        />
+        <div className="t-card__body t-row t-ran-actions" style={{ gap: 10, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="t-btn t-btn--primary"
+            disabled={!!deployWhy || !target || !choices.length}
+            title={deployWhy || undefined}
+            onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s })).id))}
+          >
+            <Icon.play size={15} /> Deploy
+          </button>
+          {(here || h === "failing") && (
+            <ConfirmAction
+              label="Reinstall with this choice"
+              className="t-btn t-btn--primary"
+              icon={<Icon.undo size={15} />}
+              disabled={!!reinstallWhy || !target}
+              title={reinstallWhy || undefined}
+              question="Reinstall the SMO with the choice made above?"
+              detail="The SMO is removed first: everything in it (policies, rApps, data) is wiped, then it is installed again with the components chosen above. The first attempt after a reinstall heals itself."
+              yes="Yes, wipe it and reinstall"
+              onConfirm={() => run(async () => setPicked((await smoApi<Job>("/reinstall", { confirm: "reinstall", components: sel })).id))}
+            />
+          )}
+          <ConfirmAction
+            label="Stop the SMO"
+            className="t-btn"
+            disabled={!admin || h === "none" || !!running}
+            title={!admin ? why : h === "none" ? "No SMO is deployed on this cluster" : running ? `A ${running.action} job is running` : undefined}
+            question={`Remove the SMO from ${target}?`}
+            detail="Runs the uninstall scripts of smo-install: the SMO components of the onap, nonrtric and smo namespaces are removed, and the SMO's own volumes with them. Anything that uses them stops. Kubernetes is not removed."
+            yes="Yes, remove it"
+            onConfirm={() => run(async () => setPicked((await smoApi<Job>("/stop", { confirm: "stop" })).id))}
+          />
+          {deployWhy && !running && !(here && !bad.length && admin) && <span className="t-faint">{deployWhy}</span>}
+        </div>
+      </Card>
+
+      <Card>
+        <CardHead title="Job" />
+        <div className="t-card__body t-stack" style={{ gap: 14 }}>
+          {shown ? (
+            <>
+              <JobView id={shown} />
+              <PastJobs jobs={list} current={shown} onPick={setPicked} />
+            </>
+          ) : (
+            <Empty icon="play" title="No job yet">A deploy or a stop shows here: its steps and its log, as the agent runs them.</Empty>
+          )}
+        </div>
+      </Card>
+    </>
+  );
+}

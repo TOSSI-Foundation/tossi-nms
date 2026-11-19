@@ -13,6 +13,7 @@
 @use "help";
 @use "skyline";
 @use "ai-studio";
+@use "smo";
 
 /* Nunito, the previous TOSSI NMS's font (self-hosted, OFL: public/fonts/Nunito-LICENSE.txt) */
 @font-face {
@@ -392,7 +393,7 @@ body {
 /* Before React has read the saved nav state (.is-ready), the first paint of a hard load
    shows it from the attributes Sidebar's inline script put on <html>: a folded section's
    list is already hidden, unless it holds the current page. Ids as in Sidebar.tsx. */
-@each $id in core, ran, agents, ml, system {
+@each $id in core, ran, smo, agents, ml, system {
   html[data-nav-folded~="#{$id}"] .t-sidebar-wrap:not(.is-ready) .t-nav__group[data-nav-section="#{$id}"]:not([data-holds-page]) {
     > .t-nav__list {
       display: none;
