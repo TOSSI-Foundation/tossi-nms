@@ -43,6 +43,7 @@ type Stack = {
   l1?: L1;
   l1_accel?: Accel;
   ai?: Ai;
+  ntn?: string | null;
   /** a Helm release of it is installed */
   deployed?: boolean;
   /** the server each of its Helm releases runs on (a kubeconfig context of the deploy agent) */
@@ -1678,10 +1679,13 @@ function pathOf(s: Stack): Path {
       s.l1 ??
       (has(/aerial/) ? "aerial" : has(/oai l1|l1.{0,20}oai/) ? "oai" : "tossi"),
     l1_accel: s.l1_accel ?? (has(/aerial/) ? "vanilla" : accel),
+    // the backend's NTN run (an AI-RAN variant names its base: ntn-leo-ml-mcs runs ntn-leo), else the stack's name
     ntn:
-      s.name.startsWith("ntn-") && s.name.slice(4) in NTNS
-        ? (s.name.slice(4) as Ntn)
-        : undefined,
+      s.ntn && s.ntn in NTNS
+        ? (s.ntn as Ntn)
+        : s.name.startsWith("ntn-") && s.name.slice(4) in NTNS
+          ? (s.name.slice(4) as Ntn)
+          : undefined,
     ai:
       s.ai ??
       (has(/link adaptation|ml.?la|ul mcs/)
