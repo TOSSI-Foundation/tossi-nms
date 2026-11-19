@@ -430,6 +430,7 @@ function ServersView() {
   const [way, setWay] = useState<Way>("password");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const qc = useQueryClient();
   // /servers?id=<address> (a server found with Find) opens that server's window; closing it drops the address
   const params = useSearchParams();
@@ -459,6 +460,9 @@ function ServersView() {
     setOpenId(null);
     setErr("");
     setPw("");
+    setSshUser("");
+    setSshPort("22");
+    setConfirmRemove(false);
     if (asked) router.replace("/servers", { scroll: false });
   };
   const done = (text: string) => {
@@ -466,6 +470,19 @@ function ServersView() {
     qc.invalidateQueries({ queryKey: ["agents"] });
     qc.invalidateQueries({ queryKey: ["deploy", "targets"] });
   };
+  // a server added but not connected: its drawer shows the SSH login it was added with, to correct it (live 11-19: a
+  // second add kept the first server's user, so the agents tried a login that does not exist there)
+  const listing = useQuery({ queryKey: ["agents", "servers-listing"], queryFn: () => agentsGet("servers"), retry: false, refetchInterval: 30000 });
+  const recOf = (s: Site | undefined | null): Json | undefined =>
+    s ? ((listing.data as Json | undefined)?.servers ?? []).find((r: Json) => (r.address || r.name) === s.address || r.name === s.key) : undefined;
+  useEffect(() => {
+    const s = data?.sites.find((x) => x.id === openId);
+    if (!s || s.state !== "not-connected") return;
+    const rec = recOf(s);
+    setSshUser(rec?.user ?? "");
+    setSshPort(String(rec?.port ?? 22));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, !!listing.data]);
   // add a server (from the form or a machine found on the LAN), or connect one already added: the SSH password is
   // used once by TOSSI Agents to install their key, then forgotten
   const act = async (body: Record<string, unknown>, after: () => void) => {
@@ -478,6 +495,9 @@ function ServersView() {
       return;
     }
     setPw("");
+    setSshUser("");                       // the next server starts with an empty login, never this one's
+    setSshPort("22");
+    setConfirmRemove(false);
     after();
     done(r.text);
   };
@@ -541,6 +561,17 @@ function ServersView() {
   const down = servers.filter((s) => healthOf(s) === "down").length;
   const warn = servers.filter((s) => healthOf(s) === "warn").length;
   const oh = open ? healthOf(open) : "ok";
+  // a not-connected server whose login was corrected in its drawer: Connect saves the new login (add on the same address)
+  const openRec = open?.state === "not-connected" ? recOf(open) : undefined;
+  const loginChanged = !!openRec && (sshUser.trim() !== (openRec.user ?? "") || +sshPort !== (openRec.port ?? 22));
+  // remove a server from TOSSI: the agents stop reaching and watching it, nothing on the server changes. A second click
+  // confirms (the NMS shows no browser dialogs)
+  const removeButton =
+    open && !open.host && open.state !== "available" && isAdmin ? (
+      <button className={`t-btn ${confirmRemove ? "t-btn--danger" : "t-btn--ghost"}`} style={{ marginRight: "auto" }} disabled={busy} onClick={() => (confirmRemove ? act({ op: "remove", name: open.key ?? open.id }, closeOpen) : setConfirmRemove(true))}>
+        <Icon.x size={16} /> {confirmRemove ? (busy ? "Removing" : "Click again to remove") : "Remove"}
+      </button>
+    ) : null;
   // an agent on the open server's stacks that stopped reporting: what it checks there is last known (Alarms raises it)
   const openSilent = open && open.state !== "available" && open.state !== "not-connected" ? stackAgents(open).filter((a) => a.state === "unreachable") : [];
   // what a scan looks at: the networks of the TOSSI Agents host, as the last scan found them
@@ -673,13 +704,15 @@ function ServersView() {
           )
         }
         foot={
-          open?.state === "not-connected" ? (
+          <>
+          {removeButton}
+          {open?.state === "not-connected" ? (
             way === "password" ? (
-              <button className="t-btn t-btn--primary" disabled={!isAdmin || !pw || busy} title={isAdmin ? undefined : "Only admins can connect servers"} onClick={() => act({ op: "connect", name: open.key ?? open.id, password: pw }, closeOpen)}>
+              <button className="t-btn t-btn--primary" disabled={!isAdmin || !pw || !sshUser.trim() || !portOk(sshPort) || busy} title={isAdmin ? undefined : "Only admins can connect servers"} onClick={() => act(loginChanged ? { op: "add", address: open.address, user: sshUser.trim(), port: +sshPort, password: pw } : { op: "connect", name: open.key ?? open.id, password: pw }, closeOpen)}>
                 <Icon.link size={16} /> {busy ? "Connecting" : "Connect"}
               </button>
             ) : (
-              <button className="t-btn t-btn--primary" disabled={!isAdmin || busy} title={isAdmin ? undefined : "Only admins can connect servers"} onClick={() => act({ op: "rediscover", name: open.key ?? open.id }, closeOpen)}>
+              <button className="t-btn t-btn--primary" disabled={!isAdmin || !sshUser.trim() || !portOk(sshPort) || busy} title={isAdmin ? undefined : "Only admins can connect servers"} onClick={() => act(loginChanged ? { op: "add", address: open.address, user: sshUser.trim(), port: +sshPort } : { op: "rediscover", name: open.key ?? open.id }, closeOpen)}>
                 <Icon.link size={16} /> {busy ? "Checking" : "The key is in: connect"}
               </button>
             )
@@ -687,7 +720,8 @@ function ServersView() {
             <button className="t-btn t-btn--primary" disabled={!isAdmin || !sshUser.trim() || !portOk(sshPort) || (way === "password" && !pw) || busy} title={isAdmin ? undefined : "Only admins can add servers"} onClick={() => act({ op: "add", address: open.address, user: sshUser.trim(), port: +sshPort, ...(way === "password" ? { password: pw } : {}) }, closeOpen)}>
               <Icon.plus size={16} /> {busy ? "Adding" : "Add and connect"}
             </button>
-          ) : undefined
+          ) : undefined}
+          </>
         }
       >
         {open && (
@@ -855,7 +889,10 @@ function ServersView() {
               <div style={{ display: "grid", gap: 10 }}>
                 <div className="t-section-title" style={{ margin: 0 }}>Connect it</div>
                 {isAdmin ? (
-                  <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} />
+                  <>
+                    <SshIn user={sshUser} setUser={setSshUser} port={sshPort} setPort={setSshPort} />
+                    <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} />
+                  </>
                 ) : (
                   <div className="t-banner">
                     <Icon.shield size={18} />
@@ -871,7 +908,7 @@ function ServersView() {
 
       <Drawer
         open={adding}
-        onClose={() => { setAdding(false); setErr(""); setPw(""); }}
+        onClose={() => { setAdding(false); setErr(""); setPw(""); setSshUser(""); setSshPort("22"); }}
         title="Add a server"
         foot={
           <button className="t-btn t-btn--primary" disabled={!addrOk || !sshUser.trim() || !portOk(sshPort) || (way === "password" && !pw) || busy} onClick={() => act({ op: "add", address: addr.trim(), user: sshUser.trim(), port: +sshPort, ...(way === "password" ? { password: pw } : {}) }, () => { setAdding(false); setAddr(""); })}>
