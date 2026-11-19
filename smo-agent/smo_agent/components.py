@@ -1,0 +1,121 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+"""What the operator can choose to install, and the rules a choice must follow.
+
+The switches are the ones of smo-install's default flavour (helm-override/default/oran-override.yaml, chart conditions in
+oran_oom/nonrtric/Chart.yaml and oran_oom/smo/Chart.yaml). A choice becomes a flavour folder of its own:
+helm-override/<name>/{onap,oran}-flavour-config.yaml, holding only what differs from the default, as README.md says.
+Only rules the source proves are hard; the rest is said as a warning.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import yaml
+
+# key: where the switch lives in oran-override.yaml (a dotted path); default: its value in the default flavour
+COMPONENTS = [
+    {"key": "pms", "path": "nonrtric.installPms", "name": "Policy Management Service", "default": True},
+    {"key": "ics", "path": "nonrtric.installInformationservice", "name": "Information Coordinator Service", "default": True},
+    {"key": "controlpanel", "path": "nonrtric.installControlpanel", "name": "Control Panel", "default": True},
+    {"key": "gateway", "path": "nonrtric.installNonrtricgateway", "name": "Non-RT RIC Gateway", "default": True},
+    {"key": "kong", "path": "nonrtric.installKong", "name": "Kong", "default": True},
+    {"key": "a1sim", "path": "nonrtric.installA1simulator", "name": "A1 Simulator", "default": True},
+    {"key": "a1controller", "path": "nonrtric.installA1controller", "name": "A1 Controller", "default": False},
+    {"key": "topology", "path": "nonrtric.installTopology", "name": "Topology", "default": True},
+    {"key": "dmaap", "path": "nonrtric.installDmaapadapterservice", "name": "Dmaap Adapter Service", "default": True},
+    {"key": "dme", "path": "nonrtric.installDmeparticipant", "name": "DME Participant", "default": True},
+    {"key": "rappmanager", "path": "nonrtric.installrAppmanager", "name": "rApp Manager", "default": True},
+    {"key": "capif", "path": "nonrtric.installCapifcore", "name": "CAPIF Core", "default": True},
+    {"key": "servicemanager", "path": "nonrtric.installServicemanager", "name": "Service Manager", "default": True},
+    {"key": "ranpm", "path": "nonrtric.installRanpm", "name": "RANPM", "default": True},
+    {"key": "common", "path": "common.enabled", "name": "Common services (Keycloak, MinIO, InfluxDB, OPA, ...)", "default": True},
+    {"key": "teiv", "path": "smo.installTeiv", "name": "TEIV", "default": True},
+    # the ONAP charts (onap-override.yaml): one switch for the ones the standalone flavour turns off together
+    {"key": "onap", "path": None, "name": "ONAP components (SDNC, Policy, CPS, Strimzi Kafka, MariaDB, ...)", "default": True},
+]
+BY_KEY = {c["key"]: c for c in COMPONENTS}
+FULL = {c["key"]: c["default"] for c in COMPONENTS}                # the Full SMO = smo-install's default flavour
+# What the operator is offered first. The common services include MinIO, whose images were removed from Docker Hub (live
+# 2026-11-18: minio-0 and minio-client never start), and RANPM's components all use MinIO (oran_oom/smo/ranpm/charts/dfc,
+# pm-producer-json2kafka, kafka-producer-pm-*): without the common services RANPM goes too. Everything else of the Full SMO stays.
+RECOMMENDED = {"common": False, "ranpm": False}
+PRESELECTED = {**FULL, **RECOMMENDED}
+
+
+def selection(given: dict | None) -> dict:
+    """The choice as a full {key: bool}: what is not named keeps the preselected value (the recommended SMO). Unknown keys are refused."""
+    out = dict(PRESELECTED)
+    for k, v in (given or {}).items():
+        if k not in BY_KEY:
+            raise ValueError(f"no such component: {k}")
+        out[k] = bool(v)
+    return out
+
+
+def problems(sel: dict) -> tuple[list[str], list[str]]:
+    """(what makes the choice impossible, what makes it untested)."""
+    bad, warn = [], []
+    if not any(sel[c["key"]] for c in COMPONENTS if c["path"] and c["path"].startswith("nonrtric.")):
+        bad.append("Choose at least one Non-RT RIC component.")
+    # postconfigure-smo.sh stops the install otherwise
+    if sel["servicemanager"] and not (sel["kong"] and sel["capif"]):
+        bad.append("Service Manager needs Kong and CAPIF Core (the install stops without them).")
+    # the shipped standalone-nonrtric flavour turns these off together with the ONAP charts: DME Participant copies a
+    # secret from ONAP's namespace and waits for it
+    if not sel["onap"]:
+        for k in ("dme", "ranpm", "topology", "common", "teiv"):
+            if sel[k]:
+                bad.append(f"Without the ONAP components, {BY_KEY[k]['name']} must be off too (the standalone flavour turns them off together).")
+    # its data collector and producers use MinIO, one of the common services
+    if sel["ranpm"] and not sel["common"]:
+        bad.append("RANPM needs the common services (its components use MinIO).")
+    return bad, warn
+
+
+def is_full(sel: dict) -> bool:
+    return all(sel[k] == FULL[k] for k in FULL)
+
+
+def flavour_name(sel: dict) -> str:
+    """The folder a choice gets: the same choice, the same name."""
+    if is_full(sel):
+        return "default"
+    h = hashlib.sha256(json.dumps(sel, sort_keys=True).encode()).hexdigest()[:8]
+    return f"tossi-{h}"
+
+
+def _set(doc: dict, path: str, value: bool) -> None:
+    cur = doc
+    *parents, leaf = path.split(".")
+    for p in parents:
+        cur = cur.setdefault(p, {})
+    cur[leaf] = value
+
+
+def write_flavour(dep_dir: Path, sel: dict) -> str:
+    """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour).
+    -> the flavour name to give 2-install-oran.sh."""
+    name = flavour_name(sel)
+    if name == "default":
+        return name
+    root = Path(dep_dir) / "smo-install" / "helm-override"
+    out = root / name
+    out.mkdir(parents=True, exist_ok=True)
+    oran: dict = {}
+    for c in COMPONENTS:
+        if c["path"] and sel[c["key"]] != c["default"]:
+            _set(oran, c["path"], sel[c["key"]])
+    onap: dict = {}
+    if not sel["onap"]:
+        # exactly what the shipped standalone flavour switches off
+        src = root / "standalone-nonrtric" / "onap-flavour-config.yaml"
+        onap = yaml.safe_load(src.read_text()) or {}
+        if not onap:
+            raise ValueError(f"{src} is empty: the ONAP switches cannot be taken from it")
+    # 2-install-oran.sh needs both files for a flavour other than default
+    (out / "oran-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(oran or {}))
+    (out / "onap-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(onap or {}))
+    return name

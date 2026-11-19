@@ -1,0 +1,704 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+"""The SMO deployer: one click deploys the SMO completely, and the agent heals the first deploy by itself.
+
+What a deploy does, in order (every step is a line of the job's log):
+  1 check        the prerequisites of smo-install's README, found against needed (preflight.py); a blocker stops here
+  2 fetch        it/dep at the pinned commit
+  3 prerequisites  layer-0/0-setup-helm3.sh (Helm 3.12.3, git, make, the Helm plugins, the chart repositories; every one
+                 only when missing)
+  4 attempt n    2-install-oran.sh [flavour], then the pods are watched until they are all up (health.Settle)
+                 an error that lasts, or an install that exits with an error: the evidence is written to the log, the
+                 SMO is cleaned up (uninstall-all.sh), and attempt n+1 starts. After `max_cycles` attempts the SMO is
+                 `failing`, with the reason, and nothing more runs by itself.
+Once the SMO has been healthy, the agent only WATCHES it (healthy / degraded): a later fault never wipes the data. The
+operator's Reinstall (a clean-up and a new deploy, with a warning that data is wiped) is the only way back.
+
+phase: idle | deploying | healthy | partial | degraded | failing
+  partial   the attempts are used up and most of the SMO is up: the operator keeps it as it is (accept) or reinstalls
+  degraded  it was healthy, or the operator accepted it as it is, and a pod is not up now (only shown, never repaired)
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import shlex
+import shutil
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from . import components, diagnose, health, preflight
+from .config import Config
+from .runner import Runner
+
+# the namespaces 2-install-oran.sh makes (the simulators' `network` and the CI's `tests` belong to installs this agent never runs,
+# so it never touches them: a stranger's cluster may have namespaces of those names)
+SMO_PV_NAMESPACES = ("onap", "nonrtric", "smo")
+SMO_STORAGE_CLASS = "smo-storage"          # helm-override/default/oran-override.yaml, packages/pre-configuration/smo-sc.yaml
+
+
+class Busy(Exception):
+    pass
+
+
+class Job:
+    def __init__(self, dir_: Path, action: str, flavour: str, target: str, user: str, env: dict | None = None):
+        self.id = time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:6]
+        self.action, self.flavour, self.target, self.user = action, flavour, target, user
+        self.state, self.rc, self.started, self.ended = "running", None, time.time(), None
+        self.steps: list[dict] = []
+        self.dir = dir_ / self.id
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.log_path = self.dir / "log"
+        self.runner = Runner(env)
+        self.cancelled = False
+        self.log(f"$ {action} {flavour}  [{target}]  by {user}")
+
+    def log(self, text: str) -> None:
+        with self.log_path.open("a") as f:
+            f.write(text if text.endswith("\n") else text + "\n")
+
+    def step(self, label: str) -> None:
+        for s in self.steps:
+            if s["state"] == "current":
+                s["state"] = "done"
+        self.steps.append({"label": label, "state": "current"})
+        self.log(f"== {label}")
+
+    def mark(self, state: str) -> None:
+        """The step in progress ends as `state` (done | failed)."""
+        for s in self.steps:
+            if s["state"] == "current":
+                s["state"] = state
+
+    def view(self, offset: int | None = None) -> dict:
+        v = {"id": self.id, "action": self.action, "flavour": self.flavour, "target": self.target, "user": self.user,
+             "state": self.state, "rc": self.rc, "started": self.started, "ended": self.ended, "steps": self.steps}
+        if offset is not None:
+            text = self.log_path.read_text(errors="replace") if self.log_path.exists() else ""
+            v.update(log=text[offset:], offset=len(text))
+        return v
+
+    def finish(self, ok: bool) -> None:
+        self.state = "cancelled" if self.cancelled else "ok" if ok else "failed"
+        self.rc = 0 if ok else 1
+        self.ended = time.time()
+        if self.state != "ok":
+            self.mark("failed")
+        else:
+            self.mark("done")
+        self.log(f"\n[{self.state}]")
+        (self.dir / "job.json").write_text(json.dumps(self.view()))
+
+
+class Deployer:
+    def __init__(self, cfg: Config, sleep=time.sleep, clock=time.time):
+        self.cfg, self.sleep, self.clock = cfg, sleep, clock
+        cfg.state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        (cfg.state_dir / "jobs").mkdir(exist_ok=True)
+        self.jobs: list[Job] = []
+        self.lock = threading.Lock()
+        self.job: Job | None = None
+        self.kubeconfig = cfg.kubeconfig or ""   # a cluster the agent made (Kubernetes install) is reached through its own kubeconfig
+        self.snap: dict | None = None        # the last look at the pods
+        self.snap_at = 0.0
+        self.bad_looks = 0                   # monitor: looks in a row with the pods not all up
+        self._load_jobs()
+        st = self.state()
+        self.kubeconfig = self.kubeconfig or st.get("kubeconfig", "")
+        if st.get("phase") == "deploying":   # the agent stopped in the middle of a deploy: nothing is assumed
+            st.update(phase="failing", reason="the agent restarted while the deploy was running; deploy again to clean up and start over")
+            self._save(st)
+
+    def _load_jobs(self) -> None:
+        """The jobs of earlier runs (their log and steps), newest first; folders past the newest 40 are removed."""
+        found = sorted((self.cfg.state_dir / "jobs").glob("*/job.json"), reverse=True)
+        for f in found[40:]:
+            shutil.rmtree(f.parent, ignore_errors=True)
+        for f in found[:20]:
+            try:
+                v = json.loads(f.read_text())
+                j = Job.__new__(Job)
+                j.__dict__.update(id=v["id"], action=v["action"], flavour=v["flavour"], target=v["target"], user=v["user"],
+                                  state=v["state"], rc=v["rc"], started=v["started"], ended=v["ended"], steps=v["steps"],
+                                  dir=f.parent, log_path=f.parent / "log", runner=Runner(), cancelled=False)
+            except (OSError, ValueError, KeyError):
+                continue
+            self.jobs.append(j)
+
+    # ---- state ------------------------------------------------------------------------------------------------
+    @property
+    def _state_path(self) -> Path:
+        return self.cfg.state_dir / "state.json"
+
+    def state(self) -> dict:
+        try:
+            return json.loads(self._state_path.read_text())
+        except (OSError, ValueError):
+            return {"phase": "idle", "attempts": []}
+
+    def _save(self, st: dict) -> None:
+        tmp = self._state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st, indent=1))
+        os.replace(tmp, self._state_path)
+
+    def _set(self, **kw) -> dict:
+        st = self.state()
+        st.update(kw)
+        self._save(st)
+        return st
+
+    # ---- running things ---------------------------------------------------------------------------------------
+    def _env(self) -> dict:
+        return {"KUBECONFIG": self.kubeconfig} if self.kubeconfig else {}
+
+    def sh(self, cmd: str, timeout: int = 60) -> tuple[int, str]:
+        """A short command whose output is the answer (a kubectl read). Never shown in a job's log."""
+        return Runner(self._env()).run(cmd, timeout)
+
+    def target(self) -> str:
+        rc, out = self.sh("kubectl config current-context", 15)
+        return out.strip() if rc == 0 else ""
+
+    def targets(self) -> dict:
+        rc, out = self.sh("kubectl config get-contexts -o name", 15)
+        return {"targets": out.split() if rc == 0 else [], "selected": self.target()}
+
+    def select(self, name: str) -> None:
+        rc, out = self.sh("kubectl config get-contexts -o name", 15)
+        if name not in (out.split() if rc == 0 else []):
+            raise ValueError("no such cluster")
+        if self.job:
+            raise Busy("a job is running: the cluster cannot be changed now")
+        self.sh(f"kubectl config use-context {shlex.quote(name)}", 15)
+
+    def pods(self) -> dict | None:
+        rc, out = self.sh("kubectl get pods -A -o json", 90)
+        if rc != 0:
+            return None
+        try:
+            items = json.loads(out).get("items") or []
+        except ValueError:
+            return None
+        self.snap = health.snapshot(items, self.cfg.namespaces)
+        self.snap_at = self.clock()
+        return self.snap
+
+    # ---- read: check, status ----------------------------------------------------------------------------------
+    def flavours(self) -> dict:
+        return {"flavours": [{"name": "recommended", "title": "Recommended SMO", "heavy": True,
+                              "desc": "The O-RAN SC SMO without its common services (MinIO's images no longer exist) and without RANPM, which "
+                                      "needs them; or the components you choose.",
+                              "includes": [c["name"] for c in components.COMPONENTS if components.PRESELECTED[c["key"]]],
+                              "leaves_out": [c["name"] for c in components.COMPONENTS if not components.PRESELECTED[c["key"]]]}],
+                "needs": {"cpu": self.cfg.need_cpu, "mem_gb": self.cfg.need_mem_gb, "disk_gb": self.cfg.need_disk_gb,
+                          "k8s": "1.30", "helm_min": "3.12.0", "helm_max": "4.0.0"}}
+
+    def components(self) -> dict:
+        # default: preselected (the recommended SMO); in_default_flavour: what smo-install's own default flavour has (the Full SMO)
+        return {"components": [{"key": c["key"], "name": c["name"], "default": components.PRESELECTED[c["key"]], "in_default_flavour": c["default"]}
+                               for c in components.COMPONENTS],
+                "ref": self.cfg.ref, "sha": self.cfg.sha}
+
+    def check(self, chosen: dict | None = None, install_k8s: bool = False) -> dict:
+        """The prerequisites, and the choice against its rules. Changes nothing."""
+        sel = components.selection(chosen)
+        name = components.flavour_name(sel)
+        rep = preflight.run_checks(self.cfg, self.sh, "kubectl", name, self.target(), owned=bool(self.state().get("installed")),
+                                   plan_k8s=install_k8s)
+        bad, warn = components.problems(sel)
+        rep["problems"] = [{"level": "block", "text": t, "fix": ""} for t in bad] + rep["problems"] + [{"level": "warn", "text": t, "fix": ""} for t in warn]
+        if bad:
+            rep["verdict"] = "incompatible"
+        rep["selection"] = sel
+        return rep
+
+    def status(self) -> dict:
+        st = self.state()
+        phase = st.get("phase", "idle")
+        tgt = self.target()
+        out = {"target": tgt, "phase": phase, "deployed": phase in ("healthy", "degraded"), "deploying": phase == "deploying",
+               "flavour": st.get("flavour"), "since": st.get("healthy_at") or st.get("since"), "cycle": st.get("cycle", 0),
+               "max_cycles": self.cfg.max_cycles, "reason": st.get("reason", ""), "healthy_once": bool(st.get("healthy_once")),
+               "selection": st.get("selection"), "attempts": st.get("attempts", [])[-6:], "namespaces": [], "problems": [],
+               "accepted": bool(st.get("accepted")), "components": [], "links": {"node_ip": "", "host_ips": [], "links": [], "other": []},
+               "can_accept": phase in ("partial", "failing") and bool(st.get("installed")) and bool(st.get("problems"))}
+        if phase in ("deploying", "healthy", "partial", "degraded", "failing"):
+            snap = self.snap if self.clock() - self.snap_at < 5 and self.snap else self.pods()
+            if snap:
+                out["namespaces"] = snap["namespaces"]
+                out["components"] = self._components(snap)
+                out["problems"] = self._problems(snap, st)
+            if phase in ("healthy", "partial", "degraded"):
+                out["links"] = self.links()
+        return out
+
+    def _components(self, snap: dict) -> list[dict]:
+        """The SMO as its components: pods that are copies of one thing count as one, with how many of them are up."""
+        by: dict = {}
+        for n in snap["namespaces"]:
+            for p in n["pods"]:
+                c = by.setdefault((n["name"], diagnose.component_of(p["name"])), {"name": diagnose.component_of(p["name"]), "namespace": n["name"], "up": 0, "total": 0, "state": "running"})
+                c["total"] += 1
+                c["up"] += p["state"] in ("running", "completed")
+                if p["state"] == "failed":
+                    c["state"] = "failed"
+                elif p["state"] == "pending" and c["state"] != "failed":
+                    c["state"] = "starting"
+        return sorted(by.values(), key=lambda c: (c["namespace"], c["name"]))
+
+    def _problems(self, snap: dict, st: dict) -> list[dict]:
+        """The failed pods with what they mean. The words come from what was explained when the attempts ended, else from the pod."""
+        known = {p["name"]: p for p in st.get("problems") or []}
+        out = []
+        for p in snap["failed"]:
+            k = known.get(p["name"]) or {}
+            ex = {key: k[key] for key in ("hint", "reinstall_helps", "image") if key in k} or diagnose.explain(p["why"])
+            out.append({"name": p["name"], "why": p["why"], **ex})
+        return out
+
+    def links(self) -> dict:
+        if self.clock() - getattr(self, "_links_at", 0) < 60 and getattr(self, "_links", None):
+            return self._links
+        rc, out = self.sh("kubectl get svc -A -o json", 60)
+        rc2, nodes = self.sh("kubectl get nodes -o json", 60)
+        try:
+            services = json.loads(out).get("items") or []
+            ips = [a["address"] for n in json.loads(nodes).get("items") or [] for a in (n.get("status") or {}).get("addresses") or []
+                   if a.get("type") == "InternalIP"]
+        except ValueError:
+            return {"node_ip": "", "host_ips": [], "links": [], "other": []}
+        # NodePorts answer on every address of the server: the page links to the one the operator reached it by
+        rc3, mine = self.sh("hostname -I", 10)
+        self._links = diagnose.links(services, ips[0] if ips else "", self.cfg.namespaces, [x for x in mine.split() if "." in x] if rc3 == 0 else [])
+        self._links_at = self.clock()
+        return self._links
+
+    def _explain(self, snap: dict | None) -> list[dict]:
+        """What each failed pod means: from its own events (the kubelet says if an image is not found)."""
+        out = []
+        # Kubernetes forgets events after an hour: what was explained while the evidence was there is not replaced by a weaker guess
+        prev = {x.get("name"): x for x in self.state().get("problems") or []}
+        for p in (snap or {}).get("failed", [])[:12]:
+            ns = next((n["name"] for n in snap["namespaces"] if p in n["pods"]), "")
+            rc, ev = self.sh(f"kubectl get events -n {shlex.quote(ns)} --field-selector involvedObject.name={shlex.quote(p['name'])} -o json", 30)
+            try:
+                items = json.loads(ev).get("items") or []
+            except ValueError:
+                items = []
+            # the pull that failed, of the container that is failing: the other events are other containers' (an init container
+            # that pulled fine, a pull that worked after a retry). Events with no reason (none from a real cluster) are kept.
+            cname = p["why"].split(":")[0].strip()
+            bad = [e for e in items if e.get("reason", "Failed") in ("Failed", "BackOff")]
+            mine = [e for e in bad if f"{{{cname}}}" in str((e.get("involvedObject") or {}).get("fieldPath", ""))]
+            text = "\n".join(str(e.get("message", "")) for e in (mine or bad))
+            ex = diagnose.explain(p["why"], text)
+            old = prev.get(p["name"])
+            if old and old.get("reinstall_helps") is False and ex["reinstall_helps"] and (not ex.get("image") or ex["image"] == old.get("image")):
+                ex = {k: old[k] for k in ("hint", "reinstall_helps", "image") if k in old}
+            out.append({"name": p["name"], "namespace": ns, "why": p["why"], **ex})
+        return out
+
+    # ---- write: deploy, reinstall, stop ----------------------------------------------------------------------
+    def _start(self, action: str, flavour: str, user: str, work) -> Job:
+        user = "".join(ch for ch in str(user) if ch.isalnum() or ch in "._@-")[:40] or "admin"
+        with self.lock:
+            if self.job:
+                raise Busy(f"{self.job.action} {self.job.flavour} is still running ({self.job.id})")
+            lockf = open(self.cfg.state_dir / "lock", "a+")
+            try:
+                fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                lockf.close()
+                raise Busy("another deploy is running on this server") from None
+            job = Job(self.cfg.state_dir / "jobs", action, flavour, self.target(), user, self._env())
+            self.job = job
+            self.jobs.insert(0, job)
+            del self.jobs[40:]
+
+        def go():
+            ok = False
+            try:
+                ok = work(job)
+            except Exception as e:  # noqa: BLE001
+                job.log(f"error: {type(e).__name__}: {e}")
+                self._set(phase="failing", reason=f"the agent hit an error: {type(e).__name__}: {e}")
+            job.finish(ok)
+            with self.lock:
+                self.job = None
+            fcntl.flock(lockf, fcntl.LOCK_UN)
+            lockf.close()
+        threading.Thread(target=go, daemon=True, name=f"smo-{action}").start()
+        return job
+
+    def deploy(self, chosen: dict | None, user: str = "admin", reinstall: bool = False, install_k8s: bool = False) -> Job:
+        sel = components.selection(chosen)
+        st = self.state()
+        phase = st.get("phase", "idle")
+        if phase in ("deploying", "healthy", "degraded") and not reinstall:
+            raise Busy(f"an SMO is {'being deployed' if phase == 'deploying' else 'deployed'} here: reinstall or stop it first")
+        bad, _ = components.problems(sel)          # the choice's own rules are answered at once; the cluster is checked by the job
+        if bad:
+            raise ValueError("not deployable: " + " ".join(bad))
+        # leftovers of an earlier failed deploy, or the operator's reinstall: cleaned first
+        dirty = bool(st.get("installed")) and (reinstall or phase in ("failing", "partial"))
+        name = components.flavour_name(sel)
+        return self._start("reinstall" if reinstall else "deploy", name, user, lambda j: self._deploy(j, sel, dirty, install_k8s))
+
+    def stop(self, user: str = "admin") -> Job:
+        st = self.state()
+        if st.get("phase", "idle") == "idle" or not st.get("installed"):
+            raise ValueError("this agent installed no SMO here (it never removes one it did not install)")
+        return self._start("stop", st.get("flavour") or "default", user, self._stop)
+
+    def accept(self, user: str = "admin") -> dict:
+        """The operator keeps an SMO that is up with problems as it is: it is watched, and no more is said about it."""
+        st = self.state()
+        if st.get("phase") not in ("partial", "failing") or not st.get("installed") or not st.get("problems"):
+            raise ValueError("there is no SMO up with problems to keep")
+        self._set(phase="degraded", accepted=True, accepted_by=user)
+        return self.status()
+
+    def would_remove(self) -> list[str]:
+        ns = ", ".join(self.cfg.namespaces)
+        out = [f"the Helm releases and namespaces of the SMO ({ns})",
+               f"the SMO's persistent volumes (storage class {SMO_STORAGE_CLASS}) and the folders /dockerdata-nfs and /dockerdata"]
+        out.append("EVERY PersistentVolume of this cluster (uninstall-all.sh, dedicated cluster)" if self.cfg.dedicated_cluster
+                   else "no other PersistentVolume of this cluster (a shared cluster: only the SMO's are deleted)")
+        return out
+
+    def cancel(self, jid: str) -> Job | None:
+        j = next((x for x in self.jobs if x.id == jid and x.state == "running"), None)
+        if j:
+            j.cancelled = True
+            j.runner.cancel()
+        return j
+
+    # ---- the deploy -------------------------------------------------------------------------------------------
+    def _run(self, job: Job, cmd: str, timeout: int = 600, cwd: str | None = None) -> tuple[int, str]:
+        job.log(f"$ {cmd}")
+        rc, out = job.runner.run(cmd, timeout, on_line=job.log, cwd=cwd)
+        job.log(f"[exit {rc}]")
+        return rc, out
+
+    @property
+    def _scripts(self) -> str:
+        return str(self.cfg.dep_dir / "smo-install" / "scripts")
+
+    def _fetch(self, job: Job) -> bool:
+        d, c = str(self.cfg.dep_dir), self.cfg
+        ok, _ = self.sh(f"test \"$(git -C {shlex.quote(d)} rev-parse HEAD 2>/dev/null)\" = {c.sha}", 20)
+        if ok == 0:
+            job.log(f"it/dep is at {c.sha[:8]} already")
+            return True
+        cmd = (f"set -e; command -v git >/dev/null 2>&1 || apt-get install -y git; test -d {shlex.quote(d)}/.git || git clone --recursive -b {shlex.quote(c.ref)} {shlex.quote(c.repo_url)} {shlex.quote(d)}; "
+               f"git -C {shlex.quote(d)} fetch origin {shlex.quote(c.ref)}; git -C {shlex.quote(d)} checkout {c.sha}; "
+               f"git -C {shlex.quote(d)} submodule update --init --recursive")
+        rc, out = self._run(job, cmd, 1200)
+        if rc != 0:
+            self._fail(job, f"it/dep could not be fetched: {_last(out)}")
+        return rc == 0
+
+    def _install_k8s(self, job: Job) -> bool:
+        """Kubernetes on a server that has none, by it/dep's own tools/setup_k8s/scripts/setup_k8s.sh. That script asks
+        "remove any existing cluster? (y/N)" and, answered y, purges kubeadm, kubelet, kubectl and containerd: so it runs only
+        on a server where none of them exists, and only as root (it sets up root's kubeconfig, SUDO_USER=root)."""
+        c = self.cfg
+        if self.sh("test \"$(id -u)\" = 0", 10)[0] != 0:
+            self._fail(job, "Kubernetes can be installed only by an agent that runs as root (the systemd service does)")
+            return False
+        probe = " ".join(f"command -v {b};" for b in c.k8s_leftovers) + " " + " ".join(f"test -e {f} && echo {f};" for f in c.k8s_folders)
+        rc, out = self.sh(probe, 20)
+        found = [x.strip() for x in out.splitlines() if x.strip()]
+        if found:
+            self._fail(job, "This server already has Kubernetes or container components (" + ", ".join(found[:6]) + "). The install script "
+                       "would remove them, so the agent will not run it. Point the agent at that cluster (TOSSI_SMO_KUBECONFIG) instead.")
+            return False
+        rc, ip = self.sh("ip -4 route get 1.1.1.1 | sed -n 's/.* src \\([0-9.]*\\).*/\\1/p' | head -1", 10)
+        ip = ip.strip()
+        if rc != 0 or not ip:
+            self._fail(job, "this server's address could not be found (ip route get 1.1.1.1)")
+            return False
+        work = c.state_dir / "k8s-work"
+        work.mkdir(parents=True, exist_ok=True)
+        script = c.dep_dir / "tools" / "setup_k8s" / "scripts" / "setup_k8s.sh"
+        job.log(f"Kubernetes {c.k8s_version} on {ip}: swap is turned off, /etc/fstab and sysctl are edited, containerd, kubeadm and Calico are installed")
+        rc, out = self._run(job, f"printf 'y\\n' | SUDO_USER=root bash {shlex.quote(str(script))} --ip-address {ip} --kube-version {c.k8s_version}",
+                            c.k8s_timeout_s, cwd=str(work))
+        if rc != 0:
+            self._fail(job, f"Kubernetes could not be installed: {_last(out)}")
+            return False
+        self.kubeconfig = "/root/.kube/config"
+        self._set(k8s_installed=True, kubeconfig=self.kubeconfig)
+        if self.sh("kubectl get nodes", 60)[0] != 0:
+            self._fail(job, "Kubernetes was installed but the cluster does not answer (kubectl get nodes)")
+            return False
+        # kubeadm's kubelet pulls images one at a time ("including waiting" in the pod's events): on a cluster this agent made,
+        # let it pull several at once before the SMO's dozens of images are asked for
+        kc = shlex.quote(c.kubelet_config)
+        self._run(job, f"grep -q '^serializeImagePulls' {kc} || printf 'serializeImagePulls: false\\nmaxParallelImagePulls: {c.parallel_pulls}\\n' >> {kc}; "
+                       "systemctl restart kubelet", 120)
+        # the install script returns when its pods run, not when the node and the pods are Ready: wait for that, so the check
+        # that follows never races a node that is still NotReady
+        rc, _ = self._run(job, "kubectl wait --for=condition=Ready nodes --all --timeout=300s", 330)
+        if rc != 0:
+            self._fail(job, "Kubernetes was installed but its node did not become Ready within 5 minutes")
+            return False
+        job.log("Kubernetes is up. The agent does not remove it later: only the SMO.")
+        return True
+
+    def _fail(self, job: Job, reason: str, problems: list | None = None) -> None:
+        job.log(f"!! {reason}")
+        self._set(phase="failing", reason=reason, problems=problems or [])
+
+    def _conclude(self, job: Job, reason: str, info: list[dict]) -> bool:
+        """The attempts are over and the SMO is not all up. With most of it up it is "up with problems": what is up stays, and
+        the operator chooses (keep it, or reinstall: data is wiped). With little of it up, it is failing."""
+        snap = self.snap or self.pods() or {"total": 0, "namespaces": []}
+        up = sum(1 for n in snap["namespaces"] for p in n["pods"] if p["state"] in ("running", "completed"))
+        total = snap["total"]
+        if total and 100 * up >= self.cfg.partial_min_up_pct * total:
+            job.log(f"The SMO is up with problems: {up} of {total} pods are up. Keep it as it is, or reinstall (all data is wiped).")
+            self._set(phase="partial", reason=reason, problems=info, accepted=False)
+            return True
+        self._fail(job, reason, info)
+        return False
+
+    def _deploy(self, job: Job, sel: dict, dirty: bool, install_k8s: bool = False) -> bool:
+        c = self.cfg
+        name = components.flavour_name(sel)
+        st = self._set(phase="deploying", flavour=name, selection=sel, cycle=0, reason="", since=self.clock(), healthy_once=False,
+                       attempts=[], by=job.user)
+        job.step("Check the cluster")
+        rep = self.check(sel, install_k8s)
+        for ck in rep["checks"]:
+            job.log(f"  {'ok ' if ck['ok'] else 'NO '} {ck['name']}: needs {ck['need']}; found {ck['found']}")
+        if rep["verdict"] == "incompatible":
+            self._fail(job, "Cannot deploy: " + " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
+            return False
+        if job.cancelled:
+            return False
+        if dirty:
+            job.step("Clean up what an earlier deploy left")
+            self._cleanup(job)
+        job.step("Fetch it/dep")
+        if not self._fetch(job):
+            return False
+        if any(ck["name"] == "Kubernetes" and not ck["ok"] for ck in rep["checks"]):
+            job.step("Install Kubernetes")
+            if not self._install_k8s(job):
+                return False
+            job.step("Check the cluster again")
+            rep = self.check(sel)
+            for ck in rep["checks"]:
+                job.log(f"  {'ok ' if ck['ok'] else 'NO '} {ck['name']}: needs {ck['need']}; found {ck['found']}")
+            if rep["verdict"] == "incompatible":
+                self._fail(job, "Cannot deploy: " + " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
+                return False
+        job.step("Install the prerequisites")
+        rc, out = self._run(job, f"bash {shlex.quote(self._scripts)}/layer-0/0-setup-helm3.sh", 1200)
+        if rc != 0:
+            self._fail(job, f"the prerequisites could not be installed: {_last(out)}")
+            return False
+        # smo-install's 0-setup-helm3.sh downloads the macOS (darwin) build of the cm-push plugin; on Linux it cannot run. Release
+        # mode does not use it, but a plugin that is there and broken is wrong: it is replaced by the Linux build
+        rc, _ = self._run(job, "helm cm-push --help >/dev/null 2>&1 || { helm plugin remove cm-push; "
+                               "helm plugin install https://github.com/chartmuseum/helm-push --version v0.11.1; }", 300)
+        if rc != 0:
+            job.log("!! the Linux build of the cm-push plugin could not be installed (release mode does not use it); going on")
+        # OpenEBS is the SMO's storage; one that was there before is somebody else's and is never removed
+        pre, _ = self.sh("helm list -n openebs -q 2>/dev/null | grep -qx openebs", 30)
+        self._set(openebs_preexisting=(pre == 0))
+        flavour = components.write_flavour(c.dep_dir, sel)
+        self._set(installed=True)           # from here on this agent owns what is on the cluster, and only then may it clean up
+        for n in range(1, c.max_cycles + 1):
+            self._set(cycle=n)
+            job.step(f"Install the SMO (attempt {n} of {c.max_cycles})")
+            at = {"n": n, "started": self.clock(), "result": "", "reason": ""}
+            rc, out = self._run(job, f"bash {shlex.quote(self._scripts)}/layer-2/2-install-oran.sh {flavour}", c.install_timeout_s)
+            if job.cancelled:
+                return False
+            # the install is over: nothing is left to be deployed. Only now does the clock of the pods start, and it starts
+            # whatever the script's exit code said (its own `kubectl wait`s time out on a slow image pull and mean little)
+            done_at = self.clock()
+            reason = ""
+            snap = self.pods()
+            if rc != 0:
+                job.log(f"!! the install script exited with an error: {_last(out)}")
+                job.log(f"The deployment is over; the pods decide now: they get {c.fail_grace_s // 60} min to come out of any error state.")
+            if rc != 0 and (snap is None or snap["total"] == 0):
+                reason = f"the install script exited with an error and nothing was deployed: {_last(out)}"
+            else:
+                job.step(f"Wait for the pods (attempt {n})")
+                verdict, reason = self._converge(job, done_at)
+                if verdict == "up":
+                    at.update(result="healthy", ended=self.clock())
+                    st = self.state()
+                    self._set(phase="healthy", reason="", healthy_once=True, healthy_at=self.clock(), attempts=st["attempts"] + [at])
+                    job.log("The SMO is up: every pod is running.")
+                    return True
+                if verdict == "cancelled":
+                    return False
+            at.update(result="failed", reason=reason, ended=self.clock())
+            self._set(attempts=self.state()["attempts"] + [at])
+            job.log(f"!! attempt {n} failed: {reason}")
+            self._evidence(job)
+            info = self._explain(self.snap)
+            if info and not any(x["reinstall_helps"] for x in info):
+                job.log("!! every pod still failing has a cause a reinstall cannot fix (see above): no second attempt, it would change nothing")
+                return self._conclude(job, f"every pod still failing has a cause a reinstall cannot fix: {reason}", info)
+            if n < c.max_cycles:
+                job.step(f"Clean up (uninstall) before attempt {n + 1}")
+                self._cleanup(job)
+        return self._conclude(job, f"the SMO did not come up after {c.max_cycles} attempts. Last: {reason}", info)
+        return False
+
+    def _converge(self, job: Job, started: float) -> tuple[str, str]:
+        c = self.cfg
+        settle = health.Settle(started, c.settle_samples, c.fail_grace_s, c.converge_s)
+        while True:
+            if job.cancelled:
+                return "cancelled", ""
+            snap = self.pods()
+            if snap is None:
+                job.log("!! the pods could not be read (kubectl); trying again")
+            else:
+                up = sum(1 for n in snap["namespaces"] for p in n["pods"] if p["state"] in ("running", "completed"))
+                job.log(f"pods: {up} of {snap['total']} up, {len(snap['failed'])} failed, {len(snap['pending'])} starting")
+                v, why = settle.look(snap, self.clock())
+                if v != "wait":
+                    return v, why
+            self.sleep(c.poll_s)
+
+    def _evidence(self, job: Job) -> None:
+        """What the failed pods say, kept in the log BEFORE the clean-up wipes them."""
+        snap = self.snap or {"failed": [], "pending": []}
+        for p in (snap["failed"] or snap["pending"])[:5]:
+            ns = next((n["name"] for n in snap["namespaces"] if p in n["pods"]), "")
+            job.log(f"-- evidence: {ns}/{p['name']} ({p['why'] or 'not ready'})")
+            self._run(job, f"kubectl -n {ns} describe pod {p['name']} | tail -n 25", 60)
+            self._run(job, f"kubectl -n {ns} logs {p['name']} --all-containers --tail=20 2>&1 | tail -n 40", 60)
+
+    # ---- clean-up ---------------------------------------------------------------------------------------------
+    def _cleanup(self, job: Job) -> bool:
+        """uninstall-all.sh on a dedicated cluster. On a shared one only what 2-install-oran.sh makes is removed: its three
+        uninstall scripts (not the simulators' or the CI's, whose namespaces are not ours), and the SMO's own volumes instead
+        of the one line that deletes every PersistentVolume of the cluster."""
+        sc, c = self._scripts, self.cfg
+        if c.dedicated_cluster:
+            self._run(job, f"bash {shlex.quote(sc)}/uninstall-all.sh", 1800, cwd=sc)
+        else:
+            for s in ("uninstall-onap", "uninstall-nonrtric", "uninstall-smo"):
+                self._run(job, f"bash ./sub-scripts/{s}.sh", 1200, cwd=sc)
+            self._run(job, f"kubectl delete -f packages/pre-configuration/smo-sc.yaml --ignore-not-found", 120, cwd=sc)
+            if not self.state().get("openebs_preexisting"):
+                self._run(job, "helm delete openebs -n openebs", 300)
+            rc, out = self.sh("kubectl get pv -o json", 60)
+            try:
+                pvs = json.loads(out).get("items") or []
+            except ValueError:
+                pvs = []
+            mine = [p["metadata"]["name"] for p in pvs
+                    if ((p.get("spec") or {}).get("claimRef") or {}).get("namespace") in SMO_PV_NAMESPACES
+                    or (p.get("spec") or {}).get("storageClassName") == SMO_STORAGE_CLASS
+                    or p["metadata"]["name"].startswith("nonrtric-pv")]
+            for n in mine:
+                self._run(job, f"kubectl delete pv {shlex.quote(n)} --wait=false", 120)
+            if self._is_cluster_node():
+                self._run(job, "sudo -n rm -rf /dockerdata-nfs/* /dockerdata/*", 300)
+            else:
+                job.log("!! this server is not a node of the cluster: its /dockerdata folders are not touched "
+                        "(the SMO's data folders are on the cluster's own nodes)")
+        return self._gone(job)
+
+    def _is_cluster_node(self) -> bool:
+        """Is this server one of the cluster's nodes? Only then are its /dockerdata folders the SMO's."""
+        rc, out = self.sh("kubectl get nodes -o json", 60)
+        try:
+            nodes = json.loads(out).get("items") or []
+        except ValueError:
+            return False
+        rc, mine = self.sh("hostname -I; hostname", 10)
+        local = set(mine.split())
+        return any(a.get("address") in local for n in nodes for a in (n.get("status") or {}).get("addresses") or [])
+
+    def _gone(self, job: Job) -> bool:
+        """A new install waits until the namespaces of the old one are really gone."""
+        end = self.clock() + self.cfg.gone_s
+        names = " ".join(self.cfg.namespaces)
+        while True:
+            rc, out = self.sh(f"kubectl get ns {names} --no-headers 2>/dev/null | wc -l", 30)
+            if rc == 0 and out.strip() == "0":
+                job.log("the namespaces of the SMO are gone")
+                return True
+            if self.clock() >= end:
+                job.log(f"!! still being deleted after {self.cfg.gone_s // 60} min: {out.strip()} namespace(s)")
+                return False
+            if job.cancelled:
+                return False
+            self.sleep(min(10, self.cfg.poll_s))
+
+    def _stop(self, job: Job) -> bool:
+        job.step("Remove the SMO")
+        self._set(phase="deploying", reason="removing")
+        ok = self._cleanup(job)
+        if ok:
+            self._set(phase="idle", reason="", flavour=None, selection=None, cycle=0, healthy_once=False, attempts=[], since=None, installed=False)
+        else:
+            self._set(phase="failing", reason="the namespaces of the SMO are still being deleted")
+        return ok
+
+    # ---- watching (after the first success: never repairing) --------------------------------------------------
+    def watch_once(self) -> str:
+        """One look at a healthy or degraded SMO. -> the phase now. Never starts a clean-up: only the operator does."""
+        st = self.state()
+        # "failing" is looked at again only when it was reached because the attempts ran out (the SMO was fully installed, so
+        # what is up now is a fair picture). A deploy that was cut off (the agent restarted) may be half-installed: not touched.
+        concluded = st.get("phase") == "failing" and st.get("installed") and str(st.get("reason", "")).startswith(
+            ("the SMO did not come up after", "every pod still failing")) or st.get("concluded")
+        if (st.get("phase") not in ("healthy", "degraded", "partial") and not (st.get("phase") == "failing" and concluded)) or self.job:
+            return st.get("phase", "idle")
+        snap = self.pods()
+        if snap is None:
+            return st["phase"]
+        if st["phase"] == "failing":
+            up = sum(1 for n in snap["namespaces"] for p in n["pods"] if p["state"] in ("running", "completed"))
+            if health.healthy(snap):
+                self._set(phase="healthy", reason="", healthy_once=True, healthy_at=self.clock(), problems=[])
+                return "healthy"
+            if snap["total"] and 100 * up >= self.cfg.partial_min_up_pct * snap["total"]:
+                self._set(phase="partial", reason=st.get("reason", ""), problems=self._explain(snap), accepted=False)
+                return "partial"
+            return "failing"
+        # what is failing, in words, kept current: an explanation written earlier is not trusted (the pods change)
+        prob = self._explain(snap) if snap["failed"] else []
+        if st["phase"] in ("partial", "degraded") and prob != st.get("problems"):
+            self._set(problems=prob)
+        if health.healthy(snap):
+            self.bad_looks = 0
+            if st["phase"] != "healthy":
+                self._set(phase="healthy", reason="")
+            return "healthy"
+        self.bad_looks += 1
+        if self.bad_looks >= 3 and st["phase"] != "partial":
+            why = "; ".join(f"{p['name']} ({p['why']})" for p in snap["failed"][:6]) or \
+                  f"{len(snap['pending'])} pod(s) are not ready: {', '.join(p['name'] for p in snap['pending'][:4])}"
+            self._set(phase="degraded", reason=why)
+            return "degraded"
+        return st["phase"]
+
+    def watch_forever(self) -> None:
+        while True:
+            try:
+                self.watch_once()
+            except Exception:  # noqa: BLE001 - watching never stops
+                pass
+            self.sleep(self.cfg.monitor_s)
+
+
+def _last(out: str, n: int = 240) -> str:
+    lines = [x.strip() for x in (out or "").strip().splitlines() if x.strip()]
+    return lines[-1][:n] if lines else "no output"
