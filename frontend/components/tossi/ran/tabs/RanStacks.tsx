@@ -98,7 +98,7 @@ const otherOf = (r: Cfg) =>
         !r.slots.some((x) => x.key === k && x.own),
     ),
   );
-type Comp = { name: string; state: "up" | "down"; pid: string | null };
+type Comp = { name: string; state: "up" | "down"; pid: string | null; containers?: { name: string; state: "up" | "down"; restarts?: number }[] };
 /** The RAN processes on the RAN host and the cells they report, from /api/servers: the same records as /api/state
  *  without the cells' history. */
 const useHostProcs = () => useRanPoll<{ procs: Proc[]; cells?: { endpoint: string; pci: number; stale: boolean; ues: number }[] }>("/api/servers", 2000);
@@ -857,8 +857,13 @@ function HostProcesses({ admin, why, alarms }: { admin: boolean; why: string; al
 }
 
 function Components({ stack, comps, failed }: { stack: string; comps: Comp[] | undefined; failed: boolean }) {
+  // a pod, or one container of a pod of several ("pod|container": the FAPI split's DU runs du, odu-low and xfapi)
   const [pick, setPick] = useState("");
-  const log = useRanPoll<{ log: string }>(pick ? `/api/deploy/stacks/${stack}/logs/${pick}?lines=400` : null, 3000);
+  const [pod, cont] = pick.split("|");
+  const log = useRanPoll<{ log: string }>(
+    pick ? `/api/deploy/stacks/${stack}/logs/${pod}?lines=400${cont ? `&container=${encodeURIComponent(cont)}` : ""}` : null,
+    3000,
+  );
   return (
     <div className="t-ran-stack">
       <div className="t-ran-comps" role="group" aria-label="Components">
@@ -876,12 +881,36 @@ function Components({ stack, comps, failed }: { stack: string; comps: Comp[] | u
             </span>
             <span className="t-mono">{c.name}</span> · {c.state}
             {c.pid ? <span className="t-faint"> · pid {c.pid}</span> : null}
+            {(c.containers?.length ?? 0) > 1 ? <span className="t-faint"> · {c.containers!.length} containers</span> : null}
           </button>
         ))}
+        {(comps ?? [])
+          .filter((c) => (c.containers?.length ?? 0) > 1)
+          .flatMap((c) =>
+            c.containers!.map((k) => {
+              const key = `${c.name}|${k.name}`;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={pick === key}
+                  className={`t-ran-comp${pick === key ? " is-picked" : ""}`}
+                  onClick={() => setPick(pick === key ? "" : key)}
+                  title={`${c.name}: the ${k.name} container. ${pick === key ? "Hide its log" : "Show its log"}`}
+                >
+                  <span className={`t-ran-mark is-${k.state === "up" ? "ok" : "idle"}`} aria-hidden>
+                    {k.state === "up" ? <Icon.check size={12} width={3} /> : null}
+                  </span>
+                  <span className="t-faint">{c.name.split("-").slice(0, -2).join("-")} ›</span> <span className="t-mono">{k.name}</span> · {k.state}
+                  {k.restarts ? <span className="t-faint"> · {k.restarts} restarts</span> : null}
+                </button>
+              );
+            }),
+          )}
         {comps && !comps.length && <span className="t-faint">Not deployed.</span>}
         {!comps && <span className="t-faint">{failed ? "Could not be read." : "Reading…"}</span>}
       </div>
-      {pick && <Term key={pick} title={`${pick} · last 400 lines`} text={log.data?.log ?? (log.isError ? "Could not read its log." : "Reading…")} />}
+      {pick && <Term key={pick} title={`${cont ? `${pod} › ${cont}` : pod} · last 400 lines`} text={log.data?.log ?? (log.isError ? "Could not read its log." : "Reading…")} />}
     </div>
   );
 }
