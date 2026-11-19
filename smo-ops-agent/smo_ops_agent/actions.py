@@ -57,7 +57,7 @@ def ready_now(cfg: Config, kube: Kube, ns: str, kind: str, name: str, exclude: s
     ready, total = 0, 0
     for _ in range(max(1, cfg.rollout_wait_s // 3)):
         pods = [p for p in kube.pods() if p["metadata"]["namespace"] == ns and perceive.owner(p) == (kind, name) and p["metadata"]["name"] != exclude
-                and (p.get("status") or {}).get("phase") != "Failed"]
+                and (p.get("status") or {}).get("phase") != "Failed" and not p["metadata"].get("deletionTimestamp")]   # not the ones on their way out
         total = len(pods)
         ready = sum(1 for p in pods if perceive.classify(p, time.time(), cfg.young_s)["state"] == "ok")
         if ready:

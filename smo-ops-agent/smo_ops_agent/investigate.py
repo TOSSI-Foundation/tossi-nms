@@ -287,6 +287,9 @@ class Investigator:
         if kind not in ("deployment", "statefulset") or not wl:
             return "refused: kind must be deployment or statefulset, with the workload's name"
         prop = {"action": name, "namespace": ns, "workload": wl, "kind": kind, "why": why, "note": "", "cls": ACTIONS[name]["cls"], **_evidence(a, evidence)}
+        if name == "clear_failed_pods" and not any(p["metadata"]["namespace"] == ns and perceive.owner(p) == (kind, wl) and (p.get("status") or {}).get("phase") == "Failed"
+                                                   for p in self.kube.pods()):
+            return "refused: no pod of it is dead (phase Failed). A pod that is Terminating is already going away by itself: there is nothing to tidy"
         if name == "clear_failed_pods":
             prop["label"] = f"remove the dead pods of {wl} in {ns} (tidy-up)"
         elif name == "restart_workload":
