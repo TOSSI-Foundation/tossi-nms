@@ -63,6 +63,9 @@ def hop(id_: str, state: str, found: str = "", expected: str = "", evidence: str
          "cause": "", "fix": "", "who": ""}
     if diag:
         h.update({k: diag[k] for k in ("cause", "fix", "who") if k in diag})
+    if state == "unknown" and not h["cause"]:
+        h.update(cause="The agent cannot see this link (its source did not answer), so it cannot say it works.",
+                 fix="Look again; if it lasts, see the evidence and the support bundle.", who="admin")
     return h
 
 
@@ -85,7 +88,10 @@ class Look:
                     items = json.loads(out).get("items") or []
                 except ValueError:
                     items = []
-            self._pod = {"rc": rc, "out": out, "pod": items[0] if items else None}
+            # a pod of an earlier run may still be shutting down: it is never "the pod"; of the others, the newest
+            live = [p for p in items if not (p.get("metadata") or {}).get("deletionTimestamp")]
+            live.sort(key=lambda p: (p.get("metadata") or {}).get("creationTimestamp", ""), reverse=True)
+            self._pod = {"rc": rc, "out": out, "pod": live[0] if live else None}
         return self._pod
 
     def adapter(self) -> tuple[dict | None, str]:
@@ -165,9 +171,15 @@ def check_adapter(lk: Look, gnb_ok: bool) -> dict:
                    {"cause": "The pod is up but its health API does not answer through the Kubernetes API (the account may lack pods/proxy, or the adapter is starting).",
                     "fix": "Wait; if it lasts, check the account's permissions and the adapter's log.", "who": "admin"})
     if st.get("netconf_connected") and st.get("ws_connected"):
-        extra = f"; {len(st.get('refused_changes') or [])} refused change(s) need a gNB restart" if st.get("refused_changes") else ""
+        ref = st.get("refused_changes") or []
+        extra = ""
+        if ref:
+            last = ref[-1]
+            what = ", ".join(sorted({k.split("']")[-2].split("['")[-1] if "']" in k else k for k in last.get("keys", [])}))[:80]
+            extra = f"; {len(ref)} change(s) refused since it started, the last at {str(last.get('time'))[:19]} ({what})"
         return hop("adapter", "ok", "connected to its NETCONF server and to the gNB" + extra, "NETCONF and gNB connections up",
-                   note="A refused change was asked of the RAN and not applied: the gNB takes it only at start-up." if extra else "")
+                   note=("History, not a fault now: a change needing a gNB restart was asked of the RAN and refused, because the gNB takes it only at "
+                         "start-up. If it is still in the RAN's configuration, the RAN differs from it until the gNB is restarted with it.") if ref else "")
     return hop("adapter", "problem", f"netconf {'up' if st.get('netconf_connected') else 'DOWN'}, gNB {'up' if st.get('ws_connected') else 'DOWN'}",
                "NETCONF and gNB connections up", json.dumps({k: st.get(k) for k in ("netconf_connected", "ws_connected")}), dg.adapter_connections(st, gnb_ok))
 
@@ -208,11 +220,11 @@ def roundtrip(lk: Look) -> dict:
     url = mount_url(cfg, ran["name"], policy_path(ran))
     st, text = lk.w.http("GET", url, cfg.sdnc_user, cfg.sdnc_password, timeout=30)
     if st != 200:
-        return hop("cm", "unknown", f"no slice policy to test with ({st})", "a round trip", dg.short(text), note="The RAN has no RRMPolicyRatio at the usual place; only reading was checked.")
+        return hop("cm", "warn", f"readable; no slice policy to test a write with ({st})", "a round trip", dg.short(text), note="The RAN has no RRMPolicyRatio at the usual place; only reading was checked.")
     try:
         v = int(json.loads(text)["_3gpp-nr-nrm-rrmpolicy:RRMPolicyRatio"][0]["attributes"]["rRMPolicyDedicatedRatio"])
     except (ValueError, KeyError, IndexError, TypeError):
-        return hop("cm", "unknown", "the slice policy has no dedicated ratio to test with", "a round trip", dg.short(text))
+        return hop("cm", "warn", "readable; the slice policy has no dedicated ratio to test a write with", "a round trip", dg.short(text))
 
     def put(value: int) -> tuple[int, str]:
         body = json.dumps({"_3gpp-nr-nrm-rrmpolicy:RRMPolicyRatio": [{"id": dn(ran)["policy"], "attributes": {"rRMPolicyDedicatedRatio": value}}]})
@@ -333,3 +345,8 @@ def run(lk: Look, deep: bool = False, previous_sent: int | None = None) -> list[
 
 def first_problem(hops: list[dict]) -> dict | None:
     return next((h for h in hops if h["state"] == "problem"), None)
+
+
+def first_not_ok(hops: list[dict]) -> dict | None:
+    """A deploy passes only when every link is ok or only a warning: a link the agent cannot see is not a pass."""
+    return next((h for h in hops if h["state"] in ("problem", "unknown")), None)

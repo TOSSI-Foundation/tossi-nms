@@ -52,6 +52,8 @@ class FakeWorld:
         self.sdnc_restarts = 0
         self.calls: list[str] = []
         self.deleted_pods = 0
+        self.linger_s = 0.0                 # a deleted pod stays listed (terminating) this long
+        self.old_pod_until = 0.0
 
     # ---- time -----------------------------------------------------------------------------------------------------
     def clock(self) -> float:
@@ -77,7 +79,19 @@ class FakeWorld:
     def _pod_ready(self) -> bool:
         return self.pod_applied_at is not None and not self.image_error and self.t - self.pod_applied_at >= self.ready_after
 
+    def _old_pod(self) -> list[dict]:
+        if self.t < self.old_pod_until:
+            cs = [{"name": n, "ready": True, "restartCount": 0, "state": {"running": {}}} for n in ("netconf", "adapter")]
+            return [{"metadata": {"name": "o1-x-old", "deletionTimestamp": "2026-11-19T00:00:00Z", "creationTimestamp": "2026-11-19T00:00:00Z"},
+                     "status": {"phase": "Running", "containerStatuses": cs}}]
+        return []
+
     def _pod_json(self) -> dict:
+        d = self._pod_json_new()
+        d["items"] = self._old_pod() + d["items"]
+        return d
+
+    def _pod_json_new(self) -> dict:
         if self.pod_applied_at is None:
             return {"items": []}
         if self.image_error:
@@ -130,9 +144,11 @@ class FakeWorld:
             self.pod_applied_at = self.t
             return 0, "deployment.apps/o1-x created\nservice/o1-x-netconf created"
         if args.startswith("get pods"):
+            if "-o name" in args:
+                return 0, "\n".join("pod/" + p["metadata"]["name"] for p in self._pod_json()["items"])
             return 0, json.dumps(self._pod_json())
         if args.startswith("get --raw"):
-            if self.adapter_unreadable or not self._pod_ready():
+            if self.adapter_unreadable or not self._pod_ready():     # (the lingering old pod is never asked)
                 return 1, "Error from server (ServiceUnavailable): the server is currently unable to handle the request"
             return 0, json.dumps(self._adapter_json())
         if args.startswith("logs"):
@@ -140,6 +156,7 @@ class FakeWorld:
         if args.startswith("delete deployment"):
             self.pod_applied_at = None
             self.deleted_pods += 1
+            self.old_pod_until = self.t + self.linger_s
             return 0, "deployment.apps deleted"
         if args.startswith("get events"):
             return 0, '{"items": []}'
