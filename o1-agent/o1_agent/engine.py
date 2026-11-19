@@ -327,6 +327,11 @@ class Integrator:
         lk = hops.Look(self.cfg, self.w, r, self.sleep, self.clock)
         h = hops.run(lk, deep=deep, previous_sent=(self.state(name).get("pm_sent")))
         self._record_hops(name, h)
+        st = self.state(name)
+        # a deploy that failed on something the admin had to fix: once every link passes, the RAN is healthy, no redeploy needed
+        if st.get("phase") == "failing" and deep and not hops.first_not_ok(h) and any(x["id"] == "mount" and x["state"] == "ok" for x in h):
+            self._set(name, phase="healthy", since=self.clock(), reason=self._notes(name), fix="", healthy_once=True, bad_looks=0)
+            self.event(name, "info", "every check passes now: the RAN is healthy (verified after a fix)")
         return self.status(name)
 
     def _record_hops(self, name: str, h: list[dict]) -> None:
@@ -487,7 +492,7 @@ class Integrator:
         t0 = self.clock()
         while True:
             h = hops.run(hops.Look(cfg, self.w, ran, self.sleep, self.clock), deep=True)
-            bad = hops.first_problem(h)
+            bad = hops.first_not_ok(h)
             for x in h:
                 job.log(f"  [{x['state']:7}] {x['title']}: {x['found']}")
             if not bad or self.clock() - t0 > cfg.pm_s or job.cancelled:
@@ -529,8 +534,7 @@ class Integrator:
         self.event(name, "fix", f"healing after: {problem['title']}: {problem['found']}")
         st, _ = self._delete_node(ran)
         job.log(f"  SDNC node deleted -> {st}")
-        rc, out = self.w.kubectl(ran, f"delete deployment,service -l tossi.org/ran={name} --wait=true --timeout=120s", timeout=150)
-        job.log("  " + dg.short(out, 200))
+        self._remove_pod(job, ran)
         if problem["id"] in ("mount", "cm") and n >= 1:
             job.log(f"  the mount did not hold: restart SDNC ({self.cfg.sdnc_pod}), the last resort")
             self.event(name, "fix", f"restarting {self.cfg.sdnc_pod}")
@@ -546,14 +550,27 @@ class Integrator:
                         job.log("  SDNC is back")
                         break
 
+    def _remove_pod(self, job: Job, ran: dict) -> int:
+        """Delete the pod and its port, and wait until the pod is really gone: a pod still shutting down must not be taken for the new one."""
+        name = ran["name"]
+        rc, out = self.w.kubectl(ran, f"delete deployment,service -l tossi.org/ran={name} --cascade=foreground --wait=true --timeout=120s", timeout=150)
+        job.log("  " + dg.short(out, 200))
+        t0 = self.clock()
+        while self.clock() - t0 < 120:
+            r2, o2 = self.w.kubectl(ran, f"get pods -l tossi.org/ran={name} -o name", timeout=30)
+            if r2 == 0 and not o2.strip():
+                return rc
+            self.sleep(3)
+        job.log("  the pod is still shutting down after 120 s")
+        return rc if rc != 0 else 1
+
     def _stop(self, job: Job, ran: dict) -> bool:
         name = ran["name"]
         job.step("Remove the node from SDNC")
         st, text = self._delete_node(ran)
         job.log(f"DELETE node {name} -> {st}")
         job.step("Remove the O1 pod and its port")
-        rc, out = self.w.kubectl(ran, f"delete deployment,service -l tossi.org/ran={name} --wait=true --timeout=120s", timeout=150)
-        job.log(out.strip())
+        rc = self._remove_pod(job, ran)
         ok = rc == 0 and st in (200, 204, 404)
         self._set(name, phase="idle" if ok else "failing", since=self.clock(), reason="" if ok else "could not remove everything; see the job's log",
                   fix="", healthy_once=False, hops=[], attempts=[], pm_sent=None)

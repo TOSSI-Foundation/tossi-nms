@@ -268,6 +268,65 @@ class FailuresTheAgentHeals(unittest.TestCase):
         self.assertEqual(fw.policy, 0, "the test change must be put back even when the gNB did not answer")
 
 
+class RedeployAfterStop(unittest.TestCase):
+    def test_stop_waits_until_the_pod_is_gone_and_a_dying_pod_is_never_taken_for_the_new_one(self):
+        d, fw = agent()
+        d.add_ran(RAN)
+        deployed(d)
+        fw.linger_s = 60
+        d.stop("ran1")
+        d.join()
+        self.assertEqual(d.status("ran1")["phase"], "idle")
+        self.assertEqual(fw._old_pod(), [], "the stop must wait for the pod to be gone")
+        fw.linger_s = 0
+        st = deployed(d)
+        self.assertEqual(st["phase"], "healthy", st["reason"])
+        self.assertIn("o1-x-abc", hop(st, "pod")["found"])
+
+    def test_a_pod_still_terminating_when_the_deploy_starts_is_ignored(self):
+        d, fw = agent()
+        d.add_ran(RAN)
+        fw.old_pod_until = fw.t + 600          # an earlier run's pod, shutting down for a long time
+        st = deployed(d)
+        self.assertEqual(st["phase"], "healthy", st["reason"])
+        self.assertNotIn("o1-x-old", json.dumps(st["hops"]))
+
+
+class Verdict(unittest.TestCase):
+    def test_a_link_the_agent_cannot_see_is_not_a_pass(self):
+        d, fw = agent(pm_s=10)
+        d.add_ran(RAN)
+        fw.adapter_unreadable = True            # the adapter's status cannot be read, so FM and PM cannot be judged
+        st = deployed(d)
+        self.assertEqual(st["phase"], "failing", "unknown must not be reported as success")
+
+    def test_a_ran_without_the_usual_slice_policy_still_passes_with_a_note(self):
+        d, fw = agent()
+        d.add_ran(RAN)
+        orig = fw.http
+        fw.http = lambda m, u, *a, **k: (404, "{}") if "RRMPolicyRatio" in u else orig(m, u, *a, **k)
+        st = deployed(d)
+        self.assertEqual(st["phase"], "healthy", st["reason"])
+        self.assertEqual(hop(st, "cm")["state"], "warn")
+
+
+class FixThenVerify(unittest.TestCase):
+    def test_after_the_admin_fixes_the_cause_verify_makes_the_ran_healthy_without_a_redeploy(self):
+        d, fw = agent(pm_s=10)
+        d.add_ran({**RAN, "pm_target": "http://192.168.1.50:8080/pm"})
+        fw.pm_consumer_up = False
+        st = deployed(d)
+        self.assertEqual(st["phase"], "failing")
+        self.assertEqual(st["first_problem"], "pm")
+        applies = len([c for c in fw.calls if c.startswith("kubectl apply")])
+        fw.pm_consumer_up, fw.pm_consumer_died_at = True, None
+        fw.pm_unlocked_at = fw.t - 5
+        fw.sleep(3)
+        st = d.verify("ran1")
+        self.assertEqual(st["phase"], "healthy", st["reason"])
+        self.assertEqual(len([c for c in fw.calls if c.startswith("kubectl apply")]), applies)
+
+
 class Watching(unittest.TestCase):
     def test_a_ran_that_goes_down_is_degraded_after_three_looks_and_recovers(self):
         d, fw = agent()
