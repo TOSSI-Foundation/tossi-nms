@@ -10,7 +10,8 @@ The NMS is **one image**: the web UI (Next.js, `frontend/`) built into static fi
 | UI pages | `frontend/app/(nms)/` (one folder per page) |
 | RAN pages | `frontend/app/(nms)/ran/`, `frontend/app/(nms)/ran-kpis/`, `frontend/components/tossi/ran/` |
 | Calls to the TOSSI RAN backend | `frontend/utils/ran/api.ts`; its address is `TOSSI_RAN_URL` (`frontend/next.config.js`) |
-| Backend API and proxies | `backend/backend/webui_service/` (core, agents and deploy proxies). There is no RAN proxy (`/api/ran`) yet: add it here, next to `core_proxy.go` |
+| Backend API and proxies | `backend/backend/webui_service/` (core, agents, deploy, RAN and SMO proxies). The SMO deploy agent's is `smo_proxy.go`: `/api/smo` to `TOSSI_SMO_URL`, with `TOSSI_SMO_TOKEN` added there |
+| SMO deploy agent | `smo-agent/` (Python; see its README): installs and watches the O-RAN SC SMO. The TOSSI SMO pages are `frontend/app/(nms)/smo/` and `frontend/components/tossi/smo/` |
 | Backend config example | `examples/config/webuicfg.yaml` |
 
 ## Work on the UI with sample data (no core, no backend)
