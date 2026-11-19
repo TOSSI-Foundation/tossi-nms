@@ -26,7 +26,7 @@ if ! grep -q '^TOSSI_SMO_DEPLOY_TOKEN=' "$env" 2>/dev/null; then
 fi
 if [ -n "${SUDO_USER:-}" ]; then
   home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
-  install -d -m 700 -o "$SUDO_USER" -g "$SUDO_USER" "$home/.local/state/tossi-smo"
+  runuser -u "$SUDO_USER" -- mkdir -p -m 700 "$home/.local/state/tossi-smo"   # as the user: install -d would leave the parent folders root's
   grep '^TOSSI_SMO_DEPLOY_TOKEN=' "$env" | cut -d= -f2- > "$home/.local/state/tossi-smo/token"
   chown "$SUDO_USER:$SUDO_USER" "$home/.local/state/tossi-smo/token"; chmod 600 "$home/.local/state/tossi-smo/token"
 fi
