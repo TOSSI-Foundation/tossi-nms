@@ -665,7 +665,7 @@ class Deployer:
         # configuration it had applied) says nothing about this one
         st = self._set(phase="deploying", flavour=name, selection=sel, cycle=0, reason="", since=self.clock(), healthy_once=False,
                        attempts=[], by=job.user, problems=[], accepted=False, pms=None, pms_base=None, pms_entries=[], pms_managed=[],
-                       pms_applied="", pms_synced_at=0)
+                       pms_applied="", pms_synced_at=0, accepted_by="")
         job.step("Check the cluster")
         rep = self.check(sel, install_k8s)
         for ck in rep["checks"]:

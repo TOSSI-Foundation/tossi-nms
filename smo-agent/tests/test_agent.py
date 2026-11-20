@@ -742,6 +742,23 @@ class UpWithProblems(Base):
         finish(d, d.deploy({}))
         self.assertEqual(w.ran("uninstall-onap"), before + 1)
 
+    def test_a_new_deploy_forgets_the_last_runs_problems_and_keep_as_it_is(self):
+        w, d = self._world("fail,fail")
+        finish(d, d.deploy({}))
+        self.assertEqual(d.state()["phase"], "partial")
+        d.accept("ann")                                                    # the operator kept that SMO as it was
+        self.assertTrue(d.state()["accepted"])
+        (w.fake / "scenario").write_text("ok")
+        (w.fake / "attempt").write_text("0")
+        w.set_pods(True)
+        job = finish(d, d.deploy(None, reinstall=True))
+        self.assertEqual(job.state, "ok", job.log_path.read_text())
+        st = d.state()
+        self.assertEqual(st["phase"], "healthy")
+        self.assertFalse(st["accepted"])                                    # the new SMO is not "kept with problems"
+        self.assertEqual(st["accepted_by"], "")
+        self.assertEqual(st["problems"], [])
+
     def test_it_recovers_by_itself_when_the_pod_comes_up(self):
         w, d = self._world("fail,fail")
         finish(d, d.deploy({}))
