@@ -338,7 +338,8 @@ class Survey(unittest.TestCase):
         self.assertEqual([c for c in w.calls("kubectl") if c.startswith(("apply", "delete", "create", "patch"))], [])
         self.assertFalse(w.calls("git"))
         self.assertEqual([c for c in w.calls("sudo") if c not in ("sudo -n true", "sudo -n ufw status verbose")], [])
-        self.assertEqual([c for c in w.calls("helm") if "version" not in c], [])
+        # helm is asked two things, both reads: its version, and (the RAN probe) which charts are installed
+        self.assertEqual([c for c in w.calls("helm") if "version" not in c and not c.endswith("|list -A -o json")], [])
 
 
 if __name__ == "__main__":

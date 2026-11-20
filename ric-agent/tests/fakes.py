@@ -126,6 +126,22 @@ class World:
     def namespaces(self, *names: str, phase: str = "Active") -> None:
         (self.fake / "ns.json").write_text(json.dumps({"items": [{"metadata": {"name": n}, "status": {"phase": phase}} for n in names]}))
 
+    def units(self, *names: str) -> None:
+        """The systemd units this fake server has (`systemctl cat <unit>` succeeds for them only)."""
+        (self.fake / "units").write_text("\n".join(names) + "\n")
+
+    def processes(self, *names: str) -> None:
+        (self.fake / "ps.txt").write_text("\n".join(names) + "\n")
+
+    def helm_charts(self, *charts: str) -> None:
+        """The Helm releases of the fake cluster, by chart ("tossi-ptp-0.1.0")."""
+        (self.fake / "helm_list.json").write_text(json.dumps([{"name": f"rel{i}", "namespace": "default", "revision": "1", "status": "deployed", "chart": c,
+                                                                 "app_version": "1"} for i, c in enumerate(charts)], separators=(",", ":")))
+
+    def deployments(self, *refs: str) -> None:
+        """The Deployments of the fake cluster as "namespace/name"."""
+        (self.fake / "deploys.txt").write_text("\n".join(refs) + "\n")
+
     def ingressclasses(self, *names: str) -> None:
         (self.fake / "ic.json").write_text(json.dumps({"items": [{"metadata": {"name": n}} for n in names]}))
 
@@ -153,6 +169,8 @@ case "$*" in
   "get validatingwebhookconfiguration -o name") cat {f}/webhook.txt 2>/dev/null;;
   "get nodes") echo "n1 Ready";;
   "get ns -o json") cat {f}/ns.json;;
+  get\\ ns\\ *\\ -o\\ name) grep -q "\\"name\\": \\"$3\\"" {f}/ns.json && echo "namespace/$3" || exit 1;;
+  get\\ deploy\\ *\\ -o\\ name) grep -qx "$5/$3" {f}/deploys.txt 2>/dev/null && echo "deployment.apps/$3" || exit 1;;
   "get ns kube-system -o jsonpath={{.metadata.uid}}") echo "uid-kube-system-1";;
   "get svc -A -o json") cat {f}/svc.json 2>/dev/null || echo '{{"items": []}}';;
   "get ingressclass -o json") cat {f}/ic.json 2>/dev/null || echo '{{"items": []}}';;
@@ -170,6 +188,7 @@ case "$*" in
   "repo add local "*) touch {f}/repo_local;;
   "repo remove local") rm -f {f}/repo_local;;
   "search repo local/ric-common") [ -f {f}/repo_local ] && echo "local/ric-common 3.3.2";;
+  "list -A -o json") cat {f}/helm_list.json 2>/dev/null || echo '[]';;
   delete\\ *) echo "helm-delete $*" >> {f}/markers;;
 esac
 exit 0
@@ -224,7 +243,11 @@ eval "$cmd"
         _script(b / "free", 'printf "              total        used\\nMem:            251           6\\n"\n')
         _script(b / "ip", 'echo "1.1.1.1 via 192.168.1.1 dev eno1 src 10.9.9.9 uid 1000"\n')
         _script(b / "apt-get", f'cat {f}/autoremove 2>/dev/null; exit 0\n')          # `apt-get -s autoremove`: a file lists what it would remove
-        _script(b / "systemctl", f'echo "systemctl $*" >> {f}/systemctl.log; exit 0\n')     # never touches the real services
+        _script(b / "systemctl", f'''echo "systemctl $*" >> {f}/systemctl.log
+[ "$1" = "cat" ] && {{ grep -qx "$2" {f}/units 2>/dev/null; exit $?; }}
+exit 0
+''')     # never touches the real services; `cat <unit>` is true only for the units the scenario lists
+        _script(b / "ps", f'echo COMMAND; cat {f}/ps.txt 2>/dev/null; exit 0\n')            # `ps -eo comm`: the processes the scenario lists
         _script(b / "hostname", '[ "$1" = "-I" ] && echo "10.9.9.9 172.16.0.1" || echo ric-host\nexit 0\n')
         _script(b / "git", f'''echo "git $*" >> {f}/git.log
 case "$*" in

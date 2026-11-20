@@ -259,7 +259,7 @@ class Deployer:
     def targets(self) -> dict:
         ts = self.targets_of.listing()
         return {"targets": [t["name"] for t in ts], "selected": self.selected() if any(t["name"] == self.selected() for t in ts) else "host",
-                "servers": [{k: t[k] for k in ("name", "address", "user", "port", "host", "connected", "reachable") if k in t} for t in ts]}
+                "servers": [{k: t[k] for k in ("name", "address", "user", "port", "host", "connected", "reachable", "role") if k in t} for t in ts]}
 
     def select(self, name: str) -> None:
         self._target(name)
@@ -315,14 +315,16 @@ class Deployer:
 
     def check(self, install_k8s: bool = False) -> dict:
         """Every requirement of the current server, found against needed. Changes nothing."""
-        return preflight.run_checks(self.cfg, self.sh, self.target(), owned=bool(self.state().get("installed")), plan_k8s=install_k8s)
+        return preflight.run_checks(self.cfg, self.sh, self.target(), owned=bool(self.state().get("installed")), plan_k8s=install_k8s,
+                                    info=self.cur.info)
 
     def survey(self, name: str) -> dict:
         """Can the RIC go on this server, and what kind of server is it? Read-only: what the Deploy page shows beside each server.
         kind: ours (this agent installed a RIC there) | has-ric (a RIC, or a RIC's cluster objects, that are not ours: never taken over)
         | shared (a cluster that runs other things) | cluster (a cluster with nothing else on it) | empty (no Kubernetes: the deploy can
         install it) | has-parts (Kubernetes parts but no cluster that answers: the installer would purge them, so it never runs)
-        | unreachable | no-sudo."""
+        | has-ran (the server runs the RAN: the RIC and the SMO never go on a RAN server; stronger than empty, cluster, shared and has-ric,
+        weaker than unreachable, no-sudo and has-parts) | unreachable | no-sudo."""
         info = self.targets_of.find(name)
         out = {"name": name, "address": info.get("address", ""), "host": bool(info.get("host")), "t": self.clock()}
         with self.use(name):
@@ -333,7 +335,7 @@ class Deployer:
                         "fix": "Check that the server is on, and that the agents' SSH key is installed on it (NMS Servers page)."}
             st = self.state()
             owned = bool(st.get("installed"))
-            rep = preflight.run_checks(self.cfg, self.sh, name, owned=owned, plan_k8s=True, quick=True)
+            rep = preflight.run_checks(self.cfg, self.sh, name, owned=owned, plan_k8s=True, quick=True, info=info)
             cl = rep.get("cluster") or {"exists": False}
             blocks = [p["text"] for p in rep["problems"] if p["level"] == "block"]
             fixes = [p["fix"] for p in rep["problems"] if p["level"] == "block" and p["fix"]]
@@ -344,20 +346,25 @@ class Deployer:
                 parts = [x.strip() for x in self.sh(probe, 20)[1].splitlines() if x.strip()]
             nosudo = bool(by.get("sudo without a password")) and not by["sudo without a password"]["ok"]
             foreign = not by.get("No RIC already on this cluster", {"ok": True})["ok"] or not by.get("No cluster role or webhook of another RIC", {"ok": True})["ok"]
+            ran = rep.get("ran") or []                           # a RIC this agent installed stays "ours" (first branch): a RAN signal there is a warning only
             if owned and st.get("phase", "idle") != "idle":
                 kind = "ours"
             elif nosudo:
                 kind = "no-sudo"
+            elif not cl["exists"] and parts:
+                kind = "has-parts"
+            elif ran:
+                kind = "has-ran"
             elif cl["exists"]:
                 kind = "has-ric" if foreign else "shared" if cl["shared"] else "cluster"
             else:
-                kind = "has-parts" if parts else "empty"
+                kind = "empty"
             if kind == "has-parts":
                 blocks.append("Kubernetes or container parts are here (" + ", ".join(parts[:5]) + ") but no cluster answers: the Kubernetes "
                               "installer would remove them, so the agent never runs it.")
                 fixes.append("Give the agent that cluster's admin kubeconfig (it is looked for in /root/.kube/config, /etc/kubernetes/admin.conf, "
                              "RKE2 and K3s), or clean the server yourself.")
-            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-ric", "no-sudo")
+            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-ric", "has-ran", "no-sudo")
             facts = {"kubernetes": by.get("Kubernetes", {}).get("found", ""), "cluster": cl,
                      "cpu": next((c["found"] for c in rep["checks"] if c["name"] in ("CPUs", "CPUs on this server")), ""),
                      "memory": next((c["found"] for c in rep["checks"] if c["name"] in ("Memory", "Memory on this server")), ""),
@@ -369,6 +376,7 @@ class Deployer:
                    "cluster": "A cluster with nothing else on it.",
                    "empty": "No Kubernetes: the deploy can install it here, if you ask it to (a server of its own).",
                    "has-parts": "Parts of Kubernetes without a working cluster.",
+                   "has-ran": "This server runs the RAN (" + "; ".join(ran[:3]) + "). The RIC and the SMO are never installed on a RAN server.",
                    "no-sudo": "The agents' user needs passwordless sudo here.",
                    "unreachable": "Not reachable."}[kind]
         return {**out, "kind": kind, "fits": fits, "recommended": fits and kind in ("empty", "cluster"), "blocks": blocks, "fixes": fixes,

@@ -8,6 +8,9 @@ A check that fails is one of three kinds:
   blocking  nothing here can fix it (too old, too small, no registry, a stranger's RIC or cluster roles, a NodePort in use ...)
   advisory  said, never a block (the OS, reserved resources, GitHub as a fallback, an image that could not be looked up)
 
+One blocking check comes before the others and has no exception: "No RAN on this server". The SMO and the RIC may share a server; the RAN
+never shares one with either (ran_reasons below: four signals, read-only, one probe on the target).
+
 The numbers are those of a live M-release RIC (2026-11-20): 14 pods, ~0.7 GiB, no resource requests (config.py).
 """
 from __future__ import annotations
@@ -29,10 +32,73 @@ HUB_IMAGES = [("chartmuseum/chartmuseum", "v0.8.2"), ("library/kong", "3.6"), ("
 GHCR_IMAGES = [("helm/tiller", "v2.16.12")]
 MANIFEST_ACCEPT = ("application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json, "
                    "application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json")
-ADVISORY = ("Operating system", "Reach github.com", "Images (not looked up)", "Unreserved", "Other nodes")
+ADVISORY = ("Operating system", "Reach github.com", "Images (not looked up)", "Unreserved", "Other nodes", "RAN on this server")
 KONG_CRD_GROUP = "configuration.konghq.com"          # shared with the SMO's Kong (the same chart): never a block, never deleted
 SYSTEM_NAMESPACES = ("kube-system", "kube-public", "kube-node-lease", "default", "calico-system", "calico-apiserver", "tigera-operator",
                      "local-path-storage", "cert-manager", "ingress-nginx", "metallb-system")
+
+
+# ---- the RAN guard ----------------------------------------------------------------------------------------------------------
+# What says "this server runs the RAN" (read off the real RAN host `seven` and off the SMO + RIC server, 2026-11-20; what the RAN host has
+# and this server has too, such as tossi-o1-agent.service, netopeer2-server, tossi-deploy.service, the TossiAN master and the NMS, is NOT a
+# signal). S1 is the operator's word (a server's role, TOSSI_RIC_RAN_SERVERS); S2..S4 are found on the server by RAN_PROBE.
+RAN_UNIT = "tossi-ran-deploy.service"                                  # S2: the TOSSI RAN deploy agent
+RAN_CHARTS = ("tossi-ran", "tossi-ran-cu", "tossi-ran-du", "tossi-ran-ru-emulator", "tossi-ran-rfsim-testbed", "oai-nrue-rfsim", "srsue-zmq",
+              "isac-node", "leo-tracker", "tossi-ptp")               # S3: Helm charts that are the RAN (by chart name, not by prefix)
+RAN_NAMESPACE = "tossi-o1"                                             # S3: the RAN's O1 integration
+RAN_DEPLOYS = ("tossi-nms/ran-agents", "tossi-nms/ran-live", "tossi-an/cu-agent", "tossi-an/du-agent")     # S3: the RAN layer agents
+# One read-only script, run ON THE TARGET (here or over SSH). It prints one line per signal it finds and nothing else; a command that is
+# not there (no helm, no kubectl, no systemd) prints nothing: a probe that cannot run is no signal. S4 matches the exact command name.
+RAN_PROBE = r"""systemctl cat tossi-ran-deploy.service >/dev/null 2>&1 && echo "unit tossi-ran-deploy.service"
+if command -v helm >/dev/null 2>&1; then
+  helm list -A -o json 2>/dev/null | grep -o '"chart": *"[^"]*"' | sed 's/^"chart": *"\(.*\)"$/chart \1/'
+fi
+if command -v kubectl >/dev/null 2>&1; then
+  [ -n "$(kubectl get ns tossi-o1 -o name 2>/dev/null)" ] && echo "ns tossi-o1"
+  for ref in tossi-nms/ran-agents tossi-nms/ran-live tossi-an/cu-agent tossi-an/du-agent; do
+    [ -n "$(kubectl get deploy "${ref#*/}" -n "${ref%/*}" -o name 2>/dev/null)" ] && echo "deploy $ref"
+  done
+fi
+ps -eo comm 2>/dev/null | grep -qx gnb && echo "proc gnb"
+true
+"""
+CHART_VERSION = re.compile(r"-v?\d+(?:\.\d+){1,3}(?:[-+][\w.]+)?$")
+RAN_FIX = "Use a server of its own for the RIC, or the SMO's server. The RAN stays on its own server."
+
+
+def chart_name(chart: str) -> str:
+    """A Helm `chart` field ("tossi-ran-cu-0.1.0") without its version: the exact chart name ("tossi-ran-cu")."""
+    return CHART_VERSION.sub("", chart or "")
+
+
+def ran_reasons(cfg, sh, target: str, info: dict | None = None) -> list[str]:
+    """Why this server is a RAN server, one sentence per signal; empty: it is not. Read-only."""
+    why: list[str] = []
+    info = info or {}
+    if str(info.get("role") or "") == "ran":
+        why.append("it is declared a RAN server (its role is ran)")
+    if target in cfg.ran_servers or str(info.get("name") or "") in cfg.ran_servers:
+        why.append("it is named in TOSSI_RIC_RAN_SERVERS")
+    rc, out = sh(RAN_PROBE, 60)
+    if rc != 0:
+        return why                                   # the probe did not run: no signal from it, never "RAN"
+    for line in (out or "").splitlines():
+        line = line.strip()
+        m = re.fullmatch(r"(unit|chart|ns|deploy|proc) (\S+)", line)
+        if not m:
+            continue
+        kind, what = m.groups()
+        if kind == "unit" and what == RAN_UNIT:
+            why.append(f"the TOSSI RAN deploy agent ({RAN_UNIT}) is installed")
+        elif kind == "chart" and chart_name(what) in RAN_CHARTS:
+            why.append(f"the RAN chart {chart_name(what)} is installed (Helm)")
+        elif kind == "ns" and what == RAN_NAMESPACE:
+            why.append(f"the namespace {RAN_NAMESPACE} (the RAN's O1 integration) exists")
+        elif kind == "deploy" and what in RAN_DEPLOYS:
+            why.append(f"the RAN's {what} Deployment exists")
+        elif kind == "proc" and what == "gnb":
+            why.append("a gNB process (gnb) is running")
+    return list(dict.fromkeys(why))
 
 
 def ver(text: str) -> tuple:
@@ -100,11 +166,11 @@ def image_checks(sh) -> tuple[list[str], list[str], list[str]]:
     return missing, unknown, ok
 
 
-def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False) -> dict:
+def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False, info: dict | None = None) -> dict:
     """sh(cmd, timeout) -> (rc, output), run on the target with the RIC's own Helm environment; owned: this agent installed the RIC
     there (what is in the RIC's namespaces is then its own); plan_k8s: the deploy may install Kubernetes on a server that has none;
     quick: only what tells whether the RIC can go here (the survey of a server before it is chosen): not the tools, the registries and
-    the images."""
+    the images; info: the server's description (its role) from targets.py."""
     checks: list[dict] = []
 
     def add(name, need, found, ok, fix="", fixable=False):
@@ -117,6 +183,15 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
     rc, out = sh("sudo -n true", 10)
     add("sudo without a password", "yes (the prerequisites and the volume folders need root)", "yes" if rc == 0 else "no", rc == 0,
         "Give the agents' user passwordless sudo on this server (or let them log in as root).")
+
+    # the RAN never shares a server with the RIC (the SMO may): before anything else, no exception, no setting that allows it. A RIC this
+    # agent installed there stays (it is never removed because of this): said as a warning
+    ran = ran_reasons(cfg, sh, target, info)
+    need_ran = "no RAN software or RAN agent on this server: the RIC never shares a server with the RAN (the SMO and the RIC may share one)"
+    if ran and owned:
+        add("RAN on this server (not a block: the RIC is already here)", need_ran, "; ".join(ran), False, RAN_FIX)
+    else:
+        add("No RAN on this server", need_ran, "; ".join(ran) if ran else "none", not ran, RAN_FIX)
 
     rc, out = sh("kubectl version -o json", 30)
     sv = {}
@@ -242,7 +317,7 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
     warns = [c for c in checks if not c["ok"] and c["name"].startswith(ADVISORY)]
     prep = [c for c in checks if c["fixable"]]
     return {
-        "release": cfg.ref, "sha": cfg.sha, "target": target, "t": time.time(), "checks": checks, "cluster": cluster,
+        "release": cfg.ref, "sha": cfg.sha, "target": target, "t": time.time(), "checks": checks, "cluster": cluster, "ran": ran,
         "verdict": "incompatible" if blocks else "prepare" if prep else "ready",
         "problems": [{"level": "block", "text": f"{c['name']}: needs {c['need']}; found: {c['found']}.", "fix": c.get("fix", "")} for c in blocks]
                     + [{"level": "warn", "text": f"{c['name']}: needs {c['need']}; found: {c['found']}.", "fix": c.get("fix", "")} for c in warns],

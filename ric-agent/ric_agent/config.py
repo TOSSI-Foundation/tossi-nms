@@ -58,6 +58,10 @@ class Config:
     e2term_sctp_port: int = 32222
     smo_node_ports: tuple = SMO_NODE_PORTS
     smo_url: str = ""                   # the SMO the RIC is linked to (PMS, O1/VES): a setting, never assumed to be this server
+    # the servers an operator declares as RAN servers (TOSSI_RIC_RAN_SERVERS="name,name"): the RIC never goes on one (preflight.ran_reasons).
+    # There is no setting that allows it: the RAN never shares a server with the RIC or the SMO.
+    ran_servers: tuple = ()
+    ran_servers_bad: tuple = ()         # entries of that setting that are not server names (kept to be said: a guard that silently shrinks is worse than none)
     # the deploy: how many install attempts the first deploy gets (install, wait, verify, and on trouble clean up)
     max_cycles: int = 2
     partial_min_up_pct: int = 80
@@ -124,6 +128,9 @@ class Config:
         c.kong_tls = _int("TOSSI_RIC_KONG_TLS", c.kong_tls)
         c.ingress_class = e.get("TOSSI_RIC_INGRESS_CLASS", c.ingress_class)
         c.smo_url = e.get("TOSSI_RIC_SMO_URL", c.smo_url).strip()
+        declared = [x.strip() for x in e.get("TOSSI_RIC_RAN_SERVERS", "").split(",") if x.strip()]
+        c.ran_servers = tuple(x for x in declared if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", x))
+        c.ran_servers_bad = tuple(x[:40] for x in declared if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", x))
         c.max_cycles = _int("TOSSI_RIC_CYCLES", c.max_cycles)
         c.partial_min_up_pct = _int("TOSSI_RIC_PARTIAL_PCT", c.partial_min_up_pct)
         c.poll_s = _int("TOSSI_RIC_POLL_S", c.poll_s)
@@ -161,4 +168,7 @@ class Config:
                 bad.append(f"{n} NodePort {p} is taken by the RIC's own o1mediator or e2term.")
         if self.kong_http == self.kong_tls:
             bad.append("The Kong HTTP and TLS NodePorts must differ.")
+        if self.ran_servers_bad:
+            bad.append("TOSSI_RIC_RAN_SERVERS has entries that are not server names (" + ", ".join(repr(x) for x in self.ran_servers_bad)
+                       + "): the list of RAN servers must be exact.")
         return bad

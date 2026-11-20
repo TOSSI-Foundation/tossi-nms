@@ -6,7 +6,8 @@ The list comes from the TossiAN master, the same one the core's deploy agent rea
 key: a server is connected once, for every agent (the core's deploy agent and the SMO agent read the same list). Without a master (a first install, a lab) the list is this server plus the
 servers in `servers.json` in the agent's state folder (an admin writes it: {"servers": [{"name", "address", "user", "port"}]}).
 
-A target is {name, address, user, port, host, connected, reachable}; `host` is this server.
+A target is {name, address, user, port, host, connected, reachable, role?}; `host` is this server; `role` ("ran") is what the master or
+servers.json says the server is for: a server whose role is "ran" never gets the RIC.
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ from .runner import RemoteRunner, Runner
 HOST = {"name": "host", "address": "", "user": "", "port": 22, "host": True, "connected": True, "reachable": True}
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 USER = re.compile(r"[a-z_][a-z0-9_-]{0,31}")
+ROLE = re.compile(r"[a-z]{1,20}")          # what an operator or the master says a server is for ("ran"); anything else is dropped
 ADDR = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-]{0,252}")
 
 
@@ -72,8 +74,10 @@ class Targets:
             if not ADDR.fullmatch(str(t.get("address") or "")) or not USER.fullmatch(str(t.get("user") or "root")):
                 continue
             seen.add(name)
+            role = str(t.get("role") or "")
             out.append({"name": name, "address": str(t["address"]), "user": str(t.get("user") or "root"), "port": int(t.get("port") or 22),
                         "host": False, "connected": bool(t.get("connected", True)), "reachable": bool(t.get("reachable", True)),
+                        **({"role": role} if ROLE.fullmatch(role) else {}),
                         **({"control_path": t["control_path"]} if t.get("control_path") else {})})
         return out
 

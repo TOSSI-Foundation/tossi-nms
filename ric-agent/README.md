@@ -56,6 +56,31 @@ requests at all, about 1.2 GB of images; so the defaults are 2 CPUs, 2 GB, 20 po
 **A RIC that this agent did not install** (for example one installed by hand): `has-ric`, never adopted, never cleaned up, never
 stopped or reinstalled; a deploy over it stops at the check and changes nothing. Remove it yourself (or have it removed) first.
 
+## Never on a RAN server
+
+The SMO and the RIC may share a server. **The RAN never shares a server with the RIC, nor with the SMO.** Every check and every survey
+looks for the RAN first, read-only, on the server itself (here or over SSH), and a RAN server is refused before anything is changed:
+the check "No RAN on this server" blocks the deploy, and the survey calls the server `has-ran` (not recommended, never fits).
+A server is a RAN server when **any** of these holds, and the answer names each reason:
+
+| | Signal | How it is found |
+|---|---|---|
+| S1 | **declared** | the server's `role` is `ran` (in `servers.json` or from the TossiAN master), or its name is in `TOSSI_RIC_RAN_SERVERS` (comma list) |
+| S2 | the **RAN deploy agent** is installed | `systemctl cat tossi-ran-deploy.service` succeeds |
+| S3 | **RAN software** is in the cluster | a Helm release of the chart `tossi-ran`, `tossi-ran-cu`, `tossi-ran-du`, `tossi-ran-ru-emulator`, `tossi-ran-rfsim-testbed`, `oai-nrue-rfsim`, `srsue-zmq`, `isac-node`, `leo-tracker` or `tossi-ptp` (the exact chart name, version removed: `tossi-ran-5g` is not one); or the namespace `tossi-o1`; or the Deployments `tossi-nms/ran-agents`, `tossi-nms/ran-live`, `tossi-an/cu-agent`, `tossi-an/du-agent` |
+| S4 | a **gNB runs** on the host | `ps -eo comm \| grep -qx gnb` (the exact command name) |
+
+What is **not** a signal, because the SMO + RIC server has it too: `tossi-o1-agent.service`, `netopeer2-server`, `tossi-deploy.service`,
+the TossiAN master, the NMS, the SMO's and the RIC's namespaces. A probe that cannot run (no `helm`, no `kubectl`, no systemd) is
+no signal, never "RAN". S2 to S4 are one script, `RAN_PROBE` in `preflight.py`, that only reads.
+
+- **There is no override**: no setting and no field of a request allows it. To use a server that the check calls RAN by mistake, fix
+  its cause (the role, `TOSSI_RIC_RAN_SERVERS`, or what the probe found there).
+- A RIC **this agent installed** stays where it is if a RAN signal appears later: the server stays `ours`, the check says it in a warning,
+  and nothing is removed because of it.
+- `TOSSI_RIC_RAN_SERVERS` is checked: an entry that is not a server name stops every deploy and says which (a guard that silently shrinks
+  is worse than none).
+
 ## What one click does
 
 1. **Check** every requirement of the chosen server (`preflight.py`). A blocker stops here and says what to change; what the agent
@@ -173,3 +198,8 @@ and the A1 mediator still answers. The consumer compares `cluster_uid` with its 
 - A multi-node cluster (the volume folders and `extsvcplt` use the first node's address).
 - The registration's `external_url` from a different cluster, consumed by the SMO agent (the contract is tested on both sides).
 - The NMS pages for the RIC (no frontend in this branch: `node_modules` is not installed in this worktree).
+- **The RAN guard on real servers**: the probe's output format was tested against fakes only. Not yet seen on the real RAN host and on
+  the SMO + RIC server: `helm list -A -o json` printing the `"chart"` field the probe greps (with or without spaces is handled), and
+  `systemctl cat` / `ps -eo comm` behaving as on the fakes. The probe is one read-only script (`RAN_PROBE`) to run there first.
+- A RAN signal that the probe does not know (a RAN stack someone deployed under a name that is not in the S3 list): declare the server
+  (`role: ran` or `TOSSI_RIC_RAN_SERVERS`).
