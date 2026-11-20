@@ -470,8 +470,9 @@ class Deployer:
     def _deploy(self, job: Job, sel: dict, dirty: bool, install_k8s: bool = False) -> bool:
         c = self.cfg
         name = components.flavour_name(sel)
+        # a new deploy starts clean: the last run's problems and the operator's "keep it as it is" belong to that run
         st = self._set(phase="deploying", flavour=name, selection=sel, cycle=0, reason="", since=self.clock(), healthy_once=False,
-                       attempts=[], by=job.user)
+                       attempts=[], by=job.user, problems=[], accepted=False, accepted_by="")
         job.step("Check the cluster")
         rep = self.check(sel, install_k8s)
         for ck in rep["checks"]:
