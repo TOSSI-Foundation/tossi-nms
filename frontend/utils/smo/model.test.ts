@@ -217,3 +217,12 @@ describe("choosing an autonomy level", () => {
     expect(autonomyMove("L2", "L0")).toBe("lower");
   });
 });
+
+describe("a RAN server", () => {
+  it("is never a place for the SMO: its badge says so, and the rule is in words", () => {
+    const ran: ServerLook = { name: "ran", kind: "has-ran", fits: false, recommended: false, summary: "", blocks: [] };
+    expect(serverBadge(ran)).toEqual({ text: "RAN server · never", tone: "danger" });
+    expect(sharedNotice({ ...ran, fits: true, facts: { cluster: { exists: true, shared: true } } })).toBeNull();
+    expect(orderServers([ran, { ...ran, name: "edge", kind: "shared", fits: true }]).map((s) => s.name)).toEqual(["edge", "ran"]);
+  });
+});

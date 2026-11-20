@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { Check } from "@/components/tossi/ran/ops/shared";
@@ -14,6 +14,7 @@ import {
   type Choice, type Job, type Needs, type Report, type Verdict,
 } from "@/utils/smo/api";
 
+const SUB_TAB = "Deploy the O-RAN SC SMO in four steps.";
 const SUB = "Install the O-RAN SC SMO (it/dep, smo-install) on a Kubernetes cluster, by an agent that checks the cluster first, installs what is missing and heals the first install by itself.";
 const VERDICT_TONE = { ready: "ok", prepare: "warn", incompatible: "danger" } as const;
 const JOB_TONE = { running: "info", ok: "ok", failed: "danger", cancelled: "idle" } as const;
@@ -192,8 +193,9 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
   );
 }
 
-/** TOSSI SMO, Deploy: choose what to install, check the cluster, start the deploy, watch its job, stop it. */
-export function SmoDeploy() {
+/** TOSSI SMO, Deploy: choose what to install, check the cluster, start the deploy, watch its job, stop it.
+ *  `tabs`: the Deploy page's switch (TossiCore, TossiRAN, Tossi SMO, Tossi NRT RIC) when this is its tab. */
+export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const fl = useFlavours();
   const ch = useChoices();
   const t = useTargets();
@@ -256,7 +258,8 @@ export function SmoDeploy() {
 
   return (
     <>
-      <PageHead title="Deploy SMO" sub={SUB} />
+      <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
+      {tabs}
       <ErrLine text={err} />
       <StateBanner status={st} />
 

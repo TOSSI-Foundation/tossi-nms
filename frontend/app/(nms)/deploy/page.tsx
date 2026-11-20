@@ -17,6 +17,8 @@ import { type ConPartTone } from "@/components/tossi/console/Console";
 import { ConfirmBox } from "@/components/tossi/ran/Confirm";
 import { RanStacks } from "@/components/tossi/ran/tabs/RanStacks";
 import { CoreRanLinks } from "@/components/tossi/deploy/CoreRanLinks";
+import { SmoDeploy } from "@/components/tossi/smo/SmoDeploy";
+import { RicDeploy } from "@/components/tossi/ric/RicDeploy";
 import { useView, ViewSwitch } from "@/components/tossi/ran/tabs/RanTab";
 import {
   FALLBACK,
@@ -453,6 +455,8 @@ function DeployView() {
       options={[
         { value: "main", label: "TossiCore" },
         { value: "ran", label: "TossiRAN" },
+        { value: "smo", label: "Tossi SMO" },
+        { value: "ric", label: "Tossi NRT RIC" },
       ]}
     />
   );
@@ -1214,6 +1218,9 @@ function DeployView() {
   }, [follow, confirming, st?.running, st?.lines.length]);
 
   if (view === "ran" || view === "isac") return <RanStacks key={view} tabs={ranTabs} isac={view === "isac"} />;
+  // the O-RAN SC SMO and Near-RT RIC are deployed by their own agents: their pages are these tabs
+  if (view === "smo") return <SmoDeploy tabs={tabs} />;
+  if (view === "ric") return <RicDeploy tabs={tabs} />;
   return (
     <>
       <PageHead
@@ -1986,7 +1993,7 @@ function DeployView() {
   );
 }
 
-// ?view=ran (the RAN tab) is read with useSearchParams, which needs a Suspense boundary
+// ?view=ran, smo or ric (the other tabs) is read with useSearchParams, which needs a Suspense boundary
 export default function DeployPage() {
   return (
     <Suspense fallback={null}>

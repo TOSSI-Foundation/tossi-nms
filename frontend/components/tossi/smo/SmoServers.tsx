@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, Pill } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
-import { smoApi, orderServers, serverBadge, serverLabel, sharedNotice, useServers, useSmoAdmin, useSmoRefresh, useTargets, type ServerLook, type Servers } from "@/utils/smo/api";
+import { RAN_RULE, smoApi, orderServers, serverBadge, serverLabel, sharedNotice, useServers, useSmoAdmin, useSmoRefresh, useTargets, type ServerLook, type Servers } from "@/utils/smo/api";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -75,7 +75,8 @@ export function SmoServers({ disabled }: { disabled?: boolean }) {
             {list.map((s) => {
               const b = serverBadge(s);
               const on = s.name === selected;
-              const blocked = !admin || !!disabled;
+              const never = s.kind === "has-ran";
+              const blocked = !admin || !!disabled || never;
               return (
                 <button
                   key={s.name}
@@ -84,7 +85,7 @@ export function SmoServers({ disabled }: { disabled?: boolean }) {
                   aria-checked={on}
                   className={`t-smo-server${on ? " is-selected" : ""}${s.fits || s.kind === "ours" ? "" : " is-bad"}`}
                   disabled={blocked}
-                  title={disabled ? "A job is running: the server cannot be changed now" : admin ? undefined : why}
+                  title={never ? RAN_RULE : disabled ? "A job is running: the server cannot be changed now" : admin ? undefined : why}
                   onClick={() => !on && choose(s.name)}
                 >
                   <span className="t-smo-server__head">
@@ -96,6 +97,7 @@ export function SmoServers({ disabled }: { disabled?: boolean }) {
                     <Pill tone={b.tone}>{b.text}</Pill>
                   </span>
                   <span className="t-smo-server__text">{s.summary}</span>
+                  {never && <b className="t-smo-server__text">{RAN_RULE}</b>}
                   <Facts s={s} />
                   {s.blocks.length > 0 && (
                     <ul className="t-smo-server__blocks">

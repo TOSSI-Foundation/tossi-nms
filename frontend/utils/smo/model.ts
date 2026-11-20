@@ -197,9 +197,13 @@ export function whichChoice(choices: Choice[], sel: Record<string, boolean>): "r
 
 // ---- the servers the SMO can go on ---------------------------------------------------------------------------------------------------
 
-/** ours: an SMO this agent installed there · has-smo: one it did not · shared: a cluster that runs other things · cluster: one with nothing
- *  else on it · empty: no Kubernetes (the deploy can install it) · has-parts: Kubernetes parts but no cluster · no-sudo · unreachable */
-export type ServerKind = "ours" | "has-smo" | "shared" | "cluster" | "empty" | "has-parts" | "no-sudo" | "unreachable";
+/** ours: an SMO this agent installed there · has-smo: one it did not · has-ran: the server runs the RAN (the SMO and the RIC never go on a
+ *  RAN server) · shared: a cluster that runs other things · cluster: one with nothing else on it · empty: no Kubernetes (the deploy can
+ *  install it) · has-parts: Kubernetes parts but no cluster · no-sudo · unreachable */
+export type ServerKind = "ours" | "has-smo" | "has-ran" | "shared" | "cluster" | "empty" | "has-parts" | "no-sudo" | "unreachable";
+
+/** What a RAN server is for the SMO, said whenever a server of that kind is shown: there is no way round it. */
+export const RAN_RULE = "The RAN never shares a server with the SMO or the RIC.";
 export type ServerLook = {
   name: string;
   address?: string;
@@ -233,6 +237,8 @@ export function serverBadge(s: ServerLook): { text: string; tone: BadgeTone } {
       return { text: "Cannot be reached", tone: "danger" };
     case "no-sudo":
       return { text: "Needs passwordless sudo", tone: "danger" };
+    case "has-ran":
+      return { text: "RAN server · never", tone: "danger" };
     case "has-smo":
       return { text: "Has an SMO already", tone: "danger" };
     case "has-parts":
@@ -248,7 +254,7 @@ export function serverBadge(s: ServerLook): { text: string; tone: BadgeTone } {
 export function sharedNotice(s: ServerLook | undefined): { title: string; lines: string[] } | null {
   const c = s?.facts?.cluster;
   // only where the SMO can go: on a server that has an SMO already, or cannot hold it, "it would share it" would be untrue
-  if (!s || !c?.exists || !c.shared || !s.fits || s.kind === "has-smo" || s.kind === "ours") return null;
+  if (!s || !c?.exists || !c.shared || !s.fits || s.kind === "has-smo" || s.kind === "has-ran" || s.kind === "ours") return null;
   const ns = c.other_namespaces ?? [];
   return {
     title: `This cluster already runs ${c.other_pods ?? 0} other pod${c.other_pods === 1 ? "" : "s"} (${ns.slice(0, 5).join(", ")}${ns.length > 5 ? ", …" : ""}). The SMO would share it.`,
@@ -262,7 +268,7 @@ export function sharedNotice(s: ServerLook | undefined): { title: string; lines:
 
 /** The servers in the order the page shows them: the recommended ones first, then those that fit, then the rest; this server before another. */
 export function orderServers(list: ServerLook[]): ServerLook[] {
-  const rank = (s: ServerLook) => (s.recommended ? 0 : s.fits ? 1 : s.kind === "ours" ? 2 : 3);
+  const rank = (s: ServerLook) => (s.recommended ? 0 : s.fits ? 1 : s.kind === "ours" ? 2 : s.kind === "has-ran" ? 4 : 3);
   return [...list].sort((a, b) => rank(a) - rank(b) || Number(!!b.host) - Number(!!a.host) || a.name.localeCompare(b.name));
 }
 
