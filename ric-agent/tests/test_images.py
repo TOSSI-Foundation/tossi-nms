@@ -179,6 +179,31 @@ class HubCheck(Base):
         self.assertIn("The admin team must push the images from /home/four/sushant/images-oci first", pr[0]["fix"])
         self.assertIn("never falls back", pr[0]["fix"])
 
+    def test_a_repository_that_does_not_exist_yet_answers_401_and_is_missing_not_unknown(self):
+        # the real Docker Hub answers 401 UNAUTHORIZED, not 404, for a repository nobody has pushed yet (seen 2026-11-20): that is an
+        # image the nodes cannot pull, so the check names it as missing and never says "all there"
+        w, d = self.world()
+        w.hub_holds()
+        rep = d.check()
+        pr = [p for p in rep["problems"] if "Images exist" in p["text"]]
+        self.assertTrue(pr and "are missing" in pr[0]["text"], rep["problems"])
+        self.assertFalse([p for p in rep["problems"] if "not looked up" in p["text"]])
+        asked = [c for c in w.calls("curl") if "adityagairola23/kong/manifests/3.6" in c]
+        self.assertEqual(len(asked), 1, asked)                                  # a 401 is an answer: it is not asked again
+
+    def test_a_missing_tag_in_a_repository_that_is_there_answers_404_and_is_missing(self):
+        w, d = self.world()
+        w.hub_holds(*[f"{n}:{t}" for n, t in images.hub_images(HUB) if (n, t) != (f"{HUB}/kong", "3.6")], f"{HUB}/kong:3.5")
+        pr = [p for p in d.check()["problems"] if "Images exist" in p["text"]][0]
+        self.assertIn(f"docker.io/{HUB}/kong:3.6", pr["text"])
+
+    def test_no_token_from_the_auth_server_is_unknown_never_missing(self):
+        w, d = self.world()
+        w.route("auth.docker.io", 0)                                          # the auth server does not answer at all
+        rep = d.check()
+        self.assertFalse([p for p in rep["problems"] if "Images exist" in p["text"]], rep["problems"])
+        self.assertTrue([p for p in rep["problems"] if "not looked up" in p["text"]], rep["problems"])
+
     def test_every_missing_image_is_named_not_just_the_first_few(self):
         w, d = self.world()
         w.hub_holds()                                                       # nothing has been pushed yet

@@ -232,7 +232,9 @@ if "registry-1.docker.io/v2/" in url and "/manifests/" in url:
     held = set(json.load(open(fake + "/hub-images.json"))) if os.path.exists(fake + "/hub-images.json") else None
     ref = url.split("/v2/", 1)[1].replace("/manifests/", ":")
     if held is not None and ref not in held:
-        code = 404
+        # what the real Docker Hub does (seen 2026-11-20): a repository that does not exist (or is private) answers 401 to an anonymous
+        # pull; a missing tag in a repository that is there answers 404
+        code = 404 if ref.rsplit(":", 1)[0] in {h.rsplit(":", 1)[0] for h in held} else 401
 for e in m:
     if e["sub"] in url:
         code, body = e["code"], e.get("body", "")

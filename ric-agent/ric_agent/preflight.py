@@ -129,28 +129,33 @@ def _items(sh, cmd: str, timeout: int = 60) -> list[dict]:
         return []
 
 
-def _code(sh, cmd: str, tries: int = 3) -> str:
+def _code(sh, cmd: str, tries: int = 3, answers: tuple = ("200", "404")) -> str:
     """The HTTP code of a lookup, tried up to `tries` times: the registries answer slowly or not at all now and then (000 = timeout),
-    and only 200 and 404 are answers."""
+    and only the codes in `answers` are answers."""
     code = ""
     for _ in range(tries):
         rc, out = sh(cmd, 40)
         out = (out or "").strip().splitlines()
         code = out[-1].strip() if out else ""
-        if code in ("200", "404"):
+        if code in answers:
             break
     return code
 
 
 def hub_image_checks(sh, hub: str) -> tuple[list[str], list[str], list[str]]:
-    """The same, for our own Docker Hub (TOSSI_RIC_IMAGE_HUB): every image the RIC pulls as <hub>/<name>:<tag>. Only registry-1.docker.io is asked."""
+    """The same, for our own Docker Hub (TOSSI_RIC_IMAGE_HUB): every image the RIC pulls as <hub>/<name>:<tag>. Only registry-1.docker.io is asked.
+
+    What the real Docker Hub answers (seen 2026-11-20, anonymous token): 200 = the tag is there; 404 = the repository is there and the tag is
+    not; 401 UNAUTHORIZED = the repository does not exist yet, or it is private. The nodes pull anonymously (no pull secret for the hub), so a
+    401 with a good token is an image that cannot be pulled: missing, like a 404. No token at all (the auth server did not answer) is "unknown"."""
     missing, unknown, ok = [], [], []
     for name, tag in images.hub_images(hub):
         tok = (f"tok=$(curl -s -m 12 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:{name}:pull' | "
-               "python3 -c 'import sys,json;print(json.load(sys.stdin)[\"token\"])' 2>/dev/null); ")
+               "python3 -c 'import sys,json;print(json.load(sys.stdin)[\"token\"])' 2>/dev/null); "
+               "[ -n \"$tok\" ] || { echo 000; exit 0; }; ")
         code = _code(sh, tok + f"curl -s -m 12 -o /dev/null -w '%{{http_code}}' -I -H \"Authorization: Bearer $tok\" -H 'Accept: {MANIFEST_ACCEPT}' "
-                           f"https://registry-1.docker.io/v2/{name}/manifests/{tag}")
-        (ok if code == "200" else missing if code == "404" else unknown).append(f"docker.io/{name}:{tag}")
+                           f"https://registry-1.docker.io/v2/{name}/manifests/{tag}", answers=("200", "404", "401"))
+        (ok if code == "200" else missing if code in ("404", "401") else unknown).append(f"docker.io/{name}:{tag}")
     return missing, unknown, ok
 
 
@@ -285,7 +290,7 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
             add("Images exist", f"every image of the RIC is on docker.io/{cfg.image_hub} (our Docker Hub), with the tag its source has",
                 ", ".join(missing) + (" are missing" if len(missing) > 1 else " is missing") if missing else "all there", not missing,
                 f"The admin team must push the images from {images.PUSH_FROM} first (push-with-skopeo.sh or push-with-ctr.sh there), and the "
-                f"repositories on docker.io/{cfg.image_hub} must be public. The agent installs the RIC from there and from nowhere else: it never falls "
+                f"repositories on docker.io/{cfg.image_hub} must be public (an image that does not exist yet, or a private one, cannot be pulled by the nodes). The agent installs the RIC from there and from nowhere else: it never falls "
                 "back to the ONAP, O-RAN SC, quay or GHCR registries. Nothing was changed on this server.")
             if unknown:
                 add("Images (not looked up)", "answered", ", ".join(unknown[:4]), False, "The registry did not answer for these; the pull will tell.")
