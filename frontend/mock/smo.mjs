@@ -3,7 +3,7 @@
 // common services chosen the SMO comes up with problems (MinIO's two images no longer exist upstream), and with them left out
 // (the preselected choice) it comes up healthy.
 //
-//   GET  /flavours, /components, /targets (POST {name}), /status, /jobs, /jobs/<id>?offset=
+//   GET  /flavours, /components, /targets (POST {name}), /servers, /status, /jobs, /jobs/<id>?offset=
 //   POST /check {components?, install_kubernetes?}, /deploy {same}, /accept, /reinstall {confirm: "reinstall"},
 //        /stop {confirm: "stop"}, /jobs/<id>/cancel
 //
@@ -44,12 +44,32 @@ function problems(sel) {
 }
 const select = (given) => ({ ...PRESELECTED, ...Object.fromEntries(Object.entries(given || {}).filter(([k]) => k in FULL).map(([k, v]) => [k, !!v])) });
 
-// two sample servers: one with Kubernetes and room, and a bare one like a fresh machine
+// three sample servers, as the agent sees them: this one (a cluster with room and other things on it), a bare one like a fresh machine
+// (the deploy can install Kubernetes), and one that is too small for the SMO
 const CLUSTERS = {
-  "sample-cluster": { k8s: "v1.32.8", helm: "v3.18.6", cpu: 64, mem_gb: 251, disk_gb: 780, tools: ["yq", "jq", "git"], plugins: ["deploy", "undeploy", "cm-push"] },
-  "bare-node": { k8s: null, helm: null, cpu: 64, mem_gb: 251, disk_gb: 816, tools: ["git"], plugins: [] },
+  host: { address: "", host: true, k8s: "v1.32.8", helm: "v3.18.6", cpu: 64, mem_gb: 251, disk_gb: 780, tools: ["yq", "jq", "git"], plugins: ["deploy", "undeploy", "cm-push"],
+          others: { pods: 15, namespaces: ["openebs", "ricinfra", "ricplt"] } },
+  "edge-bare": { address: "192.168.1.130", k8s: null, helm: null, cpu: 64, mem_gb: 251, disk_gb: 816, tools: ["git"], plugins: [] },
+  "ran-host": { address: "192.168.1.117", k8s: "v1.32.0", helm: "v3.18.6", cpu: 18, mem_gb: 275, disk_gb: 57, tools: ["git", "jq"], plugins: [],
+                others: { pods: 12, namespaces: ["monitoring", "tossi-an", "tossi-nms", "tossi-o1"] } },
 };
-const state = { selected: "sample-cluster", smo: {}, jobs: [], seq: 0 };
+const state = { selected: "host", smo: {}, jobs: [], seq: 0 };
+
+// what the agent's survey says of a server (engine.survey): its kind, whether the SMO fits, and why not
+function look(name) {
+  const c = CLUSTERS[name];
+  const rep = report(select({}), name, true);
+  const blocks = rep.problems.filter((p) => p.level === "block").map((p) => p.text);
+  const ours = state.smo[name] && state.smo[name].phase && state.smo[name].phase !== "idle";
+  const kind = ours ? "ours" : !c.k8s ? "empty" : c.others ? "shared" : "cluster";
+  const fits = !blocks.length;
+  const cl = c.k8s ? { exists: true, nodes: 1, ready: 1, cpu: c.cpu, mem_gb: c.mem_gb, free_cpu: Math.max(0, c.cpu - 2), free_mem_gb: c.mem_gb - 5, other_namespaces: c.others ? c.others.namespaces : [],
+    other_pods: c.others ? c.others.pods : 0, shared: !!c.others, ...(rep.cluster || {}) } : { exists: false };
+  const summary = { ours: `The SMO this agent installed here (${(state.smo[name] || {}).phase}).`, shared: `A cluster that already runs ${c.others ? c.others.pods : 0} other pods (${c.others ? c.others.namespaces.join(", ") : ""}): the SMO would share it.`,
+    cluster: "A cluster with nothing else on it.", empty: "No Kubernetes: the deploy can install it here (a dedicated server)." }[kind];
+  return { name, address: c.address, host: !!c.host, kind, fits, recommended: fits && ["empty", "cluster"].includes(kind), summary, blocks, warns: [],
+    facts: { kubernetes: c.k8s || "no cluster reached", cpu: String(c.cpu), memory: `${c.mem_gb} GB`, cluster: cl }, t: now() };
+}
 const now = () => Date.now() / 1000;
 
 function report(sel, target, installK8s) {
@@ -72,8 +92,12 @@ function report(sel, target, installK8s) {
   const bad = problems(sel);
   const blocks = checks.filter((x) => !x.ok && !x.fixable);
   const prep = checks.filter((x) => x.fixable);
+  const cluster = c.k8s ? { exists: true, nodes: 1, ready: 1, cpu: c.cpu, mem_gb: c.mem_gb, free_cpu: c.cpu - 2, free_mem_gb: c.mem_gb - 5, shared: !!c.others,
+    other_namespaces: c.others ? c.others.namespaces : [], other_pods: c.others ? c.others.pods : 0,
+    adds: ["namespaces onap, nonrtric, smo, strimzi-system, mariadb-operator", "14 NodePorts (30091-32081)", "storage class smo-storage and OpenEBS (volumes under /dockerdata)", "the CRDs of Strimzi and the MariaDB operator"],
+    leaves: c.others ? `every other namespace, workload, volume and the cluster's own settings: ${c.others.namespaces.join(", ")}` : "nothing else runs here" } : { exists: false };
   return {
-    flavour: "default", target, t: now(), selection: sel, checks,
+    flavour: "default", target, t: now(), selection: sel, checks, cluster,
     verdict: blocks.length || bad.length ? "incompatible" : prep.length ? "prepare" : "ready",
     problems: [...bad.map((text) => ({ level: "block", text, fix: "" })), ...blocks.map((x) => ({ level: "block", text: `${x.name}: needs ${x.need}; found: ${x.found}.`, fix: x.fix || "" }))],
     prepare: prep.map((x) => `${x.name}: ${x.fix}`),
@@ -216,9 +240,10 @@ export function smo(method, path, q, body) {
   state.jobs.forEach(tick);
   if (method === "GET" && path === "/flavours") return [200, { flavours: FLAVOURS, needs: NEEDS }];
   if (method === "GET" && path === "/components") return [200, { components: COMPONENTS.map((c) => ({ ...c, default: PRESELECTED[c.key], in_default_flavour: c.default })), ref: "n-release", sha: "8f797d67cc00e1130b60be582393cbaabebd93fe" }];
-  if (method === "GET" && path === "/targets") return [200, { targets: Object.keys(CLUSTERS), selected: state.selected }];
+  if (method === "GET" && path === "/targets") return [200, { targets: Object.keys(CLUSTERS), selected: state.selected, servers: Object.entries(CLUSTERS).map(([name, c]) => ({ name, address: c.address, host: !!c.host })) }];
+  if (method === "GET" && path === "/servers") return [200, { servers: Object.keys(CLUSTERS).map(look), selected: state.selected }];
   if (method === "POST" && path === "/targets") {
-    if (!CLUSTERS[body.name]) return [400, { detail: "no such cluster" }];
+    if (!CLUSTERS[body.name]) return [400, { detail: `${body.name} is not a server the agents reach: add it on the NMS Servers page first` }];
     state.selected = body.name;
     return [200, { selected: body.name }];
   }

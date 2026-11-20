@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, Field, Pill, type Tone } from "@/components/tossi/ui";
-import { smoApi, useSmoAdmin, useSmoRefresh, useTargets, type Health, type PodState } from "@/utils/smo/api";
+import { serverLabel, smoApi, useSmoAdmin, useSmoRefresh, useTargets, type Health, type PodState } from "@/utils/smo/api";
 
 /** What an SMO page shows while the SMO agent cannot be read: it is not connected to this NMS, or it does not answer. */
 export function SmoProblem({ error, what }: { error: Error | null; what: string }) {
@@ -18,21 +18,21 @@ export function SmoProblem({ error, what }: { error: Error | null; what: string 
   );
 }
 
-/** The cluster the SMO goes on: the agent's choice, changed here by an admin. */
+/** The server the SMO goes on: the agent's choice, changed here by an admin (the Deploy page shows what each server is). */
 export function TargetPick({ disabled }: { disabled?: boolean }) {
   const t = useTargets();
   const refresh = useSmoRefresh();
   const { admin, why } = useSmoAdmin();
   const [err, setErr] = useState("");
-  if (t.isPending) return <span className="t-faint">Reading the clusters…</span>;
-  if (!t.data) return <span className="t-faint">{t.error?.message ?? "No clusters"}</span>;
+  if (t.isPending) return <span className="t-faint">Reading the servers…</span>;
+  if (!t.data) return <span className="t-faint">{t.error?.message ?? "No servers"}</span>;
   return (
-    <Field label="Cluster" hint={err || (admin ? undefined : why)}>
+    <Field label="Server" hint={err || (admin ? undefined : why)}>
       <select
         className="t-input t-mono"
         value={t.data.selected}
         disabled={!admin || disabled}
-        title={disabled ? "A job is running on the selected cluster" : admin ? undefined : why}
+        title={disabled ? "A job is running on the selected server" : admin ? undefined : why}
         onChange={async (e) => {
           setErr("");
           try {
@@ -45,7 +45,7 @@ export function TargetPick({ disabled }: { disabled?: boolean }) {
       >
         {t.data.targets.map((n) => (
           <option key={n} value={n}>
-            {n}
+            {serverLabel(n)}
           </option>
         ))}
       </select>

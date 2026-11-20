@@ -51,7 +51,7 @@ func smoDo(t *testing.T, method, url, body string) (int, string) {
 // what is deployed is read as the agent's own routes, with the agent's token added here and never the NMS's own token or cookie
 func TestTheSmoPagesReadTheAgentWithItsOwnToken(t *testing.T) {
 	srv := smoRouter(t, nil)
-	for _, path := range []string{"/flavours", "/components", "/targets", "/status", "/jobs", "/jobs/20261118185856-982de3?offset=120"} {
+	for _, path := range []string{"/flavours", "/components", "/targets", "/servers", "/servers?fresh=1", "/status?target=edge1", "/status", "/jobs", "/jobs/20261118185856-982de3?offset=120"} {
 		code, got := smoDo(t, http.MethodGet, srv.URL+"/api/smo"+path, "")
 		route, query, _ := strings.Cut(path, "?")
 		want := "GET /api/smo" + route + "?" + query + " auth=Bearer smo-token cookie= body="
