@@ -13,6 +13,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .images import DEFAULT_HUB, HUB_RE
+
 
 def _int(name: str, default: int) -> int:
     try:
@@ -80,8 +82,11 @@ class Config:
     need_mem_gb: int = 2
     need_pods: int = 20
     need_disk_gb: int = 10
-    # the registries its images come from (read off the live RIC's pods): the O-RAN SC's, Docker Hub (Kong, Prometheus), GHCR (tiller)
-    registries: tuple = ("nexus3.o-ran-sc.org:10002", "registry-1.docker.io", "ghcr.io")
+    # the only registry the nodes pull from: our Docker Hub (images.py). No upstream registry is needed, none is used.
+    registries: tuple = ("registry-1.docker.io",)
+    # Our own Docker Hub: every image the RIC pulls is docker.io/<hub>/<name>:<same tag> (images.py). The only mode: no "off", no fallback;
+    # TOSSI_RIC_IMAGE_HUB may name another account, and an empty value is the default.
+    image_hub: str = DEFAULT_HUB
     helm_version: str = "3.18.6"
     # the chart repository `local` that bin/install needs for ric-common: a throwaway server on the target's loopback, always stopped
     chart_port: int = 8879
@@ -99,6 +104,9 @@ class Config:
     master_url: str = ""
     master_token: str = ""
     ssh_dir: str = "/var/lib/tossi-an/ssh"
+
+    def __post_init__(self):
+        self.image_hub = (self.image_hub or "").strip() or DEFAULT_HUB        # empty never switches it off
 
     @property
     def helm_env(self) -> dict:
@@ -150,6 +158,7 @@ class Config:
         c.master_url = e.get("TOSSI_RIC_MASTER_URL", c.master_url).rstrip("/")
         c.master_token = e.get("TOSSI_RIC_MASTER_TOKEN", c.master_token)
         c.ssh_dir = e.get("TOSSI_RIC_SSH_DIR", c.ssh_dir)
+        c.image_hub = e.get("TOSSI_RIC_IMAGE_HUB", "").strip() or DEFAULT_HUB
         return c
 
     def problems(self) -> list[str]:
@@ -168,6 +177,8 @@ class Config:
                 bad.append(f"{n} NodePort {p} is taken by the RIC's own o1mediator or e2term.")
         if self.kong_http == self.kong_tls:
             bad.append("The Kong HTTP and TLS NodePorts must differ.")
+        if not HUB_RE.fullmatch(self.image_hub):
+            bad.append(f"TOSSI_RIC_IMAGE_HUB {self.image_hub!r} is not a Docker Hub namespace (lowercase letters, digits, - _ .).")
         if self.ran_servers_bad:
             bad.append("TOSSI_RIC_RAN_SERVERS has entries that are not server names (" + ", ".join(repr(x) for x in self.ran_servers_bad)
                        + "): the list of RAN servers must be exact.")

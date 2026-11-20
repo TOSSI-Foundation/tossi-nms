@@ -45,9 +45,9 @@ passwordless sudo (`sudo -n bash`: it fails at once, it never waits for a passwo
 DNS running; at least 20 free pod slots; the RIC's NodePorts (Kong 32180/32543, o1mediator 30830, e2term 32222) not held by another
 service; `ricplt`, `ricinfra`, `ricxapp` absent or ours; no IngressClass `ric-kong`, cluster role (`r4-infrastructure-kong`,
 `r4-infrastructure-prometheus-server`, `r4-infrastructure-prometheus-alertmanager`, `svcacct-ricplt-appmgr-ricxapp-access`,
-`svcacct-ricplt-appmgr-ricxapp-getappconfig`), binding or webhook (`r4-infrastructure-kong-validations`) of someone else's; the three
-registries its images come from (`nexus3.o-ran-sc.org:10002`, Docker Hub, `ghcr.io`) and every image of the recipe; CPU, memory,
-disk. The numbers come from a **live** M-release RIC (2026-11-20): 14 pods, 19 containers, about 0.7 GiB working set, no resource
+`svcacct-ricplt-appmgr-ricxapp-getappconfig`), binding or webhook (`r4-infrastructure-kong-validations`) of someone else's; the
+registry its images come from (Docker Hub only: `registry-1.docker.io`) and every one of the 18 images on our hub (the check that blocks until the
+admin team has pushed them: see "Images from our Docker Hub"); CPU, memory, disk. The numbers come from a **live** M-release RIC (2026-11-20): 14 pods, 19 containers, about 0.7 GiB working set, no resource
 requests at all, about 1.2 GB of images; so the defaults are 2 CPUs, 2 GB, 20 pod slots, 10 GB of disk. The Kong CRDs
 (`*.configuration.konghq.com`) are **shared** with the SMO's Kong (the same chart): never a block, never changed or deleted. The report
 (and the deploy's log) says what the RIC adds, what it shares and what it leaves alone. The SMO's fixed NodePorts (30091-30095, 30205,
@@ -130,6 +130,46 @@ and the A1 mediator still answers. The consumer compares `cluster_uid` with its 
 `in_cluster_url`, another one the `external_url`. PMS needs the `adapter_class` (verified live: stock A1-P v2 detection reads
 `policySchema`, the ric-plt mediator returns `create_schema`, and the sync fails with `JSONObject["policySchema"] not found`).
 
+## Images from our Docker Hub
+
+**Every image the RIC pulls comes from our Docker Hub, `docker.io/adityagairola23/<name>:<the same tag>`. This is the default and the only mode: there is
+no "off" switch and no fallback.** The agent never pulls an image from the ONAP, O-RAN SC, quay.io, GHCR or any other registry. `TOSSI_RIC_IMAGE_HUB`
+may name a different Docker Hub account; an **empty value means the default**, it never turns the hub off.
+
+**Until the admin team has pushed the images, a deploy is blocked at the check.** The check "Images exist" asks Docker Hub for the manifest of each of the
+18 images (three tries each); every one that is missing is named, with the instruction *"the admin team must push the images from
+`/home/four/sushant/images-oci` first"* (`push-with-skopeo.sh` or `push-with-ctr.sh` there; the repositories must be public). The deploy stops there:
+nothing is fetched, installed, patched or changed on the server, and the agent does **not** fall back to the original registries. With the hub as the
+only registry, only `registry-1.docker.io` has to be reachable (the checks for the Nexus, GHCR and quay.io registries are gone).
+
+**What this does not touch:** a RIC that is already installed keeps running, and the agent only *watches* it (it never pulls or reinstalls by itself). A
+**first deploy or a Reinstall** pulls images again and needs them on the hub. Images already on a node are not pulled again, but do not count on that.
+
+How it works: Docker Hub has no nested paths, so the name is the last part of the source's path (`ghcr.io/helm/tiller` -> `tiller`) and the tag is the
+source's. The agent always sets the values the charts already read (`images.py`, 19 paths for 18 images; no chart is edited, so no patch was needed): the
+`registry`/`name`/`tag` of each component, of `it-dep-init`/`it-dep-secret` and of tiller (`common.tillers.ricxapp.image.*`), and the `repository`/`tag` of
+Kong, its ingress controller, Prometheus, Alertmanager and the two configmap-reload sidecars. A tag the recipe itself names wins over the built-in one.
+
+**Proof, offline** (`tests/test_images.py`, `tests/render_images.py`): the pinned m-release charts are rendered with `helm template` for the 11 components
+the agent installs. The unmodified upstream recipe renders exactly the 18 images the live RIC pulled; the agent's recipe renders 18 images, **every one a
+hub image** that is a target in `image-map.json` with the source's tag, and every target is used. The golden files in `tests/golden/` come from such a
+render; the test renders again and compares when helm and a clean ric-dep checkout at the pinned commit are on the machine (`TOSSI_RIC_TEST_DEP=<dir>`),
+and is skipped, loudly, otherwise. In the fake world a fake Docker Hub holds the 18 images and nothing else, so a test that forgets one fails.
+
+| Image (source) | New name | Set through |
+|---|---|---|
+| `o-ran-sc/ric-plt-a1:3.2.3`, `ric-plt-appmgr:0.5.10`, `ric-plt-dbaas:0.6.5`, `ric-plt-e2mgr:6.0.8`, `ric-plt-e2:6.0.8`, `ric-plt-rtmgr:0.9.7`, `ric-plt-submgr:0.10.4`, `ric-plt-vespamgr:0.7.5`, `ric-plt-o1:0.6.4`, `ric-plt-alarmmanager:0.5.17` (10) | `<hub>/<same name>:<same tag>` | `<component>.image` (appmgr: `.image.appmgr`) |
+| `o-ran-sc/it-dep-init:0.0.1` | `<hub>/it-dep-init:0.0.1` | `appmgr.image.init` |
+| `o-ran-sc/it-dep-secret:0.0.2`, `ghcr.io/helm/tiller:v2.16.12` | `<hub>/it-dep-secret`, `<hub>/tiller` | `common.tillers.ricxapp.image.*` |
+| `kong:3.6`, `kong/kubernetes-ingress-controller:3.1` | `<hub>/kong`, `<hub>/kubernetes-ingress-controller` | `kong.image`, `kong.ingressController.image` |
+| `prom/prometheus:v2.18.1`, `prom/alertmanager:v0.20.0`, `jimmidyson/configmap-reload:v0.3.0` | `<hub>/prometheus`, `<hub>/alertmanager`, `<hub>/configmap-reload` | `prometheus.server.image`, `.alertmanager.image`, `.configmapReload.{prometheus,alertmanager}.image` |
+
+Not covered: the images of components the agent does **not** install (the appmgr's `chartmuseum` and `xapp-onboarder`, `jaegeradapter`, `influxdb`,
+`rsm`, `redis-cluster` and the other optional charts) keep their upstream names in those charts, are not in the 71 pushed images, and are never installed by this agent; an `xApp` an operator deploys later
+brings its own images. The pods still name an image pull secret for the upstream registry (made by the `docker-credential` subchart); for a public
+repository the kubelet pulls without it and only warns. If the repositories are private the nodes need a pull secret for Docker Hub: not done here.
+Not tested for real: a pull from Docker Hub by a node (nothing is pushed yet).
+
 ## Safety rules (built for public use, all tested)
 
 - Only a RIC this agent installed (`installed` in its state) can be cleaned up, reinstalled or stopped. If `ricplt`, `ricinfra` or
@@ -167,6 +207,7 @@ and the A1 mediator still answers. The consumer compares `cluster_uid` with its 
 | `TOSSI_RIC_NAME` | `nearrt-ric-m` (the name PMS gets) |
 | `TOSSI_RIC_KONG_HTTP`, `TOSSI_RIC_KONG_TLS` | `32180`, `32543` |
 | `TOSSI_RIC_INGRESS_CLASS` | `ric-kong` (never `kong`) |
+| `TOSSI_RIC_IMAGE_HUB` | `adityagairola23` (our Docker Hub; empty = this default, never off) |
 | `TOSSI_RIC_EXTERNAL_IP` | this server's RIC: the first node's InternalIP (another server: always its node's) |
 | `TOSSI_RIC_KUBECONFIG` | this server: the environment's; another server: found there |
 | `TOSSI_RIC_CYCLES`, `_PARTIAL_PCT`, `_FAIL_GRACE_S`, `_CONVERGE_S`, `_VERIFY_S`, `_MONITOR_S` | `2`, `80`, `600`, `1800`, `300`, `60` |
@@ -186,10 +227,11 @@ and the A1 mediator still answers. The consumer compares `cluster_uid` with its 
 
 ## Not tested
 
+- **Our Docker Hub:** a real pull of the 18 images by a node from `docker.io/adityagairola23` (nothing is pushed yet, so a real deploy is blocked at the check today); a private repository (no pull secret is made); the images of the components the agent does not install.
 - **Nothing of this agent has run against a real cluster or over real SSH yet**: the tests use a fake world (a fake `kubectl`,
   `helm`, `sudo`, `curl`, `git` and a fake `ssh` that runs the command here). What WAS proven live, by hand, on the SMO server
   (2026-11-20): the same recipe, patch, isolated Helm state and local chart repository give a healthy RIC that answers through its
-  Kong on 32180, beside a healthy SMO; the image tags exist in the registries.
+  Kong on 32180, beside a healthy SMO (that install pulled the upstream images: a deploy from our hub has not been run, the images are not pushed yet).
 - The real read-only runs (survey and check against this server and the RAN host) are still to be done.
 - Gerrit failing and the GitHub fallback (the fake `git` does not clone).
 - The Kubernetes install on a real bare server (the fake `setup_k8s.sh` only records its arguments).

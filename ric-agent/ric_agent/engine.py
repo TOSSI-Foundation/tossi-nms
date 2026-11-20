@@ -786,7 +786,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         rep = self.check(install_k8s)
         self._log_checks(job, rep)
         if rep["verdict"] == "incompatible":
-            self._fail(job, "Cannot deploy: " + " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
+            self._fail(job, "Cannot deploy: " + " ".join(p["text"] + (" " + p["fix"] if p.get("fix") else "") for p in rep["problems"] if p["level"] == "block"))
             return False
         if job.cancelled:
             return False
@@ -806,7 +806,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             rep = self.check()
             self._log_checks(job, rep)
             if rep["verdict"] == "incompatible":
-                self._fail(job, "Cannot deploy: " + " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
+                self._fail(job, "Cannot deploy: " + " ".join(p["text"] + (" " + p["fix"] if p.get("fix") else "") for p in rep["problems"] if p["level"] == "block"))
                 return False
         job.step("Fetch ric-dep")
         if not self._fetch(job):

@@ -12,7 +12,9 @@ import copy
 
 import yaml
 
-HEADER = "# written by the TOSSI Near-RT RIC deploy agent: the m-release recipe with the RIC's own Kong ports and ingress class\n"
+from . import images
+
+HEADER = "# written by the TOSSI Near-RT RIC deploy agent: the m-release recipe with the RIC's own Kong ports and ingress class, and every image from our Docker Hub\n"
 
 
 def build(base: dict, cfg, node_ip: str) -> dict:
@@ -27,7 +29,8 @@ def build(base: dict, cfg, node_ip: str) -> dict:
     kong["ingressController"] = {**(kong.get("ingressController") or {}), "ingressClass": cfg.ingress_class}
     # Kong Manager stays inside the cluster: its random NodePort could take one of ONAP's 302xx ports
     kong["manager"] = {"type": "ClusterIP"}
-    return d
+    # our own Docker Hub: every image the RIC pulls, same tag (images.py). Always: there is no other source of images.
+    return images.apply(d, cfg.image_hub)
 
 
 def write(fs, cfg, node_ip: str, out: str) -> str:

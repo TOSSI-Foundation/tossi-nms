@@ -154,18 +154,22 @@ class SharedCluster(unittest.TestCase):
         self.assertNotIn("No RIC already on this cluster", c)
         self.assertNotIn("No cluster role or webhook of another RIC", c)
 
-    def test_a_registry_the_images_come_from_that_cannot_be_reached_blocks(self):
-        for reg in ("nexus3.o-ran-sc.org:10002", "registry-1.docker.io", "ghcr.io"):
-            w, d = setup()
-            w.route(f"https://{reg}/v2/", 0)
-            c = check(d)[f"Registry {reg}"]
-            self.assertFalse(c["ok"], reg)
+    def test_the_registry_the_images_come_from_that_cannot_be_reached_blocks(self):
+        w, d = setup()
+        w.route("https://registry-1.docker.io/v2/", 0)
+        c = check(d)
+        self.assertFalse(c["Registry registry-1.docker.io"]["ok"])
+        self.assertEqual([n for n in c if n.startswith("Registry")], ["Registry registry-1.docker.io"])    # no other registry is needed or asked
 
-    def test_an_image_gone_from_any_registry_blocks(self):
-        for sub in ("/o-ran-sc/ric-plt-e2/manifests/", "/v2/prom/prometheus/manifests/", "/v2/helm/tiller/manifests/"):
+    def test_an_image_missing_from_our_hub_blocks_for_each_of_the_18(self):
+        from ric_agent import images
+        for name, tag in images.hub_images("adityagairola23"):
             w, d = setup()
-            w.route(sub, 404)
-            self.assertFalse(check(d)["Images exist"]["ok"], sub)
+            w.hub_drops(f"{name}:{tag}")
+            c = check(d)["Images exist"]
+            self.assertFalse(c["ok"], name)
+            self.assertIn(f"docker.io/{name}:{tag}", c["found"])
+            self.assertIn("/home/four/sushant/images-oci", c["fix"])
 
     def test_the_report_says_what_the_ric_adds_and_what_it_leaves_alone_on_a_shared_cluster(self):
         w, d = setup()

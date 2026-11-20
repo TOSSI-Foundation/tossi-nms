@@ -204,30 +204,40 @@ class Check(Base):
         w.ingressclasses("kong", "ric-kong")
         self.assertTrue(any("Ingress class free" in p["text"] for p in d.check()["problems"]))
 
-    def test_an_image_that_no_longer_exists_blocks(self):
+    def test_an_image_that_is_not_on_our_hub_blocks_and_names_it(self):
         w, d = self.world()
-        w.route("/o-ran-sc/ric-plt-appmgr/manifests/", 404)
+        w.hub_drops("adityagairola23/ric-plt-appmgr:0.5.10")
         rep = d.check()
         self.assertEqual(rep["verdict"], "incompatible")
-        self.assertTrue(any("Images exist" in p["text"] and "ric-plt-appmgr:0.5.10" in p["text"] for p in rep["problems"]))
+        self.assertTrue(any("Images exist" in p["text"] and "docker.io/adityagairola23/ric-plt-appmgr:0.5.10 is missing" in p["text"]
+                            for p in rep["problems"]))
         w2, d2 = self.world()
-        w2.route("registry-1.docker.io/v2/chartmuseum/chartmuseum/manifests/", 404)
+        w2.hub_drops("adityagairola23/kong:3.6")
         self.assertEqual(d2.check()["verdict"], "incompatible")
 
-    def test_an_image_the_registry_does_not_answer_for_is_only_said(self):
+    def test_an_image_the_hub_does_not_answer_for_is_only_said(self):
         w, d = self.world()
-        w.route("/o-ran-sc/ric-plt-a1/manifests/", 500)
+        w.route("/v2/adityagairola23/ric-plt-a1/manifests/", 500)
         rep = d.check()
         self.assertEqual(rep["verdict"], "ready")
         self.assertTrue(any(p["level"] == "warn" and "ric-plt-a1:3.2.3" in p["text"] for p in rep["problems"]))
 
-    def test_an_unreachable_registry_blocks(self):
-        for host in ("nexus3.o-ran-sc.org:10002", "registry-1.docker.io", "ghcr.io"):
-            w, d = self.world()
-            w.route(host, 0)
-            rep = d.check()
-            self.assertEqual(rep["verdict"], "incompatible", host)
-            self.assertTrue(any(f"Registry {host}" in p["text"] for p in rep["problems"]))
+    def test_docker_hub_is_the_only_registry_that_has_to_answer(self):
+        w, d = self.world()
+        by = {c["name"]: c for c in d.check()["checks"]}
+        self.assertEqual([n for n in by if n.startswith("Registry")], ["Registry registry-1.docker.io"])
+        w2, d2 = self.world()
+        w2.route("registry-1.docker.io/v2/", 0)
+        rep = d2.check()
+        self.assertEqual(rep["verdict"], "incompatible")
+        self.assertTrue(any("Registry registry-1.docker.io" in p["text"] for p in rep["problems"]))
+        # the upstream registries are neither asked nor needed: even a dead one changes nothing
+        w3, d3 = self.world()
+        w3.route("nexus3.o-ran-sc.org", 0)
+        w3.route("ghcr.io", 0)
+        w3.route("quay.io", 0)
+        self.assertEqual(d3.check()["verdict"], "ready")
+        self.assertFalse(any(("nexus3" in u or "ghcr.io" in u or "quay.io" in u) for u in w3.calls("curl")))
 
     def test_gerrit_may_be_down_when_github_answers_but_not_both(self):
         w, d = self.world()

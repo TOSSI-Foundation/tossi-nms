@@ -19,17 +19,10 @@ import json
 import re
 import time
 
+from . import images
+
 K8S_MIN = (1, 30)
 HELM_MIN, HELM_MAX = (3, 0, 0), (4, 0, 0)
-# what the pinned m-release recipe pulls, read off the live RIC's pods (example_recipe_oran_m_release.yaml, and the infrastructure chart's
-# Kong, Prometheus and tiller)
-NEXUS = "nexus3.o-ran-sc.org:10002"
-NEXUS_IMAGES = [("ric-plt-a1", "3.2.3"), ("ric-plt-e2", "6.0.8"), ("ric-plt-e2mgr", "6.0.8"), ("ric-plt-o1", "0.6.4"),
-                ("ric-plt-appmgr", "0.5.10"), ("ric-plt-dbaas", "0.6.5"), ("ric-plt-rtmgr", "0.9.7"), ("ric-plt-submgr", "0.10.4"),
-                ("ric-plt-vespamgr", "0.7.5"), ("ric-plt-alarmmanager", "0.5.17"), ("it-dep-init", "0.0.1"), ("it-dep-secret", "0.0.2")]
-HUB_IMAGES = [("chartmuseum/chartmuseum", "v0.8.2"), ("library/kong", "3.6"), ("kong/kubernetes-ingress-controller", "3.1"),
-              ("prom/prometheus", "v2.18.1"), ("prom/alertmanager", "v0.20.0"), ("jimmidyson/configmap-reload", "v0.3.0")]
-GHCR_IMAGES = [("helm/tiller", "v2.16.12")]
 MANIFEST_ACCEPT = ("application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json, "
                    "application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json")
 ADVISORY = ("Operating system", "Reach github.com", "Images (not looked up)", "Unreserved", "Other nodes", "RAN on this server")
@@ -149,20 +142,15 @@ def _code(sh, cmd: str, tries: int = 3) -> str:
     return code
 
 
-def image_checks(sh) -> tuple[list[str], list[str], list[str]]:
-    """-> (missing, unknown, looked_up): every image the recipe pulls, by a HEAD of its manifest, FROM THE TARGET. 404 = missing."""
+def hub_image_checks(sh, hub: str) -> tuple[list[str], list[str], list[str]]:
+    """The same, for our own Docker Hub (TOSSI_RIC_IMAGE_HUB): every image the RIC pulls as <hub>/<name>:<tag>. Only registry-1.docker.io is asked."""
     missing, unknown, ok = [], [], []
-    for name, tag in NEXUS_IMAGES:
-        code = _code(sh, f"curl -s -m 12 -o /dev/null -w '%{{http_code}}' -I -H 'Accept: {MANIFEST_ACCEPT}' https://{NEXUS}/v2/o-ran-sc/{name}/manifests/{tag}")
-        (ok if code == "200" else missing if code == "404" else unknown).append(f"{NEXUS}/o-ran-sc/{name}:{tag}")
-    for reg, auth, images in (("registry-1.docker.io", "https://auth.docker.io/token?service=registry.docker.io&scope=repository:{n}:pull", HUB_IMAGES),
-                              ("ghcr.io", "https://ghcr.io/token?scope=repository:{n}:pull", GHCR_IMAGES)):
-        for name, tag in images:
-            tok = (f"tok=$(curl -s -m 12 '{auth.format(n=name)}' | "
-                   "python3 -c 'import sys,json;print(json.load(sys.stdin)[\"token\"])' 2>/dev/null); ")
-            code = _code(sh, tok + f"curl -s -m 12 -o /dev/null -w '%{{http_code}}' -I -H \"Authorization: Bearer $tok\" -H 'Accept: {MANIFEST_ACCEPT}' "
-                               f"https://{reg}/v2/{name}/manifests/{tag}")
-            (ok if code == "200" else missing if code == "404" else unknown).append(f"{'docker.io' if 'docker' in reg else reg}/{name}:{tag}")
+    for name, tag in images.hub_images(hub):
+        tok = (f"tok=$(curl -s -m 12 'https://auth.docker.io/token?service=registry.docker.io&scope=repository:{name}:pull' | "
+               "python3 -c 'import sys,json;print(json.load(sys.stdin)[\"token\"])' 2>/dev/null); ")
+        code = _code(sh, tok + f"curl -s -m 12 -o /dev/null -w '%{{http_code}}' -I -H \"Authorization: Bearer $tok\" -H 'Accept: {MANIFEST_ACCEPT}' "
+                           f"https://registry-1.docker.io/v2/{name}/manifests/{tag}")
+        (ok if code == "200" else missing if code == "404" else unknown).append(f"docker.io/{name}:{tag}")
     return missing, unknown, ok
 
 
@@ -293,10 +281,12 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
             add(f"Registry {reg}", "reachable (the RIC's images are pulled from it)", "reachable" if rc == 0 else "no answer", rc == 0,
                 "Allow this server's nodes to reach it (firewall, proxy), or give them a mirror.")
         if all(regs.values()):
-            missing, unknown, _ = image_checks(sh)
-            add("Images exist", "every image of the m-release recipe is in its registry",
-                ", ".join(missing[:4]) + " are missing" if missing else "all there", not missing,
-                "An image was removed upstream: the RIC cannot start. Use another release of the recipe.")
+            missing, unknown, _ = hub_image_checks(sh, cfg.image_hub)
+            add("Images exist", f"every image of the RIC is on docker.io/{cfg.image_hub} (our Docker Hub), with the tag its source has",
+                ", ".join(missing) + (" are missing" if len(missing) > 1 else " is missing") if missing else "all there", not missing,
+                f"The admin team must push the images from {images.PUSH_FROM} first (push-with-skopeo.sh or push-with-ctr.sh there), and the "
+                f"repositories on docker.io/{cfg.image_hub} must be public. The agent installs the RIC from there and from nowhere else: it never falls "
+                "back to the ONAP, O-RAN SC, quay or GHCR registries. Nothing was changed on this server.")
             if unknown:
                 add("Images (not looked up)", "answered", ", ".join(unknown[:4]), False, "The registry did not answer for these; the pull will tell.")
 

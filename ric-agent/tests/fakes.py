@@ -14,6 +14,9 @@ import stat
 import tempfile
 from pathlib import Path
 
+from ric_agent import images
+from ric_agent.images import DEFAULT_HUB
+
 # What a fake world's PATH may reach besides its own fakes: plain coreutils, never git, helm, curl, kubectl or sudo of the real host
 # (a server "without git" must really have none, and a test must never run the host's real tools)
 SYSTEM_TOOLS = ("base64", "chmod", "seq", "bash", "sh", "env", "python3", "cat", "sleep", "grep", "wc", "awk", "cut", "rev", "touch", "rm", "cp", "mkdir", "dirname", "basename",
@@ -75,6 +78,8 @@ class World:
             {"metadata": {"name": "smo-pv-1"}, "spec": {"storageClassName": "smo-storage", "claimRef": {"namespace": "nonrtric"}}},
             {"metadata": {"name": "other-pv"}, "spec": {"storageClassName": "local", "claimRef": {"namespace": "tossi-core"}}}]}))
         (self.fake / "curl-map.json").write_text(json.dumps([{"sub": "/a1mediator/A1-P/v2/policytypes", "code": 200, "body": "[]"}]))
+        # the fake Docker Hub: it holds the 18 images of the RIC under the default hub, same tags as their sources, and nothing else
+        (self.fake / "hub-images.json").write_text(json.dumps([f"{n}:{tg}" for n, tg in images.hub_images(DEFAULT_HUB)]))
         self.k8s = k8s
         (self.root / "sys").mkdir()
         for tool in SYSTEM_TOOLS:
@@ -110,6 +115,14 @@ class World:
 
     def set_pods(self, items: list[dict]) -> None:
         (self.fake / "pods.json").write_text(json.dumps({"items": items}))
+
+    def hub_holds(self, *refs: str) -> None:
+        """The fake Docker Hub holds exactly these "<namespace>/<name>:<tag>" (the admin team has pushed only those)."""
+        (self.fake / "hub-images.json").write_text(json.dumps(list(refs)))
+
+    def hub_drops(self, *refs: str) -> None:
+        held = json.loads((self.fake / "hub-images.json").read_text())
+        (self.fake / "hub-images.json").write_text(json.dumps([r for r in held if r not in refs]))
 
     def route(self, sub: str, code: int, body: str = "", fail_first: int = 0) -> None:
         """What curl answers for a URL containing `sub` (code 0 = no answer at all); the first `fail_first` calls get a 404."""
@@ -213,6 +226,13 @@ counts = json.load(open(counts_p)) if os.path.exists(counts_p) else {}
 code, body = 200, ""
 if "auth.docker.io" in url:
     body = '{"token":"t"}'
+matched = False
+if "registry-1.docker.io/v2/" in url and "/manifests/" in url:
+    # the fake Docker Hub: it holds the images in hub-images.json ("<namespace>/<name>:<tag>"), nothing else
+    held = set(json.load(open(fake + "/hub-images.json"))) if os.path.exists(fake + "/hub-images.json") else None
+    ref = url.split("/v2/", 1)[1].replace("/manifests/", ":")
+    if held is not None and ref not in held:
+        code = 404
 for e in m:
     if e["sub"] in url:
         code, body = e["code"], e.get("body", "")
