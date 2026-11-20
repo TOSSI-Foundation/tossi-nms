@@ -96,7 +96,10 @@ PARTICIPANTS = ("policy-clamp-ac-k8s-ppnt", "policy-clamp-ac-pf-ppnt", "policy-c
 def onap_fixes() -> dict:
     return {"policy": {p: {"kafkaUser": {"authenticationType": "scram-sha-512", "acls": [
         {"name": p, "type": "group", "operations": ["Read"]},
-        {"name": "*", "type": "group", "patternType": "literal", "operations": ["Read"]},
+        # the chart writes `name: {{ $acl.name }}` with no quotes (common/_strimzikafka.tpl, kafkauser): a bare * is a YAML alias there and the
+        # chart does not render (`helm template` of onap 16.0.0: "did not find expected alphabetic or numeric character"). The quotes are part
+        # of the value, so the KafkaUser gets the group `*`.
+        {"name": '"*"', "type": "group", "patternType": "literal", "operations": ["Read"]},
         {"name": "policy-acruntime-participant", "type": "topic", "operations": ["Read", "Write"]},
         {"name": "acm-ppnt-sync", "type": "topic", "operations": ["Read", "Write"]}]}} for p in PARTICIPANTS}}
 

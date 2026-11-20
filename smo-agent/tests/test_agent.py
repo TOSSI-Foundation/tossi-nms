@@ -128,7 +128,8 @@ class Choice(unittest.TestCase):
         for p, v in onap["policy"].items():
             acls = v["kafkaUser"]["acls"]
             self.assertEqual(acls[0], {"name": p, "type": "group", "operations": ["Read"]})      # the chart's group.id
-            self.assertIn({"name": "*", "type": "group", "patternType": "literal", "operations": ["Read"]}, acls)
+            # the quotes are part of the value: the chart writes the name into its YAML without quoting it (a bare * would not render)
+            self.assertIn({"name": '"*"', "type": "group", "patternType": "literal", "operations": ["Read"]}, acls)
             self.assertEqual({a["name"] for a in acls if a["type"] == "topic"}, {"policy-acruntime-participant", "acm-ppnt-sync"})
 
     def test_the_agent_offers_the_recommended_choice_and_says_what_the_default_flavour_has(self):
