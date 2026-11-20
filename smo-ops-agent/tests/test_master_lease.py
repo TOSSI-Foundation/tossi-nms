@@ -101,5 +101,17 @@ class BusyModelTests(unittest.TestCase):
             self.assertFalse(m.available())                                   # a real failure still opens it
 
 
+class GatewaySourceTests(unittest.TestCase):
+    def test_the_page_says_the_model_comes_from_the_ai_gateway(self):
+        import tempfile
+        from pathlib import Path
+        m = llm.Model(Path(tempfile.mkdtemp()) / "llm.json")
+        with mock.patch.dict(os.environ, {"TOSSI_OPS_LLM_URL": "http://127.0.0.1:30890/api/v1/agents/llm/v1", "TOSSI_OPS_LLM_MODEL": "tossi-ai-gateway",
+                                          "TOSSI_OPS_LLM_KEY": "s3cr3t-tok"}):
+            v = m.view()
+        self.assertIn("AI Gateway", v["source"])
+        self.assertNotIn("s3cr3t-tok", str(v))
+
+
 if __name__ == "__main__":
     unittest.main()
