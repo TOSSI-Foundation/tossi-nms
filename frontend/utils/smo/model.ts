@@ -265,3 +265,16 @@ export function orderServers(list: ServerLook[]): ServerLook[] {
   const rank = (s: ServerLook) => (s.recommended ? 0 : s.fits ? 1 : s.kind === "ours" ? 2 : 3);
   return [...list].sort((a, b) => rank(a) - rank(b) || Number(!!b.host) - Number(!!a.host) || a.name.localeCompare(b.name));
 }
+
+// ---- the ops agent's autonomy ---------------------------------------------------------------------------------------------------------
+
+const AUTONOMY_ORDER = ["L0", "L1", "L2", "L3"];
+/**
+ * What choosing `chosen` would do to the level the agent has now. Choosing a level only selects it: nothing is sent until the operator
+ * applies it. "raise" gives the agent more freedom to change the SMO (it asks once more before it is applied); "lower" gives it less;
+ * "same" is no change at all.
+ */
+export function autonomyMove(current: string, chosen: string | null): "same" | "raise" | "lower" {
+  if (chosen === null || chosen === current) return "same";
+  return AUTONOMY_ORDER.indexOf(chosen) > AUTONOMY_ORDER.indexOf(current) ? "raise" : "lower";
+}

@@ -1,4 +1,4 @@
-import { fullSelection, healthOf, linkUrl, notUp, podCounts, ruleProblems, selection, since, upText, whichChoice, type Choice, type Component, type Pod, type Status, orderServers, serverBadge, serverLabel, sharedNotice, type ServerLook } from "./model";
+import { fullSelection, healthOf, linkUrl, notUp, podCounts, ruleProblems, selection, since, upText, whichChoice, type Choice, type Component, type Pod, type Status, autonomyMove, orderServers, serverBadge, serverLabel, sharedNotice, type ServerLook } from "./model";
 
 const pod = (state: Pod["state"], name = "p"): Pod => ({ name, ready: state === "running" ? "1/1" : "0/1", state, restarts: 0 });
 const status = (over: Partial<Status>): Status => ({ target: "t", deployed: true, namespaces: [], ...over });
@@ -197,5 +197,23 @@ describe("servers", () => {
       look({ name: "ours", kind: "ours", fits: false }),
     ];
     expect(orderServers(list).map((s) => s.name)).toEqual(["fresh", "host", "shared", "ours", "z-bad"]);
+  });
+});
+
+describe("choosing an autonomy level", () => {
+  test("nothing chosen, or the level the agent has, is no change", () => {
+    expect(autonomyMove("L1", null)).toBe("same");
+    expect(autonomyMove("L1", "L1")).toBe("same");
+  });
+
+  test("a level with more freedom is a raise, which is asked about once more", () => {
+    expect(autonomyMove("L1", "L2")).toBe("raise");
+    expect(autonomyMove("L0", "L3")).toBe("raise");
+    expect(autonomyMove("L2", "L3")).toBe("raise");
+  });
+
+  test("a level with less freedom is a lower, applied without a second question", () => {
+    expect(autonomyMove("L3", "L1")).toBe("lower");
+    expect(autonomyMove("L2", "L0")).toBe("lower");
   });
 });
