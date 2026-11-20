@@ -1197,15 +1197,15 @@ const role = (d: string) => {
   return first.replace(/^You (\w+)/, (_, v: string) => v.charAt(0).toUpperCase() + v.slice(1) + (/(ch|sh|s|x)$/.test(v) ? "es" : "s"));
 };
 
-function RanCard({ a }: { a: RanAgent }) {
+function RanCard({ a, title }: { a: RanAgent; title?: string }) {
   const state = a.status === "running" ? "Working" : a.status === "error" ? "Error" : "Idle";
   return (
     <div className="t-agent t-dom--ran t-ranag">
       <div className="t-agent__band">
         <AgentGlyph domain="ran" size={36} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="t-agent__name">{a.title}</div>
-          <div className="t-agent__where">{LAYER_NAME[a.layer] ?? a.layer}</div>
+          <div className="t-agent__name">{title ?? a.title}</div>
+          <div className="t-agent__where">{title ? a.title : LAYER_NAME[a.layer] ?? a.layer}</div>
         </div>
       </div>
       <div className="t-agent__body">
@@ -1234,7 +1234,7 @@ function RanNetwork({ s }: { s: AgentsState }) {
   const fed = stateQ.data ? (stateQ.data.cells ?? []).length > 0 || (stateQ.data.links ?? []).some((l) => l.up) : null;
   return (
     <Card>
-      <CardHead title="RAN agent network" meta={`${s.agents.length} agents${bridge?.answering ? " · connected to the TOSSI master agent" : ""}`} />
+      <CardHead title="RAN agent network" meta={`${s.agents.length} agents${bridge?.answering ? " · connected to the MDO" : ""}`} />
       <div className="t-agentnet t-ranet">
         {bridge?.answering && (
           <>
@@ -1244,13 +1244,13 @@ function RanNetwork({ s }: { s: AgentsState }) {
                   <div className="t-agent__band">
                     <AgentGlyph domain="master" size={36} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="t-agent__name">Master agent</div>
+                      <div className="t-agent__name">MDO</div>
                       <div className="t-agent__where">{master?.target || "TOSSI host"}</div>
                     </div>
                   </div>
                   <div className="t-agent__body">
                     <div className="t-ranag__state">{master && master.state === "unreachable" ? "Not reporting" : "Reporting"}</div>
-                    <div className="t-agent__role">Reads every RAN agent and holds the change lock they share with TOSSI&apos;s agents</div>
+                    <div className="t-agent__role">Covers every domain; through its shared lock only one agent, TOSSI&apos;s or the RAN team&apos;s, changes a thing at a time</div>
                   </div>
                   <div className="t-agent__foot">
                     <Icon.clock size={14} stroke="var(--text-faint)" />
@@ -1265,7 +1265,7 @@ function RanNetwork({ s }: { s: AgentsState }) {
         {sup && (
           <div className="t-agentnet__top">
             <div className="t-ranet__sup">
-              <RanCard a={sup} />
+              <RanCard a={sup} title="RAN MAO" />
             </div>
           </div>
         )}

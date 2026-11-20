@@ -174,7 +174,7 @@ function RunView({ eid, read }: { eid: string; read?: string }) {
         <Pill tone={live ? "info" : r.status === "success" || r.status === "completed" ? "ok" : "danger"} dot={false}>
           {live ? "Running" : r.outcome || cap(statusWord(r.status))}
         </Pill>
-        {body && eid.startsWith("local-") && <span>from the live network, by the master agent</span>}
+        {body && eid.startsWith("local-") && <span>from the live network, by the MDO</span>}
         <span className="t-mono">{r.execution_id}</span>
       </div>
       {!body && steps.length > 0 && list}

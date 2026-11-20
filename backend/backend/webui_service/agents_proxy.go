@@ -50,7 +50,7 @@ var changeDecision = regexp.MustCompile(`^/api/v1/agents/change-records/[A-Za-z0
 
 // operatorReads are the read-only views that name servers (the fleet, and the master as MDO and MAO): like the
 // servers listing they need the agents' operator token, which this NMS adds for any signed-in user
-var operatorReads = map[string]bool{"/api/v1/agents/fleet": true, "/api/v1/agents/mdo": true, "/api/v1/agents/mao": true}
+var operatorReads = map[string]bool{"/api/v1/agents/fleet": true, "/api/v1/agents/mdo": true, "/api/v1/agents/shared": true, "/api/v1/agents/mao": true}
 
 // isAdminWrite says whether a path is one the NMS sends for an admin, and the ops its body may carry (nil: any body)
 func isAdminWrite(path string) (map[string]bool, bool) {

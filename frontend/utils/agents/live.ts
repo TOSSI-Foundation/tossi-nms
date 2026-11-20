@@ -39,7 +39,7 @@ const addrOf = (agent: string) => {
 const TITLES = new Map<string, string>();
 
 export function agentName(id: string): string {
-  if (id === "master" || id === "Master" || id.startsWith("master")) return "Master agent";
+  if (id === "master" || id === "Master" || id.startsWith("master")) return "MDO";
   const told = TITLES.get(id);
   if (told) return told;
   if (id === "ran-supervisor-agent") return "RAN supervisor";
@@ -495,7 +495,7 @@ const stackDomain = (label: string): Domain | undefined =>
   STACK_DOMAIN[label] ?? (/core/i.test(label) ? "core" : /ocudu|oai|ran|gnb|cu|du/i.test(label) ? "ran" : undefined);
 
 const ROLE: Record<string, string> = {
-  master: "Coordinates all agents, finds root causes, runs approved changes.",
+  master: "Covers every domain: finds the one root cause across Core, RAN and Cloud and decides the repair. Runs the Core and Cloud MAOs and the shared services.",
   "tossicore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",
   "tossicore-upf-agent": "Looks after the core user plane: the UPF datapath, PFCP with the SMF and UE traffic.",
   "sdcore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",

@@ -1,10 +1,11 @@
 "use client";
 
-// The top of the agent network (operator 2026-11-19): the Multi-Domain Orchestrator, which handles every domain end to
-// end, and the Multi-Agent Orchestrator, which handles every agent. They replace the "Master agent" card: the master
-// IS these two. Each part is a button that opens its panel (what it does, the standard its name comes from, what it
-// holds now, and where to act on it), read from the agents' /mdo and /mao views. Agents older than these views answer
-// 404: the page then shows the master card as before.
+// The agentic layer as it is built (operator decision 2026-11-19): ONE Multi-Domain Orchestrator (MDO) on top, which
+// covers every domain and decides what must be done; ONE Multi-Agent Orchestrator (MAO) per domain, heading its column
+// (the Core and Cloud MAOs run inside the MDO, the RAN MAO is the RAN team's supervisor); and ONE set of shared services
+// under everyone (one lock, one model pool, one registry, one gate, one record), because a fault can cross domains.
+// Read from the agents' /mdo and /shared views; every box opens its panel. Agents older than these views answer 404:
+// the page then shows the master card as before.
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -13,27 +14,45 @@ import { Drawer, Kv, ago } from "@/components/tossi/ui";
 
 type Json = Record<string, any>;
 
-// an agent's tier under the orchestrators (the agents' architecture.tier_of): each domain's Domain Agent, and the
-// specialist agents under it; null for the orchestrators themselves and for anything else
+// an agent's place under the orchestrators (the agents' architecture.tier_of)
 export function tierOf(id: string): string | null {
   const a = id.toLowerCase();
-  if (a.startsWith("infra-agent")) return "Cloud Domain Agent";
-  if (a === "ran-supervisor-agent" || a === "ran-all-agent") return "RAN Domain Agent";
-  if (/^(tossicore-(cp|upf)-agent|cu-agent|du-agent|ru-agent)/.test(a) || /^ran-.+-agent$/.test(a)) return "Specialist Agent";
+  if (a === "ran-supervisor-agent" || a === "ran-all-agent") return "RAN MAO";
+  if (a.startsWith("infra-agent") || /^(tossicore-(cp|upf)-agent|cu-agent|du-agent|ru-agent)/.test(a) || /^ran-.+-agent$/.test(a)) return "Specialist Agent";
   return null;
 }
 
 export function useOrchestrators() {
   const mdo = useQuery({ queryKey: ["agents", "mdo"], queryFn: () => agentsGet("mdo"), refetchInterval: 15000, retry: false });
-  const mao = useQuery({ queryKey: ["agents", "mao"], queryFn: () => agentsGet("mao"), refetchInterval: 15000, retry: false });
-  return { mdo: mdo.data as Json | undefined, mao: mao.data as Json | undefined };
+  const shared = useQuery({ queryKey: ["agents", "shared"], queryFn: () => agentsGet("shared"), refetchInterval: 15000, retry: false });
+  return { mdo: mdo.data as Json | undefined, shared: shared.data as Json | undefined };
 }
+
+export type PanelId = "imf" | "cda" | "so" | "inv" | "core" | "ran" | "cloud" | "reg" | "coord" | "ai" | "mgr" | "gate" | "audit";
+// the domain columns of the Agents page -> the MDO's domain keys
+export const DOMAIN_KEY: Record<string, "core" | "ran" | "cloud"> = { core: "core", ran: "ran", infra: "cloud" };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const since = (s: unknown) => (typeof s === "number" && s > 0 ? ago(new Date(s * 1000).toISOString()) : "");
 const DOMAIN: Record<string, string> = { core: "Core", ran: "RAN", cloud: "Cloud", e2e: "End to end" };
 
-type PartId = "imf" | "cda" | "so" | "inv" | "reg" | "coord" | "ai" | "mgr" | "gate" | "audit";
+// what each box is called on screen and what it does, in plain words (the agents' views carry the same jobs)
+const TITLE: Record<PanelId, string> = {
+  imf: "Intent Management",
+  cda: "Root Cause and Incidents",
+  so: "Service Orchestration",
+  inv: "Network Inventory",
+  core: "Core MAO",
+  ran: "RAN MAO",
+  cloud: "Cloud MAO",
+  reg: "Agent Registry",
+  coord: "Action Coordinator",
+  ai: "AI Gateway",
+  mgr: "Agent Manager",
+  gate: "Action Gateway",
+  audit: "Audit Trail",
+};
+const MAO_JOB = "Orchestrates the agents of its domain: collects what they find, decides which of them owns a problem, and asks the shared lock before any of them acts";
 
 function Tile({ name, value, bad, onOpen }: { name: string; value: string; bad?: boolean; onOpen: () => void }) {
   return (
@@ -57,21 +76,112 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Body({ id, mdo, mao, onAgent }: { id: PartId; mdo: Json; mao: Json; onAgent: (agent: string) => void }) {
+const go = (href: string, text: string) => (
+  <Link className="t-btn" href={href}>
+    {text}
+  </Link>
+);
+
+// the top box: the MDO and what it decides
+export function MdoTop({ mdo, onOpen }: { mdo: Json; onOpen: (p: PanelId) => void }) {
+  const imf = mdo.intent_management_function ?? {};
+  const open = Number(mdo.cross_domain_agent?.open_incidents ?? 0);
+  const inv = mdo.network_inventory ?? {};
+  const waiting = Number(imf.readings_pending ?? 0);
+  return (
+    <section className="t-orch__box t-mdotop">
+      <header>
+        <b>Multi-Domain Orchestrator</b>
+        <span>MDO · covers every domain, Core, RAN and Cloud, and decides what must be done</span>
+      </header>
+      <div className="t-orch__parts t-orch__parts--4">
+        <Tile name={TITLE.imf} value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? ` · ${waiting} waiting for you` : ""}`} onOpen={() => onOpen("imf")} />
+        <Tile name={TITLE.cda} value={open ? plural(open, "open incident") : "No open incident"} bad={open > 0} onOpen={() => onOpen("cda")} />
+        <Tile name={TITLE.so} value="gNBs matched to their core" onOpen={() => onOpen("so")} />
+        <Tile name={TITLE.inv} value={`${plural((inv.network_functions ?? []).length, "network function")} · ${plural((inv.servers ?? []).length + 1, "server")}`} onOpen={() => onOpen("inv")} />
+      </div>
+    </section>
+  );
+}
+
+// the strip under every column: the services every agent and every MAO share
+export function SharedStrip({ shared, onOpen }: { shared: Json; onOpen: (p: PanelId) => void }) {
+  const reg = shared.agent_registry ?? {};
+  const held = Number(shared.action_coordinator?.leases ?? 0);
+  const model = (shared.ai_gateway?.models ?? {}).primary as string | undefined;
+  return (
+    <section className="t-orch__box t-shared">
+      <header>
+        <b>Shared services</b>
+        <span>one of each, for every agent and every MAO: a fault can cross domains</span>
+      </header>
+      <div className="t-orch__parts t-orch__parts--6">
+        <Tile name={TITLE.coord} value={held ? `${plural(held, "repair")} holding the lock` : "Lock free"} onOpen={() => onOpen("coord")} />
+        <Tile name={TITLE.ai} value={model ?? "No model set"} bad={!model} onOpen={() => onOpen("ai")} />
+        <Tile name={TITLE.reg} value={`${reg.reporting ?? 0} of ${plural((reg.agents ?? []).length, "agent")} reporting`} onOpen={() => onOpen("reg")} />
+        <Tile name={TITLE.mgr} value={`${plural((shared.agent_manager?.instances ?? []).length, "agent")} running`} onOpen={() => onOpen("mgr")} />
+        <Tile name={TITLE.gate} value={shared.action_gateway?.enabled ? "On: every change checked" : "Off"} bad={!shared.action_gateway?.enabled} onOpen={() => onOpen("gate")} />
+        <Tile name={TITLE.audit} value={plural(Number(shared.audit_trail?.recent_changes ?? 0), "recent change")} onOpen={() => onOpen("audit")} />
+      </div>
+    </section>
+  );
+}
+
+function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Json; onAgent: (agent: string) => void }) {
   const imf = mdo.intent_management_function ?? {};
   const cda = mdo.cross_domain_agent ?? {};
   const inv = mdo.network_inventory ?? {};
-  const reg = mao.agent_registry ?? {};
-  const co = mao.action_coordinator ?? {};
-  const ai = mao.ai_gateway ?? {};
-  const mgr = mao.agent_manager ?? {};
-  const aud = mao.audit_trail ?? {};
-  const go = (href: string, text: string) => (
-    <Link className="t-btn" href={href}>
-      {text}
-    </Link>
+  const reg = shared.agent_registry ?? {};
+  const co = shared.action_coordinator ?? {};
+  const ai = shared.ai_gateway ?? {};
+  const mgr = shared.agent_manager ?? {};
+  const aud = shared.audit_trail ?? {};
+  const agentRow = (a: string, text: string) => (
+    <button key={a} type="button" className="t-orch__row" onClick={() => onAgent(a)}>
+      <b>{a === "master" ? "MDO" : a}</b>
+      <span>{text}</span>
+    </button>
   );
   switch (id) {
+    case "core":
+    case "ran":
+    case "cloud": {
+      const d = (mdo.domains ?? {})[id] ?? {};
+      return (
+        <>
+          <Kv
+            rows={[
+              ["Played by", d.played_by === "ran-supervisor-agent" ? "The RAN team's RAN supervisor" : "A role inside the MDO"],
+              ["Agents", `${d.reporting ?? 0} of ${(d.agents ?? []).length} reporting`],
+              ["Facts failing", String(d.failing ?? 0)],
+            ]}
+          />
+          <Section title="Its agents">
+            <Rows empty="No agent in this domain on this site.">{(d.agents ?? []).map((a: Json) => agentRow(a.agent, a.role))}</Rows>
+          </Section>
+          <Section title={`Open incidents in ${DOMAIN[id]}`}>
+            <Rows empty="None.">
+              {(d.incidents ?? []).map((i: Json) => (
+                <Link key={i.id} href={`/incidents?id=${encodeURIComponent(i.id)}`} className="t-orch__row">
+                  <b>{i.title || i.root}</b>
+                  <span>{[i.agent, since(i.opened)].filter(Boolean).join(" · ")}</span>
+                </Link>
+              ))}
+            </Rows>
+          </Section>
+          <Section title="Holding the shared lock now">
+            <Rows empty="No agent of this domain is changing anything.">
+              {(d.held ?? []).map((l: Json) => (
+                <div key={l.root} className="t-orch__row">
+                  <b>{l.fault || l.root}</b>
+                  <span>{[l.holder, since(l.since)].filter(Boolean).join(" · ")}</span>
+                </div>
+              ))}
+            </Rows>
+          </Section>
+        </>
+      );
+    }
     case "imf":
       return (
         <Section title="Recent intents">
@@ -145,12 +255,9 @@ function Body({ id, mdo, mao, onAgent }: { id: PartId; mdo: Json; mao: Json; onA
       return (
         <Section title={`Agents · ${reg.reporting ?? 0} of ${(reg.agents ?? []).length} reporting`}>
           <Rows empty="No agent registered.">
-            {(reg.agents ?? []).map((a: Json) => (
-              <button key={a.agent} type="button" className="t-orch__row" onClick={() => onAgent(a.agent)}>
-                <b>{a.agent === "master" ? "MDO and MAO" : a.agent}</b>
-                <span>{[a.role, DOMAIN[a.domain] ?? a.domain, a.server, a.reporting ? "reporting" : "not reporting"].filter(Boolean).join(" · ")}</span>
-              </button>
-            ))}
+            {(reg.agents ?? []).map((a: Json) =>
+              agentRow(a.agent, [a.role, DOMAIN[a.domain] ?? a.domain, a.server, a.reporting ? "reporting" : "not reporting"].filter(Boolean).join(" · ")),
+            )}
           </Rows>
         </Section>
       );
@@ -163,14 +270,14 @@ function Body({ id, mdo, mao, onAgent }: { id: PartId; mdo: Json; mao: Json; onA
               rows={[
                 ["Different things", `repaired at the same time, ${r.max_parallel ?? "?"} at most; the last slot is kept for faults on live phones and gNBs`],
                 ["The same thing", "one repair at a time; the next waits"],
-                ["One problem", "one owner; a RAN layer agent that owns it keeps it"],
+                ["One problem", "one owner; the domain's MAO decides which of its agents"],
                 ["Cause and effect", "the cause is repaired first, its effects wait"],
                 ["After a change", `the thing settles ${r.settle_s ?? "?"} s before the next change`],
                 ["A stopped agent", `its hold ends after ${Math.round((r.lease_expires_s ?? 0) / 60)} min`],
               ]}
             />
           </Section>
-          <Section title={`Held now · ${co.leases ?? 0}`}>
+          <Section title={`Holding it now · ${co.leases ?? 0}`}>
             <Rows empty="No repair under way.">
               {(co.held ?? []).map((l: Json) => (
                 <div key={l.root} className="t-orch__row">
@@ -190,8 +297,8 @@ function Body({ id, mdo, mao, onAgent }: { id: PartId; mdo: Json; mao: Json; onA
             <Kv rows={Object.entries(ai.models ?? {}).map(([role, name]) => [role === "rca" ? "Root cause" : "Main", String(name)]) as [string, ReactNode][]} />
             {!Object.keys(ai.models ?? {}).length && <div className="t-muted">No model set: the agents repair only causes they measure and fixes they learned.</div>}
           </Section>
-          <Section title={`Using the model now · ${(ai.running ?? []).length}${ai.waiting ? ` · ${ai.waiting} waiting` : ""}`}>
-            <Rows empty="Nobody is using the model now.">
+          <Section title={`Using a model now · ${(ai.running ?? []).length}${ai.waiting ? ` · ${ai.waiting} waiting` : ""}`}>
+            <Rows empty="Nobody is using a model now.">
               {(ai.running ?? []).map((x: Json, n: number) => (
                 <div key={n} className="t-orch__row">
                   <b>{x.root}</b>
@@ -207,19 +314,14 @@ function Body({ id, mdo, mao, onAgent }: { id: PartId; mdo: Json; mao: Json; onA
       return (
         <Section title={`Agents running · ${(mgr.instances ?? []).length}`}>
           <Rows empty="No agent bound to a server yet.">
-            {(mgr.instances ?? []).map((x: Json) => (
-              <button key={x.agent} type="button" className="t-orch__row" onClick={() => onAgent(x.agent)}>
-                <b>{x.agent}</b>
-                <span>{[x.server && `on ${x.server}`, x.stack && `watches ${x.stack}`].filter(Boolean).join(" · ")}</span>
-              </button>
-            ))}
+            {(mgr.instances ?? []).map((x: Json) => agentRow(x.agent, [x.server && `on ${x.server}`, x.stack && `watches ${x.stack}`].filter(Boolean).join(" · ")))}
           </Rows>
           <div style={{ marginTop: 12 }}>{go("/servers", "Choose what the agents watch (Servers)")}</div>
         </Section>
       );
     case "gate":
       return (
-        <Section title={mao.action_gateway?.enabled ? "On" : "Off"}>
+        <Section title={shared.action_gateway?.enabled ? "On" : "Off"}>
           <div className="t-muted" style={{ lineHeight: 1.5 }}>
             Every change any agent makes goes through it: typed tools only, never free commands; the agent&apos;s token and confidence are checked; the old value is backed up; every call is recorded.
           </div>
@@ -255,72 +357,26 @@ function Body({ id, mdo, mao, onAgent }: { id: PartId; mdo: Json; mao: Json; onA
   }
 }
 
-export function OrchestratorsTop({ mdo, mao, onAgent }: { mdo: Json; mao: Json; onAgent: (agent: string) => void }) {
-  const [part, setPart] = useState<PartId | null>(null);
-  const imf = mdo.intent_management_function ?? {};
-  const open = Number(mdo.cross_domain_agent?.open_incidents ?? 0);
-  const inv = mdo.network_inventory ?? {};
-  const reg = mao.agent_registry ?? {};
-  const held = Number(mao.action_coordinator?.leases ?? 0);
-  const ai = mao.ai_gateway ?? {};
-  const model = (ai.models ?? {}).primary as string | undefined;
-  const waiting = Number(imf.readings_pending ?? 0);
-  const parts: Record<PartId, { name: string; of: Json }> = {
-    imf: { name: "Intent Management Function", of: imf },
-    cda: { name: "Cross-Domain Agent", of: mdo.cross_domain_agent ?? {} },
-    so: { name: "Service Orchestrator", of: mdo.service_orchestrator ?? {} },
-    inv: { name: "Network Inventory", of: inv },
-    reg: { name: "Agent Registry", of: reg },
-    coord: { name: "Action Coordinator", of: mao.action_coordinator ?? {} },
-    ai: { name: "AI Gateway", of: ai },
-    mgr: { name: "Agent Manager", of: mao.agent_manager ?? {} },
-    gate: { name: "Action Gateway", of: mao.action_gateway ?? {} },
-    audit: { name: "Audit Trail", of: mao.audit_trail ?? {} },
+// one panel for every box: what it does in plain words, what it holds now, where to act
+export function OrchDrawer({ panel, mdo, shared, onClose, onAgent }: { panel: PanelId | null; mdo?: Json; shared?: Json; onClose: () => void; onAgent: (a: string) => void }) {
+  const where: Record<PanelId, string> = { imf: "MDO", cda: "MDO", so: "MDO", inv: "MDO", core: "Core domain", ran: "RAN domain", cloud: "Cloud domain", reg: "Shared", coord: "Shared", ai: "Shared", mgr: "Shared", gate: "Shared", audit: "Shared" };
+  const job = (p: PanelId): string => {
+    if (p === "core" || p === "ran" || p === "cloud") return MAO_JOB;
+    const of: Record<string, Json | undefined> = { imf: mdo?.intent_management_function, cda: mdo?.cross_domain_agent, so: mdo?.service_orchestrator, inv: mdo?.network_inventory, reg: shared?.agent_registry, coord: shared?.action_coordinator, ai: shared?.ai_gateway, mgr: shared?.agent_manager, gate: shared?.action_gateway, audit: shared?.audit_trail };
+    return String(of[p]?.job ?? "").replace(/^./, (c) => c.toUpperCase());
   };
-  const cur = part ? parts[part] : null;
   return (
-    <>
-      <div className="t-orchtop">
-        <section className="t-orch__box t-orch--mdo">
-          <header>
-            <b>Multi-Domain Orchestrator</b>
-            <span>MDO · handles {mdo.handles ?? "every domain"}</span>
-          </header>
-          <div className="t-orch__parts">
-            <Tile name="Intent Management Function" value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? ` · ${waiting} waiting for you` : ""}`} onOpen={() => setPart("imf")} />
-            <Tile name="Cross-Domain Agent" value={open ? plural(open, "open incident") : "No open incident"} bad={open > 0} onOpen={() => setPart("cda")} />
-            <Tile name="Service Orchestrator" value="gNBs matched to their core" onOpen={() => setPart("so")} />
-            <Tile name="Network Inventory" value={`${plural((inv.network_functions ?? []).length, "network function")} · ${plural((inv.servers ?? []).length + 1, "server")}`} onOpen={() => setPart("inv")} />
-          </div>
-        </section>
-        <section className="t-orch__box t-orch--mao">
-          <header>
-            <b>Multi-Agent Orchestrator</b>
-            <span>MAO · handles {mao.handles ?? "every agent"}</span>
-          </header>
-          <div className="t-orch__parts t-orch__parts--3">
-            <Tile name="Agent Registry" value={`${reg.reporting ?? 0} of ${plural((reg.agents ?? []).length, "agent")} reporting`} onOpen={() => setPart("reg")} />
-            <Tile name="Action Coordinator" value={held ? `${plural(held, "repair")} under way` : "No repair under way"} onOpen={() => setPart("coord")} />
-            <Tile name="AI Gateway" value={model ?? "No model set"} bad={!model} onOpen={() => setPart("ai")} />
-            <Tile name="Agent Manager" value={`${plural((mao.agent_manager?.instances ?? []).length, "agent")} running`} onOpen={() => setPart("mgr")} />
-            <Tile name="Action Gateway" value={mao.action_gateway?.enabled ? "On: every change checked" : "Off"} bad={!mao.action_gateway?.enabled} onOpen={() => setPart("gate")} />
-            <Tile name="Audit Trail" value={plural(Number(mao.audit_trail?.recent_changes ?? 0), "recent change")} onOpen={() => setPart("audit")} />
-          </div>
-        </section>
-      </div>
-      <Drawer
-        open={!!cur}
-        onClose={() => setPart(null)}
-        title={cur?.name ?? ""}
-        head={cur && <span className="t-tag">{part && ["imf", "cda", "so", "inv"].includes(part) ? "MDO" : "MAO"} · {cur.of.standard}</span>}
-      >
-        {cur && part && (
-          <>
-            <div style={{ fontSize: 15.5, lineHeight: 1.5 }}>{String(cur.of.job ?? "").replace(/^./, (c) => c.toUpperCase())}.</div>
-            <Body id={part} mdo={mdo} mao={mao} onAgent={(a) => { setPart(null); onAgent(a); }} />
-          </>
-        )}
-      </Drawer>
-    </>
+    <Drawer open={!!panel && !!mdo && !!shared} onClose={onClose} title={panel ? TITLE[panel] : ""} head={panel && <span className="t-tag">{where[panel]}</span>}>
+      {panel && mdo && shared && (
+        <>
+          <div style={{ fontSize: 15.5, lineHeight: 1.5 }}>{job(panel)}.</div>
+          <Body id={panel} mdo={mdo} shared={shared} onAgent={(a) => { onClose(); onAgent(a); }} />
+        </>
+      )}
+    </Drawer>
   );
+}
+
+export function useOrchPanel() {
+  return useState<PanelId | null>(null);
 }

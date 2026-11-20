@@ -12,7 +12,7 @@ import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPart }
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
 import { RanTabSwitch, useRanTab } from "@/components/tossi/ran/tabs/RanTab";
-import { OrchestratorsTop, tierOf, useOrchestrators } from "@/components/tossi/Orchestrators";
+import { DOMAIN_KEY, MdoTop, OrchDrawer, SharedStrip, tierOf, useOrchPanel, useOrchestrators } from "@/components/tossi/Orchestrators";
 
 const SUB = (
   <>
@@ -253,7 +253,7 @@ function AgentsConsole({ here, journal, live, journalUnread, site }: { here: Age
       ? "No agents on this site"
       : allSilent
         ? live
-          ? `${reporters.length < n ? "Only the master agent is reporting" : "No agent is reporting"}: what the agents show is last known`
+          ? `${reporters.length < n ? "Only the MDO is reporting" : "No agent is reporting"}: what the agents show is last known`
           : "No agent was reporting"
         : needs
           ? `${plural(needs, "agent")} waiting for you`
@@ -381,6 +381,7 @@ function AgentsView() {
   const { site } = useSite();
   const [open, setOpen] = useState<Agent | null>(null);
   const orch = useOrchestrators();
+  const [panel, setPanel] = useOrchPanel();
   if (ran) return <RanAgents tabs={tabs} />;
   if (!data)
     return (
@@ -416,15 +417,8 @@ function AgentsView() {
         <CardHead title="Agent network" meta={`${here.length} agents · ${reporting} reporting`} />
         <div className={`t-agentnet${here.some((a) => a.domain === "ran" && a.parent && here.some((p) => p.id === a.parent && p.domain === "ran")) ? " has-org" : ""}`}>
           <div className="t-agentnet__top" style={{ gap: 14, flexWrap: "wrap" }}>
-            {orch.mdo && orch.mao ? (
-              <OrchestratorsTop
-                mdo={orch.mdo}
-                mao={orch.mao}
-                onAgent={(id) => {
-                  const a = data.agents.find((x) => x.id === id) ?? (id === "master" ? masters[0] : undefined);
-                  if (a) setOpen(a);
-                }}
-              />
+            {orch.mdo && orch.shared ? (
+              <MdoTop mdo={orch.mdo} onOpen={setPanel} />
             ) : (
               masters.map((a) => <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />)
             )}
@@ -437,14 +431,20 @@ function AgentsView() {
               const org = all.some((a) => parentIn(a, all));
               const list = all;
               const stacks = Array.from(new Set(list.map((a) => a.stack).filter(Boolean)));
+              // the domain's MAO heads its column (inside the MDO for the Core and the Cloud, the RAN supervisor for the RAN)
+              const dkey = DOMAIN_KEY[c.domain];
+              const dom = orch.mdo && orch.shared ? orch.mdo.domains?.[dkey] : undefined;
+              const mao = dom ? { role: "button", tabIndex: 0, onClick: () => setPanel(dkey), onKeyDown: (e: { key: string }) => e.key === "Enter" && setPanel(dkey) } : {};
               return (
                 <div key={c.domain} className={`t-agentcol t-dom--${c.domain}${org ? " t-agentcol--org" : ""}`}>
                   <div className="t-agentcol__drop" />
-                  <div className="t-agentcol__head">
+                  <div className={`t-agentcol__head${dom ? " is-mao" : ""}`} {...mao}>
                     <AgentGlyph domain={c.domain} size={34} />
                     <div style={{ minWidth: 0 }}>
-                      <div className="t-agentcol__title">{c.title}</div>
-                      <div className="t-agentcol__sub">{stacks.length ? stacks.join(" · ") : c.sub}</div>
+                      <div className="t-agentcol__title">{dom ? dom.mao : c.title}</div>
+                      <div className="t-agentcol__sub">
+                        {dom ? [dom.played_by === "ran-supervisor-agent" ? "the RAN supervisor" : "inside the MDO", ...stacks].join(" · ") : stacks.length ? stacks.join(" · ") : c.sub}
+                      </div>
                       {c.domain === "ran" && layers > 0 && <div className="t-agentcol__sub">+ {layers} RAN layer agents, on the RAN agents tab</div>}
                     </div>
                     <span className="t-agentcol__count">{all.length}</span>
@@ -465,8 +465,19 @@ function AgentsView() {
               );
             })}
           </div>
+          {orch.mdo && orch.shared && <SharedStrip shared={orch.shared} onOpen={setPanel} />}
         </div>
       </Card>
+      <OrchDrawer
+        panel={panel}
+        mdo={orch.mdo}
+        shared={orch.shared}
+        onClose={() => setPanel(null)}
+        onAgent={(id) => {
+          const a = data.agents.find((x) => x.id === id) ?? (id === "master" ? masters[0] : undefined);
+          if (a) setOpen(a);
+        }}
+      />
 
       <div style={{ marginTop: 16 }}>
         <Policy data={data} site={site} />
