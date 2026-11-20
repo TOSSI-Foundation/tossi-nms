@@ -25,7 +25,7 @@ import threading
 import time
 import uuid
 
-from . import actions, catalogue, gate as gatemod, perceive, probes, rapps
+from . import actions, catalogue, gate as gatemod, master_lease, perceive, probes, rapps
 from .config import Config
 from .investigate import Investigator
 from .kube import Kube, KubeError
@@ -341,12 +341,24 @@ class Ops:
         approved = bool(inc.get("approved_by"))
         who = inc.get("approved_by") or "agent (the notice was not answered)"
         try:
-            with gatemod.deploy_lock(self.cfg):
-                res = actions.execute(self.cfg, kube, prop, operator_approved=approved, logs_read=bool(inc.get("logs_read")) or prop["action"] == "clear_failed_pods",
-                                      history=self.history, key=inc["key"], now=self.clock(), keep=lambda p: self._keep(kube, inc, p), sleep=self.sleep)
+            # the deploy agent's lock (this server), then the platform's one change lock (the TossiAN master), if any
+            with gatemod.deploy_lock(self.cfg), master_lease.held(prop.get("namespace", ""), prop.get("kind", ""),
+                                                                  prop.get("workload", ""), prop["action"]) as lease:
+                lease["changed"] = True          # unless it says otherwise: a kubectl that failed half way may have changed part
+                try:
+                    res = actions.execute(self.cfg, kube, prop, operator_approved=approved, logs_read=bool(inc.get("logs_read")) or prop["action"] == "clear_failed_pods",
+                                          history=self.history, key=inc["key"], now=self.clock(), keep=lambda p: self._keep(kube, inc, p), sleep=self.sleep)
+                except actions.Refused:
+                    lease["changed"] = False     # a guard stops it before anything is changed
+                    raise
+                lease["changed"] = res.get("did") != "nothing"
         except gatemod.Held as e:
             inc["due_at"] = self.clock() + self.cfg.grace_s
             self._say(inc, f"waiting: {e}")
+            return
+        except master_lease.NotGranted as e:
+            inc["due_at"] = self.clock() + self.cfg.settle_s     # the lock frees in minutes: asked again then
+            self._say(inc, f"waiting for the platform's change lock: {e}")
             return
         except (actions.Refused, KubeError) as e:
             text = f"refused by a guard: {e}" if isinstance(e, actions.Refused) else f"the change failed: {e}"
@@ -456,9 +468,12 @@ class Ops:
                 raise ValueError("the kill switch is on: nothing is changed, an undo neither")
             kube = self._kube_factory(self.gate.kubeconfig)
             try:
-                with gatemod.deploy_lock(self.cfg):
+                u = inc["applied"]["undo"]
+                with gatemod.deploy_lock(self.cfg), master_lease.held(u.get("namespace", ""), u.get("kind", ""),
+                                                                      u.get("workload", ""), "revert") as lease:
+                    lease["changed"] = True
                     res = actions.revert(self.cfg, kube, inc["applied"])
-            except (gatemod.Held, actions.Refused, KubeError) as e:
+            except (gatemod.Held, master_lease.NotGranted, actions.Refused, KubeError) as e:
                 raise ValueError(f"not undone: {e}") from e
             inc["applied"] = {**inc["applied"], "undo": None, "reverted": res}
             self._say(inc, f"undone by {by}: {res['did']}", by)
@@ -537,7 +552,7 @@ class Ops:
     def status(self) -> dict:
         with self.lock:
             open_ = [i for i in self.incidents.values() if i["status"] in OPEN]
-            return {"gate": self.gate.view(), "governance": self._autonomy(), "model": self.model.view(), "scan": self.last_scan, "error": self.error,
+            return {"gate": self.gate.view(), "governance": self._autonomy(), "model": self.model.view(), "change_lock": master_lease.view(), "scan": self.last_scan, "error": self.error,
                     "namespaces": list(self.cfg.namespaces), "grace_s": self.cfg.grace_s,
                     "incidents": {"open": len(open_), "waiting_for_operator": sum(1 for i in open_ if i["status"] in ("asked",) or (i["status"] == "noticed")),
                                   "held": sum(1 for i in self.incidents.values() if i["status"] == "held")},

@@ -31,6 +31,11 @@ class Unavailable(LLMError):
     """No model is set, or the breaker is open."""
 
 
+class Busy(LLMError):
+    """The model server (the TOSSI AI Gateway) said 429: every model slot is in use. Not a failure of the model: it
+    does not open the breaker."""
+
+
 _AI = {"t": 0.0, "v": None}
 
 
@@ -126,6 +131,8 @@ class Model:
             raise Unavailable("the model did not answer a moment ago; not asking again yet")
         try:
             out = _openai(c, system, items, tools)
+        except Busy:
+            raise
         except LLMError:
             self.fails += 1
             if self.fails >= 2:
@@ -161,6 +168,8 @@ def _openai(cfg: dict, system: str, items: list[dict], tools: list[dict]) -> dic
         with urllib.request.urlopen(req, timeout=LLM_WAIT) as resp:
             data = json.loads(resp.read())
     except urllib.error.HTTPError as e:
+        if e.code == 429:
+            raise Busy(f"the model is busy (every slot of {url} is in use); asked again later") from e
         raise LLMError(f"{url}: HTTP {e.code} {e.read()[:300].decode(errors='replace')}") from e
     except TimeoutError as e:
         raise LLMError(f"the model server at {url} gave no answer in {LLM_WAIT} s") from e
