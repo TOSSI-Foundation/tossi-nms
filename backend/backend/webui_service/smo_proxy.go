@@ -87,11 +87,11 @@ func AddSmoProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/flavours" || path == "/components" || path == "/targets" || path == "/servers" || path == "/status" || path == "/jobs" || smoJob.MatchString(path)):
+		case method == http.MethodGet && (path == "/flavours" || path == "/components" || path == "/targets" || path == "/servers" || path == "/status" || path == "/pms" || path == "/jobs" || smoJob.MatchString(path)):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
-		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || smoJobCancel.MatchString(path)):
+		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || path == "/pms/sync" || smoJobCancel.MatchString(path)):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"detail": "no such SMO endpoint"})

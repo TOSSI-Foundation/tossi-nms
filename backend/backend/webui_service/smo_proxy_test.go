@@ -91,7 +91,10 @@ func TestChecksAreForAllAndChangesForAdminsOnly(t *testing.T) {
 	if code, _ := smoDo(t, http.MethodGet, srv.URL+"/api/smo/status", ""); code != http.StatusOK {
 		t.Fatalf("status: %d", code)
 	}
-	for _, path := range []string{"/deploy", "/reinstall", "/accept", "/stop", "/targets", "/jobs/20261118185856-982de3/cancel"} {
+	if code, _ := smoDo(t, http.MethodGet, srv.URL+"/api/smo/pms", ""); code != http.StatusOK {
+		t.Fatalf("pms: %d", code)
+	}
+	for _, path := range []string{"/deploy", "/reinstall", "/accept", "/stop", "/targets", "/pms/sync", "/jobs/20261118185856-982de3/cancel"} {
 		if code, got := smoDo(t, http.MethodPost, srv.URL+"/api/smo"+path, "{}"); code != http.StatusForbidden {
 			t.Fatalf("%s: %d %q, want 403 for a person who is not an admin", path, code, got)
 		}
