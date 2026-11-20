@@ -81,6 +81,15 @@ const NAV: Section[] = [
     ],
   },
   {
+    id: "ric",
+    label: "TOSSI NRT RIC",
+    items: [
+      { href: "/ric/overview", label: "Overview", icon: "coordinator" },
+      { href: "/ric/deploy", label: "Deploy", icon: "play" },
+      { href: "/ric/components", label: "Components", icon: "servers" },
+    ],
+  },
+  {
     id: "agents",
     label: "TOSSI Agents",
     items: [
