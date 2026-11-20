@@ -40,9 +40,26 @@ def mem_gb(q: str) -> float:
     return float(q) / 2 ** 30
 
 
-def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False) -> dict:
+# what the SMO's installs bring to a cluster, and so what an operator or a storage class of someone else's would collide with
+SMO_CRD_GROUPS = ("kafka.strimzi.io", "core.strimzi.io", "k8s.mariadb.com")
+SMO_STORAGE_CLASS = "smo-storage"
+SYSTEM_NAMESPACES = ("kube-system", "kube-public", "kube-node-lease", "default", "calico-system", "calico-apiserver", "tigera-operator",
+                     "local-path-storage", "cert-manager", "ingress-nginx", "metallb-system",
+                     "openebs")                      # the SMO's own storage layer: a cluster with only OpenEBS runs nothing else
+
+
+def _items(sh, cmd: str, timeout: int = 60) -> list[dict]:
+    rc, out = sh(cmd, timeout)
+    try:
+        return json.loads(out).get("items") or [] if rc == 0 else []
+    except ValueError:
+        return []
+
+
+def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False) -> dict:
     """sh(cmd, timeout) -> (rc, output); kube: the kubectl command with the target's context; owned: this agent installed an
-    SMO here before (what is on the cluster is then its own)."""
+    SMO here before (what is on the cluster is then its own); quick: only what tells whether the SMO can go here (the survey of a
+    server before it is chosen): not the tools, the plugins and the registries."""
     checks: list[dict] = []
 
     def add(name, need, found, ok, fix="", fixable=False):
@@ -142,18 +159,23 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     else:
         add("Helm", "3.12.0 or newer, below 4.0.0", out.strip() if h else "not installed", bool(h) and h >= HELM_MIN,
             "layer-0/0-setup-helm3.sh installs Helm 3.12.3.", fixable=True)
-    for t in ("git", "make", "yq", "jq", "curl"):
+    for t in (() if quick else ("git", "make", "yq", "jq", "curl")):
         rc, _ = sh(f"command -v {t}", 10)
         add(t, "installed", "installed" if rc == 0 else "missing", rc == 0,
             "The smo-install scripts install it." if t != "curl" else "Install curl (apt install curl).", fixable=t != "curl")
-    rc, out = sh("helm plugin list 2>/dev/null", 20)
+    rc, out = sh("helm plugin list 2>/dev/null", 20) if not quick else (1, "")
     have = {ln.split()[0] for ln in (out or "").splitlines()[1:] if ln.split()}
-    for p in PLUGINS:
+    for p in (() if quick else PLUGINS):
         add(f"Helm plugin {p}", "installed", "installed" if p in have else "missing", p in have, "layer-0/0-setup-helm3.sh installs it.", fixable=True)
 
-    for host, url in REACH:
+    for host, url in ([] if quick else REACH):
         rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' {url}", 15)
         add(f"Reach {host}", "reachable", "reachable" if rc == 0 else "no answer", rc == 0, "Allow this server to reach it (firewall, proxy).")
+    # the registries the SMO's images come from (read off the pods of a live SMO): a 401 is the registry asking to log in, which is an answer
+    for reg in ([] if quick else cfg.registries):
+        rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' https://{reg}/v2/", 15)
+        add(f"Registry {reg}", "reachable (the SMO's images are pulled from it)", "reachable" if rc == 0 else "no answer", rc == 0,
+            "Allow the cluster's nodes to reach it (firewall, proxy), or give them a mirror.")
 
     if sv:
         rc, out = sh(f"{kube} get ns -o json", 30)
@@ -172,14 +194,85 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
         add("Earlier uninstall finished", "no namespace of the SMO still being deleted", ", ".join(stuck) + " still deleting" if stuck else "yes", not stuck,
             "Wait for it: an install into a namespace that is being deleted fails.")
 
+    cluster = _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, used_cpu, used_mem, owned) if sv else {"exists": False}
+
     advisory = ("Unreserved", "Operating system")           # said, never a block
     blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["name"].startswith(advisory)]
     warns = [c for c in checks if not c["ok"] and c["name"].startswith(advisory)]
     prep = [c for c in checks if c["fixable"]]
     return {
-        "flavour": flavour, "target": target, "t": time.time(), "checks": checks,
+        "flavour": flavour, "target": target, "t": time.time(), "checks": checks, "cluster": cluster,
         "verdict": "incompatible" if blocks else "prepare" if prep else "ready",
         "problems": [{"level": "block", "text": f"{c['name']}: needs {c['need']}; found: {c['found']}.", "fix": c.get("fix", "")} for c in blocks]
                     + [{"level": "warn", "text": f"{c['name']}: needs {c['need']}; found: {c['found']}.", "fix": c.get("fix", "")} for c in warns],
         "prepare": [f"{c['name']}: {c['fix']}" for c in prep],
     }
+
+
+def _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, used_cpu, used_mem, owned) -> dict:
+    """What the SMO needs of a cluster that is already there, and what it would share it with. Every check is a read."""
+    # rights: the SMO makes namespaces, CRDs, storage classes and volumes
+    rc, out = sh(f"{kube} auth can-i '*' '*' --all-namespaces", 30)
+    lines = (out or "").strip().splitlines()
+    answer = lines[-1].strip() if lines else ""
+    add("Cluster-admin rights", "yes (the SMO creates CRDs, namespaces, storage classes and volumes)", answer or "no answer", rc == 0 and answer == "yes",
+        "Use the cluster's admin kubeconfig.")
+
+    # health of what is there: a node under pressure evicts pods, and DNS is what the SMO's services find each other by
+    pressure = [f"{n['metadata']['name']}: {c['type']}" for n in ready for c in (n.get("status") or {}).get("conditions") or []
+                if c.get("type") in ("DiskPressure", "MemoryPressure", "PIDPressure") and c.get("status") == "True"]
+    add("Nodes under pressure", "none (disk, memory, PIDs)", ", ".join(pressure) if pressure else "none", not pressure,
+        "Free what the node is short of first: the SMO would be evicted from it.")
+    notready = [n["metadata"]["name"] for n in nodes if n not in ready]
+    if notready:
+        add("Other nodes", "all Ready and schedulable", f"not usable: {', '.join(notready)}", False, "Not a block: the SMO goes on the nodes that are ready.")
+        checks[-1]["ok"], checks[-1]["advisory"] = True, True
+    dns = [p for p in pods if p["metadata"]["namespace"] == "kube-system" and p["metadata"]["name"].startswith(("coredns", "kube-dns"))]
+    dns_ok = [p for p in dns if (p.get("status") or {}).get("phase") == "Running"
+              and all(c.get("ready") for c in (p["status"].get("containerStatuses") or []))]
+    add("Cluster DNS", "a CoreDNS pod running (the SMO's services find each other by name)", f"{len(dns_ok)} of {len(dns)} running", bool(dns_ok),
+        "Repair the cluster's DNS first.")
+
+    # room: pods (the kubelet's limit is per node, 110 by default) beside CPU and memory
+    slots = sum(int((n["status"].get("allocatable") or {}).get("pods") or 0) for n in ready)
+    # the room that is left for the SMO: the pods of the SMO's own namespaces are not counted against it (a fresh deploy has none, and a
+    # reinstall removes them first)
+    running = sum(1 for p in pods if (p.get("status") or {}).get("phase") in ("Running", "Pending") and p["metadata"]["namespace"] not in cfg.namespaces)
+    add("Pod slots", f"{cfg.need_pods} free (the SMO is about 70 pods)", f"{slots - running} free of {slots}", slots - running >= cfg.need_pods,
+        "Raise the kubelet's maxPods or add a node: a node takes 110 pods by default.")
+
+    # what it would collide with
+    services = _items(sh, f"{kube} get svc -A -o json", 60)
+    held = {}
+    for sv_ in services:
+        ns = sv_["metadata"]["namespace"]
+        if ns in cfg.namespaces:
+            continue                                     # the SMO's own namespaces: whether they are there at all is the check "No SMO already on this cluster"
+        for pt in (sv_.get("spec") or {}).get("ports") or []:
+            if pt.get("nodePort") in cfg.smo_node_ports:
+                held[pt["nodePort"]] = f"{ns}/{sv_['metadata']['name']}"
+    add("The SMO's NodePorts free", f"none of {', '.join(str(x) for x in cfg.smo_node_ports[:5])} ... ({len(cfg.smo_node_ports)}) held by another service",
+        ", ".join(f"{k} ({v})" for k, v in sorted(held.items())) if held else "free", not held,
+        "Another service holds a port the SMO exposes its dashboards on: move that service to another NodePort.")
+    rc, out = sh(f"{kube} get crd -o name", 60)
+    crds = [x.split("/")[-1] for x in (out or "").splitlines() if rc == 0]
+    foreign = [c for c in crds if any(c.endswith("." + g) or c.endswith(g) for g in SMO_CRD_GROUPS)]
+    rc, out = sh(f"{kube} get sc -o name", 30)
+    classes = [x.split("/")[-1] for x in (out or "").splitlines() if rc == 0]
+    foreign_sc = [SMO_STORAGE_CLASS] if SMO_STORAGE_CLASS in classes else []
+    if not owned:
+        # the SMO's charts install Strimzi's and MariaDB's operators with their CRDs; Helm refuses to take over CRDs somebody else made
+        add("No operator or storage class of the SMO's already there", "no Strimzi or MariaDB CRD, no storage class smo-storage",
+            ", ".join((foreign[:4] + foreign_sc)) + (f" and {len(foreign) - 4} more" if len(foreign) > 4 else "") if (foreign or foreign_sc) else "none",
+            not (foreign or foreign_sc),
+            "Another install of Strimzi, the MariaDB operator or a storage class of that name is on this cluster: the SMO's install would fail on it. "
+            "Use a cluster without them.")
+
+    others = sorted({p["metadata"]["namespace"] for p in pods if p["metadata"]["namespace"] not in cfg.namespaces + SYSTEM_NAMESPACES})
+    other_pods = sum(1 for p in pods if p["metadata"]["namespace"] in others and (p.get("status") or {}).get("phase") in ("Running", "Pending"))
+    return {"exists": True, "nodes": len(nodes), "ready": len(ready), "cpu": round(cpu, 1), "mem_gb": round(mem), "free_cpu": round(cpu - used_cpu, 1),
+            "free_mem_gb": round(mem - used_mem), "other_namespaces": others, "other_pods": other_pods, "shared": bool(others),
+            "adds": [f"namespaces {', '.join(cfg.namespaces)}", f"{len(cfg.smo_node_ports)} NodePorts ({cfg.smo_node_ports[0]}-{cfg.smo_node_ports[-1]})",
+                     f"storage class {SMO_STORAGE_CLASS} and OpenEBS (volumes under /dockerdata)", "the CRDs of Strimzi and the MariaDB operator"],
+            "leaves": ("every other namespace, workload, volume and the cluster's own settings: " + ", ".join(others[:6]) + (" ..." if len(others) > 6 else "")) if others
+            else "nothing else runs here"}

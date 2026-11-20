@@ -55,6 +55,19 @@ class Config:
     k8s_leftovers: tuple = ("kubeadm", "kubelet", "kubectl", "containerd", "crictl", "docker")
     k8s_folders: tuple = ("/etc/kubernetes", "/var/lib/kubelet", "/var/lib/etcd", "/etc/containerd")
     kubeconfig: str = ""            # KUBECONFIG for every command; empty: the environment's, or the one Kubernetes install makes
+    # where the SMO can go: this server, or the servers the TOSSI agents reach over SSH (targets.py). The list comes from the TossiAN
+    # master (the one the core's deploy agent reads) and the key is the agents' own; without a master, from servers.json in state_dir
+    master_url: str = ""
+    master_token: str = ""
+    ssh_dir: str = "/var/lib/tossi-an/ssh"
+    # the SMO's fixed NodePorts (the ones both real installs of the pinned release had: the others are Kubernetes's to assign): another
+    # service on the cluster that already holds one of them blocks the deploy
+    smo_node_ports: tuple = (30091, 30092, 30093, 30094, 30095, 30205, 30266, 30267, 30417, 30490, 30493, 31575, 32001, 32081)
+    # the pods of a live SMO (63 running, 5 completed) and the room it needs on the cluster's nodes (kubelet's default is 110 per node)
+    need_pods: int = 80
+    # the registries its images come from (read off the pods of a live SMO)
+    registries: tuple = ("nexus3.onap.org:10001", "nexus3.o-ran-sc.org:10001", "nexus3.o-ran-sc.org:10002", "nexus3.o-ran-sc.org:10004",
+                         "ghcr.io", "quay.io")
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -76,4 +89,7 @@ class Config:
         c.gone_s = _int("TOSSI_SMO_GONE_S", c.gone_s)
         c.k8s_version = e.get("TOSSI_SMO_K8S_VERSION", c.k8s_version)
         c.kubeconfig = e.get("TOSSI_SMO_KUBECONFIG", c.kubeconfig)
+        c.master_url = e.get("TOSSI_SMO_MASTER_URL", c.master_url).rstrip("/")
+        c.master_token = e.get("TOSSI_SMO_MASTER_TOKEN", c.master_token)
+        c.ssh_dir = e.get("TOSSI_SMO_SSH_DIR", c.ssh_dir)
         return c

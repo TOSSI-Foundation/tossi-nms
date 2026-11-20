@@ -20,6 +20,12 @@ def _script(path: Path, body: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IEXEC)
 
 
+def dns_pod() -> dict:
+    """The cluster's DNS, which any real cluster has."""
+    return {"metadata": {"namespace": "kube-system", "name": "coredns-1"}, "spec": {"containers": [{"name": "c"}]},
+            "status": {"phase": "Running", "containerStatuses": [{"name": "c", "ready": True, "restartCount": 0, "state": {"running": {}}}]}}
+
+
 def pod(ns: str, name: str, ok: bool, cpu: str = "100m") -> dict:
     st = ({"phase": "Running", "containerStatuses": [{"name": "c", "ready": True, "restartCount": 0, "state": {"running": {}}}]} if ok else
           {"phase": "Running", "containerStatuses": [{"name": "c", "ready": False, "restartCount": 5,
@@ -36,6 +42,7 @@ class World:
         (self.fake / "scenario").write_text(scenario)          # per attempt: "ok" or "fail", comma separated
         (self.fake / "attempt").write_text("0")
         (self.fake / "pods.json").write_text(json.dumps({"items": []}))
+        (self.fake / "dns.json").write_text(json.dumps(dns_pod()))
         (self.fake / "pvs.json").write_text(json.dumps({"items": [
             {"metadata": {"name": "smo-pv-1"}, "spec": {"storageClassName": "smo-storage", "claimRef": {"namespace": "nonrtric"}}},
             {"metadata": {"name": "other-pv"}, "spec": {"storageClassName": "local", "claimRef": {"namespace": "tossi-core"}}}]}))
@@ -48,6 +55,9 @@ class World:
             (self.bin / "kubectl").rename(self.fake / "late-bin" / "kubectl")
             _script(self.bin / "kubectl", 'echo "The connection to the server was refused" >&2; exit 1\n')
         self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake)}
+
+    def ssh_calls(self) -> list[str]:
+        return self.calls("ssh")
 
     def calls(self, name: str = "kubectl") -> list[str]:
         p = self.fake / f"{name}.log"
@@ -65,7 +75,7 @@ class World:
         b, f = self.bin, '"$FAKE"'
         node = {"items": [{"metadata": {"name": "n1"}, "spec": {}, "status": {"conditions": [{"type": "Ready", "status": "True"}],
                                                                               "addresses": [{"type": "InternalIP", "address": "10.9.9.9"}],
-                                                                              "allocatable": {"cpu": "64", "memory": "262144000Ki"}}}]}
+                                                                              "allocatable": {"cpu": "64", "memory": "262144000Ki", "pods": "110"}}}]}
         (self.fake / "nodes.json").write_text(json.dumps(node))
         (self.fake / "ns.json").write_text(json.dumps({"items": []}))
         _script(b / "kubectl", f'''echo "$*" >> {f}/kubectl.log
@@ -75,11 +85,14 @@ case "$*" in
   "version -o json") echo '{{"serverVersion":{{"gitVersion":"{self.k8s}"}}}}';;
   "get nodes -o json") cat {f}/nodes.json;;
   "get nodes") echo "n1 Ready";;
-  "get pods -A -o json") cat {f}/pods.json;;
+  "get pods -A -o json") python3 -c "import json;d=json.load(open('$FAKE/pods.json'));d['items'].insert(0,json.load(open('$FAKE/dns.json')));print(json.dumps(d))";;
   "get ns -o json") cat {f}/ns.json;;
   "get svc -A -o json") cat {f}/svc.json 2>/dev/null || echo '{{"items": []}}';;
   get\\ events\\ *) cat {f}/events.json 2>/dev/null || echo '{{"items": []}}';;
   "get pv -o json") cat {f}/pvs.json;;
+  auth\\ can-i*) cat {f}/rights 2>/dev/null || echo yes;;
+  "get crd -o name") cat {f}/crd.txt 2>/dev/null;;
+  "get sc -o name") cat {f}/sc.txt 2>/dev/null;;
   get\\ ns\\ *--no-headers*) ;;
   *) ;;
 esac
@@ -99,7 +112,16 @@ exit 0
 [ "$*" = "-n ufw status verbose" ] && cat {f}/ufw 2>/dev/null
 exit 0
 ''')          # never runs what it is given: it only answers the firewall question from a file
-        _script(b / "curl", 'echo 200; exit 0\n')
+        _script(b / "curl", f'''for w in $(cat {f}/curl_fail 2>/dev/null); do case "$*" in *"$w"*) echo "curl: (28) timed out" >&2; exit 28;; esac; done
+echo 200; exit 0
+''')                              # a host named in the file `curl_fail` cannot be reached
+        # ssh: records how it was called, then runs the remote command here, in the fake world (stdin passes through). A file `ssh_fail`
+        # makes it fail the way ssh does (exit 255 and its message).
+        _script(b / "ssh", f'''echo "ssh $*" >> {f}/ssh.log
+[ -s {f}/ssh_fail ] && {{ cat {f}/ssh_fail >&2; exit 255; }}
+cmd="${{@: -1}}"
+eval "$cmd"
+''')
         _script(b / "df", 'printf "Filesystem 1G-blocks Used Available Use%% Mounted on\\n/dev/x 900G 20G 780G 3%% /\\n"; exit 0\n')
         _script(b / "id", f'if [ "$1" = "-u" ]; then cat {f}/uid 2>/dev/null || echo 0; else /usr/bin/id "$@"; fi\n')
         _script(b / "ip", 'echo "1.1.1.1 via 192.168.1.1 dev eno1 src 192.168.1.114 uid 1000"\n')

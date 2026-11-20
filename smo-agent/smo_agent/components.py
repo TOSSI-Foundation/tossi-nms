@@ -10,8 +10,11 @@ Only rules the source proves are hard; the rest is said as a warning.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+import os
+import shlex
 from pathlib import Path
 
 import yaml
@@ -126,13 +129,43 @@ def _set(doc: dict, path: str, value: bool) -> None:
     cur[leaf] = value
 
 
-def write_flavour(dep_dir: Path, sel: dict) -> str:
-    """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour).
-    -> the flavour name to give 2-install-oran.sh."""
+class LocalFs:
+    """Files of this server."""
+
+    def read(self, path: str) -> str:
+        return Path(path).read_text()
+
+    def write(self, path: str, text: str) -> None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(text)
+
+
+class CommandFs:
+    """Files of another server, through the commands the agent runs there: sh(cmd, timeout) -> (exit code, output)."""
+
+    def __init__(self, sh):
+        self.sh = sh
+
+    def read(self, path: str) -> str:
+        rc, out = self.sh(f"cat {shlex.quote(path)}", 30)
+        if rc != 0:
+            raise ValueError(f"{path} could not be read on the target: {out.strip()[:200]}")
+        return out
+
+    def write(self, path: str, text: str) -> None:
+        b64 = base64.b64encode(text.encode()).decode()
+        rc, out = self.sh(f"mkdir -p {shlex.quote(os.path.dirname(path))} && printf %s {b64} | base64 -d > {shlex.quote(path)}", 30)
+        if rc != 0:
+            raise ValueError(f"{path} could not be written on the target: {out.strip()[:200]}")
+
+
+def write_flavour(dep_dir: Path, sel: dict, fs=None) -> str:
+    """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour), on this server
+    or, with `fs` (CommandFs), on another one. -> the flavour name to give 2-install-oran.sh."""
+    fs = fs or LocalFs()
     name = flavour_name(sel)
-    root = Path(dep_dir) / "smo-install" / "helm-override"
-    out = root / name
-    out.mkdir(parents=True, exist_ok=True)
+    root = f"{dep_dir}/smo-install/helm-override"
+    out = f"{root}/{name}"
     oran: dict = {}
     for c in COMPONENTS:
         if c["path"] and sel[c["key"]] != c["default"]:
@@ -140,13 +173,13 @@ def write_flavour(dep_dir: Path, sel: dict) -> str:
     onap: dict = {}
     if not sel["onap"]:
         # exactly what the shipped standalone flavour switches off
-        src = root / "standalone-nonrtric" / "onap-flavour-config.yaml"
-        onap = yaml.safe_load(src.read_text()) or {}
+        src = f"{root}/standalone-nonrtric/onap-flavour-config.yaml"
+        onap = yaml.safe_load(fs.read(src)) or {}
         if not onap:
             raise ValueError(f"{src} is empty: the ONAP switches cannot be taken from it")
     if sel["onap"]:
         onap = _merge(onap, onap_fixes())
     # 2-install-oran.sh needs both files for a flavour other than default
-    (out / "oran-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(oran or {}))
-    (out / "onap-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(onap or {}))
+    fs.write(f"{out}/oran-flavour-config.yaml", "# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(oran or {}))
+    fs.write(f"{out}/onap-flavour-config.yaml", "# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(onap or {}))
     return name

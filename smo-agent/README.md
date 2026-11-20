@@ -53,7 +53,31 @@ five uninstall scripts and deletes only the SMO's own volumes (storage class `sm
 | `TOSSI_SMO_CONVERGE_S` | `3600` (every pod up within this, per attempt) |
 | `TOSSI_SMO_DEDICATED_CLUSTER` | unset |
 
-The agent uses the current context of its kubeconfig (`KUBECONFIG`); `POST /api/smo/targets` changes it.
+| `TOSSI_SMO_MASTER_URL`, `TOSSI_SMO_MASTER_TOKEN` | unset (the TossiAN master that lists the servers; the installer sets both) |
+| `TOSSI_SMO_SSH_DIR` | `/var/lib/tossi-an/ssh` (the agents' SSH key, `id_ed25519`, and `known_hosts`) |
+
+## Which server
+
+The SMO can go on **this server** or on **another server the TOSSI agents reach over SSH** (added once on the NMS Servers page), the
+way the core's deploy agent does it: the list comes from the TossiAN master, and the agents' own key reaches them. Nothing has to be
+installed on that server first: the agent clones `it/dep` there, installs what is missing and, on a server with no Kubernetes, installs
+it. Without a master (a lab), the servers are those in `servers.json` in the state folder:
+`{"servers": [{"name": "edge1", "address": "192.168.1.130", "user": "root", "port": 22}]}`. A user other than root needs passwordless sudo.
+
+- Every command runs **on the chosen server** (`kubectl`, `helm`, the `it/dep` scripts, writing the flavour), over SSH, as a script in a
+  private file that is removed when it ends: a command that reads stdin cannot swallow the rest, and a password never shows in `ps`.
+  The cluster's admin kubeconfig is found on the server itself (kubeadm, this agent's own install, RKE2, K3s).
+- Each server has **its own state** (`targets/<name>/state.json`; this server keeps `state.json`), its own jobs and its own watcher. One
+  job runs at a time, whichever server it is for.
+- `GET /api/smo/servers` is a **read-only look** at each server before one is chosen: `empty` (no Kubernetes: recommended, a dedicated
+  server), `cluster` (nothing else on it: recommended), `shared` (it runs other things: allowed, checked), `has-smo` (an SMO that is not
+  this agent's: never taken over), `has-parts` (Kubernetes parts and no cluster: the install script would remove them, so it never
+  runs), `no-sudo`, `unreachable`, or `ours`. Every call takes `target` (query or body), else the selected server (`POST /targets`).
+
+**A cluster that already runs other things.** The deploy checks it first, and changes nothing if a check fails: cluster-admin rights,
+no node under pressure, DNS running, at least 80 free pod slots (the SMO is about 70 pods), none of the SMO's 14 fixed NodePorts held
+by another service, no Strimzi or MariaDB operator, CRD or storage class `smo-storage` of someone else's, the registries its images
+come from, beside CPU, memory, disk and Kubernetes' version. The report says what the SMO would add and what it leaves alone.
 
 ## Before you run it on a cluster
 

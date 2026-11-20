@@ -20,6 +20,7 @@ phase: idle | deploying | healthy | partial | degraded | failing
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import os
@@ -33,6 +34,7 @@ from pathlib import Path
 from . import components, diagnose, health, preflight
 from .config import Config
 from .runner import Runner
+from .targets import Targets
 
 # the namespaces 2-install-oran.sh makes (the simulators' `network` and the CI's `tests` belong to installs this agent never runs,
 # so it never touches them: a stranger's cluster may have namespaces of those names)
@@ -45,7 +47,7 @@ class Busy(Exception):
 
 
 class Job:
-    def __init__(self, dir_: Path, action: str, flavour: str, target: str, user: str, env: dict | None = None):
+    def __init__(self, dir_: Path, action: str, flavour: str, target: str, user: str, runner: Runner | None = None):
         self.id = time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:6]
         self.action, self.flavour, self.target, self.user = action, flavour, target, user
         self.state, self.rc, self.started, self.ended = "running", None, time.time(), None
@@ -53,7 +55,7 @@ class Job:
         self.dir = dir_ / self.id
         self.dir.mkdir(parents=True, exist_ok=True)
         self.log_path = self.dir / "log"
-        self.runner = Runner(env)
+        self.runner = runner or Runner()
         self.cancelled = False
         self.log(f"$ {action} {flavour}  [{target}]  by {user}")
 
@@ -94,24 +96,94 @@ class Job:
         (self.dir / "job.json").write_text(json.dumps(self.view()))
 
 
+class Target:
+    """One server the SMO can be deployed on, with what the agent knows of it: its own state (the SMO it installed there, its attempts)
+    and its own last look at the pods. This server keeps its state where it always was; every other server has a folder of its own."""
+
+    def __init__(self, name: str, info: dict, state_dir: Path, now: float, kubeconfig: str = ""):
+        self.name, self.info, self.info_at = name, info, now
+        self.dir = state_dir if info.get("host") else state_dir / "targets" / name
+        self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.kubeconfig = kubeconfig         # a cluster the agent made (Kubernetes install) is reached through its own kubeconfig
+        self.snap: dict | None = None        # the last look at the pods
+        self.snap_at = 0.0
+        self.bad_looks = 0                   # monitor: looks in a row with the pods not all up
+        self.links: dict | None = None
+        self.links_at = 0.0
+
+
 class Deployer:
-    def __init__(self, cfg: Config, sleep=time.sleep, clock=time.time):
+    def __init__(self, cfg: Config, sleep=time.sleep, clock=time.time, targets: Targets | None = None):
         self.cfg, self.sleep, self.clock = cfg, sleep, clock
         cfg.state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         (cfg.state_dir / "jobs").mkdir(exist_ok=True)
         self.jobs: list[Job] = []
         self.lock = threading.Lock()
         self.job: Job | None = None
-        self.kubeconfig = cfg.kubeconfig or ""   # a cluster the agent made (Kubernetes install) is reached through its own kubeconfig
-        self.snap: dict | None = None        # the last look at the pods
-        self.snap_at = 0.0
-        self.bad_looks = 0                   # monitor: looks in a row with the pods not all up
+        self.targets_of = targets or Targets(cfg)
+        self._known: dict[str, Target] = {}
+        self._tl = threading.local()         # the target a request, a job or a look is about (else: the selected one)
         self._load_jobs()
-        st = self.state()
-        self.kubeconfig = self.kubeconfig or st.get("kubeconfig", "")
-        if st.get("phase") == "deploying":   # the agent stopped in the middle of a deploy: nothing is assumed
-            st.update(phase="failing", reason="the agent restarted while the deploy was running; deploy again to clean up and start over")
-            self._save(st)
+        self._interrupted()
+        self.cur.kubeconfig = self.cur.kubeconfig or cfg.kubeconfig or self.state().get("kubeconfig", "")
+
+    # ---- the servers -------------------------------------------------------------------------------------------
+    def _target(self, name: str) -> Target:
+        """The target called `name`: its description is asked for again after 30 s (the master may add or remove servers); a master that
+        does not answer leaves what is known. A name nobody reaches is a ValueError that says how to add it."""
+        t = self._known.get(name)
+        now = self.clock()
+        if t and now - t.info_at < 30:
+            return t
+        try:
+            info = self.targets_of.find(name)
+        except ValueError:
+            if t:
+                return t
+            raise
+        if t:
+            t.info, t.info_at = info, now
+        else:
+            t = self._known[name] = Target(name, info, self.cfg.state_dir, now, self.cfg.kubeconfig if info.get("host") else "")
+        return t
+
+    @property
+    def cur(self) -> Target:
+        return self._target(getattr(self._tl, "name", None) or self.selected())
+
+    @contextlib.contextmanager
+    def use(self, name: str | None):
+        """Everything in the block is about the server `name` (None: the selected one). Raises ValueError for one nobody reaches."""
+        if name:
+            self._target(name)
+        prev = getattr(self._tl, "name", None)
+        self._tl.name = name or None
+        try:
+            yield
+        finally:
+            self._tl.name = prev
+
+    def selected(self) -> str:
+        try:
+            return (self.cfg.state_dir / "target").read_text().strip() or "host"
+        except OSError:
+            return "host"
+
+    kubeconfig = property(lambda self: self.cur.kubeconfig, lambda self, v: setattr(self.cur, "kubeconfig", v))
+    snap = property(lambda self: self.cur.snap, lambda self, v: setattr(self.cur, "snap", v))
+    snap_at = property(lambda self: self.cur.snap_at, lambda self, v: setattr(self.cur, "snap_at", v))
+    bad_looks = property(lambda self: self.cur.bad_looks, lambda self, v: setattr(self.cur, "bad_looks", v))
+
+    def _interrupted(self) -> None:
+        """The agent stopped in the middle of a deploy (on any server): nothing is assumed."""
+        for f in [self.cfg.state_dir / "state.json", *sorted((self.cfg.state_dir / "targets").glob("*/state.json"))]:
+            try:
+                st = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            if st.get("phase") == "deploying":
+                st.update(phase="failing", reason="the agent restarted while the deploy was running; deploy again to clean up and start over")
+                f.write_text(json.dumps(st, indent=1))
 
     def _load_jobs(self) -> None:
         """The jobs of earlier runs (their log and steps), newest first; folders past the newest 40 are removed."""
@@ -132,7 +204,7 @@ class Deployer:
     # ---- state ------------------------------------------------------------------------------------------------
     @property
     def _state_path(self) -> Path:
-        return self.cfg.state_dir / "state.json"
+        return self.cur.dir / "state.json"
 
     def state(self) -> dict:
         try:
@@ -155,25 +227,28 @@ class Deployer:
     def _env(self) -> dict:
         return {"KUBECONFIG": self.kubeconfig} if self.kubeconfig else {}
 
+    def runner(self) -> Runner:
+        """A runner of commands on the current target: here, or over SSH with the agents' key (targets.py)."""
+        return self.targets_of.runner(self.cur.info, self._env())
+
     def sh(self, cmd: str, timeout: int = 60) -> tuple[int, str]:
-        """A short command whose output is the answer (a kubectl read). Never shown in a job's log."""
-        return Runner(self._env()).run(cmd, timeout)
+        """A short command whose output is the answer (a kubectl read), run on the target. Never shown in a job's log."""
+        return self.runner().run(cmd, timeout)
 
     def target(self) -> str:
-        rc, out = self.sh("kubectl config current-context", 15)
-        return out.strip() if rc == 0 else ""
+        return self.cur.name
 
     def targets(self) -> dict:
-        rc, out = self.sh("kubectl config get-contexts -o name", 15)
-        return {"targets": out.split() if rc == 0 else [], "selected": self.target()}
+        """The servers the SMO can go on (this one and those the agents reach), and the selected one."""
+        ts = self.targets_of.listing()
+        return {"targets": [t["name"] for t in ts], "selected": self.selected() if any(t["name"] == self.selected() for t in ts) else "host",
+                "servers": [{k: t[k] for k in ("name", "address", "user", "port", "host", "connected", "reachable") if k in t} for t in ts]}
 
     def select(self, name: str) -> None:
-        rc, out = self.sh("kubectl config get-contexts -o name", 15)
-        if name not in (out.split() if rc == 0 else []):
-            raise ValueError("no such cluster")
+        self._target(name)
         if self.job:
-            raise Busy("a job is running: the cluster cannot be changed now")
-        self.sh(f"kubectl config use-context {shlex.quote(name)}", 15)
+            raise Busy("a job is running: the server cannot be changed now")
+        (self.cfg.state_dir / "target").write_text(name)
 
     def pods(self) -> dict | None:
         rc, out = self.sh("kubectl get pods -A -o json", 90)
@@ -236,6 +311,81 @@ class Deployer:
                 out["links"] = self.links()
         return out
 
+    # ---- the servers, before one is chosen ---------------------------------------------------------------------
+    def survey(self, name: str) -> dict:
+        """Can the SMO go on this server, and what kind of server is it? Read-only: the answer the Deploy page shows beside each server.
+        kind: ours (this agent installed an SMO there) | has-smo (an SMO that is not ours) | shared (a cluster that runs other things)
+        | cluster (a cluster with nothing else on it) | empty (no Kubernetes: the deploy can install it) | has-parts (Kubernetes parts but
+        no cluster that answers: the install would remove them, so it never runs) | unreachable | no-sudo."""
+        info = self.targets_of.find(name)
+        out = {"name": name, "address": info.get("address", ""), "host": bool(info.get("host")), "t": self.clock()}
+        with self.use(name):
+            rc, text = self.sh("true", 25)
+            if rc != 0:
+                return {**out, "kind": "unreachable", "fits": False, "recommended": False, "blocks": [text.strip()[:200] or "no answer"],
+                        "summary": "The agent cannot reach this server over SSH.", "fix": "Check that the server is on, and that the agents' SSH key is installed on it (NMS Servers page)."}
+            st = self.state()
+            owned = bool(st.get("installed"))
+            rep = preflight.run_checks(self.cfg, self.sh, "kubectl", "survey", name, owned=owned, plan_k8s=True, quick=True)
+            cl = rep.get("cluster") or {"exists": False}
+            blocks = [p["text"] for p in rep["problems"] if p["level"] == "block"]
+            fixes = [p["fix"] for p in rep["problems"] if p["level"] == "block" and p["fix"]]
+            by = {c["name"]: c for c in rep["checks"]}
+            parts = []
+            if not cl["exists"]:
+                probe = " ".join(f"command -v {b};" for b in self.cfg.k8s_leftovers) + " " + " ".join(f"test -e {f} && echo {f};" for f in self.cfg.k8s_folders)
+                parts = [x.strip() for x in self.sh(probe, 20)[1].splitlines() if x.strip()]
+            nosudo = bool(by.get("sudo without a password")) and not by["sudo without a password"]["ok"]
+            if owned and st.get("phase", "idle") != "idle":
+                kind = "ours"
+            elif nosudo:
+                kind = "no-sudo"
+            elif cl["exists"]:
+                kind = "has-smo" if not by.get("No SMO already on this cluster", {"ok": True})["ok"] else "shared" if cl["shared"] else "cluster"
+            else:
+                kind = "has-parts" if parts else "empty"
+            if kind == "has-parts":
+                blocks.append("Kubernetes or container parts are here (" + ", ".join(parts[:5]) + ") but no cluster answers: the install script would remove them, so the agent never runs it.")
+                fixes.append("Point the agent at that cluster (its admin kubeconfig), or clean the server yourself.")
+            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-smo", "no-sudo")
+            facts = {"kubernetes": next((c["found"] for c in rep["checks"] if c["name"] == "Kubernetes"), ""), "cluster": cl,
+                     "cpu": next((c["found"] for c in rep["checks"] if c["name"] in ("CPUs", "CPUs on this server")), ""),
+                     "memory": next((c["found"] for c in rep["checks"] if c["name"] in ("Memory", "Memory on this server")), ""),
+                     "phase": st.get("phase", "idle") if kind == "ours" else ""}
+        summary = {"ours": f"The SMO this agent installed here ({st.get('phase')}).",
+                   "has-smo": "An SMO is already on this cluster that this agent did not install: it never takes one over.",
+                   "shared": f"A cluster that already runs {cl.get('other_pods', 0)} other pods ({', '.join(cl.get('other_namespaces', [])[:4])}): the SMO would share it.",
+                   "cluster": "A cluster with nothing else on it.",
+                   "empty": "No Kubernetes: the deploy can install it here (a dedicated server).",
+                   "has-parts": "Parts of Kubernetes without a working cluster.",
+                   "no-sudo": "The agent's user needs passwordless sudo here.",
+                   "unreachable": "Not reachable."}[kind]
+        return {**out, "kind": kind, "fits": fits, "recommended": fits and kind in ("empty", "cluster"), "blocks": blocks, "fixes": fixes,
+                "warns": [p["text"] for p in rep["problems"] if p["level"] == "warn"], "summary": summary, "facts": facts}
+
+    def survey_all(self, fresh: bool = False) -> dict:
+        """Every server, looked at in parallel (each look is a few SSH commands); a look younger than a minute is reused."""
+        cache = self.__dict__.setdefault("_surveys", {})
+        names = [t["name"] for t in self.targets_of.listing()]
+        out: dict[str, dict] = {}
+
+        def one(n: str) -> None:
+            c = cache.get(n)
+            if c and not fresh and self.clock() - c["t"] < 60:
+                out[n] = c
+                return
+            try:
+                out[n] = cache[n] = self.survey(n)
+            except Exception as e:  # noqa: BLE001 - one server's trouble is that server's answer, not the page's
+                out[n] = {"name": n, "kind": "unreachable", "fits": False, "recommended": False, "blocks": [f"{type(e).__name__}: {e}"[:200]],
+                          "summary": "The look at this server failed.", "t": self.clock()}
+        threads = [threading.Thread(target=one, args=(n,), daemon=True) for n in names]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(120)
+        return {"servers": [out[n] for n in names if n in out], "selected": self.selected()}
+
     def _components(self, snap: dict) -> list[dict]:
         """The SMO as its components: pods that are copies of one thing count as one, with how many of them are up."""
         by: dict = {}
@@ -261,8 +411,8 @@ class Deployer:
         return out
 
     def links(self) -> dict:
-        if self.clock() - getattr(self, "_links_at", 0) < 60 and getattr(self, "_links", None):
-            return self._links
+        if self.clock() - self.cur.links_at < 60 and self.cur.links:
+            return self.cur.links
         rc, out = self.sh("kubectl get svc -A -o json", 60)
         rc2, nodes = self.sh("kubectl get nodes -o json", 60)
         try:
@@ -273,9 +423,9 @@ class Deployer:
             return {"node_ip": "", "host_ips": [], "links": [], "other": []}
         # NodePorts answer on every address of the server: the page links to the one the operator reached it by
         rc3, mine = self.sh("hostname -I", 10)
-        self._links = diagnose.links(services, ips[0] if ips else "", self.cfg.namespaces, [x for x in mine.split() if "." in x] if rc3 == 0 else [])
-        self._links_at = self.clock()
-        return self._links
+        self.cur.links = diagnose.links(services, ips[0] if ips else "", self.cfg.namespaces, [x for x in mine.split() if "." in x] if rc3 == 0 else [])
+        self.cur.links_at = self.clock()
+        return self.cur.links
 
     def _explain(self, snap: dict | None) -> list[dict]:
         """What each failed pod means: from its own events (the kubelet says if an image is not found)."""
@@ -313,14 +463,16 @@ class Deployer:
                 fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
                 lockf.close()
-                raise Busy("another deploy is running on this server") from None
-            job = Job(self.cfg.state_dir / "jobs", action, flavour, self.target(), user, self._env())
+                raise Busy("another deploy is running") from None
+            tname = self.target()
+            job = Job(self.cfg.state_dir / "jobs", action, flavour, tname, user, self.runner())
             self.job = job
             self.jobs.insert(0, job)
             del self.jobs[40:]
 
         def go():
             ok = False
+            self._tl.name = tname            # the job is about the server it was started for, whatever is selected meanwhile
             try:
                 ok = work(job)
             except Exception as e:  # noqa: BLE001
@@ -423,7 +575,7 @@ class Deployer:
             self._fail(job, "this server's address could not be found (ip route get 1.1.1.1)")
             return False
         work = c.state_dir / "k8s-work"
-        work.mkdir(parents=True, exist_ok=True)
+        self.sh(f"mkdir -p {shlex.quote(str(work))}", 20)           # on the target (this server, or the one the deploy is for)
         script = c.dep_dir / "tools" / "setup_k8s" / "scripts" / "setup_k8s.sh"
         job.log(f"Kubernetes {c.k8s_version} on {ip}: swap is turned off, /etc/fstab and sysctl are edited, containerd, kubeadm and Calico are installed")
         rc, out = self._run(job, f"printf 'y\\n' | SUDO_USER=root bash {shlex.quote(str(script))} --ip-address {ip} --kube-version {c.k8s_version}",
@@ -512,7 +664,7 @@ class Deployer:
         # OpenEBS is the SMO's storage; one that was there before is somebody else's and is never removed
         pre, _ = self.sh("helm list -n openebs -q 2>/dev/null | grep -qx openebs", 30)
         self._set(openebs_preexisting=(pre == 0))
-        flavour = components.write_flavour(c.dep_dir, sel)
+        flavour = components.write_flavour(c.dep_dir, sel, None if self.cur.info.get("host") else components.CommandFs(self.sh))
         self._set(installed=True)           # from here on this agent owns what is on the cluster, and only then may it clean up
         for n in range(1, c.max_cycles + 1):
             self._set(cycle=n)
@@ -690,10 +842,22 @@ class Deployer:
             return "degraded"
         return st["phase"]
 
+    def watch_all(self) -> None:
+        """One look at every server that has an SMO of this agent's (each with its own state)."""
+        for t in self.targets_of.listing():
+            f = (self.cfg.state_dir if t.get("host") else self.cfg.state_dir / "targets" / t["name"]) / "state.json"
+            if not f.exists():
+                continue
+            try:
+                with self.use(t["name"]):
+                    self.watch_once()
+            except Exception:  # noqa: BLE001 - one server's trouble never stops the others
+                pass
+
     def watch_forever(self) -> None:
         while True:
             try:
-                self.watch_once()
+                self.watch_all()
             except Exception:  # noqa: BLE001 - watching never stops
                 pass
             self.sleep(self.cfg.monitor_s)
