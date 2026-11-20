@@ -84,7 +84,9 @@ class Model:
         if not url or not model:
             return None
         key = os.environ.get("TOSSI_OPS_LLM_KEY", "")
-        return {"provider": "openai", "base_url": url, "model": model, "api_key": "" if key == "none" else key, "source": "the agent's environment (TOSSI_OPS_LLM_URL)"}
+        src = ("the TOSSI AI Gateway: the AI model page's model, its time shared with every agent" if url.rstrip("/").endswith("/api/v1/agents/llm/v1")
+               else "the agent's environment (TOSSI_OPS_LLM_URL)")
+        return {"provider": "openai", "base_url": url, "model": model, "api_key": "" if key == "none" else key, "source": src}
 
     def cfg(self) -> dict | None:
         return self._own() or self._env() or ai_model()
