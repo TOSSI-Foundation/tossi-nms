@@ -18,7 +18,7 @@ import { useAgents } from "@/utils/agents/hooks";
 type View = "active" | "history";
 type SevF = "all" | AlarmSeverity;
 type DomF = "all" | AlarmDomain;
-const DOMAINS: AlarmDomain[] = ["Core", "RAN", "Servers"];
+const DOMAINS: AlarmDomain[] = ["Core", "RAN", "SMO", "Servers"];
 const DAY = 86400e3;
 
 const STATE: Record<NmsAlarm["state"], { text: string; tone: Tone; means: string }> = {

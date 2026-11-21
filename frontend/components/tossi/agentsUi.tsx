@@ -10,15 +10,17 @@ export const DOMAIN_LABEL: Record<Domain, string> = {
   core: "Core",
   ran: "RAN",
   infra: "Infrastructure",
+  smo: "SMO",
 };
 
 // Each domain has its own shape: Core a hexagon, RAN a circle (a cell),
-// Infrastructure a square (a server), Coordination a diamond (the hub).
+// Infrastructure a square (a server), Coordination a diamond (the hub), SMO a triangle (management above the network).
 const SHAPE: Record<Domain, string> = {
   core: "M11 1.5h18L39 20 29 38.5H11L1 20Z",
   ran: "M20 1.5a18.5 18.5 0 1 1 0 37a18.5 18.5 0 1 1 0-37Z",
   infra: "M4.5 1.5h31a3 3 0 0 1 3 3v31a3 3 0 0 1-3 3h-31a3 3 0 0 1-3-3v-31a3 3 0 0 1 3-3Z",
   master: "M20 1 39 20 20 39 1 20Z",
+  smo: "M20 2 38.5 37H1.5Z",
 };
 
 export function AgentGlyph({ domain, size = 40 }: { domain: Domain; size?: number }) {

@@ -19,7 +19,7 @@ import { RanUnauthorized, useRanPoll, type Alarm } from "@/utils/ran/api";
 // alarm: no source keeps an acknowledgement, and one kept in this browser would be seen by no one else.
 
 export type AlarmSeverity = "critical" | "major" | "minor" | "warning";
-export type AlarmDomain = "Core" | "RAN" | "Servers";
+export type AlarmDomain = "Core" | "RAN" | "SMO" | "Servers";
 export type AlarmState = "active" | "fixing" | "parked" | "waits for you" | "fix failed" | "set aside" | "cleared";
 export type AlarmReporter = "TOSSI RAN" | "TOSSI Agents" | "Deploy agent" | "NMS";
 export type NmsAlarm = {
@@ -56,7 +56,7 @@ const RANK: Record<AlarmSeverity, number> = { critical: 0, major: 1, minor: 2, w
 export const worstFirst = (xs: NmsAlarm[]) => [...xs].sort((a, b) => RANK[a.severity] - RANK[b.severity] || (b.raised ?? 0) - (a.raised ?? 0));
 export const isActive = (a: NmsAlarm) => a.state !== "cleared" && a.state !== "set aside";
 
-const DOMAIN: Record<Domain, AlarmDomain> = { core: "Core", ran: "RAN", infra: "Servers", master: "Servers" };
+const DOMAIN: Record<Domain, AlarmDomain> = { core: "Core", ran: "RAN", infra: "Servers", smo: "SMO", master: "Servers" };
 const INC_STATE: Record<IncidentStatus, AlarmState> = { fixing: "fixing", "needs-you": "waits for you", failed: "fix failed", fixed: "cleared" };
 const ms = (iso?: string | null) => {
   const t = iso ? Date.parse(iso) : NaN;

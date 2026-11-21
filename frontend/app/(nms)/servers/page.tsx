@@ -124,7 +124,7 @@ function ServerNode({ s, onOpen }: { s: Site; onOpen: () => void }) {
   );
 }
 
-function HostNode({ s, agents, onOpen }: { s: Site; agents: { id: string; name: string; domain: "core" | "ran" | "infra" | "master" }[]; onOpen: () => void }) {
+function HostNode({ s, agents, onOpen }: { s: Site; agents: { id: string; name: string; domain: "core" | "ran" | "infra" | "smo" | "master" }[]; onOpen: () => void }) {
   const h = healthOf(s);
   return (
     <button className={`t-node t-node--host${h === "down" ? " is-down" : ""}`} onClick={onOpen}>
