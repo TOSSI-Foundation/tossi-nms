@@ -106,13 +106,16 @@ class SharedCluster(unittest.TestCase):
         d._set(installed=True, phase="healthy")
         self.assertNotIn("No operator or storage class of the SMO's already there", check(w, d))
 
-    def test_a_registry_the_images_come_from_that_cannot_be_reached_blocks(self):
+    def test_only_docker_hub_has_to_be_reachable_the_other_registries_are_not_asked(self):
         w, d = setup()
-        (w.fake / "curl_fail").write_text("nexus3.onap.org")
-        c = check(w, d)["Registry nexus3.onap.org:10001"]
+        names = check(w, d)
+        self.assertEqual([n for n in names if n.startswith("Registry ")], ["Registry registry-1.docker.io"])
+        (w.fake / "curl_fail").write_text("nexus3.onap.org")             # a registry nobody pulls from any more: no effect
+        self.assertTrue(check(w, d)["Registry registry-1.docker.io"]["ok"])
+        (w.fake / "curl_fail").write_text("registry-1.docker.io")
+        c = check(w, d)["Registry registry-1.docker.io"]
         self.assertFalse(c["ok"])
         self.assertIn("mirror", c["fix"])
-        self.assertTrue(check(w, d)["Registry quay.io"]["ok"])
 
     def test_the_report_says_what_the_smo_adds_and_what_it_leaves_alone_on_a_shared_cluster(self):
         w, d = setup()

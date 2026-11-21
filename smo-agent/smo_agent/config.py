@@ -77,9 +77,9 @@ class Config:
     smo_node_ports: tuple = (30091, 30092, 30093, 30094, 30095, 30205, 30266, 30267, 30417, 30490, 30493, 31575, 32001, 32081)
     # the pods of a live SMO (63 running, 5 completed) and the room it needs on the cluster's nodes (kubelet's default is 110 per node)
     need_pods: int = 80
-    # the registries its images come from (read off the pods of a live SMO)
-    registries: tuple = ("nexus3.onap.org:10001", "nexus3.o-ran-sc.org:10001", "nexus3.o-ran-sc.org:10002", "nexus3.o-ran-sc.org:10004",
-                         "ghcr.io", "quay.io")
+    # the registries its images come from: only our own Docker Hub now (images.py: every image is docker.io/<hub>/..., no fallback), so
+    # a registry nobody pulls from (ONAP's, O-RAN SC's, quay, ghcr) can never block a deploy
+    registries: tuple = ("registry-1.docker.io",)
     # the RIC agent (ric-agent/): the Near-RT RICs it reports are put into the PMS configuration (pms.py). Empty: none is asked.
     ric_url: str = ""
     ric_token: str = ""
