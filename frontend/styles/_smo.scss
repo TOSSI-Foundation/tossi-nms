@@ -124,3 +124,10 @@
   gap: 6px;
   ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-weight: 400; }
 }
+
+/* the SMO tab of Agents: one card per agent of the SMO side */
+.t-smo-agents { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; }
+.t-smo-agent__rows { display: grid; gap: 4px; margin: 0; }
+.t-smo-agent__row { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 8px; font-size: 14.5px; }
+.t-smo-agent__row dt, .t-smo-agent__row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.t-smo-agent__links { display: flex; flex-wrap: wrap; gap: 8px; }

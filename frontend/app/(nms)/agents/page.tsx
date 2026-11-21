@@ -11,7 +11,8 @@ import { Icon } from "@/components/tossi/Icon";
 import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPart } from "@/components/tossi/console/Console";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
-import { RanTabSwitch, useRanTab } from "@/components/tossi/ran/tabs/RanTab";
+import { ViewSwitch, useView } from "@/components/tossi/ran/tabs/RanTab";
+import { SmoAgents } from "@/components/tossi/smo/SmoAgents";
 import { DOMAIN_KEY, MdoTop, OrchDrawer, SharedStrip, tierOf, useOrchPanel, useOrchestrators } from "@/components/tossi/Orchestrators";
 
 const SUB = (
@@ -375,8 +376,13 @@ function Policy({ data, site }: { data: AgentsSnapshot; site: string }) {
 
 function AgentsView() {
   const now = useNow(1000);
-  const [ran, setRan] = useRanTab();
-  const tabs = <RanTabSwitch ran={ran} onChange={setRan} main="TOSSI Agents" label="RAN agents" />;
+  const [view, setView] = useView();
+  const ran = view === "ran";
+  // TOSSI's own agents, then each other team's agents as their own network: the RAN's and the SMO's
+  const tabs = (
+    <ViewSwitch value={view} onChange={setView}
+      options={[{ value: "main", label: "TOSSI Agents" }, { value: "ran", label: "RAN agents" }, { value: "smo", label: "SMO agents" }]} />
+  );
   const q = useAgents();
   const { data } = q;
   const { site } = useSite();
@@ -384,6 +390,7 @@ function AgentsView() {
   const orch = useOrchestrators();
   const [panel, setPanel] = useOrchPanel();
   if (ran) return <RanAgents tabs={tabs} />;
+  if (view === "smo") return <SmoAgents tabs={tabs} />;
   if (!data)
     return (
       <>
