@@ -14,6 +14,7 @@ import { linkCore, ran } from "./ran.mjs";
 import { smo } from "./smo.mjs";
 import { smoOps } from "./smo-ops.mjs";
 import { ric } from "./ric.mjs";
+import { o1 } from "./o1.mjs";
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const PORT = Number(process.env.MOCK_PORT || 4010);
@@ -315,6 +316,26 @@ async function answer(req, res) {
   // TOSSI NRT RIC: a sample Near-RT RIC deploy agent (mock/ric.mjs); a deploy is a timed simulation, its times are made at "now"
   if (path.startsWith("/api/ric/")) {
     const [code, body] = ric(req.method, path.slice("/api/ric".length), url.searchParams, req.method === "GET" ? {} : await bodyOf(req));
+    res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify(body ?? {}));
+  }
+  // TOSSI O1: with TOSSI_O1_AGENT_URL set (and its token in TOSSI_O1_AGENT_TOKEN, or the file named by TOSSI_O1_AGENT_TOKEN_FILE) the
+  // pages talk to a REAL O1 integration agent, as the NMS backend will; without it, a sample one (mock/o1.mjs)
+  if (path.startsWith("/api/o1/") && process.env.TOSSI_O1_AGENT_URL) {
+    const tok = process.env.TOSSI_O1_AGENT_TOKEN || (process.env.TOSSI_O1_AGENT_TOKEN_FILE ? readFileSync(process.env.TOSSI_O1_AGENT_TOKEN_FILE, "utf8").trim() : "");
+    const body = req.method === "GET" || req.method === "DELETE" ? undefined : JSON.stringify(await bodyOf(req));
+    try {
+      const r = await fetch(process.env.TOSSI_O1_AGENT_URL.replace(/\/+$/, "") + path + url.search, { method: req.method, body, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}` } });
+      res.writeHead(r.status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      return res.end(await r.text());
+    } catch (e) {
+      res.writeHead(503, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ detail: `the O1 agent is not answering at ${process.env.TOSSI_O1_AGENT_URL}: ${e.cause?.code ?? e.message}` }));
+    }
+  }
+  // TOSSI O1: a sample O1 integration agent (mock/o1.mjs); a deploy is a timed simulation
+  if (path.startsWith("/api/o1/")) {
+    const [code, body] = o1(req.method, path.slice("/api/o1".length), url.searchParams, req.method === "GET" || req.method === "DELETE" ? {} : await bodyOf(req));
     res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     return res.end(JSON.stringify(body ?? {}));
   }
