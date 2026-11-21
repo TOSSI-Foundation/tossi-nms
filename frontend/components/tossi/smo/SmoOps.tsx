@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Card, CardHead, Empty, PageHead, Pill, Seg, Stat, dur, stamp, useNow, type Tone } from "@/components/tossi/ui";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
-import { useSmoAdmin } from "@/utils/smo/api";
+import { autonomyMove, useSmoAdmin } from "@/utils/smo/api";
 import {
   AUTONOMY_NAME, opsApi, secondsLeft, useOpsActivity, useOpsIncident, useOpsIncidents, useOpsLearned, useOpsNotifications, useOpsRefresh, useOpsStatus,
   type Autonomy, type IncidentStatus, type OpsIncident, type OpsNotification, type OpsStatus,
@@ -394,16 +394,25 @@ function IncidentDetail({ id, status, admin, why }: { id: string; status: Incide
 function Settings({ s, admin, why }: { s: OpsStatus | undefined; admin: boolean; why: string }) {
   const refresh = useOpsRefresh();
   const [err, setErr] = useState("");
+  // the level the operator has chosen but not applied: choosing only selects, so a misclick changes nothing
+  const [chosen, setChosen] = useState<Autonomy | null>(null);
   if (!s) return null;
   const g = s.governance;
-  const set = async (body: object) => {
+  const set = async (body: object): Promise<boolean> => {
     setErr("");
     try {
       await opsApi("/governance", body);
       refresh();
+      return true;
     } catch (e) {
       setErr(msg(e));
+      return false;
     }
+  };
+  const move = autonomyMove(g.autonomy, chosen);
+  const pending = move !== "same" ? chosen : null;
+  const apply = async () => {
+    if (pending && (await set({ autonomy: pending }))) setChosen(null);
   };
   return (
     <Card>
@@ -411,11 +420,35 @@ function Settings({ s, admin, why }: { s: OpsStatus | undefined; admin: boolean;
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         <Seg<Autonomy>
           label="Autonomy"
-          value={g.autonomy}
-          onChange={(v) => admin && set({ autonomy: v })}
+          value={pending ?? g.autonomy}
+          onChange={(v) => admin && setChosen(v)}
           options={(["L0", "L1", "L2", "L3"] as Autonomy[]).map((l) => ({ value: l, label: `${l} ${AUTONOMY_NAME[l]}` }))}
         />
-        <div>{g.levels[g.autonomy]}</div>
+        <div>{g.levels[pending ?? g.autonomy]}</div>
+        {pending && (
+          <div className="t-banner t-banner--warn t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <span>{`Not applied yet: the agent is still at ${g.autonomy} · ${AUTONOMY_NAME[g.autonomy]}.`}</span>
+            {move === "raise" ? (
+              <ConfirmAction
+                label={`Apply ${pending}`}
+                className="t-btn t-btn--sm t-btn--primary"
+                disabled={!admin}
+                title={admin ? undefined : why}
+                question={`Let the agent act at ${pending} · ${AUTONOMY_NAME[pending]}?`}
+                detail={`It gets more freedom to change the SMO. ${g.levels[pending]}`}
+                yes={`Yes, apply ${pending}`}
+                onConfirm={apply}
+              />
+            ) : (
+              <button type="button" className="t-btn t-btn--sm t-btn--primary" disabled={!admin} title={admin ? undefined : why} onClick={apply}>
+                {`Apply ${pending}`}
+              </button>
+            )}
+            <button type="button" className="t-btn t-btn--sm" onClick={() => setChosen(null)}>
+              {`Keep ${g.autonomy}`}
+            </button>
+          </div>
+        )}
         {!admin && <div className="t-faint">{why}</div>}
         <div className="t-faint">
           {`Only the namespaces ${s.namespaces.join(", ")} are ever looked at or touched. A known fix is announced for ${dur(s.grace_s)} first. A workload with a data volume is never restarted without you. Every change is written to the activity list below.`}

@@ -4,7 +4,11 @@
 
   GET  /api/smo/flavours          the flavour offered (the full SMO) and what the cluster needs
   GET  /api/smo/components        every switch the operator may choose, with its default
-  GET  /api/smo/targets           the clusters in the agent's kubeconfig, and the selected one;  POST {name} selects
+  GET  /api/smo/targets           the servers the SMO can go on (this one, and those the TOSSI agents reach over SSH), and the selected one;
+                                  POST {name} selects
+  GET  /api/smo/servers[?fresh=1] a read-only look at every server: what kind it is (empty, a cluster of its own, a shared cluster, one that has
+                                  an SMO already ...), whether the SMO fits, and why not
+  Every call is about one server: `target` in the query or the body, else the selected one
   POST /api/smo/check             {components?, install_kubernetes?} -> every prerequisite, found against needed (changes nothing)
   POST /api/smo/deploy            {components?, install_kubernetes?} -> Job: the whole deploy, healed by itself during the first
                                   deploy; install_kubernetes lets it install Kubernetes on a server that has none
@@ -13,6 +17,8 @@
   POST /api/smo/stop              {} -> what would be removed;  {confirm: "stop"} -> Job
   GET  /api/smo/status            phase (idle | deploying | healthy | partial | degraded | failing), attempt, reason, the pods,
                                   the failed pods with what they mean, the components, the links to open
+  GET  /api/smo/pms               the PMS configuration the agent made (the RICs it put in it) and the RICs as the PMS reports them
+  POST /api/smo/pms/sync          {} -> Job: give the PMS its configuration (and the RICs the RIC agent reports) now
   GET  /api/smo/jobs[/<id>?offset=],  POST /api/smo/jobs/<id>/cancel
 Every call needs the bearer token (TOSSI_SMO_DEPLOY_TOKEN); with none set the agent listens on loopback only.
 Writes (check excepted) are for admins: the NMS proxy lets only them through.
@@ -34,6 +40,15 @@ MAX_BODY = 1 << 20
 
 
 def route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[int, object]:
+    """Every call is about one server: `target` (in the query, or in the body), else the selected one."""
+    try:
+        with d.use((q.get("target") or [None])[0] or body.get("target")):
+            return _route(d, method, path, q, body)
+    except ValueError as e:
+        return 400, {"detail": str(e)}
+
+
+def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[int, object]:
     m = re.fullmatch(r"/api/smo(/.*)?", path)
     if not m:
         return 404, {"detail": "not found"}
@@ -46,6 +61,8 @@ def route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[int
             return 200, d.components()
         if method == "GET" and p == "/targets":
             return 200, d.targets()
+        if method == "GET" and p == "/servers":
+            return 200, d.survey_all(fresh=(q.get("fresh") or [""])[0] == "1")
         if method == "POST" and p == "/targets":
             d.select(str(body.get("name") or ""))
             return 200, {"selected": d.target()}
@@ -66,6 +83,10 @@ def route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[int
             if body.get("confirm") != "stop":
                 return 200, {"ok": True, "would_remove": d.would_remove()}
             return 200, d.stop(user).view()
+        if method == "GET" and p == "/pms":
+            return 200, d.pms_status()
+        if method == "POST" and p == "/pms/sync":
+            return 200, d.pms_sync(user).view()
         if method == "GET" and p == "/jobs":
             return 200, [j.view() for j in d.jobs]
         mm = re.fullmatch(r"/jobs/([\w-]+)", p)

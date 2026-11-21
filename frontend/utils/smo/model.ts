@@ -14,11 +14,27 @@ export type Needs = { cpu: number; mem_gb: number; disk_gb: number; k8s: string;
 
 export type Check = { name: string; need: string; found: string; ok: boolean; fix?: string };
 export type Verdict = "ready" | "prepare" | "incompatible";
+/** what a server's cluster already runs, and what the SMO would add to it (read by the agent, nothing is changed) */
+export type ClusterFacts = {
+  exists: boolean;
+  nodes?: number;
+  ready?: number;
+  cpu?: number;
+  mem_gb?: number;
+  free_cpu?: number;
+  free_mem_gb?: number;
+  other_namespaces?: string[];
+  other_pods?: number;
+  shared?: boolean;
+  adds?: string[];
+  leaves?: string;
+};
 export type Report = {
   flavour: string;
   target: string;
   t: number;
   verdict: Verdict;
+  cluster?: ClusterFacts;
   checks: Check[];
   problems: { level: "block" | "warn"; text: string; fix?: string }[];
   prepare: string[];
@@ -177,4 +193,94 @@ export function whichChoice(choices: Choice[], sel: Record<string, boolean>): "r
   if (choices.every((c) => sel[c.key] === c.default)) return "recommended";
   const full = fullSelection(choices);
   return choices.every((c) => sel[c.key] === full[c.key]) ? "full" : "own";
+}
+
+// ---- the servers the SMO can go on ---------------------------------------------------------------------------------------------------
+
+/** ours: an SMO this agent installed there · has-smo: one it did not · has-ran: the server runs the RAN (the SMO and the RIC never go on a
+ *  RAN server) · shared: a cluster that runs other things · cluster: one with nothing else on it · empty: no Kubernetes (the deploy can
+ *  install it) · has-parts: Kubernetes parts but no cluster · no-sudo · unreachable */
+export type ServerKind = "ours" | "has-smo" | "has-ran" | "shared" | "cluster" | "empty" | "has-parts" | "no-sudo" | "unreachable";
+
+/** What a RAN server is for the SMO, said whenever a server of that kind is shown: there is no way round it. */
+export const RAN_RULE = "The RAN never shares a server with the SMO or the RIC.";
+export type ServerLook = {
+  name: string;
+  address?: string;
+  host?: boolean;
+  kind: ServerKind;
+  /** the SMO can go here (every check that cannot be fixed by the deploy passes) */
+  fits: boolean;
+  /** a server of its own (no Kubernetes, or a cluster with nothing else on it) that fits */
+  recommended: boolean;
+  summary: string;
+  blocks: string[];
+  warns?: string[];
+  fixes?: string[];
+  fix?: string;
+  facts?: { kubernetes?: string; cpu?: string; memory?: string; phase?: string; cluster?: ClusterFacts };
+  t?: number;
+};
+export type Servers = { servers: ServerLook[]; selected: string };
+export type Targets = { targets: string[]; selected: string; servers?: { name: string; address?: string; host?: boolean }[] };
+
+/** "host" is the server the agent runs on */
+export const serverLabel = (name: string): string => (name === "host" ? "this server" : name);
+
+export type BadgeTone = "ok" | "info" | "warn" | "danger" | "idle";
+/** The one line a server card leads with: what kind of server it is for the SMO, in the order of what matters. */
+export function serverBadge(s: ServerLook): { text: string; tone: BadgeTone } {
+  switch (s.kind) {
+    case "ours":
+      return { text: "SMO installed here", tone: "ok" };
+    case "unreachable":
+      return { text: "Cannot be reached", tone: "danger" };
+    case "no-sudo":
+      return { text: "Needs passwordless sudo", tone: "danger" };
+    case "has-ran":
+      return { text: "RAN server · never", tone: "danger" };
+    case "has-smo":
+      return { text: "Has an SMO already", tone: "danger" };
+    case "has-parts":
+      return { text: "Kubernetes parts, no cluster", tone: "danger" };
+  }
+  if (!s.fits) return { text: "Cannot hold the SMO", tone: "danger" };
+  if (s.kind === "empty") return { text: "Recommended · a dedicated server, the agent installs Kubernetes", tone: "ok" };
+  if (s.kind === "cluster") return { text: "Recommended · a cluster with nothing else on it", tone: "ok" };
+  return { text: "Shared cluster · allowed, checked", tone: "warn" };
+}
+
+/** What the page tells before the SMO goes on a cluster that already runs other things: what is shared, what is added, what is left alone. */
+export function sharedNotice(s: ServerLook | undefined): { title: string; lines: string[] } | null {
+  const c = s?.facts?.cluster;
+  // only where the SMO can go: on a server that has an SMO already, or cannot hold it, "it would share it" would be untrue
+  if (!s || !c?.exists || !c.shared || !s.fits || s.kind === "has-smo" || s.kind === "has-ran" || s.kind === "ours") return null;
+  const ns = c.other_namespaces ?? [];
+  return {
+    title: `This cluster already runs ${c.other_pods ?? 0} other pod${c.other_pods === 1 ? "" : "s"} (${ns.slice(0, 5).join(", ")}${ns.length > 5 ? ", …" : ""}). The SMO would share it.`,
+    lines: [
+      ...(c.adds ?? []).map((a) => `Adds: ${a}`),
+      `Leaves alone: ${c.leaves ?? "everything else"}`,
+      "If this cluster goes down, so do the things on it and the SMO together. A server of its own avoids that.",
+    ],
+  };
+}
+
+/** The servers in the order the page shows them: the recommended ones first, then those that fit, then the rest; this server before another. */
+export function orderServers(list: ServerLook[]): ServerLook[] {
+  const rank = (s: ServerLook) => (s.recommended ? 0 : s.fits ? 1 : s.kind === "ours" ? 2 : s.kind === "has-ran" ? 4 : 3);
+  return [...list].sort((a, b) => rank(a) - rank(b) || Number(!!b.host) - Number(!!a.host) || a.name.localeCompare(b.name));
+}
+
+// ---- the ops agent's autonomy ---------------------------------------------------------------------------------------------------------
+
+const AUTONOMY_ORDER = ["L0", "L1", "L2", "L3"];
+/**
+ * What choosing `chosen` would do to the level the agent has now. Choosing a level only selects it: nothing is sent until the operator
+ * applies it. "raise" gives the agent more freedom to change the SMO (it asks once more before it is applied); "lower" gives it less;
+ * "same" is no change at all.
+ */
+export function autonomyMove(current: string, chosen: string | null): "same" | "raise" | "lower" {
+  if (chosen === null || chosen === current) return "same";
+  return AUTONOMY_ORDER.indexOf(chosen) > AUTONOMY_ORDER.indexOf(current) ? "raise" : "lower";
 }

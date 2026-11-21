@@ -1,4 +1,4 @@
-import { fullSelection, healthOf, linkUrl, notUp, podCounts, ruleProblems, selection, since, upText, whichChoice, type Choice, type Component, type Pod, type Status } from "./model";
+import { fullSelection, healthOf, linkUrl, notUp, podCounts, ruleProblems, selection, since, upText, whichChoice, type Choice, type Component, type Pod, type Status, autonomyMove, orderServers, serverBadge, serverLabel, sharedNotice, type ServerLook } from "./model";
 
 const pod = (state: Pod["state"], name = "p"): Pod => ({ name, ready: state === "running" ? "1/1" : "0/1", state, restarts: 0 });
 const status = (over: Partial<Status>): Status => ({ target: "t", deployed: true, namespaces: [], ...over });
@@ -133,5 +133,96 @@ describe("an install in progress", () => {
     expect(healthOf(status({ phase: "deploying", deployed: false, deploying: true, namespaces: failed }))).toBe("starting");
     expect(healthOf(status({ deployed: false, deploying: true, namespaces: failed }))).toBe("starting");   // an agent with no phase
     expect(healthOf(status({ phase: "failing", deployed: false, namespaces: failed }))).toBe("failing");  // once it has really failed
+  });
+});
+
+describe("servers", () => {
+  const look = (o: Partial<ServerLook>): ServerLook => ({ name: "s", kind: "cluster", fits: true, recommended: false, summary: "", blocks: [], ...o });
+
+  test("this server is called so, another by its name", () => {
+    expect(serverLabel("host")).toBe("this server");
+    expect(serverLabel("edge1")).toBe("edge1");
+  });
+
+  test("an empty server and a cluster of its own that fit are the recommended ones", () => {
+    expect(serverBadge(look({ kind: "empty", recommended: true })).text).toMatch(/^Recommended · a dedicated server/);
+    expect(serverBadge(look({ kind: "cluster", recommended: true })).tone).toBe("ok");
+  });
+
+  test("a shared cluster that fits is allowed with a warning tone, one that does not fit is a danger", () => {
+    expect(serverBadge(look({ kind: "shared" }))).toEqual({ text: "Shared cluster · allowed, checked", tone: "warn" });
+    expect(serverBadge(look({ kind: "shared", fits: false }))).toEqual({ text: "Cannot hold the SMO", tone: "danger" });
+  });
+
+  test("what must be said first wins: unreachable, no sudo, an SMO that is not ours, Kubernetes parts", () => {
+    expect(serverBadge(look({ kind: "unreachable", fits: false })).text).toBe("Cannot be reached");
+    expect(serverBadge(look({ kind: "no-sudo", fits: false })).text).toBe("Needs passwordless sudo");
+    expect(serverBadge(look({ kind: "has-smo", fits: false })).text).toBe("Has an SMO already");
+    expect(serverBadge(look({ kind: "has-parts", fits: false })).tone).toBe("danger");
+    expect(serverBadge(look({ kind: "ours" })).tone).toBe("ok");
+  });
+
+  test("the shared notice says what is shared, what is added and what is left alone; a cluster of its own has none", () => {
+    const n = sharedNotice(look({ kind: "shared", facts: { cluster: { exists: true, shared: true, other_pods: 12, other_namespaces: ["a", "b"], adds: ["namespaces onap"], leaves: "every other namespace" } } }));
+    expect(n?.title).toBe("This cluster already runs 12 other pods (a, b). The SMO would share it.");
+    expect(n?.lines).toContain("Adds: namespaces onap");
+    expect(n?.lines).toContain("Leaves alone: every other namespace");
+    expect(n?.lines.at(-1)).toMatch(/goes down/);
+    expect(sharedNotice(look({ facts: { cluster: { exists: true, shared: false } } }))).toBeNull();
+    expect(sharedNotice(look({ kind: "empty", facts: { cluster: { exists: false } } }))).toBeNull();
+    expect(sharedNotice(undefined)).toBeNull();
+  });
+
+  test("there is no shared notice where the SMO cannot go: a server that has an SMO, one that is ours, one that cannot hold it", () => {
+    const cl = { exists: true, shared: true, other_pods: 3, other_namespaces: ["a"] };
+    expect(sharedNotice(look({ kind: "has-smo", fits: false, facts: { cluster: cl } }))).toBeNull();
+    expect(sharedNotice(look({ kind: "ours", fits: true, facts: { cluster: cl } }))).toBeNull();
+    expect(sharedNotice(look({ kind: "shared", fits: false, facts: { cluster: cl } }))).toBeNull();
+    expect(sharedNotice(look({ kind: "shared", fits: true, facts: { cluster: cl } }))).not.toBeNull();
+  });
+
+  test("one other pod is singular, and a long list of namespaces is cut", () => {
+    const one = sharedNotice(look({ facts: { cluster: { exists: true, shared: true, other_pods: 1, other_namespaces: ["a"] } } }));
+    expect(one?.title).toContain("1 other pod (a)");
+    const many = sharedNotice(look({ facts: { cluster: { exists: true, shared: true, other_pods: 9, other_namespaces: ["a", "b", "c", "d", "e", "f"] } } }));
+    expect(many?.title).toContain("a, b, c, d, e, …");
+  });
+
+  test("recommended servers come first, then those that fit, then the rest, this server before another", () => {
+    const list = [
+      look({ name: "z-bad", fits: false, kind: "has-smo" }),
+      look({ name: "shared", kind: "shared" }),
+      look({ name: "host", host: true, kind: "shared" }),
+      look({ name: "fresh", kind: "empty", recommended: true }),
+      look({ name: "ours", kind: "ours", fits: false }),
+    ];
+    expect(orderServers(list).map((s) => s.name)).toEqual(["fresh", "host", "shared", "ours", "z-bad"]);
+  });
+});
+
+describe("choosing an autonomy level", () => {
+  test("nothing chosen, or the level the agent has, is no change", () => {
+    expect(autonomyMove("L1", null)).toBe("same");
+    expect(autonomyMove("L1", "L1")).toBe("same");
+  });
+
+  test("a level with more freedom is a raise, which is asked about once more", () => {
+    expect(autonomyMove("L1", "L2")).toBe("raise");
+    expect(autonomyMove("L0", "L3")).toBe("raise");
+    expect(autonomyMove("L2", "L3")).toBe("raise");
+  });
+
+  test("a level with less freedom is a lower, applied without a second question", () => {
+    expect(autonomyMove("L3", "L1")).toBe("lower");
+    expect(autonomyMove("L2", "L0")).toBe("lower");
+  });
+});
+
+describe("a RAN server", () => {
+  it("is never a place for the SMO: its badge says so, and the rule is in words", () => {
+    const ran: ServerLook = { name: "ran", kind: "has-ran", fits: false, recommended: false, summary: "", blocks: [] };
+    expect(serverBadge(ran)).toEqual({ text: "RAN server · never", tone: "danger" });
+    expect(sharedNotice({ ...ran, fits: true, facts: { cluster: { exists: true, shared: true } } })).toBeNull();
+    expect(orderServers([ran, { ...ran, name: "edge", kind: "shared", fits: true }]).map((s) => s.name)).toEqual(["edge", "ran"]);
   });
 });

@@ -10,11 +10,16 @@ Only rules the source proves are hard; the rest is said as a warning.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+import os
+import shlex
 from pathlib import Path
 
 import yaml
+
+from . import images
 
 # key: where the switch lives in oran-override.yaml (a dotted path); default: its value in the default flavour
 COMPONENTS = [
@@ -93,7 +98,10 @@ PARTICIPANTS = ("policy-clamp-ac-k8s-ppnt", "policy-clamp-ac-pf-ppnt", "policy-c
 def onap_fixes() -> dict:
     return {"policy": {p: {"kafkaUser": {"authenticationType": "scram-sha-512", "acls": [
         {"name": p, "type": "group", "operations": ["Read"]},
-        {"name": "*", "type": "group", "patternType": "literal", "operations": ["Read"]},
+        # the chart writes `name: {{ $acl.name }}` with no quotes (common/_strimzikafka.tpl, kafkauser): a bare * is a YAML alias there and the
+        # chart does not render (`helm template` of onap 16.0.0: "did not find expected alphabetic or numeric character"). The quotes are part
+        # of the value, so the KafkaUser gets the group `*`.
+        {"name": '"*"', "type": "group", "patternType": "literal", "operations": ["Read"]},
         {"name": "policy-acruntime-participant", "type": "topic", "operations": ["Read", "Write"]},
         {"name": "acm-ppnt-sync", "type": "topic", "operations": ["Read", "Write"]}]}} for p in PARTICIPANTS}}
 
@@ -126,13 +134,42 @@ def _set(doc: dict, path: str, value: bool) -> None:
     cur[leaf] = value
 
 
-def write_flavour(dep_dir: Path, sel: dict) -> str:
-    """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour).
-    -> the flavour name to give 2-install-oran.sh."""
+class LocalFs:
+    """Files of this server."""
+
+    def read(self, path: str) -> str:
+        return Path(path).read_text()
+
+    def write(self, path: str, text: str) -> None:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(text)
+
+
+class CommandFs:
+    """Files of another server, through the commands the agent runs there: sh(cmd, timeout) -> (exit code, output)."""
+
+    def __init__(self, sh):
+        self.sh = sh
+
+    def read(self, path: str) -> str:
+        rc, out = self.sh(f"cat {shlex.quote(path)}", 30)
+        if rc != 0:
+            raise ValueError(f"{path} could not be read on the target: {out.strip()[:200]}")
+        return out
+
+    def write(self, path: str, text: str) -> None:
+        b64 = base64.b64encode(text.encode()).decode()
+        rc, out = self.sh(f"mkdir -p {shlex.quote(os.path.dirname(path))} && printf %s {b64} | base64 -d > {shlex.quote(path)}", 30)
+        if rc != 0:
+            raise ValueError(f"{path} could not be written on the target: {out.strip()[:200]}")
+
+
+def choice_flavour(dep_dir: Path, sel: dict, fs=None) -> tuple[str, dict, dict]:
+    """(name, oran, onap): what a choice changes in smo-install's default flavour, and the agent's fixes: no image values (write_flavour adds those;
+    tools/hub_overrides.py needs the choice without them). `fs`: where it/dep is (LocalFs here, CommandFs on another server)."""
+    fs = fs or LocalFs()
     name = flavour_name(sel)
-    root = Path(dep_dir) / "smo-install" / "helm-override"
-    out = root / name
-    out.mkdir(parents=True, exist_ok=True)
+    root = f"{dep_dir}/smo-install/helm-override"
     oran: dict = {}
     for c in COMPONENTS:
         if c["path"] and sel[c["key"]] != c["default"]:
@@ -140,13 +177,27 @@ def write_flavour(dep_dir: Path, sel: dict) -> str:
     onap: dict = {}
     if not sel["onap"]:
         # exactly what the shipped standalone flavour switches off
-        src = root / "standalone-nonrtric" / "onap-flavour-config.yaml"
-        onap = yaml.safe_load(src.read_text()) or {}
+        src = f"{root}/standalone-nonrtric/onap-flavour-config.yaml"
+        onap = yaml.safe_load(fs.read(src)) or {}
         if not onap:
             raise ValueError(f"{src} is empty: the ONAP switches cannot be taken from it")
     if sel["onap"]:
         onap = _merge(onap, onap_fixes())
+    return name, oran, onap
+
+
+def write_flavour(dep_dir: Path, sel: dict, hub: str = images.DEFAULT_HUB, fs=None) -> str:
+    """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour), on this server or,
+    with `fs` (CommandFs), on another one. Every image of the charts is pointed at the Docker Hub account `hub` (images.py).
+    -> the flavour name to give 2-install-oran.sh."""
+    fs = fs or LocalFs()
+    name, oran, onap = choice_flavour(dep_dir, sel, fs)
+    out = f"{dep_dir}/smo-install/helm-override/{name}"
+    hub_onap, hub_oran = images.overrides(hub)
+    oran = _merge(oran, hub_oran)
+    if sel["onap"]:
+        onap = _merge(onap, hub_onap)
     # 2-install-oran.sh needs both files for a flavour other than default
-    (out / "oran-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(oran or {}))
-    (out / "onap-flavour-config.yaml").write_text("# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(onap or {}))
+    fs.write(f"{out}/oran-flavour-config.yaml", "# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(oran or {}))
+    fs.write(f"{out}/onap-flavour-config.yaml", "# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(onap or {}))
     return name

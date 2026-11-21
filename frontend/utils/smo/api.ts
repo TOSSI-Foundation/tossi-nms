@@ -4,7 +4,8 @@
 // there; the caller's NMS token is not passed on). The agent installs the O-RAN SC SMO (it/dep, smo-install) on a
 // Kubernetes cluster. Routes:
 //   GET  /api/smo/flavours        the flavours of smo-install and what each installs
-//   GET  /api/smo/targets         the clusters the agent can use, and the selected one; POST {name} selects
+//   GET  /api/smo/targets         the servers the SMO can go on (this one, and those the TOSSI agents reach), and the selected one; POST {name} selects
+//   GET  /api/smo/servers         a read-only look at each server: what kind it is, whether the SMO fits, and why not (?fresh=1: look again)
 //   POST /api/smo/check           {flavour, target} -> Report: every prerequisite, found against needed (changes nothing)
 //   POST /api/smo/deploy          {flavour, target} -> Job (admins; one at a time)
 //   POST /api/smo/stop            {target} -> what would be removed; {target, confirm: "stop"} -> Job (admins)
@@ -15,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 
 export * from "./model";
-import type { Choice, Flavour, Needs, Status, Job } from "./model";
+import type { Choice, Flavour, Needs, Servers, Status, Job, Targets } from "./model";
 
 /** The SMO agent's answer was an error: its own words (`detail`, or `why`), never a bare status code. */
 export class SmoError extends Error {}
@@ -26,6 +27,8 @@ function token(): string {
 }
 
 const READ_TIMEOUT_S = 15;
+/** a look at the servers asks each one over SSH, in parallel: it may take longer than a read of the SMO */
+const SERVERS_TIMEOUT_S = 90;
 
 export async function smoApi<T = unknown>(path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -36,10 +39,10 @@ export async function smoApi<T = unknown>(path: string, body?: unknown): Promise
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
       // a read the agent does not answer in 15 s fails ("not answering"); a check or a deploy request may take longer
-      signal: body === undefined ? AbortSignal.timeout(READ_TIMEOUT_S * 1000) : undefined,
+      signal: body === undefined ? AbortSignal.timeout((path.startsWith("/servers") ? SERVERS_TIMEOUT_S : READ_TIMEOUT_S) * 1000) : undefined,
     });
   } catch (e) {
-    if (e instanceof DOMException && e.name === "TimeoutError") throw new SmoError(`The SMO agent did not answer in ${READ_TIMEOUT_S} s.`);
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new SmoError(`The SMO agent did not answer in ${path.startsWith("/servers") ? SERVERS_TIMEOUT_S : READ_TIMEOUT_S} s.`);
     throw new SmoError("The SMO agent cannot be reached.");
   }
   const raw = await res.text();
@@ -65,7 +68,11 @@ export const useChoices = () =>
   useQuery({ queryKey: ["smo", "components"], queryFn: () => smoApi<{ components: Choice[] }>("/components"), retry: false, staleTime: 300_000 });
 
 export const useTargets = () =>
-  useQuery({ queryKey: ["smo", "targets"], queryFn: () => smoApi<{ targets: string[]; selected: string }>("/targets"), retry: false, refetchInterval: 30_000 });
+  useQuery({ queryKey: ["smo", "targets"], queryFn: () => smoApi<Targets>("/targets"), retry: false, refetchInterval: 30_000 });
+
+/** Each server, looked at (read-only). Kept for a minute: the agent keeps its look as long, and a look asks each server over SSH. */
+export const useServers = () =>
+  useQuery({ queryKey: ["smo", "servers"], queryFn: () => smoApi<Servers>("/servers"), retry: false, staleTime: 60_000 });
 
 export const useSmoStatus = (target: string | undefined, ms = 3000) =>
   useQuery({

@@ -16,8 +16,10 @@
   POST   /api/o1/rans/<name>/stop           {} -> what would be removed;  {confirm: "stop"} -> Job
   GET    /api/o1/rans/<name>/bundle         the support bundle: state, checks, logs, SDNC's node; secrets stripped
   GET    /api/o1/jobs[/<id>?offset=],  POST /api/o1/jobs/<id>/cancel
-Every call needs the bearer token (TOSSI_O1_TOKEN); with none set the agent does not start. Writes (check and verify excepted)
-are for admins: the NMS proxy lets only them through.
+Every call needs the bearer token (TOSSI_O1_TOKEN); with none set the agent does not start. The NMS proxy lets any signed-in user
+read and ask for a check (it changes nothing); everything else is for admins: adding or changing a RAN (the body carries the RAN
+cluster's kubeconfig), deploy, stop, the PM consumer, the support bundle (pod logs) and the verify, whose deep look writes a slice
+policy value to the live gNB and puts it back.
 """
 from __future__ import annotations
 

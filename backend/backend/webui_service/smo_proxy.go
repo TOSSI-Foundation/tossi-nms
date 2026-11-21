@@ -28,8 +28,8 @@ var smoJobCancel = regexp.MustCompile(`^/jobs/[\w-]+/cancel$`)
 // TOSSI_SMO_URL (for example http://10.0.0.5:8097), adding its token (TOSSI_SMO_TOKEN) server side. The caller's NMS token
 // and cookie are not passed on, and only the routes the agent has are forwarded.
 //
-// Any signed-in user may read what is deployed (flavours, components, targets, status, jobs) and ask for a check (it
-// changes nothing). Choosing the cluster, deploying, reinstalling, keeping an SMO that is up with problems, stopping it and
+// Any signed-in user may read what is deployed (flavours, components, targets, servers, status, jobs) and ask for a check (it
+// changes nothing). Choosing the server, deploying, reinstalling, keeping an SMO that is up with problems, stopping it and
 // cancelling a job are for admins only (`admin`, the NMS admin check). Without TOSSI_SMO_URL every call answers 503 in plain
 // words, so the pages say what is missing instead of failing.
 func AddSmoProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
@@ -87,11 +87,11 @@ func AddSmoProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/flavours" || path == "/components" || path == "/targets" || path == "/status" || path == "/jobs" || smoJob.MatchString(path)):
+		case method == http.MethodGet && (path == "/flavours" || path == "/components" || path == "/targets" || path == "/servers" || path == "/status" || path == "/pms" || path == "/jobs" || smoJob.MatchString(path)):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
-		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || smoJobCancel.MatchString(path)):
+		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || path == "/pms/sync" || smoJobCancel.MatchString(path)):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"detail": "no such SMO endpoint"})

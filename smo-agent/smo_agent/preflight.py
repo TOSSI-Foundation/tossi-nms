@@ -13,11 +13,27 @@ import json
 import re
 import time
 
+from . import images
+
 REACH = [("gerrit.o-ran-sc.org", "https://gerrit.o-ran-sc.org/r/it/dep"), ("nexus3.o-ran-sc.org", "https://nexus3.o-ran-sc.org/repository/helm.release/index.yaml"),
          ("strimzi.io", "https://strimzi.io/charts/index.yaml"), ("github.com", "https://github.com"), ("get.helm.sh", "https://get.helm.sh"),
-         ("openebs.github.io", "https://openebs.github.io/openebs/index.yaml"), ("helm.mariadb.com", "https://helm.mariadb.com/mariadb-operator/index.yaml")]
+         ("openebs.github.io", "https://openebs.github.io/openebs/index.yaml"), ("helm.mariadb.com", "https://helm.mariadb.com/mariadb-operator/index.yaml"),
+         ("registry-1.docker.io", "https://registry-1.docker.io/v2/"), ("auth.docker.io", "https://auth.docker.io/token?service=registry.docker.io")]
 HELM_MIN, HELM_MAX = (3, 12, 0), (4, 0, 0)
 K8S_MIN = (1, 30)
+
+# The SMO never shares a server with the RAN (the SMO and the Near-RT RIC may share one). A server is a RAN server when any of these
+# holds; every one was read from the real RAN host (`seven`) and checked NOT to hold on the server that runs the SMO and the RIC. What
+# is deliberately not a signal: tossi-o1-agent.service and netopeer2-server (the O1 agent runs beside the SMO), the SMO's and the RIC's
+# namespaces, tossi-deploy.service and the TossiAN master (the core's deploy agent and its agents live on the SMO's server too).
+RAN_CHARTS = ("tossi-ran", "tossi-ran-cu", "tossi-ran-du", "tossi-ran-ru-emulator", "tossi-ran-rfsim-testbed", "oai-nrue-rfsim", "srsue-zmq",
+              "isac-node", "leo-tracker", "tossi-ptp")
+RAN_NAMESPACES = ("tossi-o1",)
+RAN_DEPLOYMENTS = {"tossi-nms": ("ran-agents", "ran-live"), "tossi-an": ("cu-agent", "du-agent")}
+# S2 (the RAN deploy agent is installed) and S4 (a gNB runs): one read-only command; a tool that is missing says nothing, and a
+# missing tool is never taken for a RAN. `grep -qx gnb` is an exact process name (never pgrep -f / pkill -f: they match themselves).
+RAN_HOST_PROBE = ("systemctl cat tossi-ran-deploy.service >/dev/null 2>&1 && echo ran-agent; "
+                  "ps -eo comm 2>/dev/null | grep -qx gnb && echo gnb; true")
 PLUGINS = ("deploy", "undeploy", "cm-push")
 
 
@@ -40,14 +56,84 @@ def mem_gb(q: str) -> float:
     return float(q) / 2 ** 30
 
 
-def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False) -> dict:
+# what the SMO's installs bring to a cluster, and so what an operator or a storage class of someone else's would collide with
+SMO_CRD_GROUPS = ("kafka.strimzi.io", "core.strimzi.io", "k8s.mariadb.com")
+SMO_STORAGE_CLASS = "smo-storage"
+SYSTEM_NAMESPACES = ("kube-system", "kube-public", "kube-node-lease", "default", "calico-system", "calico-apiserver", "tigera-operator",
+                     "local-path-storage", "cert-manager", "ingress-nginx", "metallb-system",
+                     "openebs")                      # the SMO's own storage layer: a cluster with only OpenEBS runs nothing else
+
+
+def _items(sh, cmd: str, timeout: int = 60) -> list[dict]:
+    rc, out = sh(cmd, timeout)
+    try:
+        return json.loads(out).get("items") or [] if rc == 0 else []
+    except ValueError:
+        return []
+
+
+def _chart_name(chart: str) -> str:
+    """"tossi-ptp-0.1.0" -> "tossi-ptp" (Helm's `chart` column is name-version)."""
+    return re.sub(r"-v?\d[\w.+]*$", "", chart or "")
+
+
+def ran_signals(cfg, sh, kube: str, namespaces: set | None, target: str = "", info: dict | None = None) -> list[str]:
+    """Why this server is a RAN server (reasons, in words), or [] when nothing says so. Read-only. `namespaces`: the cluster's
+    namespaces when a cluster answered, else None (the cluster's signals are then no signal)."""
+    out: list[str] = []
+    info = info or {}
+    if getattr(cfg, "is_ran", False) and (info.get("host") or not info):
+        out.append("the operator declared it a RAN server (TOSSI_SMO_IS_RAN=1)")
+    if str(info.get("role") or "") == "ran":
+        out.append("it is declared a RAN server (its role is ran)")
+    if target in getattr(cfg, "ran_servers", ()) or str(info.get("name") or "") in getattr(cfg, "ran_servers", ()):
+        out.append("it is named in TOSSI_SMO_RAN_SERVERS")
+    rc, text = sh(RAN_HOST_PROBE, 15)
+    seen = set((text or "").split()) if rc == 0 else set()
+    if "ran-agent" in seen:
+        out.append("the RAN deploy agent is installed (tossi-ran-deploy.service)")
+    if "gnb" in seen:
+        out.append("a gNB process runs on this server")
+    if namespaces is None:
+        return out
+    rc, text = sh("helm list -A -o json 2>/dev/null", 30)
+    try:
+        releases = json.loads(text) if rc == 0 and (text or "").strip() else []
+    except ValueError:
+        releases = []
+    found = sorted({f"{r.get('name')} ({_chart_name(r.get('chart', ''))})" for r in releases if isinstance(r, dict)
+                    and any(_chart_name(r.get("chart", "")).startswith(c) for c in RAN_CHARTS)})
+    if found:
+        out.append("RAN software is installed: Helm release " + ", ".join(found[:4]))
+    for n in RAN_NAMESPACES:
+        if n in namespaces:
+            out.append(f"the RAN's namespace {n} exists")
+    rc, text = sh(f"{kube} get deploy -A -o json", 60)
+    try:
+        items = json.loads(text).get("items") or [] if rc == 0 else []
+    except ValueError:
+        items = []
+    for d in items:
+        md = d.get("metadata") or {}
+        if md.get("name") in RAN_DEPLOYMENTS.get(md.get("namespace"), ()):
+            out.append(f"RAN software runs here: {md['namespace']}/{md['name']}")
+    return out
+
+
+def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False, sel: dict | None = None, info: dict | None = None) -> dict:
     """sh(cmd, timeout) -> (rc, output); kube: the kubectl command with the target's context; owned: this agent installed an
-    SMO here before (what is on the cluster is then its own)."""
+    SMO here before (what is on the cluster is then its own); quick: only what tells whether the SMO can go here (the survey of a
+    server before it is chosen): not the tools, the plugins and the registries."""
     checks: list[dict] = []
 
     def add(name, need, found, ok, fix="", fixable=False):
         checks.append({"name": name, "need": need, "found": found, "ok": bool(ok), "fixable": bool(fixable and not ok),
                        **({"fix": fix} if fix and not ok else {})})
+
+    if getattr(cfg, "ran_servers_bad", ()):
+        add("Settings", "TOSSI_SMO_RAN_SERVERS lists server names only",
+            "not server names: " + ", ".join(repr(x) for x in cfg.ran_servers_bad), False,
+            "Fix the setting: a RAN declaration that is silently dropped would let the SMO onto a RAN server.")
 
     rc, out = sh("sudo -n true", 10)
     add("sudo without a password", "yes (the scripts call sudo)", "yes" if rc == 0 else "no", rc == 0,
@@ -142,18 +228,26 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     else:
         add("Helm", "3.12.0 or newer, below 4.0.0", out.strip() if h else "not installed", bool(h) and h >= HELM_MIN,
             "layer-0/0-setup-helm3.sh installs Helm 3.12.3.", fixable=True)
-    for t in ("git", "make", "yq", "jq", "curl"):
+    for t in (() if quick else ("git", "make", "yq", "jq", "curl")):
         rc, _ = sh(f"command -v {t}", 10)
         add(t, "installed", "installed" if rc == 0 else "missing", rc == 0,
             "The smo-install scripts install it." if t != "curl" else "Install curl (apt install curl).", fixable=t != "curl")
-    rc, out = sh("helm plugin list 2>/dev/null", 20)
+    rc, out = sh("helm plugin list 2>/dev/null", 20) if not quick else (1, "")
     have = {ln.split()[0] for ln in (out or "").splitlines()[1:] if ln.split()}
-    for p in PLUGINS:
+    for p in (() if quick else PLUGINS):
         add(f"Helm plugin {p}", "installed", "installed" if p in have else "missing", p in have, "layer-0/0-setup-helm3.sh installs it.", fixable=True)
 
-    for host, url in REACH:
+    for host, url in ([] if quick else REACH):
         rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' {url}", 15)
         add(f"Reach {host}", "reachable", "reachable" if rc == 0 else "no answer", rc == 0, "Allow this server to reach it (firewall, proxy).")
+    # the registries the SMO's images come from (read off the pods of a live SMO): a 401 is the registry asking to log in, which is an answer
+    for reg in ([] if quick else cfg.registries):
+        rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' https://{reg}/v2/", 15)
+        add(f"Registry {reg}", "reachable (the SMO's images are pulled from it)", "reachable" if rc == 0 else "no answer", rc == 0,
+            "Allow the cluster's nodes to reach it (firewall, proxy), or give them a mirror.")
+
+    if sel is not None:
+        _hub_images(cfg, sh, sel, add)
 
     if sv:
         rc, out = sh(f"{kube} get ns -o json", 30)
@@ -172,14 +266,110 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
         add("Earlier uninstall finished", "no namespace of the SMO still being deleted", ", ".join(stuck) + " still deleting" if stuck else "yes", not stuck,
             "Wait for it: an install into a namespace that is being deleted fails.")
 
-    advisory = ("Unreserved", "Operating system")           # said, never a block
+    cluster = _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, used_cpu, used_mem, owned) if sv else {"exists": False}
+
+    # the RAN never shares a server with the SMO: no override. Read-only, before anything changes. An SMO this agent already installed is
+    # said (a warning), never removed because of it.
+    why = ran_signals(cfg, sh, kube, set(ns) if sv else None, target, info)
+    add("No RAN on this server", "no RAN software or RAN agent on this server: the SMO never shares a server with the RAN (the SMO and the RIC may share one)",
+        "; ".join(why) if why else "none", not why,
+        "Deploy the SMO on a server of its own, or on the RIC's server. The RAN stays on its own server.")
+
+    advisory = ("Unreserved", "Operating system") + (("No RAN on this server",) if owned else ())           # said, never a block
     blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["name"].startswith(advisory)]
     warns = [c for c in checks if not c["ok"] and c["name"].startswith(advisory)]
     prep = [c for c in checks if c["fixable"]]
     return {
-        "flavour": flavour, "target": target, "t": time.time(), "checks": checks,
+        "flavour": flavour, "target": target, "t": time.time(), "checks": checks, "cluster": cluster,
         "verdict": "incompatible" if blocks else "prepare" if prep else "ready",
         "problems": [{"level": "block", "text": f"{c['name']}: needs {c['need']}; found: {c['found']}.", "fix": c.get("fix", "")} for c in blocks]
                     + [{"level": "warn", "text": f"{c['name']}: needs {c['need']}; found: {c['found']}.", "fix": c.get("fix", "")} for c in warns],
         "prepare": [f"{c['name']}: {c['fix']}" for c in prep],
     }
+
+
+def _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, used_cpu, used_mem, owned) -> dict:
+    """What the SMO needs of a cluster that is already there, and what it would share it with. Every check is a read."""
+    # rights: the SMO makes namespaces, CRDs, storage classes and volumes
+    rc, out = sh(f"{kube} auth can-i '*' '*' --all-namespaces", 30)
+    lines = (out or "").strip().splitlines()
+    answer = lines[-1].strip() if lines else ""
+    add("Cluster-admin rights", "yes (the SMO creates CRDs, namespaces, storage classes and volumes)", answer or "no answer", rc == 0 and answer == "yes",
+        "Use the cluster's admin kubeconfig.")
+
+    # health of what is there: a node under pressure evicts pods, and DNS is what the SMO's services find each other by
+    pressure = [f"{n['metadata']['name']}: {c['type']}" for n in ready for c in (n.get("status") or {}).get("conditions") or []
+                if c.get("type") in ("DiskPressure", "MemoryPressure", "PIDPressure") and c.get("status") == "True"]
+    add("Nodes under pressure", "none (disk, memory, PIDs)", ", ".join(pressure) if pressure else "none", not pressure,
+        "Free what the node is short of first: the SMO would be evicted from it.")
+    notready = [n["metadata"]["name"] for n in nodes if n not in ready]
+    if notready:
+        add("Other nodes", "all Ready and schedulable", f"not usable: {', '.join(notready)}", False, "Not a block: the SMO goes on the nodes that are ready.")
+        checks[-1]["ok"], checks[-1]["advisory"] = True, True
+    dns = [p for p in pods if p["metadata"]["namespace"] == "kube-system" and p["metadata"]["name"].startswith(("coredns", "kube-dns"))]
+    dns_ok = [p for p in dns if (p.get("status") or {}).get("phase") == "Running"
+              and all(c.get("ready") for c in (p["status"].get("containerStatuses") or []))]
+    add("Cluster DNS", "a CoreDNS pod running (the SMO's services find each other by name)", f"{len(dns_ok)} of {len(dns)} running", bool(dns_ok),
+        "Repair the cluster's DNS first.")
+
+    # room: pods (the kubelet's limit is per node, 110 by default) beside CPU and memory
+    slots = sum(int((n["status"].get("allocatable") or {}).get("pods") or 0) for n in ready)
+    # the room that is left for the SMO: the pods of the SMO's own namespaces are not counted against it (a fresh deploy has none, and a
+    # reinstall removes them first)
+    running = sum(1 for p in pods if (p.get("status") or {}).get("phase") in ("Running", "Pending") and p["metadata"]["namespace"] not in cfg.namespaces)
+    add("Pod slots", f"{cfg.need_pods} free (the SMO is about 70 pods)", f"{slots - running} free of {slots}", slots - running >= cfg.need_pods,
+        "Raise the kubelet's maxPods or add a node: a node takes 110 pods by default.")
+
+    # what it would collide with
+    services = _items(sh, f"{kube} get svc -A -o json", 60)
+    held = {}
+    for sv_ in services:
+        ns = sv_["metadata"]["namespace"]
+        if ns in cfg.namespaces:
+            continue                                     # the SMO's own namespaces: whether they are there at all is the check "No SMO already on this cluster"
+        for pt in (sv_.get("spec") or {}).get("ports") or []:
+            if pt.get("nodePort") in cfg.smo_node_ports:
+                held[pt["nodePort"]] = f"{ns}/{sv_['metadata']['name']}"
+    add("The SMO's NodePorts free", f"none of {', '.join(str(x) for x in cfg.smo_node_ports[:5])} ... ({len(cfg.smo_node_ports)}) held by another service",
+        ", ".join(f"{k} ({v})" for k, v in sorted(held.items())) if held else "free", not held,
+        "Another service holds a port the SMO exposes its dashboards on: move that service to another NodePort.")
+    rc, out = sh(f"{kube} get crd -o name", 60)
+    crds = [x.split("/")[-1] for x in (out or "").splitlines() if rc == 0]
+    foreign = [c for c in crds if any(c.endswith("." + g) or c.endswith(g) for g in SMO_CRD_GROUPS)]
+    rc, out = sh(f"{kube} get sc -o name", 30)
+    classes = [x.split("/")[-1] for x in (out or "").splitlines() if rc == 0]
+    foreign_sc = [SMO_STORAGE_CLASS] if SMO_STORAGE_CLASS in classes else []
+    if not owned:
+        # the SMO's charts install Strimzi's and MariaDB's operators with their CRDs; Helm refuses to take over CRDs somebody else made
+        add("No operator or storage class of the SMO's already there", "no Strimzi or MariaDB CRD, no storage class smo-storage",
+            ", ".join((foreign[:4] + foreign_sc)) + (f" and {len(foreign) - 4} more" if len(foreign) > 4 else "") if (foreign or foreign_sc) else "none",
+            not (foreign or foreign_sc),
+            "Another install of Strimzi, the MariaDB operator or a storage class of that name is on this cluster: the SMO's install would fail on it. "
+            "Use a cluster without them.")
+
+    others = sorted({p["metadata"]["namespace"] for p in pods if p["metadata"]["namespace"] not in cfg.namespaces + SYSTEM_NAMESPACES})
+    other_pods = sum(1 for p in pods if p["metadata"]["namespace"] in others and (p.get("status") or {}).get("phase") in ("Running", "Pending"))
+    return {"exists": True, "nodes": len(nodes), "ready": len(ready), "cpu": round(cpu, 1), "mem_gb": round(mem), "free_cpu": round(cpu - used_cpu, 1),
+            "free_mem_gb": round(mem - used_mem), "other_namespaces": others, "other_pods": other_pods, "shared": bool(others),
+            "adds": [f"namespaces {', '.join(cfg.namespaces)}", f"{len(cfg.smo_node_ports)} NodePorts ({cfg.smo_node_ports[0]}-{cfg.smo_node_ports[-1]})",
+                     f"storage class {SMO_STORAGE_CLASS} and OpenEBS (volumes under /dockerdata)", "the CRDs of Strimzi and the MariaDB operator"],
+            "leaves": ("every other namespace, workload, volume and the cluster's own settings: " + ", ".join(others[:6]) + (" ..." if len(others) > 6 else "")) if others
+            else "nothing else runs here"}
+
+
+def _hub_images(cfg, sh, sel: dict, add) -> None:
+    """Every image of the choice must be on our Docker Hub: the agent installs from nowhere else. One that is not (the admin team has not pushed it
+    yet) blocks the deploy by name, before anything is changed."""
+    hub = images.hub_of(cfg.image_hub)
+    targets = [r["target"] for r in images.required(sel, hub)]
+    rc, out = sh(images.check_script(targets), 300)
+    missing, unchecked = images.parse_check(out, targets)
+    if missing:
+        found = f"{len(missing)} of {len(targets)} are not on {hub}: " + ", ".join(missing)
+    elif unchecked:
+        found = f"Docker Hub did not answer for {len(unchecked)} of {len(targets)}: " + ", ".join(unchecked[:6])
+    else:
+        found = "all there"
+    fix = (images.PUSH_HINT[0].upper() + images.PUSH_HINT[1:] + " (and the repositories must be public), then check again.") if missing \
+        else "Allow this server to reach registry-1.docker.io and auth.docker.io, then check again."
+    add(f"Images on Docker Hub ({hub})", f"all {len(targets)} images of this choice on {hub} ({images.PUSH_HINT})", found, not missing and not unchecked, fix)

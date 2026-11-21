@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
+
+from .images import DEFAULT_HUB, hub_of
 
 
 def _int(name: str, default: int) -> int:
@@ -36,6 +39,13 @@ class Config:
     # a dedicated cluster may run uninstall-all.sh as it is (it deletes EVERY PersistentVolume of the cluster);
     # on a cluster shared with other things (TossiCore, the NMS) the agent cleans only what the SMO made
     dedicated_cluster: bool = False
+    # the operator declares THIS server a RAN server: the SMO is then never deployed on it (the SMO never shares a server with the RAN)
+    is_ran: bool = False
+    # the servers an operator declares as RAN servers (TOSSI_SMO_RAN_SERVERS="name,name"), beside a server's `role` ("ran") from the master or
+    # servers.json: the SMO is never deployed on one. Entries that are not server names are kept to be SAID (a guard that silently shrinks
+    # is worse than none): they block every deploy
+    ran_servers: tuple = ()
+    ran_servers_bad: tuple = ()
     namespaces: tuple = ("onap", "nonrtric", "smo", "strimzi-system", "mariadb-operator")
     need_cpu: int = 20              # smo-install README: VM 64GB memory, 20 vCPU, 100GB disk
     need_mem_gb: int = 64
@@ -54,7 +64,27 @@ class Config:
     # what means "this server already has Kubernetes or containers": setup_k8s.sh would purge them, so it does not run
     k8s_leftovers: tuple = ("kubeadm", "kubelet", "kubectl", "containerd", "crictl", "docker")
     k8s_folders: tuple = ("/etc/kubernetes", "/var/lib/kubelet", "/var/lib/etcd", "/etc/containerd")
+    # every image comes from this Docker Hub account (images.py): there is no other source and no way to turn that off; an empty setting is the default
+    image_hub: str = DEFAULT_HUB
     kubeconfig: str = ""            # KUBECONFIG for every command; empty: the environment's, or the one Kubernetes install makes
+    # where the SMO can go: this server, or the servers the TOSSI agents reach over SSH (targets.py). The list comes from the TossiAN
+    # master (the one the core's deploy agent reads) and the key is the agents' own; without a master, from servers.json in state_dir
+    master_url: str = ""
+    master_token: str = ""
+    ssh_dir: str = "/var/lib/tossi-an/ssh"
+    # the SMO's fixed NodePorts (the ones both real installs of the pinned release had: the others are Kubernetes's to assign): another
+    # service on the cluster that already holds one of them blocks the deploy
+    smo_node_ports: tuple = (30091, 30092, 30093, 30094, 30095, 30205, 30266, 30267, 30417, 30490, 30493, 31575, 32001, 32081)
+    # the pods of a live SMO (63 running, 5 completed) and the room it needs on the cluster's nodes (kubelet's default is 110 per node)
+    need_pods: int = 80
+    # the registries its images come from: only our own Docker Hub now (images.py: every image is docker.io/<hub>/..., no fallback), so
+    # a registry nobody pulls from (ONAP's, O-RAN SC's, quay, ghcr) can never block a deploy
+    registries: tuple = ("registry-1.docker.io",)
+    # the RIC agent (ric-agent/): the Near-RT RICs it reports are put into the PMS configuration (pms.py). Empty: none is asked.
+    ric_url: str = ""
+    ric_token: str = ""
+    pms_wait_s: int = 300           # the PMS pod gets this long to be ready after its (one) restart
+    pms_sync_min_s: int = 60        # the watch looks at the PMS configuration at most this often
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -73,7 +103,18 @@ class Config:
         c.converge_s = _int("TOSSI_SMO_CONVERGE_S", c.converge_s)
         c.monitor_s = _int("TOSSI_SMO_MONITOR_S", c.monitor_s)
         c.dedicated_cluster = e.get("TOSSI_SMO_DEDICATED_CLUSTER", "") == "1"
+        c.is_ran = e.get("TOSSI_SMO_IS_RAN", "") == "1"
+        declared = [x.strip() for x in e.get("TOSSI_SMO_RAN_SERVERS", "").split(",") if x.strip()]
+        c.ran_servers = tuple(x for x in declared if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", x))
+        c.ran_servers_bad = tuple(x[:40] for x in declared if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", x))
         c.gone_s = _int("TOSSI_SMO_GONE_S", c.gone_s)
         c.k8s_version = e.get("TOSSI_SMO_K8S_VERSION", c.k8s_version)
         c.kubeconfig = e.get("TOSSI_SMO_KUBECONFIG", c.kubeconfig)
+        c.master_url = e.get("TOSSI_SMO_MASTER_URL", c.master_url).rstrip("/")
+        c.master_token = e.get("TOSSI_SMO_MASTER_TOKEN", c.master_token)
+        c.ssh_dir = e.get("TOSSI_SMO_SSH_DIR", c.ssh_dir)
+        c.image_hub = hub_of(e.get("TOSSI_SMO_IMAGE_HUB", ""))
+        c.ric_url = e.get("TOSSI_SMO_RIC_URL", c.ric_url).strip()
+        c.ric_token = e.get("TOSSI_SMO_RIC_TOKEN", c.ric_token).strip()
+        c.pms_wait_s = _int("TOSSI_SMO_PMS_WAIT_S", c.pms_wait_s)
         return c
