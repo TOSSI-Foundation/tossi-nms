@@ -38,7 +38,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import diagnose, health, preflight, recipe
+from . import diagnose, health, master, preflight, recipe
 from .config import RELEASES, Config
 from .fs import CommandFs
 from .runner import Runner
@@ -131,6 +131,7 @@ class Deployer:
         self.targets_of = targets or Targets(cfg)
         self._known: dict[str, Target] = {}
         self._tl = threading.local()         # the server a request, a job or a look is about (else: the selected one)
+        self._announced: dict[str, float] = {}  # when the TossiAN master was last told about each server's RIC (master.py)
         self._load_jobs()
         self._interrupted()
         self.cur.kubeconfig = self.cur.kubeconfig or cfg.kubeconfig or self.state().get("kubeconfig", "")
@@ -854,6 +855,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
                         self._set(phase="healthy", reason="", healthy_once=True, healthy_at=self.clock(), a1_ok=True, verify_problem=None,
                                   problems=[], attempts=self.state()["attempts"] + [at])
                         job.log("The RIC is up: every pod is running and Kong answers for appmgr, the A1 mediator and e2mgr.")
+                        self._tell_master(True, job, "ric-deployed", f"the Near-RT RIC ({self.cfg.ref}) is up on {self.target()}")
                         return True
             at.update(result="failed", reason=reason, ended=self.clock())
             self._set(attempts=self.state()["attempts"] + [at])
@@ -1021,9 +1023,25 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         if ok:
             self._set(phase="idle", reason="", flavour=None, cycle=0, healthy_once=False, attempts=[], since=None, installed=False,
                       problems=[], verify_problem=None, accepted=False, a1_ok=False)
+            self._tell_master(False, job, "ric-removed", f"the Near-RT RIC was removed from {self.target()}")
         else:
             self._set(phase="failing", reason="the namespaces of the RIC are still being deleted")
         return ok
+
+    def _tell_master(self, on: bool, job: Job | None = None, kind: str = "", detail: str = "") -> None:
+        """The TossiAN master learns that this server has (or no longer has) a RIC of this agent's, and with a kind, the
+        deploy's context for its activity feed (master.py). Never stops anything; said in the job's log when it cannot."""
+        name = self.target()
+        self._announced[name] = self.clock()
+        if not self.cfg.master_url:
+            return                               # no master (a lab, a test): nothing to tell
+        why = master.announce(self.cfg, name, on)
+        if kind:
+            st = self.state()
+            master.context(self.cfg, name, kind, detail, {"release": self.cfg.ref, "sha": str(self.cfg.sha)[:8],
+                                                          "phase": st.get("phase")})
+        if why and job:
+            job.log(f"(the TossiAN master was not told: {why}. The agent tells it again within {master.ANNOUNCE_S // 60} min.)")
 
     # ---- watching (after the first success: never repairing) ------------------------------------------------------
     def watch_once(self) -> str:
@@ -1072,6 +1090,9 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             try:
                 with self.use(name):
                     self.watch_once()
+                    if self.clock() - self._announced.get(name, 0) >= master.ANNOUNCE_S:
+                        st = self.state()          # said again: a master that was down or restarted still learns it
+                        self._tell_master(bool(st.get("installed")) and st.get("phase") != "idle")
             except Exception:  # noqa: BLE001 - one server's trouble never stops the others
                 pass
 

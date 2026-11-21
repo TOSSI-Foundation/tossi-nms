@@ -31,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import components, diagnose, health, images, pms, preflight
+from . import components, diagnose, health, images, master, pms, preflight
 from .config import Config
 from .runner import Runner
 from .targets import Targets
@@ -126,6 +126,7 @@ class Deployer:
         self.http = pms.http_json            # the RIC agent and the PMS are asked through this (a test replaces it)
         self.pms = pms.Pms(self)
         self.pms_lock = threading.Lock()
+        self._announced: dict[str, float] = {}  # when the TossiAN master was last told about each server's SMO (master.py)
         self._load_jobs()
         self._interrupted()
         self.cur.kubeconfig = self.cur.kubeconfig or cfg.kubeconfig or self.state().get("kubeconfig", "")
@@ -737,6 +738,7 @@ class Deployer:
                     st = self.state()
                     self._set(phase="healthy", reason="", healthy_once=True, healthy_at=self.clock(), attempts=st["attempts"] + [at])
                     job.log("The SMO is up: every pod is running.")
+                    self._tell_master(True, job, "smo-deployed", f"the SMO ({name}) is up on {self.cur.name}")
                     return True
                 if verdict == "cancelled":
                     return False
@@ -846,9 +848,25 @@ class Deployer:
         if ok:
             self._set(phase="idle", reason="", flavour=None, selection=None, cycle=0, healthy_once=False, attempts=[], since=None, installed=False,
                       pms=None, pms_base=None, pms_entries=[], pms_managed=[], pms_applied="", pms_synced_at=0)
+            self._tell_master(False, job, "smo-removed", f"the SMO was removed from {self.cur.name}")
         else:
             self._set(phase="failing", reason="the namespaces of the SMO are still being deleted")
         return ok
+
+    def _tell_master(self, on: bool, job: Job | None = None, kind: str = "", detail: str = "") -> None:
+        """The TossiAN master learns that this server has (or no longer has) an SMO of this agent's, and with a kind, the
+        deploy's context for its activity feed (master.py). Never stops anything; said in the job's log when it cannot."""
+        name = self.cur.name
+        self._announced[name] = self.clock()
+        if not self.cfg.master_url:
+            return                               # no master (a lab, a test): nothing to tell
+        why = master.announce(self.cfg, name, on)
+        if kind:
+            st = self.state()
+            master.context(self.cfg, name, kind, detail, {"flavour": st.get("flavour"), "release": self.cfg.ref,
+                                                          "sha": str(self.cfg.sha)[:8], "phase": st.get("phase")})
+        if why and job:
+            job.log(f"(the TossiAN master was not told: {why}. The agent tells it again within {master.ANNOUNCE_S // 60} min.)")
 
     # ---- the PMS configuration (pms.py) ------------------------------------------------------------------------
     def _configure_pms(self, job: Job) -> None:
@@ -960,6 +978,9 @@ class Deployer:
             try:
                 with self.use(t["name"]):
                     self.watch_once()
+                    if self.clock() - self._announced.get(t["name"], 0) >= master.ANNOUNCE_S:
+                        st = self.state()          # said again: a master that was down or restarted still learns it
+                        self._tell_master(bool(st.get("installed")) and st.get("phase") != "idle")
             except Exception:  # noqa: BLE001 - one server's trouble never stops the others
                 pass
 
