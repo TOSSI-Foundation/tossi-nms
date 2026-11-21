@@ -46,8 +46,8 @@ The last step of a successful deploy, **Configure PMS**, and then the watch (at 
 2. adds the Near-RT RICs the **RIC agent** reports as available (`GET <TOSSI_SMO_RIC_URL>/api/ric/registration`, bearer token):
    `{"name", "baseUrl", "managedElementIds": [], "customAdapterClass": "...A1MediatorAdapterI$Factory"}`, **no `controller`** (a RIC
    reached directly over A1 must have none; the standard A1-P v2 client cannot read the ric-plt A1 Mediator's `create_schema`, the
-   adapter class can). `baseUrl` is the RIC's in-cluster A1 URL when its `cluster_uid` is this cluster's (`kube-system` namespace uid),
-   else its external URL. A RIC that is no longer reported, or not available, is removed again;
+   adapter class can). `baseUrl` is the RIC's in-cluster A1 URL when its `cluster_uid` is the uid of the `kube-system` namespace of
+   the cluster of **that server** (asked there), else its external URL. A RIC that is no longer reported, or not available, is removed again;
 3. writes the result into the data ConfigMap and into the file on the PMS pod, points `application.yml` at that file, and restarts the
    PMS pod **once, and only when `application.yml` changed**. Later RIC changes are a rewrite of the file; the PMS re-reads it within a
    minute. The PMS volume (its policies) is never touched.
@@ -56,6 +56,11 @@ Rules: only an SMO this agent installed; only the entries the agent added (`pms_
 chart entry of the same name is never edited; a RIC agent that is down or a PMS that cannot be written to is said (state `pms`, the job
 log) and never makes a healthy SMO failing; a second run changes nothing and restarts nothing. With `TOSSI_SMO_RIC_URL` unset only the
 structural fix runs. A choice without the PMS component is left alone.
+
+**Per server.** Everything above runs on the server the SMO is on, through its runner: the file goes into the PMS pod as base64 inside
+the `kubectl exec` command (no file of the agent's server is read there), the PMS is asked with `curl` on that server, and the PMS state
+(`pms_base`, `pms_entries`, `pms_managed`, `pms_applied`, `pms`) is in that server's own state. The watch looks at every server that has
+an SMO of this agent's. `target` selects the server for `GET /pms` and `POST /pms/sync`.
 
 `GET /api/smo/pms` shows what was made and the RICs as the PMS reports them (its REST API through its NodePort);
 `POST /api/smo/pms/sync` (admin) is "sync now" as a job (the file is written again, never a restart).
@@ -79,7 +84,9 @@ structural fix runs. A choice without the PMS component is left alone.
 | `TOSSI_SMO_FAIL_GRACE_S` | `600` (an error state is given this long to clear) |
 | `TOSSI_SMO_CONVERGE_S` | `3600` (every pod up within this, per attempt) |
 | `TOSSI_SMO_DEDICATED_CLUSTER` | unset |
-| `TOSSI_SMO_IS_RAN` | unset (`1`: this server is a RAN server, the SMO is never deployed on it) |
+| `TOSSI_SMO_IMAGE_HUB` | `adityagairola23` (the Docker Hub account every image comes from; empty = this default, it is never off) |
+| `TOSSI_SMO_IS_RAN` | unset (`1`: the server the agent runs on is a RAN server, the SMO is never deployed on it) |
+| `TOSSI_SMO_RAN_SERVERS` | unset (`name,name`: servers that are RAN servers, beside a server's `role`) |
 | `TOSSI_SMO_RIC_URL`, `TOSSI_SMO_RIC_TOKEN` | unset (no RIC agent asked), e.g. `http://127.0.0.1:8102` and its token |
 | `TOSSI_SMO_PMS_WAIT_S` | `300` (the PMS pod gets this long to be ready after its one restart) |
 
@@ -120,12 +127,121 @@ blocks the deploy. The signals (each is said in the report; any one is enough):
    `leo-tracker`, `tossi-ptp`), the namespace `tossi-o1`, the Deployments `ran-agents`/`ran-live` in `tossi-nms`, or `cu-agent`/`du-agent`
    in `tossi-an`;
 3. a gNB process runs on the server (`ps -eo comm | grep -qx gnb`, an exact name);
-4. the operator declared it: `TOSSI_SMO_IS_RAN=1` (default off).
+4. the operator declared it: `TOSSI_SMO_IS_RAN=1` (default off; it is about the server the agent runs on);
+5. **a server's role is `ran`** (the TossiAN master's target list, or `servers.json`: `{"name", "address", "user", "port", "role": "ran"}`;
+   the field is kept only when it matches `^[a-z]{1,20}$`), or the server is named in `TOSSI_SMO_RAN_SERVERS="name,name"`. An entry of
+   that setting that is not a server name is never dropped: it is said, and it blocks every deploy (a RAN declaration that silently
+   disappears would let the SMO onto a RAN server).
+
+Every signal is looked for **on the server the deploy is for**, through its runner. The server survey calls such a server **`has-ran`**:
+it comes before empty / cluster / shared / has-smo, not before unreachable / no-sudo / has-parts, it never fits and is never
+recommended, and the Deploy page shows it as not choosable. A server where this agent already installed the SMO stays `ours`.
 
 What is **not** a signal, because the SMO's and the RIC's own server has it too: `tossi-o1-agent.service`, `netopeer2-server`, the
 RIC's and the SMO's namespaces, the core's deploy agent and the TossiAN master. A probe that cannot run (no `systemctl`, `helm`,
 `ps`) is no signal. An SMO this agent installed itself gets a **warning** if a RAN signal appears later: it is never removed because of
-it. The same rule must be carried to the `smo-remote-targets` branch when it is merged (there it is a check of every target server).
+it.
+
+## Images from our Docker Hub
+
+**On any server.** The Docker Hub lookup runs on the server the SMO goes on (its network does it), the patch of it/dep's scripts is written next to the it/dep clone there (`<it-dep>.hub.patch`) and applied there by `git`, and the flavour files are written there, all through the server's runner. A server whose Docker Hub lookup fails or that lacks an image is blocked before anything is changed on it.
+**Every image of the SMO comes from our Docker Hub account (`adityagairola23`), always.** There is no off switch and no fallback to the
+ONAP, O-RAN SC, quay.io, ghcr.io or Docker Hub of others: an image that is not on our account stops the deploy. `TOSSI_SMO_IMAGE_HUB` can
+name another account; an **empty value means the default**, never "off". An image `nexus3.onap.org:10001/onap/sdnc-image:2.6.1` is
+`adityagairola23/sdnc-image:2.6.1`: Docker Hub names are flat, so the last part of the path, and **the same tag**.
+
+**Until the images are on the hub a deploy is blocked at the check, and nothing is changed on the server.** The check asks Docker Hub for the
+manifest of every image of the choice (a 200 is there; a 404 or a 401, a tag or a repository that is not there yet or is private, is
+missing; no answer is asked again three times) and names each one that is missing, with *"the admin team must push the images from
+/home/four/sushant/images-oci first"* (their repositories must also be public). Only the images of the components you chose are asked for.
+
+**The SMO that is running is untouched** by this: the agent only watches an installed SMO. A **reinstall, or a first deploy, needs the images on
+the hub.** The 53 images the recommended choice pulls (and the one more below) are in `images-oci`, with a push script; the Full SMO needs 16 more
+(MinIO, Keycloak, InfluxDB, the RANPM images ...) that are not there yet, and MinIO's no longer exist upstream.
+
+What the agent does (in this order, all before the install runs):
+1. **Check** every image of the choice is on the hub (above).
+2. **Fetch** it/dep, then **patch its install scripts** (`patches/smo-install-hub.patch`, applied once through `git apply`: if it is there already
+   `git apply --reverse --check` passes and it is left alone; the patch of another account is taken off first). The patch changes the `--set`
+   flags of the operators' `helm` calls (OpenEBS and the MariaDB operator in `preconfigure-smo.sh`, Strimzi in `install-onap.sh`: they would
+   pull from nexus, quay.io and ghcr.io) and adds `tossi-image-hub.sh`, a **Helm post-renderer** the three `helm` calls of the charts use.
+3. **Write the flavour files** with the image values of the three charts (`hub_overrides.json`).
+
+The charts build an image in four ways, and each has its own value (found from the real published charts, not guessed, by
+`tools/hub_overrides.py`): ONAP `<global.repository>/<image: name:tag>`; O-RAN SC `<global.nexus*Repo>/<image.name>:<image.tag>`; a name that
+carries its own registry (Keycloak); Bitnami `registry/repository:tag` (Kong's and TEIV's PostgreSQL). **Two images no value can reach** (the A1 simulator
+chart resolves its repository inside a `range`, where it has no values; the MariaDB exporter's name is written in ONAP's common template): the
+post-renderer renames those, and also anything else a chart builds that way. It rewrites `image:` lines from the ONAP, O-RAN SC, quay.io,
+ghcr.io and Docker Hub registries to `docker.io/<account>/<name>:<same tag>`.
+
+**Coverage of the 53 images the live SMO pulled** (the recommended choice): every one is covered; none is "not covered". The one more image
+the install pulls is OpenEBS's pre-upgrade hook, `bitnamilegacy/kubectl:1.25.15` (a pod that is gone when the install ends, so the live pods
+never showed it): it is required too, as `adityagairola23/kubectl:1.25.15`.
+
+| Source image | New image | How it reaches the hub |
+|---|---|---|
+| `ghcr.io/mariadb-operator/mariadb-operator:26.10.2` | `adityagairola23/mariadb-operator:26.10.2` | preconfigure-smo.sh: `--set image.repository`, `webhook.image.repository`, `certController.image.repository` |
+| `nexus3.o-ran-sc.org:10001/alpine:3.22.1` | `adityagairola23/alpine:3.22.1` | values (oran flavour): `global.nexusProxyRepo` |
+| `nexus3.o-ran-sc.org:10001/bitnamilegacy/os-shell:11-debian-11-r45` | `adityagairola23/os-shell:11-debian-11-r45` | values (oran flavour): `kong.kong.postgresql.volumePermissions.image.repository` |
+| `nexus3.o-ran-sc.org:10001/bitnamilegacy/os-shell:12-debian-12-r22` | `adityagairola23/os-shell:12-debian-12-r22` | values (oran flavour): `kong.kong.postgresql.volumePermissions.image.repository` |
+| `nexus3.o-ran-sc.org:10001/bitnamilegacy/postgresql:13.11.0-debian-11-r20` | `adityagairola23/postgresql:13.11.0-debian-11-r20` | values (oran flavour): `kong.kong.postgresql.image.repository` |
+| `nexus3.o-ran-sc.org:10001/bitnamilegacy/postgresql:16.3.0-debian-12-r14` | `adityagairola23/postgresql:16.3.0-debian-12-r14` | values (oran flavour): `kong.kong.postgresql.image.repository` |
+| `nexus3.o-ran-sc.org:10001/busybox:1.28` | `adityagairola23/busybox:1.28` | values (oran flavour): `global.nexusProxyRepo` |
+| `nexus3.o-ran-sc.org:10001/hightec/smo-topology-api-v2:2.0.2-SNAPSHOT-20210315T160448Z` | `adityagairola23/smo-topology-api-v2:2.0.2-SNAPSHOT-20210315T160448Z` | values (oran flavour): `topology.image.name` |
+| `nexus3.o-ran-sc.org:10001/kong/kubernetes-ingress-controller:3.0` | `adityagairola23/kubernetes-ingress-controller:3.0` | values (oran flavour): `kong.kong.ingressController.image.repository` |
+| `nexus3.o-ran-sc.org:10001/kong:3.4` | `adityagairola23/kong:3.4` | values (oran flavour): `kong.kong.image.repository` |
+| `nexus3.o-ran-sc.org:10001/openebs/linux-utils:4.2.0` | `adityagairola23/linux-utils:4.2.0` | preconfigure-smo.sh: openebs `--set localpv-provisioner.helperPod.image.repository` |
+| `nexus3.o-ran-sc.org:10001/openebs/provisioner-localpv:4.3.0` | `adityagairola23/provisioner-localpv:4.3.0` | preconfigure-smo.sh: openebs `--set localpv-provisioner.localpv.image.repository` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/a1-simulator:2.8.1` | `adityagairola23/a1-simulator:2.8.1` | post-renderer `tossi-image-hub.sh` (no value reaches it: the chart resolves its repository inside a `range`) |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-controlpanel:2.5.0` | `adityagairola23/nonrtric-controlpanel:2.5.0` | values (oran flavour): `controlpanel.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-gateway:1.2.0` | `adityagairola23/nonrtric-gateway:1.2.0` | values (oran flavour): `nonrtricgateway.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-plt-a1policymanagementservice:2.11.0` | `adityagairola23/nonrtric-plt-a1policymanagementservice:2.11.0` | values (oran flavour): `policymanagementservice.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-plt-dmaapadapter:1.4.0` | `adityagairola23/nonrtric-plt-dmaapadapter:1.4.0` | values (oran flavour): `dmaapadapterservice.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-plt-informationcoordinatorservice:1.6.1` | `adityagairola23/nonrtric-plt-informationcoordinatorservice:1.6.1` | values (oran flavour): `informationservice.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-plt-participant-impl-dme:0.4.1` | `adityagairola23/nonrtric-plt-participant-impl-dme:0.4.1` | values (oran flavour): `dmeparticipant.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-plt-rappmanager:0.4.1` | `adityagairola23/nonrtric-plt-rappmanager:0.4.1` | values (oran flavour): `rappmanager.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/nonrtric-plt-servicemanager:0.2.2` | `adityagairola23/nonrtric-plt-servicemanager:0.2.2` | values (oran flavour): `servicemanager.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/smo-focom-to-teiv-adapter:0.1.0` | `adityagairola23/smo-focom-to-teiv-adapter:0.1.0` | values (oran flavour): `topology-exposure-inventory.focom-to-teiv-adapter.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/smo-ncmp-to-teiv-adapter:0.0.2` | `adityagairola23/smo-ncmp-to-teiv-adapter:0.0.2` | values (oran flavour): `topology-exposure-inventory.ncmp-to-teiv-adapter.image.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/smo-teiv-exposure:0.3.0` | `adityagairola23/smo-teiv-exposure:0.3.0` | values (oran flavour): `topology-exposure-inventory.topology-exposure.image.teiv.name` |
+| `nexus3.o-ran-sc.org:10002/o-ran-sc/smo-teiv-ingestion:0.3.0` | `adityagairola23/smo-teiv-ingestion:0.3.0` | values (oran flavour): `topology-exposure-inventory.topology-ingestion.image.teiv.name` |
+| `nexus3.o-ran-sc.org:10004/o-ran-sc/nonrtric-plt-capifcore:1.4.0` | `adityagairola23/nonrtric-plt-capifcore:1.4.0` | values (oran flavour): `capifcore.image.name` |
+| `nexus3.onap.org:10001/busybox:1.37.0` | `adityagairola23/busybox:1.37.0` | values (onap flavour): `global.busyboxImage` |
+| `nexus3.onap.org:10001/crunchydata/crunchy-postgres:centos8-13.2-4.6.1` | `adityagairola23/crunchy-postgres:centos8-13.2-4.6.1` | values (onap flavour): `global.postgresImage` |
+| `nexus3.onap.org:10001/dibi/envsubst:latest` | `adityagairola23/envsubst:latest` | values (onap flavour): `global.envsubstImage` |
+| `nexus3.onap.org:10001/library/postgres:17.2` | `adityagairola23/postgres:17.2` | values (onap flavour): `policy.policy-api.postgresImage` |
+| `nexus3.onap.org:10001/mariadb:11.1.2` | `adityagairola23/mariadb:11.1.2` | values (onap flavour): `mariadb-galera.mariadbOperator.image` |
+| `nexus3.onap.org:10001/onap/cps-and-ncmp:3.5.4` | `adityagairola23/cps-and-ncmp:3.5.4` | values (onap flavour): `cps.cps-core.image` |
+| `nexus3.onap.org:10001/onap/cps-temporal:1.2.1` | `adityagairola23/cps-temporal:1.2.1` | values (onap flavour): `cps.cps-temporal.image` |
+| `nexus3.onap.org:10001/onap/ncmp-dmi-plugin:1.5.0` | `adityagairola23/ncmp-dmi-plugin:1.5.0` | values (onap flavour): `cps.ncmp-dmi-plugin.image` |
+| `nexus3.onap.org:10001/onap/oom/readiness:6.2.0` | `adityagairola23/readiness:6.2.0` | values (onap flavour): `global.readinessImage` |
+| `nexus3.onap.org:10001/onap/org.onap.dcaegen2.collectors.ves.vescollector:1.12.4` | `adityagairola23/org.onap.dcaegen2.collectors.ves.vescollector:1.12.4` | values (onap flavour): `dcaegen2-services.dcae-ves-collector.image` |
+| `nexus3.onap.org:10001/onap/policy-apex-pdp:4.2.0` | `adityagairola23/policy-apex-pdp:4.2.0` | values (onap flavour): `policy.policy-apex-pdp.image` |
+| `nexus3.onap.org:10001/onap/policy-api:4.2.0` | `adityagairola23/policy-api:4.2.0` | values (onap flavour): `policy.policy-api.image` |
+| `nexus3.onap.org:10001/onap/policy-clamp-ac-a1pms-ppnt:8.2.0` | `adityagairola23/policy-clamp-ac-a1pms-ppnt:8.2.0` | values (onap flavour): `policy.policy-clamp-ac-a1pms-ppnt.image` |
+| `nexus3.onap.org:10001/onap/policy-clamp-ac-http-ppnt:8.2.0` | `adityagairola23/policy-clamp-ac-http-ppnt:8.2.0` | values (onap flavour): `policy.policy-clamp-ac-http-ppnt.image` |
+| `nexus3.onap.org:10001/onap/policy-clamp-ac-k8s-ppnt:8.2.0` | `adityagairola23/policy-clamp-ac-k8s-ppnt:8.2.0` | values (onap flavour): `policy.policy-clamp-ac-k8s-ppnt.image` |
+| `nexus3.onap.org:10001/onap/policy-clamp-ac-kserve-ppnt:8.2.0` | `adityagairola23/policy-clamp-ac-kserve-ppnt:8.2.0` | values (onap flavour): `policy.policy-clamp-ac-kserve-ppnt.image` |
+| `nexus3.onap.org:10001/onap/policy-clamp-ac-pf-ppnt:8.2.0` | `adityagairola23/policy-clamp-ac-pf-ppnt:8.2.0` | values (onap flavour): `policy.policy-clamp-ac-pf-ppnt.image` |
+| `nexus3.onap.org:10001/onap/policy-clamp-runtime-acm:8.2.0` | `adityagairola23/policy-clamp-runtime-acm:8.2.0` | values (onap flavour): `policy.policy-clamp-runtime-acm.image` |
+| `nexus3.onap.org:10001/onap/policy-db-migrator:4.2.0` | `adityagairola23/policy-db-migrator:4.2.0` | values (onap flavour): `policy.policy-api.dbmigrator.image` |
+| `nexus3.onap.org:10001/onap/policy-pap:4.2.0` | `adityagairola23/policy-pap:4.2.0` | values (onap flavour): `policy.policy-pap.image` |
+| `nexus3.onap.org:10001/onap/sdnc-ansible-server-image:2.6.1` | `adityagairola23/sdnc-ansible-server-image:2.6.1` | values (onap flavour): `sdnc.sdnc-ansible-server.image` |
+| `nexus3.onap.org:10001/onap/sdnc-image:2.6.1` | `adityagairola23/sdnc-image:2.6.1` | values (onap flavour): `sdnc.image` |
+| `nexus3.onap.org:10001/onap/sdnc-web-image:2.6.1` | `adityagairola23/sdnc-web-image:2.6.1` | values (onap flavour): `sdnc.sdnc-web.image` |
+| `nexus3.onap.org:10001/prom/mysqld-exporter:v0.15.1` | `adityagairola23/mysqld-exporter:v0.15.1` | post-renderer `tossi-image-hub.sh` (no value reaches it: the name is written in the common MariaDB template) |
+| `nexus3.onap.org:10001/timescale/timescaledb:2.16.1-pg14` | `adityagairola23/timescaledb:2.16.1-pg14` | values (onap flavour): `cps.cps-temporal.timescaledb.image` |
+| `quay.io/strimzi/kafka:0.45.0-kafka-3.9.0` | `adityagairola23/kafka:0.45.0-kafka-3.9.0` | install-onap.sh: strimzi `--set defaultImageRegistry/defaultImageRepository` (the Kafka image the operator runs) |
+| `quay.io/strimzi/operator:0.45.0` | `adityagairola23/operator:0.45.0` | install-onap.sh: strimzi `--set defaultImageRegistry/defaultImageRepository` |
+
+Held by tests (`tests/test_hub.py`): the 53 live images are all required and covered; the written flavour has no source registry in it; the patch
+applies to the upstream scripts with a real `git`, is applied once and comes off byte for byte; and, with the real charts rendered offline
+(`helm template`, no cluster; skipped with the reason where helm or the network is missing), **every image the three charts render is
+`docker.io/<account>/<name>:<tag>` with its source's tag, for the recommended choice and for the Full SMO**, and the three operators render from
+the hub with the flags read out of the patched scripts. The ONAP values carry the tag the chart has today (`onap` 16.0.0, `nonrtric` 1.0.1,
+`smo` 1.0.0, Strimzi 0.45.0, OpenEBS 4.3.0, MariaDB operator 26.10.2): a chart that moves makes the render test fail, and
+`python3 tools/hub_overrides.py` writes `hub_overrides.json` again from the new charts. The ACL fix of the ACM participants now renders: the chart
+writes the ACL's name into its YAML unquoted, so a bare `*` was a YAML alias and `helm template` of the ONAP chart failed; the name is `'"*"'`.
 
 ## Before you run it on a cluster
 
@@ -156,8 +272,8 @@ it: the agent never changes your firewall.
 
 **It needs** a Kubernetes 1.30+ cluster (or the install above) with about 64 GB memory, 20 vCPU and 100 GB disk to spare, passwordless sudo for
 the user it runs as, and Ubuntu on x86_64 (the scripts use `apt-get` and amd64 downloads; other systems are warned about, not
-blocked). It reaches only: gerrit.o-ran-sc.org, nexus3.o-ran-sc.org, strimzi.io, github.com, get.helm.sh, openebs.github.io,
-helm.mariadb.com and the NMS that calls it. It sends nothing anywhere.
+blocked). It reaches only: gerrit.o-ran-sc.org, nexus3.o-ran-sc.org (the Helm charts, no images), strimzi.io, github.com, get.helm.sh, openebs.github.io,
+helm.mariadb.com, Docker Hub (registry-1.docker.io and auth.docker.io: every image) and the NMS that calls it. It sends nothing anywhere.
 
 **Not yet proven:** the tests use a fake `kubectl`, `helm` and `sudo`. The agent has not been run against a real SMO
 install, and `it/dep`'s `n-release` charts come from Nexus' release repository, whose newest charts are dated February

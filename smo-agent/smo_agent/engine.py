@@ -31,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import components, diagnose, health, pms, preflight
+from . import components, diagnose, health, images, pms, preflight
 from .config import Config
 from .runner import Runner
 from .targets import Targets
@@ -286,7 +286,7 @@ class Deployer:
         sel = components.selection(chosen)
         name = components.flavour_name(sel)
         rep = preflight.run_checks(self.cfg, self.sh, "kubectl", name, self.target(), owned=bool(self.state().get("installed")),
-                                   plan_k8s=install_k8s, info=self.cur.info)
+                                   plan_k8s=install_k8s, sel=sel, info=self.cur.info)
         bad, warn = components.problems(sel)
         rep["problems"] = [{"level": "block", "text": t, "fix": ""} for t in bad] + rep["problems"] + [{"level": "warn", "text": t, "fix": ""} for t in warn]
         if bad:
@@ -302,7 +302,7 @@ class Deployer:
                "flavour": st.get("flavour"), "since": st.get("healthy_at") or st.get("since"), "cycle": st.get("cycle", 0),
                "max_cycles": self.cfg.max_cycles, "reason": st.get("reason", ""), "healthy_once": bool(st.get("healthy_once")),
                "selection": st.get("selection"), "attempts": st.get("attempts", [])[-6:], "namespaces": [], "problems": [],
-               "accepted": bool(st.get("accepted")), "pms": st.get("pms"), "components": [], "links": {"node_ip": "", "host_ips": [], "links": [], "other": []},
+               "accepted": bool(st.get("accepted")), "pms": st.get("pms"), "image_hub": images.hub_of(self.cfg.image_hub), "components": [], "links": {"node_ip": "", "host_ips": [], "links": [], "other": []},
                "can_accept": phase in ("partial", "failing") and bool(st.get("installed")) and bool(st.get("problems"))}
         if phase in ("deploying", "healthy", "partial", "degraded", "failing"):
             snap = self.snap if self.clock() - self.snap_at < 5 and self.snap else self.pods()
@@ -562,6 +562,37 @@ class Deployer:
             self._fail(job, f"it/dep could not be fetched: {_last(out)}")
         return rc == 0
 
+    @property
+    def hub(self) -> str:
+        return images.hub_of(self.cfg.image_hub)
+
+    def _hub_patch(self, job: Job) -> bool:
+        """it/dep's install scripts call helm for the operators with their own --set flags, and the charts build some image names no value reaches:
+        a patch (images.patch_text) points both at our Docker Hub. Applied once: if it is there already (`git apply --reverse --check` passes) it
+        is left alone; one made for another account is taken off first."""
+        c, hub = self.cfg, self.hub
+        d = shlex.quote(str(c.dep_dir))
+        # the patch files are written ON the server the SMO goes on (next to its it/dep clone), through its runner, and git applies them there
+        fs = components.CommandFs(self.sh)
+        new, old = shlex.quote(f"{c.dep_dir}.hub.patch"), shlex.quote(f"{c.dep_dir}.hub-before.patch")
+        fs.write(f"{c.dep_dir}.hub.patch", images.patch_text(hub))
+        if self.sh(f"git -C {d} apply --reverse --check {new}", 60)[0] == 0:
+            job.log(f"the install scripts already use the Docker Hub account {hub}")
+            self._set(hub_patch={"hub": hub})
+            return True
+        before = (self.state().get("hub_patch") or {}).get("hub")
+        if before and before != hub:
+            fs.write(f"{c.dep_dir}.hub-before.patch", images.patch_text(before))
+            if self.sh(f"git -C {d} apply --reverse --check {old}", 60)[0] == 0:
+                self._run(job, f"git -C {d} apply --reverse {old}", 60)
+        rc, out = self._run(job, f"git -C {d} apply --check {new} && git -C {d} apply {new}", 60)
+        if rc != 0:
+            self._fail(job, f"the Docker Hub patch does not apply to it/dep at {c.sha[:8]}: {_last(out)}")
+            return False
+        job.log(f"the install scripts of it/dep now take every image from the Docker Hub account {hub}")
+        self._set(hub_patch={"hub": hub})
+        return True
+
     def _install_k8s(self, job: Job) -> bool:
         """Kubernetes on a server that has none, by it/dep's own tools/setup_k8s/scripts/setup_k8s.sh. That script asks
         "remove any existing cluster? (y/N)" and, answered y, purges kubeadm, kubelet, kubectl and containerd: so it runs only
@@ -661,6 +692,9 @@ class Deployer:
             if rep["verdict"] == "incompatible":
                 self._fail(job, "Cannot deploy: " + " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
                 return False
+        job.step("Use our Docker Hub images")
+        if not self._hub_patch(job):
+            return False
         job.step("Install the prerequisites")
         rc, out = self._run(job, f"bash {shlex.quote(self._scripts)}/layer-0/0-setup-helm3.sh", 1200)
         if rc != 0:
@@ -675,7 +709,7 @@ class Deployer:
         # OpenEBS is the SMO's storage; one that was there before is somebody else's and is never removed
         pre, _ = self.sh("helm list -n openebs -q 2>/dev/null | grep -qx openebs", 30)
         self._set(openebs_preexisting=(pre == 0))
-        flavour = components.write_flavour(c.dep_dir, sel, None if self.cur.info.get("host") else components.CommandFs(self.sh))
+        flavour = components.write_flavour(c.dep_dir, sel, self.hub, None if self.cur.info.get("host") else components.CommandFs(self.sh))
         self._set(installed=True)           # from here on this agent owns what is on the cluster, and only then may it clean up
         for n in range(1, c.max_cycles + 1):
             self._set(cycle=n)

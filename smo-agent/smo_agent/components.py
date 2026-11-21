@@ -19,6 +19,8 @@ from pathlib import Path
 
 import yaml
 
+from . import images
+
 # key: where the switch lives in oran-override.yaml (a dotted path); default: its value in the default flavour
 COMPONENTS = [
     {"key": "pms", "path": "nonrtric.installPms", "name": "Policy Management Service", "default": True},
@@ -162,13 +164,12 @@ class CommandFs:
             raise ValueError(f"{path} could not be written on the target: {out.strip()[:200]}")
 
 
-def write_flavour(dep_dir: Path, sel: dict, fs=None) -> str:
-    """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour), on this server
-    or, with `fs` (CommandFs), on another one. -> the flavour name to give 2-install-oran.sh."""
+def choice_flavour(dep_dir: Path, sel: dict, fs=None) -> tuple[str, dict, dict]:
+    """(name, oran, onap): what a choice changes in smo-install's default flavour, and the agent's fixes: no image values (write_flavour adds those;
+    tools/hub_overrides.py needs the choice without them). `fs`: where it/dep is (LocalFs here, CommandFs on another server)."""
     fs = fs or LocalFs()
     name = flavour_name(sel)
     root = f"{dep_dir}/smo-install/helm-override"
-    out = f"{root}/{name}"
     oran: dict = {}
     for c in COMPONENTS:
         if c["path"] and sel[c["key"]] != c["default"]:
@@ -182,6 +183,20 @@ def write_flavour(dep_dir: Path, sel: dict, fs=None) -> str:
             raise ValueError(f"{src} is empty: the ONAP switches cannot be taken from it")
     if sel["onap"]:
         onap = _merge(onap, onap_fixes())
+    return name, oran, onap
+
+
+def write_flavour(dep_dir: Path, sel: dict, hub: str = images.DEFAULT_HUB, fs=None) -> str:
+    """Makes the flavour folder of a choice under helm-override/ (nothing for the full SMO: it is the default flavour), on this server or,
+    with `fs` (CommandFs), on another one. Every image of the charts is pointed at the Docker Hub account `hub` (images.py).
+    -> the flavour name to give 2-install-oran.sh."""
+    fs = fs or LocalFs()
+    name, oran, onap = choice_flavour(dep_dir, sel, fs)
+    out = f"{dep_dir}/smo-install/helm-override/{name}"
+    hub_onap, hub_oran = images.overrides(hub)
+    oran = _merge(oran, hub_oran)
+    if sel["onap"]:
+        onap = _merge(onap, hub_onap)
     # 2-install-oran.sh needs both files for a flavour other than default
     fs.write(f"{out}/oran-flavour-config.yaml", "# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(oran or {}))
     fs.write(f"{out}/onap-flavour-config.yaml", "# written by the TOSSI SMO deploy agent\n" + yaml.safe_dump(onap or {}))

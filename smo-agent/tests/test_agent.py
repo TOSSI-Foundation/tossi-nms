@@ -98,6 +98,24 @@ class Health(unittest.TestCase):
 FULL_FLAVOUR = components.flavour_name(components.selection({}))
 
 
+def without_hub(doc: dict, which: str = "oran") -> dict:
+    """A flavour file minus the values that point every image at our Docker Hub (images.overrides): what is left is the choice itself."""
+    from smo_agent import images
+    ov = images.overrides(images.DEFAULT_HUB)[0 if which == "onap" else 1]
+
+    def strip(d, o):
+        out = {}
+        for k, v in d.items():
+            if k in o and isinstance(v, dict) and isinstance(o[k], dict):
+                r = strip(v, o[k])
+                if r:
+                    out[k] = r
+            elif not (k in o and v == o[k]):
+                out[k] = v
+        return out
+    return strip(doc, ov)
+
+
 class Choice(unittest.TestCase):
     def test_the_preselected_choice_leaves_out_the_common_services_and_ranpm(self):
         sel = components.selection({})
@@ -116,7 +134,7 @@ class Choice(unittest.TestCase):
         self.assertEqual(components.write_flavour(w.dep, sel), "tossi-full")
         import yaml
         base = w.dep / "smo-install" / "helm-override" / "tossi-full"
-        self.assertEqual(yaml.safe_load((base / "oran-flavour-config.yaml").read_text()) or {}, {})
+        self.assertEqual(without_hub(yaml.safe_load((base / "oran-flavour-config.yaml").read_text()) or {}), {})
         self.assertIn("policy", yaml.safe_load((base / "onap-flavour-config.yaml").read_text()))
 
     def test_every_acm_participant_may_read_any_consumer_group_and_keeps_its_own_first(self):
@@ -124,9 +142,10 @@ class Choice(unittest.TestCase):
         name = components.write_flavour(w.dep, components.selection({}))
         import yaml
         onap = yaml.safe_load((w.dep / "smo-install" / "helm-override" / name / "onap-flavour-config.yaml").read_text())
-        self.assertEqual(sorted(onap["policy"]), sorted(components.PARTICIPANTS))
-        for p, v in onap["policy"].items():
-            acls = v["kafkaUser"]["acls"]
+        # the participants are the ones with a Kafka user (the policy chart's other components carry only their image, from the hub overrides)
+        self.assertEqual(sorted(k for k, v in onap["policy"].items() if isinstance(v, dict) and "kafkaUser" in v), sorted(components.PARTICIPANTS))
+        for p in components.PARTICIPANTS:
+            acls = onap["policy"][p]["kafkaUser"]["acls"]
             self.assertEqual(acls[0], {"name": p, "type": "group", "operations": ["Read"]})      # the chart's group.id
             # the quotes are part of the value: the chart writes the name into its YAML without quoting it (a bare * would not render)
             self.assertIn({"name": '"*"', "type": "group", "patternType": "literal", "operations": ["Read"]}, acls)
@@ -162,9 +181,10 @@ class Choice(unittest.TestCase):
         self.assertTrue(name.startswith("tossi-"))
         import yaml
         base = w.dep / "smo-install" / "helm-override" / name
-        self.assertEqual(yaml.safe_load((base / "oran-flavour-config.yaml").read_text()),
+        # the choice itself, beside the values that point every image at our Docker Hub (test_hub.py checks those)
+        self.assertEqual(without_hub(yaml.safe_load((base / "oran-flavour-config.yaml").read_text())),
                          {"nonrtric": {"installA1simulator": False, "installRanpm": False}, "common": {"enabled": False}})
-        self.assertEqual(set(yaml.safe_load((base / "onap-flavour-config.yaml").read_text()) or {}), {"policy"})    # only the ONAP fixes
+        self.assertEqual(set(without_hub(yaml.safe_load((base / "onap-flavour-config.yaml").read_text()) or {}, "onap")), {"policy"})    # only the ONAP fixes
         # the same choice, the same folder
         self.assertEqual(components.flavour_name(sel), name)
 

@@ -8,6 +8,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .images import DEFAULT_HUB, hub_of
+
 
 def _int(name: str, default: int) -> int:
     try:
@@ -62,6 +64,8 @@ class Config:
     # what means "this server already has Kubernetes or containers": setup_k8s.sh would purge them, so it does not run
     k8s_leftovers: tuple = ("kubeadm", "kubelet", "kubectl", "containerd", "crictl", "docker")
     k8s_folders: tuple = ("/etc/kubernetes", "/var/lib/kubelet", "/var/lib/etcd", "/etc/containerd")
+    # every image comes from this Docker Hub account (images.py): there is no other source and no way to turn that off; an empty setting is the default
+    image_hub: str = DEFAULT_HUB
     kubeconfig: str = ""            # KUBECONFIG for every command; empty: the environment's, or the one Kubernetes install makes
     # where the SMO can go: this server, or the servers the TOSSI agents reach over SSH (targets.py). The list comes from the TossiAN
     # master (the one the core's deploy agent reads) and the key is the agents' own; without a master, from servers.json in state_dir
@@ -109,6 +113,7 @@ class Config:
         c.master_url = e.get("TOSSI_SMO_MASTER_URL", c.master_url).rstrip("/")
         c.master_token = e.get("TOSSI_SMO_MASTER_TOKEN", c.master_token)
         c.ssh_dir = e.get("TOSSI_SMO_SSH_DIR", c.ssh_dir)
+        c.image_hub = hub_of(e.get("TOSSI_SMO_IMAGE_HUB", ""))
         c.ric_url = e.get("TOSSI_SMO_RIC_URL", c.ric_url).strip()
         c.ric_token = e.get("TOSSI_SMO_RIC_TOKEN", c.ric_token).strip()
         c.pms_wait_s = _int("TOSSI_SMO_PMS_WAIT_S", c.pms_wait_s)

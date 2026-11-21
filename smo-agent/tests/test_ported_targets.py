@@ -195,5 +195,49 @@ class RanRulePerServer(unittest.TestCase):
         self.assertGreater(len(w.ssh_calls()), before)
 
 
+class HubPerServer(unittest.TestCase):
+    """The images of the SMO come from our Docker Hub on every server: the check asks the hub FROM that server, a missing image stops a
+    deploy there before anything is changed, and the patch and the flavour files are written on that server."""
+
+    def test_the_hub_is_asked_from_the_server_over_ssh(self):
+        w, d = setup("ok")
+        n = len(w.ssh_calls())
+        with d.use("edge1"):
+            rep = d.check({})
+        self.assertEqual(next(c for c in rep["checks"] if c["name"].startswith("Images on Docker Hub"))["found"], "all there")
+        self.assertGreater(len(w.ssh_calls()), n)
+        sent = w.ssh_scripts()                                               # the lookup itself (a token for the repositories, a manifest per image) is inside it
+        self.assertIn("auth.docker.io/token?service=registry.docker.io&scope=repository:adityagairola23/", sent)
+        self.assertIn("/manifests/$tag", sent)
+
+    def test_a_missing_image_stops_a_deploy_on_a_server_and_changes_nothing_there(self):
+        w, d = setup("ok")
+        (w.fake / "hub-private").write_text("adityagairola23/sdnc-image:2.6.1\n")      # not pushed yet: the real hub answers 401
+        with d.use("edge1"):
+            job = finish(d, d.deploy({}))
+            st = d.state()
+        self.assertEqual(job.state, "failed")
+        self.assertIn("adityagairola23/sdnc-image:2.6.1", job.log_path.read_text())
+        self.assertFalse(st.get("installed"))
+        self.assertEqual(w.ran("install"), 0)
+        self.assertFalse(any("clone" in c or "checkout" in c or "apply" in c for c in w.calls("git")))
+        self.assertNotIn("base64 -d > '/", "".join(l for l in w.ssh_scripts().splitlines() if ".hub.patch" in l))     # not even the patch was written there
+
+    def test_the_patch_and_the_flavour_are_written_and_applied_on_the_server(self):
+        w, d = setup("ok")
+        with d.use("edge1"):
+            job = finish(d, d.deploy({}))
+            st = d.state()
+        self.assertEqual(job.state, "ok", job.log_path.read_text())
+        sent = w.ssh_scripts()
+        import re
+        self.assertTrue(re.search(r"base64 -d > '?[^ ']*\.hub\.patch", sent), "the patch is written on the server, through its runner")
+        self.assertIn("apply --check", sent)
+        self.assertIn("oran-flavour-config.yaml", sent)
+        self.assertEqual(st["hub_patch"], {"hub": "adityagairola23"})
+        with d.use("host"):
+            self.assertNotIn("hub_patch", d.state())                           # this server's own state was not touched
+
+
 if __name__ == "__main__":
     unittest.main()

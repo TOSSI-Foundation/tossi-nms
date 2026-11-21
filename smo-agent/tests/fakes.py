@@ -55,7 +55,7 @@ class World:
             (self.fake / "late-bin").mkdir()
             (self.bin / "kubectl").rename(self.fake / "late-bin" / "kubectl")
             _script(self.bin / "kubectl", 'echo "The connection to the server was refused" >&2; exit 1\n')
-        self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake)}
+        self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake), "TOSSI_HUB_RETRY_S": "0"}
 
     def ssh_scripts(self) -> str:
         """Everything that was sent to a server over ssh (the scripts on stdin)."""
@@ -178,10 +178,23 @@ exit 0
 [ "$*" = "-n ufw status verbose" ] && cat {f}/ufw 2>/dev/null
 exit 0
 ''')          # never runs what it is given: it only answers the firewall question from a file
-        _script(b / "curl", f'''for w in $(cat {f}/curl_fail 2>/dev/null); do case "$*" in *"$w"*) echo "curl: (28) timed out" >&2; exit 28;; esac; done
+        # curl: a host named in the file `curl_fail` cannot be reached; a URL part in `curl_routes` (key TAB body) answers that body. Docker Hub
+        # answers for every image by default (the admin team has pushed them); a test lists the ones that are not: a file `hub-missing` (one
+        # `repo:tag` per line: 404), `hub-private` (401: the repository is not there yet, or private), or `hub-down` (no answer)
+        _script(b / "curl", f'''echo "curl $*" >> {f}/curl.log
+for w in $(cat {f}/curl_fail 2>/dev/null); do case "$*" in *"$w"*) echo "curl: (28) timed out" >&2; exit 28;; esac; done
 if [ -f {f}/curl_routes ]; then while IFS="$(printf '\\t')" read -r k v; do case "$*" in *"$k"*) printf '%s' "$v"; exit 0;; esac; done < {f}/curl_routes; fi
-echo 200; exit 0
-''')                              # a host named in the file `curl_fail` cannot be reached; a URL part in `curl_routes` (key TAB body) answers that body
+for u; do :; done
+case "$u" in
+  *auth.docker.io/token*) [ -e {f}/hub-down ] && exit 7; echo '{{"token":"fake-token"}}';;
+  *registry-1.docker.io/v2/*/manifests/*)
+    [ -e {f}/hub-down ] && exit 7
+    r=${{u#*/v2/}}; ref="${{r%/manifests/*}}:${{r##*/}}"
+    if grep -qxF "$ref" {f}/hub-missing 2>/dev/null; then echo 404; elif grep -qxF "$ref" {f}/hub-private 2>/dev/null; then echo 401; else echo 200; fi;;
+  *) echo 200;;
+esac
+exit 0
+''')
         # ssh: records how it was called, then runs the remote command here, in the fake world (stdin passes through). A file `ssh_fail`
         # makes it fail the way ssh does (exit 255 and its message).
         _script(b / "ssh", f'''echo "ssh $*" >> {f}/ssh.log
@@ -199,8 +212,25 @@ tee -a {f}/ssh-stdin.log | {{ eval "$cmd"; }}
         _script(b / "systemctl", f'echo "systemctl $*" >> {f}/systemctl.log\n[ "$1" = cat ] && {{ grep -qx "$2" {f}/units 2>/dev/null; exit $?; }}\nexit 0\n')
         _script(b / "ps", f'cat {f}/ps 2>/dev/null; exit 0\n')          # `ps -eo comm`: the process names a test lists in a file `ps`
         _script(b / "hostname", '[ "$1" = "-I" ] && echo "10.9.9.9 172.16.0.1" || echo smo-host\nexit 0\n')
-        for t in ("git", "make", "yq", "jq"):
+        for t in ("make", "yq", "jq"):
             _script(b / t, f'echo "{t} $*" >> {f}/{t}.log; exit 0\n')
+        # git: logs what it was asked; `git apply` is stateful (a file `git-applied` holds the hash of the patch that is on the tree):
+        # --reverse --check passes only for the patch that is applied, --check (forward) only when none is, apply/--reverse change the file
+        _script(b / "git", f'''echo "git $*" >> {f}/git.log
+case " $* " in
+  *" apply "*)
+    for last; do :; done
+    rev=0; chk=0
+    case " $* " in *" --reverse "*) rev=1;; esac
+    case " $* " in *" --check "*) chk=1;; esac
+    h=$(sha1sum "$last" 2>/dev/null | cut -c1-40); st=$(cat {f}/git-applied 2>/dev/null)
+    if [ $rev = 1 ] && [ $chk = 1 ]; then [ -n "$h" ] && [ "$st" = "$h" ]; exit $?; fi
+    if [ $rev = 1 ]; then : > {f}/git-applied; exit 0; fi
+    if [ $chk = 1 ]; then [ -z "$st" ]; exit $?; fi
+    echo "$h" > {f}/git-applied; exit 0;;
+esac
+exit 0
+''')
 
     def _pmsfake(self) -> None:
         """The stateful part of the fake kubectl: what the Policy Management Service objects hold, and what was done to them."""

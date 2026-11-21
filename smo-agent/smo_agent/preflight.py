@@ -13,9 +13,12 @@ import json
 import re
 import time
 
+from . import images
+
 REACH = [("gerrit.o-ran-sc.org", "https://gerrit.o-ran-sc.org/r/it/dep"), ("nexus3.o-ran-sc.org", "https://nexus3.o-ran-sc.org/repository/helm.release/index.yaml"),
          ("strimzi.io", "https://strimzi.io/charts/index.yaml"), ("github.com", "https://github.com"), ("get.helm.sh", "https://get.helm.sh"),
-         ("openebs.github.io", "https://openebs.github.io/openebs/index.yaml"), ("helm.mariadb.com", "https://helm.mariadb.com/mariadb-operator/index.yaml")]
+         ("openebs.github.io", "https://openebs.github.io/openebs/index.yaml"), ("helm.mariadb.com", "https://helm.mariadb.com/mariadb-operator/index.yaml"),
+         ("registry-1.docker.io", "https://registry-1.docker.io/v2/"), ("auth.docker.io", "https://auth.docker.io/token?service=registry.docker.io")]
 HELM_MIN, HELM_MAX = (3, 12, 0), (4, 0, 0)
 K8S_MIN = (1, 30)
 
@@ -117,7 +120,7 @@ def ran_signals(cfg, sh, kube: str, namespaces: set | None, target: str = "", in
     return out
 
 
-def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False, info: dict | None = None) -> dict:
+def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False, sel: dict | None = None, info: dict | None = None) -> dict:
     """sh(cmd, timeout) -> (rc, output); kube: the kubectl command with the target's context; owned: this agent installed an
     SMO here before (what is on the cluster is then its own); quick: only what tells whether the SMO can go here (the survey of a
     server before it is chosen): not the tools, the plugins and the registries."""
@@ -243,6 +246,9 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
         add(f"Registry {reg}", "reachable (the SMO's images are pulled from it)", "reachable" if rc == 0 else "no answer", rc == 0,
             "Allow the cluster's nodes to reach it (firewall, proxy), or give them a mirror.")
 
+    if sel is not None:
+        _hub_images(cfg, sh, sel, add)
+
     if sv:
         rc, out = sh(f"{kube} get ns -o json", 30)
         try:
@@ -349,3 +355,21 @@ def _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, us
                      f"storage class {SMO_STORAGE_CLASS} and OpenEBS (volumes under /dockerdata)", "the CRDs of Strimzi and the MariaDB operator"],
             "leaves": ("every other namespace, workload, volume and the cluster's own settings: " + ", ".join(others[:6]) + (" ..." if len(others) > 6 else "")) if others
             else "nothing else runs here"}
+
+
+def _hub_images(cfg, sh, sel: dict, add) -> None:
+    """Every image of the choice must be on our Docker Hub: the agent installs from nowhere else. One that is not (the admin team has not pushed it
+    yet) blocks the deploy by name, before anything is changed."""
+    hub = images.hub_of(cfg.image_hub)
+    targets = [r["target"] for r in images.required(sel, hub)]
+    rc, out = sh(images.check_script(targets), 300)
+    missing, unchecked = images.parse_check(out, targets)
+    if missing:
+        found = f"{len(missing)} of {len(targets)} are not on {hub}: " + ", ".join(missing)
+    elif unchecked:
+        found = f"Docker Hub did not answer for {len(unchecked)} of {len(targets)}: " + ", ".join(unchecked[:6])
+    else:
+        found = "all there"
+    fix = (images.PUSH_HINT[0].upper() + images.PUSH_HINT[1:] + " (and the repositories must be public), then check again.") if missing \
+        else "Allow this server to reach registry-1.docker.io and auth.docker.io, then check again."
+    add(f"Images on Docker Hub ({hub})", f"all {len(targets)} images of this choice on {hub} ({images.PUSH_HINT})", found, not missing and not unchecked, fix)
