@@ -53,6 +53,7 @@ module.exports = mock || live
             toMock("/api/smo/:path*"),
             toMock("/api/smo-ops/:path*"),
             toMock("/api/ric/:path*"),
+            toMock("/api/o1/:path*"),
             toMock("/api/subscriber"),
             toMock("/api/subscriber/:path*"),
             ...toRanDeploy,
