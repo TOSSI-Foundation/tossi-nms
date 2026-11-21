@@ -130,7 +130,7 @@ function O1Agent() {
       tone={!rans ? (q.isPending ? "idle" : "warn") : bad ? "warn" : rans.length ? "ok" : "idle"}
       rows={rans ? [
         { label: "RANs connected", value: String(rans.length) },
-        ...rans.slice(0, 4).map((r) => ({ label: r.name, value: phaseText(r.phase) })),
+        ...rans.slice(0, 4).map((r) => ({ label: r.name, value: !r.phase || r.phase === "idle" ? "not connected yet" : phaseText(r.phase) })),
       ] : [{ label: "Agent", value: q.isPending ? "…" : down(q.error) }]}
       links={[{ href: "/o1/overview", label: "O1 overview" }, { href: "/o1/setup", label: "Setup" }]} />
   );
