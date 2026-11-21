@@ -87,6 +87,8 @@
 }
 .t-smo-server {
   display: grid;
+  /* one column as wide as the card: a long badge wraps instead of pushing the content out of both sides of the button */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   align-content: start;
   text-align: left;
@@ -102,6 +104,9 @@
   &.is-selected { border-color: var(--brand, #0a6c7a); box-shadow: 0 0 0 2px var(--selected-tint, rgba(10, 108, 122, 0.18)); background: var(--selected-tint, transparent); }
   &.is-bad { border-style: dashed; }
 }
+/* a long verdict ("Recommended · a dedicated server, …") wraps inside the card instead of running out of it */
+.t-smo-server .t-pill { height: auto; min-height: 20px; white-space: normal; text-align: left; line-height: 1.35; padding-top: 2px; padding-bottom: 2px; }
+.t-smo-server > * { min-width: 0; }
 .t-smo-server__head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .t-smo-server__name { font-weight: 600; color: var(--heading); }
 .t-smo-server__text { font-size: 14.5px; line-height: 1.45; }
