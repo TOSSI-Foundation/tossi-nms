@@ -310,7 +310,7 @@ class EmptyServer(Base):
         w, d = self.world("ok")                                      # a cluster that was there: the kubelet is not touched
         finish(d, d.deploy({}))
         self.assertFalse((w.root / "kubelet-config.yaml").exists())
-        self.assertEqual(w.calls("systemctl"), [])
+        self.assertEqual([c for c in w.calls("systemctl") if not c.startswith("systemctl cat ")], [])      # reads (the RAN check) are not changes
 
     def test_without_the_request_nothing_is_installed(self):
         w, d = self.world()

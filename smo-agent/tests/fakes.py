@@ -49,12 +49,18 @@ class World:
         self.k8s = k8s
         (self.fake / "cmpush_ok").write_text("")          # the cm-push plugin runs (a macOS build would not)
         self._fakes()
+        self._pmsfake()
         self._dep()
         if no_cluster:                                     # an empty server: kubectl cannot reach a cluster until the install script makes one
             (self.fake / "late-bin").mkdir()
             (self.bin / "kubectl").rename(self.fake / "late-bin" / "kubectl")
             _script(self.bin / "kubectl", 'echo "The connection to the server was refused" >&2; exit 1\n')
         self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake)}
+
+    def ssh_scripts(self) -> str:
+        """Everything that was sent to a server over ssh (the scripts on stdin)."""
+        p = self.fake / "ssh-stdin.log"
+        return p.read_text() if p.exists() else ""
 
     def ssh_calls(self) -> list[str]:
         return self.calls("ssh")
@@ -63,9 +69,66 @@ class World:
         p = self.fake / f"{name}.log"
         return p.read_text().splitlines() if p.exists() else []
 
+    def route(self, sub: str, code: int, body: str = "") -> None:
+        """What curl prints for a URL that contains `sub` (the target's own curl: the agent asks the PMS and the registries through it)."""
+        with (self.fake / "curl_routes").open("a") as fh:
+            fh.write(sub + "\t" + body.replace("\n", " ") + "\n")
+
     def ran(self, marker: str) -> int:
         p = self.fake / "markers"
         return sum(1 for x in (p.read_text().splitlines() if p.exists() else []) if x == marker)
+
+    # ---- the Policy Management Service the chart installs (its two ConfigMaps, its StatefulSet and its pod)
+    PMS_BASE = {"config": {"controller": [{"name": "controller1", "baseUrl": "http://sdnc.onap:8282", "userName": "admin", "password": "x"}],
+                           "ric": [{"name": "ric1", "baseUrl": "http://a1-sim-osc-0.nonrtric:8085", "controller": "controller1", "managedElementIds": ["kista_1"]},
+                                   {"name": "ric2", "baseUrl": "http://a1-sim-std-0.nonrtric:8085", "controller": "controller1", "managedElementIds": ["kista_1"]}],
+                           "streams_publishes": {}, "streams_subscribes": {}}}
+    PMS_YML = ("app:\n  config-file-schema-path: /application_configuration_schema.json\n  database-enabled: false\n"
+               "  filepath: /opt/app/policy-agent/data/application_configuration.json\n  vardata-directory: /var/policy-management-service\n")
+
+    def install_pms(self, uid: str = "uid-smo") -> None:
+        """What the PMS chart leaves on the cluster: application.yml pointing at a file that is not there, the data ConfigMap, the pod."""
+        def cm(name, data):
+            return {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": name, "namespace": "nonrtric"}, "data": data}
+        f = self.fake
+        (f / "cm-policymanagementservice-data-configmap.json").write_text(json.dumps(cm("policymanagementservice-data-configmap",
+                                                                                      {"application_configuration.json": json.dumps(self.PMS_BASE)})))
+        (f / "cm-policymanagementservice-application-configmap.json").write_text(json.dumps(cm("policymanagementservice-application-configmap",
+                                                                                              {"application.yml": self.PMS_YML})))
+        (f / "sts.json").write_text(json.dumps({"metadata": {"name": "policymanagementservice", "namespace": "nonrtric"}, "spec": {"template": {"spec": {
+            "initContainers": [{"name": "copy"}], "containers": [{"name": "container-policymanagementservice"}]}}}}))
+        (f / "pod.json").write_text(json.dumps({"metadata": {"name": "policymanagementservice-0", "uid": "uid-pod-1"},
+                                                "status": {"phase": "Running", "containerStatuses": [{"name": "container-policymanagementservice", "ready": True}]}}))
+        (f / "pmsfile").write_text(json.dumps(self.PMS_BASE))          # the init container's copy of the chart's file, on the volume
+        (f / "cluster-uid").write_text(uid)
+
+    def pms_cm(self, which: str = "data") -> dict:
+        return json.loads((self.fake / f"cm-policymanagementservice-{which}-configmap.json").read_text())["data"]
+
+    def pms_file(self) -> dict:
+        return json.loads((self.fake / "pmsfile").read_text())
+
+    def pms_events(self, kind: str) -> int:
+        p = self.fake / "pmsevents"
+        return sum(1 for x in (p.read_text().splitlines() if p.exists() else []) if x.split(" ")[0] == kind)
+
+    # ---- what a server looks like to the RAN check (a world is NOT a RAN server until a test says so)
+    def install_unit(self, unit: str) -> None:
+        with (self.fake / "units").open("a") as fh:
+            fh.write(unit + "\n")
+
+    def run_process(self, comm: str) -> None:
+        with (self.fake / "ps").open("a") as fh:
+            fh.write(comm + "\n")
+
+    def helm_releases(self, *charts: str) -> None:
+        (self.fake / "helm-list.json").write_text(json.dumps([{"name": c.rsplit("-", 1)[0], "namespace": "default", "chart": c, "status": "deployed"} for c in charts]))
+
+    def namespaces(self, *names: str) -> None:
+        (self.fake / "ns.json").write_text(json.dumps({"items": [{"metadata": {"name": n}, "status": {"phase": "Active"}} for n in names]}))
+
+    def deployments(self, *pairs: tuple) -> None:
+        (self.fake / "deploy.json").write_text(json.dumps({"items": [{"metadata": {"namespace": ns, "name": n}} for ns, n in pairs]}))
 
     def set_pods(self, ok: bool) -> None:
         (self.fake / "pods.json").write_text(json.dumps({"items": [pod("nonrtric", "pms-0", ok), pod("smo", "dfc-0", True)]}))
@@ -87,6 +150,7 @@ case "$*" in
   "get nodes") echo "n1 Ready";;
   "get pods -A -o json") python3 -c "import json;d=json.load(open('$FAKE/pods.json'));d['items'].insert(0,json.load(open('$FAKE/dns.json')));print(json.dumps(d))";;
   "get ns -o json") cat {f}/ns.json;;
+  "get deploy -A -o json") cat {f}/deploy.json 2>/dev/null || echo '{{"items": []}}';;
   "get svc -A -o json") cat {f}/svc.json 2>/dev/null || echo '{{"items": []}}';;
   get\\ events\\ *) cat {f}/events.json 2>/dev/null || echo '{{"items": []}}';;
   "get pv -o json") cat {f}/pvs.json;;
@@ -94,6 +158,7 @@ case "$*" in
   "get crd -o name") cat {f}/crd.txt 2>/dev/null;;
   "get sc -o name") cat {f}/sc.txt 2>/dev/null;;
   get\\ ns\\ *--no-headers*) ;;
+  get\\ cm\\ *|get\\ sts\\ *|get\\ pod\\ *|patch\\ cm\\ *|exec\\ *|delete\\ pod\\ *|get\\ ns\\ kube-system*) python3 {f}/pmsfake.py "$@"; exit $?;;
   *) ;;
 esac
 exit 0
@@ -102,6 +167,7 @@ exit 0
 case "$*" in
   version*) echo v3.12.3;;
   "plugin list") printf 'NAME VERSION DESCRIPTION\\ndeploy 1.0 x\\nundeploy 1.0 x\\ncm-push 0.11.1 x\\n';;
+  "list -A -o json") cat {f}/helm-list.json 2>/dev/null || echo '[]';;
   "cm-push --help") [ -f {f}/cmpush_ok ] || exit 1;;
   "plugin remove cm-push") rm -f {f}/cmpush_ok;;
   "plugin install https://github.com/chartmuseum/helm-push --version v0.11.1") touch {f}/cmpush_ok;;
@@ -113,25 +179,72 @@ exit 0
 exit 0
 ''')          # never runs what it is given: it only answers the firewall question from a file
         _script(b / "curl", f'''for w in $(cat {f}/curl_fail 2>/dev/null); do case "$*" in *"$w"*) echo "curl: (28) timed out" >&2; exit 28;; esac; done
+if [ -f {f}/curl_routes ]; then while IFS="$(printf '\\t')" read -r k v; do case "$*" in *"$k"*) printf '%s' "$v"; exit 0;; esac; done < {f}/curl_routes; fi
 echo 200; exit 0
-''')                              # a host named in the file `curl_fail` cannot be reached
+''')                              # a host named in the file `curl_fail` cannot be reached; a URL part in `curl_routes` (key TAB body) answers that body
         # ssh: records how it was called, then runs the remote command here, in the fake world (stdin passes through). A file `ssh_fail`
         # makes it fail the way ssh does (exit 255 and its message).
         _script(b / "ssh", f'''echo "ssh $*" >> {f}/ssh.log
 [ -s {f}/ssh_fail ] && {{ cat {f}/ssh_fail >&2; exit 255; }}
 cmd="${{@: -1}}"
-eval "$cmd"
-''')
+tee -a {f}/ssh-stdin.log | {{ eval "$cmd"; }}
+''')                                   # the script that goes to the server on stdin is kept too: what ran THERE can be asserted
         _script(b / "df", 'printf "Filesystem 1G-blocks Used Available Use%% Mounted on\\n/dev/x 900G 20G 780G 3%% /\\n"; exit 0\n')
         _script(b / "id", f'if [ "$1" = "-u" ]; then cat {f}/uid 2>/dev/null || echo 0; else /usr/bin/id "$@"; fi\n')
         _script(b / "ip", 'echo "1.1.1.1 via 192.168.1.1 dev eno1 src 192.168.1.114 uid 1000"\n')
         _script(b / "nproc", "echo 64\n")
         _script(b / "apt-get", f'cat {f}/autoremove 2>/dev/null; exit 0\n')          # `apt-get -s autoremove`: a file lists what it would remove
         _script(b / "free", 'printf "              total        used\\nMem:            251           6\\n"\n')
-        _script(b / "systemctl", f'echo "systemctl $*" >> {f}/systemctl.log; exit 0\n')     # never touches the real services
+        # never touches the real services; `cat UNIT` succeeds only for the units a test installs (a file `units`, one per line)
+        _script(b / "systemctl", f'echo "systemctl $*" >> {f}/systemctl.log\n[ "$1" = cat ] && {{ grep -qx "$2" {f}/units 2>/dev/null; exit $?; }}\nexit 0\n')
+        _script(b / "ps", f'cat {f}/ps 2>/dev/null; exit 0\n')          # `ps -eo comm`: the process names a test lists in a file `ps`
         _script(b / "hostname", '[ "$1" = "-I" ] && echo "10.9.9.9 172.16.0.1" || echo smo-host\nexit 0\n')
         for t in ("git", "make", "yq", "jq"):
             _script(b / t, f'echo "{t} $*" >> {f}/{t}.log; exit 0\n')
+
+    def _pmsfake(self) -> None:
+        """The stateful part of the fake kubectl: what the Policy Management Service objects hold, and what was done to them."""
+        (self.fake / "pmsfake.py").write_text('''import json, os, sys, uuid
+F = os.environ["FAKE"]
+a = sys.argv[1:]
+def log(x):
+    open(F + "/pmsevents", "a").write(x + "\\n")
+def cat(name):
+    try:
+        sys.stdout.write(open(F + "/" + name).read())
+    except OSError:
+        print('Error from server (NotFound): not found', file=sys.stderr); sys.exit(1)
+if a[:3] == ["get", "ns", "kube-system"]:
+    sys.stdout.write(open(F + "/cluster-uid").read() if os.path.exists(F + "/cluster-uid") else "")
+elif a[0] == "get" and a[1] == "cm":
+    cat("cm-" + a[2] + ".json")
+elif a[0] == "get" and a[1] == "sts":
+    cat("sts.json")
+elif a[0] == "get" and a[1] == "pod":
+    left = int(open(F + "/notready").read()) if os.path.exists(F + "/notready") else 0
+    pod = json.load(open(F + "/pod.json"))
+    if left > 0:
+        open(F + "/notready", "w").write(str(left - 1))
+        pod["status"]["containerStatuses"][0]["ready"] = False
+    print(json.dumps(pod))
+elif a[0] == "patch" and a[1] == "cm":
+    path = F + "/cm-" + a[2] + ".json"
+    if not os.path.exists(path):
+        print("Error from server (NotFound)", file=sys.stderr); sys.exit(1)
+    cm = json.load(open(path)); cm["data"].update(json.loads(a[a.index("-p") + 1]).get("data", {}))
+    json.dump(cm, open(path, "w")); log("patch " + a[2])
+elif a[0] == "exec":
+    i = a.index("--")
+    if a[i + 1:i + 3] == ["sh", "-c"]:                       # kubectl exec -i ... -- sh -c 'cat > FILE': stdin is the new file
+        if os.path.exists(F + "/exec-fails"):
+            print("error: unable to upgrade connection", file=sys.stderr); sys.exit(1)
+        open(F + "/pmsfile", "w").write(sys.stdin.read()); log("write " + a[i + 3])
+    elif a[i + 1] == "cat":
+        cat("pmsfile")
+elif a[0] == "delete" and a[1] == "pod":
+    pod = json.load(open(F + "/pod.json")); pod["metadata"]["uid"] = "uid-" + uuid.uuid4().hex[:6]
+    json.dump(pod, open(F + "/pod.json", "w")); log("restart " + a[2])
+''')
 
     def _dep(self) -> None:
         s = self.dep / "smo-install" / "scripts"

@@ -18,6 +18,19 @@ REACH = [("gerrit.o-ran-sc.org", "https://gerrit.o-ran-sc.org/r/it/dep"), ("nexu
          ("openebs.github.io", "https://openebs.github.io/openebs/index.yaml"), ("helm.mariadb.com", "https://helm.mariadb.com/mariadb-operator/index.yaml")]
 HELM_MIN, HELM_MAX = (3, 12, 0), (4, 0, 0)
 K8S_MIN = (1, 30)
+
+# The SMO never shares a server with the RAN (the SMO and the Near-RT RIC may share one). A server is a RAN server when any of these
+# holds; every one was read from the real RAN host (`seven`) and checked NOT to hold on the server that runs the SMO and the RIC. What
+# is deliberately not a signal: tossi-o1-agent.service and netopeer2-server (the O1 agent runs beside the SMO), the SMO's and the RIC's
+# namespaces, tossi-deploy.service and the TossiAN master (the core's deploy agent and its agents live on the SMO's server too).
+RAN_CHARTS = ("tossi-ran", "tossi-ran-cu", "tossi-ran-du", "tossi-ran-ru-emulator", "tossi-ran-rfsim-testbed", "oai-nrue-rfsim", "srsue-zmq",
+              "isac-node", "leo-tracker", "tossi-ptp")
+RAN_NAMESPACES = ("tossi-o1",)
+RAN_DEPLOYMENTS = {"tossi-nms": ("ran-agents", "ran-live"), "tossi-an": ("cu-agent", "du-agent")}
+# S2 (the RAN deploy agent is installed) and S4 (a gNB runs): one read-only command; a tool that is missing says nothing, and a
+# missing tool is never taken for a RAN. `grep -qx gnb` is an exact process name (never pgrep -f / pkill -f: they match themselves).
+RAN_HOST_PROBE = ("systemctl cat tossi-ran-deploy.service >/dev/null 2>&1 && echo ran-agent; "
+                  "ps -eo comm 2>/dev/null | grep -qx gnb && echo gnb; true")
 PLUGINS = ("deploy", "undeploy", "cm-push")
 
 
@@ -56,7 +69,55 @@ def _items(sh, cmd: str, timeout: int = 60) -> list[dict]:
         return []
 
 
-def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False) -> dict:
+def _chart_name(chart: str) -> str:
+    """"tossi-ptp-0.1.0" -> "tossi-ptp" (Helm's `chart` column is name-version)."""
+    return re.sub(r"-v?\d[\w.+]*$", "", chart or "")
+
+
+def ran_signals(cfg, sh, kube: str, namespaces: set | None, target: str = "", info: dict | None = None) -> list[str]:
+    """Why this server is a RAN server (reasons, in words), or [] when nothing says so. Read-only. `namespaces`: the cluster's
+    namespaces when a cluster answered, else None (the cluster's signals are then no signal)."""
+    out: list[str] = []
+    info = info or {}
+    if getattr(cfg, "is_ran", False) and (info.get("host") or not info):
+        out.append("the operator declared it a RAN server (TOSSI_SMO_IS_RAN=1)")
+    if str(info.get("role") or "") == "ran":
+        out.append("it is declared a RAN server (its role is ran)")
+    if target in getattr(cfg, "ran_servers", ()) or str(info.get("name") or "") in getattr(cfg, "ran_servers", ()):
+        out.append("it is named in TOSSI_SMO_RAN_SERVERS")
+    rc, text = sh(RAN_HOST_PROBE, 15)
+    seen = set((text or "").split()) if rc == 0 else set()
+    if "ran-agent" in seen:
+        out.append("the RAN deploy agent is installed (tossi-ran-deploy.service)")
+    if "gnb" in seen:
+        out.append("a gNB process runs on this server")
+    if namespaces is None:
+        return out
+    rc, text = sh("helm list -A -o json 2>/dev/null", 30)
+    try:
+        releases = json.loads(text) if rc == 0 and (text or "").strip() else []
+    except ValueError:
+        releases = []
+    found = sorted({f"{r.get('name')} ({_chart_name(r.get('chart', ''))})" for r in releases if isinstance(r, dict)
+                    and any(_chart_name(r.get("chart", "")).startswith(c) for c in RAN_CHARTS)})
+    if found:
+        out.append("RAN software is installed: Helm release " + ", ".join(found[:4]))
+    for n in RAN_NAMESPACES:
+        if n in namespaces:
+            out.append(f"the RAN's namespace {n} exists")
+    rc, text = sh(f"{kube} get deploy -A -o json", 60)
+    try:
+        items = json.loads(text).get("items") or [] if rc == 0 else []
+    except ValueError:
+        items = []
+    for d in items:
+        md = d.get("metadata") or {}
+        if md.get("name") in RAN_DEPLOYMENTS.get(md.get("namespace"), ()):
+            out.append(f"RAN software runs here: {md['namespace']}/{md['name']}")
+    return out
+
+
+def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False, info: dict | None = None) -> dict:
     """sh(cmd, timeout) -> (rc, output); kube: the kubectl command with the target's context; owned: this agent installed an
     SMO here before (what is on the cluster is then its own); quick: only what tells whether the SMO can go here (the survey of a
     server before it is chosen): not the tools, the plugins and the registries."""
@@ -65,6 +126,11 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     def add(name, need, found, ok, fix="", fixable=False):
         checks.append({"name": name, "need": need, "found": found, "ok": bool(ok), "fixable": bool(fixable and not ok),
                        **({"fix": fix} if fix and not ok else {})})
+
+    if getattr(cfg, "ran_servers_bad", ()):
+        add("Settings", "TOSSI_SMO_RAN_SERVERS lists server names only",
+            "not server names: " + ", ".join(repr(x) for x in cfg.ran_servers_bad), False,
+            "Fix the setting: a RAN declaration that is silently dropped would let the SMO onto a RAN server.")
 
     rc, out = sh("sudo -n true", 10)
     add("sudo without a password", "yes (the scripts call sudo)", "yes" if rc == 0 else "no", rc == 0,
@@ -196,7 +262,14 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
 
     cluster = _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, used_cpu, used_mem, owned) if sv else {"exists": False}
 
-    advisory = ("Unreserved", "Operating system")           # said, never a block
+    # the RAN never shares a server with the SMO: no override. Read-only, before anything changes. An SMO this agent already installed is
+    # said (a warning), never removed because of it.
+    why = ran_signals(cfg, sh, kube, set(ns) if sv else None, target, info)
+    add("No RAN on this server", "no RAN software or RAN agent on this server: the SMO never shares a server with the RAN (the SMO and the RIC may share one)",
+        "; ".join(why) if why else "none", not why,
+        "Deploy the SMO on a server of its own, or on the RIC's server. The RAN stays on its own server.")
+
+    advisory = ("Unreserved", "Operating system") + (("No RAN on this server",) if owned else ())           # said, never a block
     blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["name"].startswith(advisory)]
     warns = [c for c in checks if not c["ok"] and c["name"].startswith(advisory)]
     prep = [c for c in checks if c["fixable"]]

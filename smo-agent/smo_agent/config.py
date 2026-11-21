@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,6 +37,13 @@ class Config:
     # a dedicated cluster may run uninstall-all.sh as it is (it deletes EVERY PersistentVolume of the cluster);
     # on a cluster shared with other things (TossiCore, the NMS) the agent cleans only what the SMO made
     dedicated_cluster: bool = False
+    # the operator declares THIS server a RAN server: the SMO is then never deployed on it (the SMO never shares a server with the RAN)
+    is_ran: bool = False
+    # the servers an operator declares as RAN servers (TOSSI_SMO_RAN_SERVERS="name,name"), beside a server's `role` ("ran") from the master or
+    # servers.json: the SMO is never deployed on one. Entries that are not server names are kept to be SAID (a guard that silently shrinks
+    # is worse than none): they block every deploy
+    ran_servers: tuple = ()
+    ran_servers_bad: tuple = ()
     namespaces: tuple = ("onap", "nonrtric", "smo", "strimzi-system", "mariadb-operator")
     need_cpu: int = 20              # smo-install README: VM 64GB memory, 20 vCPU, 100GB disk
     need_mem_gb: int = 64
@@ -68,6 +76,11 @@ class Config:
     # the registries its images come from (read off the pods of a live SMO)
     registries: tuple = ("nexus3.onap.org:10001", "nexus3.o-ran-sc.org:10001", "nexus3.o-ran-sc.org:10002", "nexus3.o-ran-sc.org:10004",
                          "ghcr.io", "quay.io")
+    # the RIC agent (ric-agent/): the Near-RT RICs it reports are put into the PMS configuration (pms.py). Empty: none is asked.
+    ric_url: str = ""
+    ric_token: str = ""
+    pms_wait_s: int = 300           # the PMS pod gets this long to be ready after its (one) restart
+    pms_sync_min_s: int = 60        # the watch looks at the PMS configuration at most this often
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -86,10 +99,17 @@ class Config:
         c.converge_s = _int("TOSSI_SMO_CONVERGE_S", c.converge_s)
         c.monitor_s = _int("TOSSI_SMO_MONITOR_S", c.monitor_s)
         c.dedicated_cluster = e.get("TOSSI_SMO_DEDICATED_CLUSTER", "") == "1"
+        c.is_ran = e.get("TOSSI_SMO_IS_RAN", "") == "1"
+        declared = [x.strip() for x in e.get("TOSSI_SMO_RAN_SERVERS", "").split(",") if x.strip()]
+        c.ran_servers = tuple(x for x in declared if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", x))
+        c.ran_servers_bad = tuple(x[:40] for x in declared if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", x))
         c.gone_s = _int("TOSSI_SMO_GONE_S", c.gone_s)
         c.k8s_version = e.get("TOSSI_SMO_K8S_VERSION", c.k8s_version)
         c.kubeconfig = e.get("TOSSI_SMO_KUBECONFIG", c.kubeconfig)
         c.master_url = e.get("TOSSI_SMO_MASTER_URL", c.master_url).rstrip("/")
         c.master_token = e.get("TOSSI_SMO_MASTER_TOKEN", c.master_token)
         c.ssh_dir = e.get("TOSSI_SMO_SSH_DIR", c.ssh_dir)
+        c.ric_url = e.get("TOSSI_SMO_RIC_URL", c.ric_url).strip()
+        c.ric_token = e.get("TOSSI_SMO_RIC_TOKEN", c.ric_token).strip()
+        c.pms_wait_s = _int("TOSSI_SMO_PMS_WAIT_S", c.pms_wait_s)
         return c

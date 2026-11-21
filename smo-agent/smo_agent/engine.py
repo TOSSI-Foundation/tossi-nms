@@ -31,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import components, diagnose, health, preflight
+from . import components, diagnose, health, pms, preflight
 from .config import Config
 from .runner import Runner
 from .targets import Targets
@@ -123,6 +123,9 @@ class Deployer:
         self.targets_of = targets or Targets(cfg)
         self._known: dict[str, Target] = {}
         self._tl = threading.local()         # the target a request, a job or a look is about (else: the selected one)
+        self.http = pms.http_json            # the RIC agent and the PMS are asked through this (a test replaces it)
+        self.pms = pms.Pms(self)
+        self.pms_lock = threading.Lock()
         self._load_jobs()
         self._interrupted()
         self.cur.kubeconfig = self.cur.kubeconfig or cfg.kubeconfig or self.state().get("kubeconfig", "")
@@ -283,7 +286,7 @@ class Deployer:
         sel = components.selection(chosen)
         name = components.flavour_name(sel)
         rep = preflight.run_checks(self.cfg, self.sh, "kubectl", name, self.target(), owned=bool(self.state().get("installed")),
-                                   plan_k8s=install_k8s)
+                                   plan_k8s=install_k8s, info=self.cur.info)
         bad, warn = components.problems(sel)
         rep["problems"] = [{"level": "block", "text": t, "fix": ""} for t in bad] + rep["problems"] + [{"level": "warn", "text": t, "fix": ""} for t in warn]
         if bad:
@@ -299,7 +302,7 @@ class Deployer:
                "flavour": st.get("flavour"), "since": st.get("healthy_at") or st.get("since"), "cycle": st.get("cycle", 0),
                "max_cycles": self.cfg.max_cycles, "reason": st.get("reason", ""), "healthy_once": bool(st.get("healthy_once")),
                "selection": st.get("selection"), "attempts": st.get("attempts", [])[-6:], "namespaces": [], "problems": [],
-               "accepted": bool(st.get("accepted")), "components": [], "links": {"node_ip": "", "host_ips": [], "links": [], "other": []},
+               "accepted": bool(st.get("accepted")), "pms": st.get("pms"), "components": [], "links": {"node_ip": "", "host_ips": [], "links": [], "other": []},
                "can_accept": phase in ("partial", "failing") and bool(st.get("installed")) and bool(st.get("problems"))}
         if phase in ("deploying", "healthy", "partial", "degraded", "failing"):
             snap = self.snap if self.clock() - self.snap_at < 5 and self.snap else self.pods()
@@ -316,7 +319,8 @@ class Deployer:
         """Can the SMO go on this server, and what kind of server is it? Read-only: the answer the Deploy page shows beside each server.
         kind: ours (this agent installed an SMO there) | has-smo (an SMO that is not ours) | shared (a cluster that runs other things)
         | cluster (a cluster with nothing else on it) | empty (no Kubernetes: the deploy can install it) | has-parts (Kubernetes parts but
-        no cluster that answers: the install would remove them, so it never runs) | unreachable | no-sudo."""
+        no cluster that answers: the install would remove them, so it never runs) | has-ran (the RAN runs on this server: the SMO never shares a
+        server with the RAN) | unreachable | no-sudo."""
         info = self.targets_of.find(name)
         out = {"name": name, "address": info.get("address", ""), "host": bool(info.get("host")), "t": self.clock()}
         with self.use(name):
@@ -326,7 +330,7 @@ class Deployer:
                         "summary": "The agent cannot reach this server over SSH.", "fix": "Check that the server is on, and that the agents' SSH key is installed on it (NMS Servers page)."}
             st = self.state()
             owned = bool(st.get("installed"))
-            rep = preflight.run_checks(self.cfg, self.sh, "kubectl", "survey", name, owned=owned, plan_k8s=True, quick=True)
+            rep = preflight.run_checks(self.cfg, self.sh, "kubectl", "survey", name, owned=owned, plan_k8s=True, quick=True, info=info)
             cl = rep.get("cluster") or {"exists": False}
             blocks = [p["text"] for p in rep["problems"] if p["level"] == "block"]
             fixes = [p["fix"] for p in rep["problems"] if p["level"] == "block" and p["fix"]]
@@ -344,10 +348,13 @@ class Deployer:
                 kind = "has-smo" if not by.get("No SMO already on this cluster", {"ok": True})["ok"] else "shared" if cl["shared"] else "cluster"
             else:
                 kind = "has-parts" if parts else "empty"
+            ran = by.get("No RAN on this server")
+            if ran and not ran["ok"] and kind not in ("ours", "no-sudo", "has-parts"):
+                kind = "has-ran"                      # over empty / cluster / shared / has-smo; an `ours` server stays ours (it is only warned)
             if kind == "has-parts":
                 blocks.append("Kubernetes or container parts are here (" + ", ".join(parts[:5]) + ") but no cluster answers: the install script would remove them, so the agent never runs it.")
                 fixes.append("Point the agent at that cluster (its admin kubeconfig), or clean the server yourself.")
-            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-smo", "no-sudo")
+            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-smo", "has-ran", "no-sudo")
             facts = {"kubernetes": next((c["found"] for c in rep["checks"] if c["name"] == "Kubernetes"), ""), "cluster": cl,
                      "cpu": next((c["found"] for c in rep["checks"] if c["name"] in ("CPUs", "CPUs on this server")), ""),
                      "memory": next((c["found"] for c in rep["checks"] if c["name"] in ("Memory", "Memory on this server")), ""),
@@ -358,6 +365,7 @@ class Deployer:
                    "cluster": "A cluster with nothing else on it.",
                    "empty": "No Kubernetes: the deploy can install it here (a dedicated server).",
                    "has-parts": "Parts of Kubernetes without a working cluster.",
+                   "has-ran": f"This server runs the RAN ({by['No RAN on this server']['found'] if 'No RAN on this server' in by else ''}). The SMO and the RIC are never installed on a RAN server.",
                    "no-sudo": "The agent's user needs passwordless sudo here.",
                    "unreachable": "Not reachable."}[kind]
         return {**out, "kind": kind, "fits": fits, "recommended": fits and kind in ("empty", "cluster"), "blocks": blocks, "fixes": fixes,
@@ -622,8 +630,11 @@ class Deployer:
     def _deploy(self, job: Job, sel: dict, dirty: bool, install_k8s: bool = False) -> bool:
         c = self.cfg
         name = components.flavour_name(sel)
+        # a fresh deploy starts from nothing: what an earlier install left in the state (failed pods, "keep it as it is", the PMS
+        # configuration it had applied) says nothing about this one
         st = self._set(phase="deploying", flavour=name, selection=sel, cycle=0, reason="", since=self.clock(), healthy_once=False,
-                       attempts=[], by=job.user)
+                       attempts=[], by=job.user, problems=[], accepted=False, pms=None, pms_base=None, pms_entries=[], pms_managed=[],
+                       pms_applied="", pms_synced_at=0)
         job.step("Check the cluster")
         rep = self.check(sel, install_k8s)
         for ck in rep["checks"]:
@@ -687,6 +698,7 @@ class Deployer:
                 job.step(f"Wait for the pods (attempt {n})")
                 verdict, reason = self._converge(job, done_at)
                 if verdict == "up":
+                    self._configure_pms(job)
                     at.update(result="healthy", ended=self.clock())
                     st = self.state()
                     self._set(phase="healthy", reason="", healthy_once=True, healthy_at=self.clock(), attempts=st["attempts"] + [at])
@@ -798,13 +810,76 @@ class Deployer:
         self._set(phase="deploying", reason="removing")
         ok = self._cleanup(job)
         if ok:
-            self._set(phase="idle", reason="", flavour=None, selection=None, cycle=0, healthy_once=False, attempts=[], since=None, installed=False)
+            self._set(phase="idle", reason="", flavour=None, selection=None, cycle=0, healthy_once=False, attempts=[], since=None, installed=False,
+                      pms=None, pms_base=None, pms_entries=[], pms_managed=[], pms_applied="", pms_synced_at=0)
         else:
             self._set(phase="failing", reason="the namespaces of the SMO are still being deleted")
         return ok
 
+    # ---- the PMS configuration (pms.py) ------------------------------------------------------------------------
+    def _configure_pms(self, job: Job) -> None:
+        """The last step of a deploy: the PMS reads a working RIC list. A failure here is said and kept, never a failed deploy."""
+        if not (self.state().get("selection") or {}).get("pms", True):
+            job.log("the Policy Management Service is not part of this choice: its configuration is left alone")
+            return
+        job.step("Configure PMS")
+        try:
+            with self.pms_lock:
+                rec = self.pms.sync(job.log, job.step)
+            if not rec["ok"]:
+                job.log(f"!! the PMS configuration is not complete: {rec['error']}. The SMO itself is up; the agent tries again by itself.")
+        except Exception as e:  # noqa: BLE001
+            job.log(f"!! the PMS configuration could not be made: {type(e).__name__}: {e}. The SMO itself is up.")
+
+    def _watch_pms(self, phase: str) -> None:
+        """A healthy or degraded SMO: when the RICs the RIC agent reports are not what the PMS was given, give it the new list
+        (a rewrite of the file only; a first-time fix of an SMO that has none also restarts the PMS once). At most once a minute."""
+        st = self.state()
+        if phase not in ("healthy", "degraded") or not st.get("installed") or self.job or not (st.get("selection") or {}).get("pms", True):
+            return
+        if self.clock() - float(st.get("pms_synced_at") or 0) < self.cfg.pms_sync_min_s:
+            return
+        if not self.pms_lock.acquire(blocking=False):
+            return
+        try:
+            if self.pms.pending():
+                self.pms.sync()
+        finally:
+            self.pms_lock.release()
+
+    def pms_sync(self, user: str = "admin") -> Job:
+        """The operator's "sync now": the same sync as a job (log and steps), the file is written again even when nothing changed."""
+        st = self.state()
+        if not st.get("installed") or st.get("phase", "idle") in ("idle", "deploying"):
+            raise ValueError("this agent installed no SMO here (it never changes one it did not install)")
+        return self._start("pms-sync", st.get("flavour") or "", user, self._pms_job)
+
+    def _pms_job(self, job: Job) -> bool:
+        job.step("Configure PMS")
+        try:
+            with self.pms_lock:
+                return bool(self.pms.sync(job.log, job.step, force=True)["ok"])
+        except Exception as e:  # noqa: BLE001 - this job never changes what the SMO is (the state's phase): it only says it failed
+            job.log(f"!! the PMS configuration could not be made: {type(e).__name__}: {e}")
+            return False
+
+    def pms_status(self) -> dict:
+        st = self.state()
+        live, why = self.pms.live() if st.get("installed") else (None, "no SMO installed by this agent")
+        return {"ric_agent": bool(self.cfg.ric_url), "synced": bool(st.get("pms_applied")), "pms": st.get("pms"), "managed": st.get("pms_managed") or [],
+                "live": live, "live_error": why}
+
     # ---- watching (after the first success: never repairing) --------------------------------------------------
     def watch_once(self) -> str:
+        """One look at the pods of a healthy or degraded SMO, then at its PMS configuration. -> the phase now."""
+        phase = self._watch_pods()
+        try:
+            self._watch_pms(phase)
+        except Exception:  # noqa: BLE001 - watching never stops
+            pass
+        return phase
+
+    def _watch_pods(self) -> str:
         """One look at a healthy or degraded SMO. -> the phase now. Never starts a clean-up: only the operator does."""
         st = self.state()
         # "failing" is looked at again only when it was reached because the attempts ran out (the SMO was fully installed, so

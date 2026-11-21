@@ -1,0 +1,164 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+"""The SMO never shares a server with the RAN (it may share one with the Near-RT RIC): every deploy checks, read-only, before anything changes."""
+import os
+import unittest
+
+from smo_agent import components
+from smo_agent.config import Config
+from smo_agent.engine import Deployer
+from tests.fakes import World
+from tests.test_agent import deployer, finish
+
+NAME = "No RAN on this server"
+
+
+def ran(rep):
+    return next(c for c in rep["checks"] if c["name"] == NAME)
+
+
+class Base(unittest.TestCase):
+    def world(self, **kw):
+        w = World("ok")
+        os.environ.update(w.env)
+        return w, deployer(w, **kw)
+
+
+class Signals(Base):
+    def blocked(self, w, d, why):
+        rep = d.check({})
+        c = ran(rep)
+        self.assertFalse(c["ok"])
+        self.assertIn(why, c["found"])
+        self.assertEqual(rep["verdict"], "incompatible")
+        self.assertIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
+        self.assertIn("server of its own", c["fix"])
+
+    def test_the_ran_deploy_agent_is_a_ran_server(self):
+        w, d = self.world()
+        w.install_unit("tossi-ran-deploy.service")
+        self.blocked(w, d, "tossi-ran-deploy.service")
+
+    def test_a_gnb_process_is_a_ran_server(self):
+        w, d = self.world()
+        w.run_process("gnb")
+        self.blocked(w, d, "a gNB process runs")
+
+    def test_ran_software_in_helm_is_a_ran_server(self):
+        w, d = self.world()
+        w.helm_releases("tossi-ptp-0.1.0")
+        self.blocked(w, d, "tossi-ptp")
+
+    def test_every_ran_chart_counts(self):
+        for chart in ("tossi-ran-0.1.0", "tossi-ran-du-0.1.0", "tossi-ran-ru-emulator-0.1.0", "tossi-ran-cu-1.2.3", "tossi-ran-rfsim-testbed-0.1.0", "oai-nrue-rfsim-0.1.0", "srsue-zmq-0.1.0", "isac-node-0.2.0", "leo-tracker-0.1.0"):
+            w, d = self.world()
+            w.helm_releases(chart)
+            self.assertFalse(ran(d.check({}))["ok"], chart)
+
+    def test_the_o1_namespace_is_a_ran_server(self):
+        w, d = self.world()
+        w.namespaces("tossi-o1", "kube-system")
+        self.blocked(w, d, "tossi-o1")
+
+    def test_the_ran_agents_of_the_nms_are_a_ran_server(self):
+        w, d = self.world()
+        w.deployments(("tossi-nms", "ran-live"))
+        self.blocked(w, d, "tossi-nms/ran-live")
+
+    def test_the_cu_and_du_agents_are_a_ran_server(self):
+        w, d = self.world()
+        w.deployments(("tossi-an", "du-agent"))
+        self.blocked(w, d, "tossi-an/du-agent")
+
+    def test_the_operators_declaration_is_a_ran_server(self):
+        w, d = self.world(is_ran=True)
+        self.blocked(w, d, "TOSSI_SMO_IS_RAN=1")
+        self.assertTrue(Config.from_env().is_ran is False)
+        os.environ["TOSSI_SMO_IS_RAN"] = "1"
+        try:
+            self.assertTrue(Config.from_env().is_ran)
+        finally:
+            del os.environ["TOSSI_SMO_IS_RAN"]
+
+    def test_all_the_signals_are_said_together(self):
+        w, d = self.world()
+        w.install_unit("tossi-ran-deploy.service")
+        w.run_process("gnb")
+        w.namespaces("tossi-o1")
+        found = ran(d.check({}))["found"]
+        for part in ("tossi-ran-deploy", "gNB", "tossi-o1"):
+            self.assertIn(part, found)
+
+    def test_a_probe_that_cannot_run_is_no_signal_never_a_ran(self):
+        w, d = self.world()
+        for t in ("systemctl", "ps"):                       # the tool is missing: the fake answers like a shell without it
+            (w.bin / t).write_text("#!/bin/bash\nexit 127\n")
+        (w.bin / "helm").write_text('#!/bin/bash\n[ "$1" = version ] && echo v3.12.3\nexit 127\n')
+        self.assertTrue(ran(d.check({}))["ok"])
+
+    def test_a_cluster_that_does_not_answer_leaves_the_host_signals_only(self):
+        w = World("ok", no_cluster=True)
+        os.environ.update(w.env)
+        d = deployer(w)
+        w.run_process("gnb")
+        self.assertFalse(ran(d.check({}, install_k8s=True))["ok"])
+
+
+class NotRan(Base):
+    def test_this_server_with_the_smo_and_the_ric_beside_the_agents_is_not_a_ran_server(self):
+        # what the SMO + RIC server really runs: the O1 agent, the RIC and SMO deploy agents, netopeer2, the core's deploy agent, the RIC's namespaces
+        w, d = self.world()
+        for u in ("tossi-o1-agent.service", "tossi-ric-deploy.service", "tossi-smo-deploy.service", "tossi-smo-ops.service", "tossi-deploy.service"):
+            w.install_unit(u)
+        w.run_process("netopeer2-serve")
+        w.run_process("python3")
+        w.namespaces("kube-system", "ricplt", "ricinfra", "ricxapp", "openebs")
+        w.deployments(("ricplt", "deployment-ricplt-a1mediator"), ("tossi-an", "master-agent"), ("tossi-an", "toolgateway"))
+        w.helm_releases("r4-a1mediator-3.0.0", "openebs-4.3.0")
+        rep = d.check({})
+        self.assertTrue(ran(rep)["ok"])
+        self.assertEqual(ran(rep)["found"], "none")
+        self.assertEqual(rep["verdict"], "ready")
+
+    def test_an_smo_beside_a_ric_is_allowed_and_deploys(self):
+        w, d = self.world()
+        w.namespaces("ricplt", "ricinfra", "ricxapp")
+        w.helm_releases("r4-infrastructure-3.0.0", "r4-e2term-3.0.0")
+        job = d.deploy({})
+        finish(d, job)
+        self.assertEqual(job.state, "ok", job.log_path.read_text()[-600:])
+
+
+class Blocked(Base):
+    def test_a_blocked_deploy_changes_nothing(self):
+        w, d = self.world()
+        w.install_unit("tossi-ran-deploy.service")
+        job = d.deploy({})
+        finish(d, job)
+        self.assertEqual(job.state, "failed")
+        self.assertIn(NAME, job.log_path.read_text())
+        self.assertEqual(d.state().get("phase"), "failing")
+        self.assertFalse(d.state().get("installed"))
+        self.assertEqual(w.calls("helm"), [c for c in w.calls("helm") if c.split()[0] in ("version", "plugin", "list")])    # nothing installed
+        self.assertEqual([c for c in w.calls("systemctl") if not c.startswith("systemctl cat ")], [])
+        self.assertFalse(any(l.startswith(("apply", "delete", "create", "patch")) for l in w.calls("kubectl")))
+        self.assertEqual(w.calls("git"), [])
+        self.assertFalse((w.dep / "smo-install" / "helm-override" / components.flavour_name(components.selection({}))).exists())
+
+
+class Owned(Base):
+    def test_an_smo_the_agent_installed_gets_a_warning_never_a_block_and_is_never_removed(self):
+        w, d = self.world()
+        finish(d, d.deploy({}))
+        self.assertEqual(d.state()["phase"], "healthy")
+        w.install_unit("tossi-ran-deploy.service")             # a RAN appears on the SMO's server later
+        rep = d.check({})
+        self.assertFalse(ran(rep)["ok"])
+        self.assertNotEqual(rep["verdict"], "incompatible")
+        self.assertIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "warn"))
+        self.assertFalse(any(p["level"] == "block" and NAME in p["text"] for p in rep["problems"]))
+        before = len(w.calls("kubectl"))
+        d.watch_once()
+        self.assertEqual(d.state()["phase"], "healthy")                                    # watching never repairs, never removes
+        self.assertFalse(any(c.startswith(("delete", "uninstall")) for c in w.calls("kubectl")[before:]))
+        self.assertTrue(d.state()["installed"])

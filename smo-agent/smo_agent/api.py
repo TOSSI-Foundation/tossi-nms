@@ -17,6 +17,8 @@
   POST /api/smo/stop              {} -> what would be removed;  {confirm: "stop"} -> Job
   GET  /api/smo/status            phase (idle | deploying | healthy | partial | degraded | failing), attempt, reason, the pods,
                                   the failed pods with what they mean, the components, the links to open
+  GET  /api/smo/pms               the PMS configuration the agent made (the RICs it put in it) and the RICs as the PMS reports them
+  POST /api/smo/pms/sync          {} -> Job: give the PMS its configuration (and the RICs the RIC agent reports) now
   GET  /api/smo/jobs[/<id>?offset=],  POST /api/smo/jobs/<id>/cancel
 Every call needs the bearer token (TOSSI_SMO_DEPLOY_TOKEN); with none set the agent listens on loopback only.
 Writes (check excepted) are for admins: the NMS proxy lets only them through.
@@ -81,6 +83,10 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             if body.get("confirm") != "stop":
                 return 200, {"ok": True, "would_remove": d.would_remove()}
             return 200, d.stop(user).view()
+        if method == "GET" and p == "/pms":
+            return 200, d.pms_status()
+        if method == "POST" and p == "/pms/sync":
+            return 200, d.pms_sync(user).view()
         if method == "GET" and p == "/jobs":
             return 200, [j.view() for j in d.jobs]
         mm = re.fullmatch(r"/jobs/([\w-]+)", p)

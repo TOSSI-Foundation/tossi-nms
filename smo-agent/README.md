@@ -33,6 +33,33 @@ five uninstall scripts and deletes only the SMO's own volumes (storage class `sm
 `nonrtric-pv*`); OpenEBS is removed only if the SMO installed it. `TOSSI_SMO_DEDICATED_CLUSTER=1` runs
 `uninstall-all.sh` as it is.
 
+## The Policy Management Service (PMS) configuration, and the Near-RT RICs
+
+The PMS of the n-release chart (2.11.0) is broken for its configuration, and the agent repairs it on every install (`pms.py`):
+`application.yml` says `app.filepath: /opt/app/policy-agent/data/application_configuration.json`, a file that does not exist, while
+the chart copies its RIC list to `/var/policy-management-service/application_configuration.json` on the PMS volume. The PMS therefore
+ran **with no RIC at all** and said nothing (a missing file looks unchanged to its refresh task).
+
+The last step of a successful deploy, **Configure PMS**, and then the watch (at most once a minute, healthy or degraded SMO only):
+1. keeps the chart's own RIC list (the data ConfigMap `policymanagementservice-data-configmap`, simulators included) as the base, in
+   the agent's state and in the ConfigMap under a second key;
+2. adds the Near-RT RICs the **RIC agent** reports as available (`GET <TOSSI_SMO_RIC_URL>/api/ric/registration`, bearer token):
+   `{"name", "baseUrl", "managedElementIds": [], "customAdapterClass": "...A1MediatorAdapterI$Factory"}`, **no `controller`** (a RIC
+   reached directly over A1 must have none; the standard A1-P v2 client cannot read the ric-plt A1 Mediator's `create_schema`, the
+   adapter class can). `baseUrl` is the RIC's in-cluster A1 URL when its `cluster_uid` is this cluster's (`kube-system` namespace uid),
+   else its external URL. A RIC that is no longer reported, or not available, is removed again;
+3. writes the result into the data ConfigMap and into the file on the PMS pod, points `application.yml` at that file, and restarts the
+   PMS pod **once, and only when `application.yml` changed**. Later RIC changes are a rewrite of the file; the PMS re-reads it within a
+   minute. The PMS volume (its policies) is never touched.
+
+Rules: only an SMO this agent installed; only the entries the agent added (`pms_managed` in its state) are ever changed or removed, a
+chart entry of the same name is never edited; a RIC agent that is down or a PMS that cannot be written to is said (state `pms`, the job
+log) and never makes a healthy SMO failing; a second run changes nothing and restarts nothing. With `TOSSI_SMO_RIC_URL` unset only the
+structural fix runs. A choice without the PMS component is left alone.
+
+`GET /api/smo/pms` shows what was made and the RICs as the PMS reports them (its REST API through its NodePort);
+`POST /api/smo/pms/sync` (admin) is "sync now" as a job (the file is written again, never a restart).
+
 ## Run
 
     sudo ./start.sh                     # as a systemd service (root, token made once); only starts the agent
@@ -52,6 +79,9 @@ five uninstall scripts and deletes only the SMO's own volumes (storage class `sm
 | `TOSSI_SMO_FAIL_GRACE_S` | `600` (an error state is given this long to clear) |
 | `TOSSI_SMO_CONVERGE_S` | `3600` (every pod up within this, per attempt) |
 | `TOSSI_SMO_DEDICATED_CLUSTER` | unset |
+| `TOSSI_SMO_IS_RAN` | unset (`1`: this server is a RAN server, the SMO is never deployed on it) |
+| `TOSSI_SMO_RIC_URL`, `TOSSI_SMO_RIC_TOKEN` | unset (no RIC agent asked), e.g. `http://127.0.0.1:8102` and its token |
+| `TOSSI_SMO_PMS_WAIT_S` | `300` (the PMS pod gets this long to be ready after its one restart) |
 
 | `TOSSI_SMO_MASTER_URL`, `TOSSI_SMO_MASTER_TOKEN` | unset (the TossiAN master that lists the servers; the installer sets both) |
 | `TOSSI_SMO_SSH_DIR` | `/var/lib/tossi-an/ssh` (the agents' SSH key, `id_ed25519`, and `known_hosts`) |
@@ -78,6 +108,24 @@ it. Without a master (a lab), the servers are those in `servers.json` in the sta
 no node under pressure, DNS running, at least 80 free pod slots (the SMO is about 70 pods), none of the SMO's 14 fixed NodePorts held
 by another service, no Strimzi or MariaDB operator, CRD or storage class `smo-storage` of someone else's, the registries its images
 come from, beside CPU, memory, disk and Kubernetes' version. The report says what the SMO would add and what it leaves alone.
+
+## Never on a RAN server
+
+The SMO may share a server with the Near-RT RIC. It **never** shares one with the RAN, and there is no override. Every check and every
+deploy runs a read-only look first (`preflight.py`, the check **No RAN on this server**), before anything is changed, and a RAN server
+blocks the deploy. The signals (each is said in the report; any one is enough):
+
+1. the RAN deploy agent is installed on the server (`systemctl cat tossi-ran-deploy.service`);
+2. RAN software is in the cluster: a Helm release of a RAN chart (`tossi-ran*`, `oai-nrue-rfsim`, `srsue-zmq`, `isac-node`,
+   `leo-tracker`, `tossi-ptp`), the namespace `tossi-o1`, the Deployments `ran-agents`/`ran-live` in `tossi-nms`, or `cu-agent`/`du-agent`
+   in `tossi-an`;
+3. a gNB process runs on the server (`ps -eo comm | grep -qx gnb`, an exact name);
+4. the operator declared it: `TOSSI_SMO_IS_RAN=1` (default off).
+
+What is **not** a signal, because the SMO's and the RIC's own server has it too: `tossi-o1-agent.service`, `netopeer2-server`, the
+RIC's and the SMO's namespaces, the core's deploy agent and the TossiAN master. A probe that cannot run (no `systemctl`, `helm`,
+`ps`) is no signal. An SMO this agent installed itself gets a **warning** if a RAN signal appears later: it is never removed because of
+it. The same rule must be carried to the `smo-remote-targets` branch when it is merged (there it is a check of every target server).
 
 ## Before you run it on a cluster
 
