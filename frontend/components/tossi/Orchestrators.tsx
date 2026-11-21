@@ -18,7 +18,7 @@ type Json = Record<string, any>;
 export function tierOf(id: string): string | null {
   const a = id.toLowerCase();
   if (a === "ran-supervisor-agent" || a === "ran-all-agent") return "RAN MAO";
-  if (a.startsWith("infra-agent") || /^(tossicore-(cp|upf)-agent|cu-agent|du-agent|ru-agent)/.test(a) || /^ran-.+-agent$/.test(a)) return "Specialist Agent";
+  if (a.startsWith("infra-agent") || /^(tossicore-(cp|upf)-agent|cu-agent|du-agent|ru-agent|smo-ops-agent)/.test(a) || /^ran-.+-agent$/.test(a)) return "Specialist Agent";
   return null;
 }
 
@@ -28,13 +28,13 @@ export function useOrchestrators() {
   return { mdo: mdo.data as Json | undefined, shared: shared.data as Json | undefined };
 }
 
-export type PanelId = "imf" | "cda" | "so" | "inv" | "core" | "ran" | "cloud" | "reg" | "coord" | "ai" | "mgr" | "gate" | "audit";
+export type PanelId = "imf" | "cda" | "so" | "inv" | "core" | "ran" | "cloud" | "smo" | "reg" | "coord" | "ai" | "mgr" | "gate" | "audit";
 // the domain columns of the Agents page -> the MDO's domain keys
-export const DOMAIN_KEY: Record<string, "core" | "ran" | "cloud"> = { core: "core", ran: "ran", infra: "cloud" };
+export const DOMAIN_KEY: Record<string, "core" | "ran" | "cloud" | "smo"> = { core: "core", ran: "ran", infra: "cloud", smo: "smo" };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const since = (s: unknown) => (typeof s === "number" && s > 0 ? ago(new Date(s * 1000).toISOString()) : "");
-const DOMAIN: Record<string, string> = { core: "Core", ran: "RAN", cloud: "Cloud", e2e: "End to end" };
+const DOMAIN: Record<string, string> = { core: "Core", ran: "RAN", cloud: "Cloud", smo: "SMO", e2e: "End to end" };
 
 // what each box is called on screen and what it does, in plain words (the agents' views carry the same jobs)
 const TITLE: Record<PanelId, string> = {
@@ -45,6 +45,7 @@ const TITLE: Record<PanelId, string> = {
   core: "Core MAO",
   ran: "RAN MAO",
   cloud: "Cloud MAO",
+  smo: "SMO MAO",
   reg: "Agent Registry",
   coord: "Action Coordinator",
   ai: "AI Gateway",
@@ -145,7 +146,8 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
   switch (id) {
     case "core":
     case "ran":
-    case "cloud": {
+    case "cloud":
+    case "smo": {
       const d = (mdo.domains ?? {})[id] ?? {};
       return (
         <>
@@ -359,9 +361,9 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
 
 // one panel for every box: what it does in plain words, what it holds now, where to act
 export function OrchDrawer({ panel, mdo, shared, onClose, onAgent }: { panel: PanelId | null; mdo?: Json; shared?: Json; onClose: () => void; onAgent: (a: string) => void }) {
-  const where: Record<PanelId, string> = { imf: "MDO", cda: "MDO", so: "MDO", inv: "MDO", core: "Core domain", ran: "RAN domain", cloud: "Cloud domain", reg: "Shared", coord: "Shared", ai: "Shared", mgr: "Shared", gate: "Shared", audit: "Shared" };
+  const where: Record<PanelId, string> = { imf: "MDO", cda: "MDO", so: "MDO", inv: "MDO", core: "Core domain", ran: "RAN domain", cloud: "Cloud domain", smo: "SMO domain", reg: "Shared", coord: "Shared", ai: "Shared", mgr: "Shared", gate: "Shared", audit: "Shared" };
   const job = (p: PanelId): string => {
-    if (p === "core" || p === "ran" || p === "cloud") return MAO_JOB;
+    if (p === "core" || p === "ran" || p === "cloud" || p === "smo") return MAO_JOB;
     const of: Record<string, Json | undefined> = { imf: mdo?.intent_management_function, cda: mdo?.cross_domain_agent, so: mdo?.service_orchestrator, inv: mdo?.network_inventory, reg: shared?.agent_registry, coord: shared?.action_coordinator, ai: shared?.ai_gateway, mgr: shared?.agent_manager, gate: shared?.action_gateway, audit: shared?.audit_trail };
     return String(of[p]?.job ?? "").replace(/^./, (c) => c.toUpperCase());
   };

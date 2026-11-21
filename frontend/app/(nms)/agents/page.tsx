@@ -24,6 +24,7 @@ const COLS: { domain: Domain; title: string; sub: string }[] = [
   { domain: "core", title: "Core", sub: "5G core network functions" },
   { domain: "ran", title: "RAN", sub: "Radio access: CU and DU" },
   { domain: "infra", title: "Cloud", sub: "Servers, Kubernetes, network" },
+  { domain: "smo", title: "SMO", sub: "O-RAN SMO: Non-RT RIC, ONAP" },
 ];
 
 // failing checks first, then the rest

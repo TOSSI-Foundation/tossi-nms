@@ -1,7 +1,7 @@
 // Shapes the NMS expects from TOSSI Agents. They follow the agents API
 // contract being written by the agents team; keep them in sync with it.
 
-export type Domain = "core" | "ran" | "infra" | "master";
+export type Domain = "core" | "ran" | "infra" | "smo" | "master";
 export type AgentState = "watching" | "working" | "needs-you" | "unreachable";
 
 export interface Agent {

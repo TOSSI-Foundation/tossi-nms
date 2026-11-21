@@ -2638,13 +2638,13 @@ body > div:has(> .p-modal) {
 .t-agentnet__bus {
   position: relative;
   height: 2px;
-  /* runs from the first column centre to the last; 36px = 2 x the 18px column gap */
-  margin: 0 calc((100% - 36px) / 6);
+  /* runs from the first column centre to the last; 54px = 3 x the 18px column gap (four columns) */
+  margin: 0 calc((100% - 54px) / 8);
   background: var(--primary);
 }
 .t-agentnet__cols {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
 .t-agentcol {
@@ -5366,8 +5366,8 @@ select.t-input {
    wide: the RAN supervisor centred, the DU and CU agents side by side under it, their layer agents as little boxes,
    all joined by lines as the master is to the columns. The columns stop sharing rows (the chart has its own). */
 .t-agentnet.has-org {
-  .t-agentnet__cols { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: none; align-items: start; }
-  .t-agentnet__bus { margin: 0 calc((100% - 36px) / 8); }   /* from the first column's centre to the last's */
+  .t-agentnet__cols { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; align-items: start; }
+  .t-agentnet__bus { margin: 0 calc((100% - 54px) / 10); }   /* from the first column's centre to the last's (1 2 1 1, three 18 px gaps) */
   .t-agentcol { display: flex; flex-direction: column; grid-row: auto; grid-template-rows: none; }
 }
 .t-org { display: grid; }

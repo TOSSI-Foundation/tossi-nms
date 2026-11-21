@@ -59,6 +59,7 @@ export function domainOf(id: string): Domain {
   if (id.startsWith("tossicore") || id.startsWith("sdcore")) return "core";
   if (id === "cu-agent" || id === "du-agent" || id.startsWith("ran-")) return "ran";
   if (id.startsWith("infra")) return "infra";
+  if (id.startsWith("smo-")) return "smo";
   return "master";
 }
 
