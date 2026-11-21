@@ -6,7 +6,9 @@ failure is explained from a catalogue of the failures this integration has actua
 It runs on the **SMO server** and serves **several RANs**. For each RAN it puts one pod on that RAN's Kubernetes cluster — the
 NETCONF server ([OCUDU-Netconf](https://github.com/TOSSI-Foundation/OCUDU-Netconf)) and the O1 adapter
 ([OCUDU-O1-Adaptor](https://github.com/TOSSI-Foundation/OCUDU-O1-Adaptor)), both pulled from the registry as pinned images — mounts
-the RAN in SDNC, and checks the data path. The RAN itself is never touched.
+the RAN in SDNC, and checks the data path. The RAN's gNB is not restarted or reconfigured, with one documented exception: the **deep
+verify** writes a slice policy value (`RRMPolicyRatio`) through SDNC to the live gNB, waits for the gNB to acknowledge it, and puts the old
+value back (`hops.py` `roundtrip`). If the agent or the connection stops in between, the gNB keeps the test value.
 
 ```
 gNB --WebSocket :8001--> O1 adapter --NETCONF--> NETCONF server <--NETCONF-- SDNC (the SMO)
@@ -30,6 +32,9 @@ handover), and **refuses** what needs a gNB restart (frequency, bandwidth, PCI, 
 gNB with a new config file. The refusals show on the RAN's page.
 
 ## Run it
+The NMS reaches it through its proxy (`/api/o1`, `TOSSI_O1_URL` and `TOSSI_O1_TOKEN` on the NMS): the pages are the group **TOSSI O1** (Overview, Setup).
+TOSSI-DEPLOY installs it with the platform (`deps/o1/o1-agent.yml`) as the same `tossi-o1-agent` unit `start.sh` makes.
+
 ```
 cd o1-agent && sudo ./start.sh          # token in ~/.local/state/tossi-o1/token, settings in /etc/tossi/o1-agent.env
 ```
@@ -37,5 +42,5 @@ Onboard a RAN's cluster once (its administrator): `tools/onboard-ran.sh https://
 that can work in one namespace only. Add the RAN with that kubeconfig, the node's IP, and the gNB's WebSocket address.
 
 ## Tests
-`python3 -m unittest tests.test_agent` (38 tests, a fake world with simulated time; no cluster needed). Every failure the agent explains
+`python3 -m unittest tests.test_agent` (45 tests, a fake world with simulated time; no cluster needed). Every failure the agent explains
 is a scenario there.
