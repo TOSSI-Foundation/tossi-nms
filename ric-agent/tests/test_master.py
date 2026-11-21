@@ -61,5 +61,47 @@ class Announce(unittest.TestCase):
             b'{"ok": false, "error": "stack must be a stack id"}')), "stack must be a stack id")
 
 
+class Lease(unittest.TestCase):
+    def _opener(self, answer):
+        self.sent = []
+
+        def opener(req, timeout=0):
+            self.sent.append(json.loads(req.data))
+            if answer is None:
+                raise OSError("down")
+            return _Resp(json.dumps(answer).encode())
+        return opener
+
+    def test_granted_the_work_runs_then_the_lock_is_given_back_as_changed(self):
+        op = self._opener({"granted": True})
+        ran = []
+        with master.held(_cfg(), "edge-1", "reinstall", opener=op, renew_s=3600):
+            ran.append(1)
+        self.assertEqual(ran, [1])
+        self.assertEqual((self.sent[0]["op"], self.sent[0]["holder"], self.sent[0]["root"]), ("acquire", "ric-edge-1", "ric:edge-1"))
+        self.assertIn("ricplt", self.sent[0]["addresses"])
+        self.assertEqual((self.sent[-1]["op"], self.sent[-1]["changed"]), ("release", True))
+
+    def test_refused_nothing_runs_and_the_reason_is_raised(self):
+        op = self._opener({"granted": False, "reason": "a repair of ricplt is in flight"})
+        with self.assertRaises(master.NotGranted) as e:
+            with master.held(_cfg(), "host", "stop", opener=op):
+                self.fail("must not run")
+        self.assertIn("ricplt", str(e.exception))
+
+    def test_a_master_that_does_not_answer_does_not_stop_the_operators_action(self):
+        said = []
+        with master.held(_cfg(), "host", "stop", log=said.append, opener=self._opener(None)):
+            pass
+        self.assertTrue(said and "did not answer" in said[0])
+
+    def test_a_long_job_renews_the_lease(self):
+        import time
+        op = self._opener({"granted": True})
+        with master.held(_cfg(), "host", "reinstall", opener=op, renew_s=0.05):
+            time.sleep(0.2)
+        self.assertGreaterEqual(sum(1 for b in self.sent if b["op"] == "acquire"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

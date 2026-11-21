@@ -507,13 +507,26 @@ class Deployer:
         # leftovers of an earlier failed deploy, or the operator's reinstall: cleaned first
         dirty = bool(st.get("installed")) and (reinstall or phase in ("failing", "partial"))
         name = components.flavour_name(sel)
-        return self._start("reinstall" if reinstall else "deploy", name, user, lambda j: self._deploy(j, sel, dirty, install_k8s))
+        work = lambda j: self._deploy(j, sel, dirty, install_k8s)                          # noqa: E731
+        # an SMO of this agent's that is there is changed: under the platform's change lock (a first deploy needs none)
+        return self._start("reinstall" if reinstall else "deploy", name, user,
+                           (lambda j: self._leased(j, "reinstall" if reinstall else "redeploy", work)) if dirty else work)
 
     def stop(self, user: str = "admin") -> Job:
         st = self.state()
         if st.get("phase", "idle") == "idle" or not st.get("installed"):
             raise ValueError("this agent installed no SMO here (it never removes one it did not install)")
-        return self._start("stop", st.get("flavour") or "default", user, self._stop)
+        return self._start("stop", st.get("flavour") or "default", user, lambda j: self._leased(j, "stop", self._stop))
+
+    def _leased(self, job: Job, action: str, work) -> bool:
+        """`work` changes an SMO of this agent's: under the TossiAN master's lease on its namespaces (master.held), so the
+        SMO ops agent and the TossiAN agents never repair it at the same time. Refused: said, nothing changed."""
+        try:
+            with master.held(self.cfg, self.cur.name, action, log=job.log):
+                return work(job)
+        except master.NotGranted as e:
+            job.log(f"!! not started: the platform's change lock was not given ({e}). Try again when that repair is over.")
+            return False
 
     def accept(self, user: str = "admin") -> dict:
         """The operator keeps an SMO that is up with problems as it is: it is watched, and no more is said about it."""

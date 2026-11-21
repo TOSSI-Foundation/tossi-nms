@@ -14,12 +14,22 @@ Best effort: a master that does not answer never stops or fails a deploy (the re
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import threading
 import urllib.request
 
 STACK = "smo"
 AGENT = "smo-deploy-agent"
 ANNOUNCE_S = 300
+# what a reinstall or a stop changes: the lease names these, so it clashes with the SMO ops agent's leases
+# ("smo:<namespace>/<kind>/<workload>" counts its namespace too) and with any TossiAN repair there
+NAMESPACES = ("onap", "nonrtric", "smo", "strimzi-system", "mariadb-operator")
+LEASE_RENEW_S = 300                     # the master lets a lease lapse after 15 min without word from its holder
+
+
+class NotGranted(Exception):
+    """The master refused the change lock: a repair is in flight on the SMO, or a cause upstream comes first."""
 
 
 def _post(cfg, path: str, body: dict, opener) -> str:
@@ -46,3 +56,49 @@ def context(cfg, server: str, kind: str, detail: str, extra: dict, opener=urllib
     """One line in the master's activity feed: kind 'smo-deployed' / 'smo-removed' / 'smo-deploy-failed'."""
     return _post(cfg, "/api/v1/agents/activity",
                  {"kind": kind, "agent": AGENT, "detail": detail, "server": server or "host", **extra}, opener)
+
+
+def _call(cfg, path: str, body: dict, opener) -> dict | None:
+    req = urllib.request.Request(f"{cfg.master_url}{path}", json.dumps(body).encode(),
+                                 {"Content-Type": "application/json", "Authorization": f"Bearer {cfg.master_token}"})
+    try:
+        with opener(req, timeout=5) as r:
+            return json.loads(r.read() or b"{}")
+    except Exception:  # noqa: BLE001 - "did not answer", never a guess
+        return None
+
+
+@contextlib.contextmanager
+def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: None, opener=urllib.request.urlopen,
+         renew_s: int = LEASE_RENEW_S):
+    """The platform's change lock (the TossiAN master's lease) on an SMO of this agent's while the block changes it (a
+    reinstall, a stop): renewed while it runs, given back after (changed: the namespaces settle before anyone repairs
+    them). A refusal raises NotGranted. A master that does not answer does not stop the operator's own action: no TossiAN
+    agent changes anything while the master is down. Without a master set, nothing is asked."""
+    out = {"changed": True}
+    if not cfg.master_url:
+        yield out
+        return
+    holder, root = f"{STACK}-{server or 'host'}", f"{STACK}:{server or 'host'}"
+    ask = {"op": "acquire", "holder": holder, "root": root, "addresses": list(namespaces), "fault": action}
+    got = _call(cfg, "/api/v1/agents/lease", ask, opener)
+    if got is None:
+        log("(the TossiAN master did not answer: this goes on without the platform's change lock; no TossiAN agent "
+            "changes anything while the master is down)")
+        yield out
+        return
+    if not got.get("granted"):
+        raise NotGranted(str(got.get("reason") or "the platform's change lock was not given"))
+    stop = threading.Event()
+
+    def renew() -> None:
+        while not stop.wait(renew_s):
+            _call(cfg, "/api/v1/agents/lease", ask, opener)    # the same holder again: a renewal
+
+    threading.Thread(target=renew, name="smo-lease", daemon=True).start()
+    try:
+        yield out
+    finally:
+        stop.set()
+        _call(cfg, "/api/v1/agents/lease", {"op": "release", "holder": holder, "root": root, "changed": bool(out["changed"])},
+              opener)
