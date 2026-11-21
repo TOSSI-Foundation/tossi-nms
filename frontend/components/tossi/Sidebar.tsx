@@ -90,6 +90,14 @@ const NAV: Section[] = [
     ],
   },
   {
+    id: "o1",
+    label: "TOSSI O1",
+    items: [
+      { href: "/o1/overview", label: "Overview", icon: "coordinator" },
+      { href: "/o1/setup", label: "Setup", icon: "play" },
+    ],
+  },
+  {
     id: "agents",
     label: "TOSSI Agents",
     items: [
