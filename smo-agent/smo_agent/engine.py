@@ -31,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import components, diagnose, health, images, master, pms, preflight
+from . import components, pull, diagnose, health, images, master, pms, preflight
 from .config import Config
 from .runner import Runner
 from .targets import Targets
@@ -625,6 +625,34 @@ class Deployer:
         self._set(hub_patch={"hub": hub, "v": 2})
         return True
 
+    def _pull_images(self, job: Job, sel: dict) -> bool:
+        """Every image of the choice on the server before the install scripts run (pull.py): from Docker Hub, one at a
+        time, Docker Hub's "slow down" waited out. An image that still cannot be pulled stops the deploy here, before
+        anything is installed. No crictl on the server: the kubelet pulls them during the install, as before."""
+        refs = [r["target"] for r in images.required(sel, self.hub)]
+        job.log(f"{len(refs)} images, from Docker Hub ({self.hub}), one at a time")
+        pretty = {"@@HERE": "  here already:", "@@PULLED": "  pulled", "@@WAIT": " ", "@@FAILED": "  NOT pulled:"}
+
+        def show(line: str) -> None:
+            tag, _, rest = line.partition(" ")
+            job.log(f"{pretty[tag]} {rest}" if tag in pretty else line)
+        job.log("$ crictl pull (each image of the choice that is not here)")
+        rc, out = job.runner.run(pull.script(refs), pull.TIMEOUT_S, on_line=show)
+        if job.cancelled:
+            return False
+        if pull.no_crictl(out):
+            job.log("(no crictl on this server: the kubelet pulls the images during the install)")
+            return True
+        pulled, here, failed = pull.parse(out)
+        if rc != 0 or failed or len(pulled) + len(here) < len(refs):
+            why = "; ".join(f"{r}: {w}" for r, w in list(failed.items())[:3]) or f"the pull stopped (exit {rc})"
+            self._fail(job, f"{len(failed) or len(refs) - len(pulled) - len(here)} of {len(refs)} images could not be pulled from "
+                            f"Docker Hub ({why}). Docker Hub limits how fast one internet address may pull without a login: "
+                            "deploy again later; nothing was installed")
+            return False
+        job.log(f"every image is here: {len(pulled)} pulled now, {len(here)} here already")
+        return True
+
     def _install_k8s(self, job: Job) -> bool:
         """Kubernetes on a server that has none, by it/dep's own tools/setup_k8s/scripts/setup_k8s.sh. That script asks
         "remove any existing cluster? (y/N)" and, answered y, purges kubeadm, kubelet, kubectl and containerd: so it runs only
@@ -726,6 +754,9 @@ class Deployer:
                 return False
         job.step("Use our Docker Hub images")
         if not self._hub_patch(job):
+            return False
+        job.step("Pull the images")
+        if not self._pull_images(job, sel):
             return False
         job.step("Install the prerequisites")
         rc, out = self._run(job, f"bash {shlex.quote(self._scripts)}/layer-0/0-setup-helm3.sh", 1200)

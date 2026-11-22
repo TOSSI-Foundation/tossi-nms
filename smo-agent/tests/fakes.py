@@ -55,7 +55,7 @@ class World:
             (self.fake / "late-bin").mkdir()
             (self.bin / "kubectl").rename(self.fake / "late-bin" / "kubectl")
             _script(self.bin / "kubectl", 'echo "The connection to the server was refused" >&2; exit 1\n')
-        self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake), "TOSSI_HUB_RETRY_S": "0", "TOSSI_SMO_RETRY_S": "0"}
+        self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake), "TOSSI_HUB_RETRY_S": "0", "TOSSI_SMO_RETRY_S": "0", "TOSSI_PULL_WAITS": "0 0 0 0"}
 
     def ssh_scripts(self) -> str:
         """Everything that was sent to a server over ssh (the scripts on stdin)."""
@@ -205,6 +205,20 @@ case "$u" in
   *) echo 200;;
 esac
 exit 0
+''')
+        # crictl: every image is here unless a test lists it in `crictl-missing`; a pull of one listed in `crictl-slow`
+        # ("<ref> <n>") answers 429 n times first; one in `crictl-bad` is not on the hub
+        _script(b / "crictl", f'''echo "crictl $*" >> {f}/crictl.log
+ref="${{@: -1}}"; ref="${{ref#docker.io/}}"
+case "$1" in
+  inspecti) ! grep -qxF "$ref" {f}/crictl-missing 2>/dev/null;;
+  pull)
+    if grep -qxF "$ref" {f}/crictl-bad 2>/dev/null; then echo "rpc error: failed to resolve reference: $ref: not found"; exit 1; fi
+    n=$(sed -n "s|^$ref ||p" {f}/crictl-slow 2>/dev/null); c=$(cat "{f}/slow-$(echo $ref | tr '/:' '__')" 2>/dev/null || echo 0)
+    if [ -n "$n" ] && [ "$c" -lt "$n" ]; then echo $((c+1)) > "{f}/slow-$(echo $ref | tr '/:' '__')"; echo "unexpected status from POST request to https://auth.docker.io/token: 429 Too Many Requests"; exit 1; fi
+    grep -vxF "$ref" {f}/crictl-missing > {f}/crictl-missing.new 2>/dev/null; mv {f}/crictl-missing.new {f}/crictl-missing 2>/dev/null
+    echo "Image is up to date for sha256:0000";;
+esac
 ''')
         # ssh: records how it was called, then runs the remote command here, in the fake world (stdin passes through). A file `ssh_fail`
         # makes it fail the way ssh does (exit 255 and its message).
