@@ -116,6 +116,28 @@ def merge(base: dict, entries: list[dict]) -> tuple[dict, list[str], list[str]]:
     return cfg, managed, conflicts
 
 
+CTRL_HOST = re.compile(r"^https?://([a-z0-9-]+)\.([a-z0-9-]+)(?:\.svc[\w.]*)?(?::\d+)?(?:/|$)")
+
+
+def direct(cfg: dict, missing: set[str]) -> tuple[dict, list[str]]:
+    """The RICs whose A1 controller is not installed (`missing`: controller names) reached directly over A1: their `controller`
+    entry goes, and those controllers with it (the PMS reaches a RIC with no controller directly). -> (config, RICs changed)."""
+    if not missing:
+        return cfg, []
+    cfg = json.loads(json.dumps(cfg))
+    c = cfg.get("config") or {}
+    changed = []
+    for r in c.get("ric") or []:
+        if isinstance(r, dict) and r.get("controller") in missing:
+            r.pop("controller")
+            changed.append(str(r.get("name")))
+    if isinstance(c.get("controller"), list):
+        c["controller"] = [x for x in c["controller"] if not (isinstance(x, dict) and x.get("name") in missing)]
+        if not c["controller"]:
+            c.pop("controller")
+    return cfg, changed
+
+
 def render(cfg: dict) -> str:
     return json.dumps(cfg, indent=2)
 
@@ -188,8 +210,22 @@ class Pms:
         except PmsError as e:
             info["error"] = str(e)                       # a RIC agent that is down changes nothing: what was applied stays
         cfg, managed, conflicts = merge(base, entries)
+        # the chart's RICs go through an A1 controller (SDNC); a choice without it would leave every one of them UNAVAILABLE
+        cfg, info["direct"] = direct(cfg, self.missing_controllers(cfg))
         info.update(entries=entries, managed=managed, conflicts=conflicts, base=base)
         return cfg, info
+
+    def missing_controllers(self, cfg: dict) -> set[str]:
+        """The A1 controllers of the configuration whose Service is not on this cluster (read: kubectl get svc)."""
+        out = set()
+        for x in (cfg.get("config") or {}).get("controller") or []:
+            m = CTRL_HOST.match(str((x or {}).get("baseUrl") or ""))
+            if not m:
+                continue
+            rc, _ = self.d.sh(f"kubectl get svc {m.group(1)} -n {m.group(2)} -o name", 30)
+            if rc != 0:
+                out.add(str(x.get("name")))
+        return out
 
     def pending(self) -> bool:
         """Is there anything to do now? Reads only the state and the RIC agent (no kubectl unless a RIC is reported)."""
@@ -264,6 +300,8 @@ class Pms:
             yml, ymlchanged = fix_yml((app_cm.get("data") or {}).get(YML_KEY, ""))
             rec.update(managed=info["managed"], left_out=info["left_out"], conflicts=info["conflicts"],
                        rics=[{"name": e["name"], "base_url": e["baseUrl"], "state": "configured"} for e in info["entries"] if e["name"] in info["managed"]])
+            if info.get("direct"):
+                log(f"the A1 controller of {', '.join(info['direct'])} is not installed with this choice: they are reached directly over A1")
             if info["error"]:
                 rec["error"] = info["error"]
                 log(f"!! {info['error']}: the RICs applied last time stay")
