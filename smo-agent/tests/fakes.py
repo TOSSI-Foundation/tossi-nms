@@ -124,6 +124,14 @@ class World:
     def helm_releases(self, *charts: str) -> None:
         (self.fake / "helm-list.json").write_text(json.dumps([{"name": c.rsplit("-", 1)[0], "namespace": "default", "chart": c, "status": "deployed"} for c in charts]))
 
+    def running_pods(self, ns: str, *names: str, phase: str = "Running") -> None:
+        """Pods in `ns` (added to the cluster's pods), Running unless `phase` says otherwise."""
+        p = self.fake / "pods.json"
+        d = json.loads(p.read_text())
+        for n in names:
+            d["items"].append({"metadata": {"namespace": ns, "name": n}, "spec": {"containers": [{"name": "c"}]}, "status": {"phase": phase}})
+        p.write_text(json.dumps(d))
+
     def namespaces(self, *names: str) -> None:
         (self.fake / "ns.json").write_text(json.dumps({"items": [{"metadata": {"name": n}, "status": {"phase": "Active"}} for n in names]}))
 

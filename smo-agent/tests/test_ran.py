@@ -34,41 +34,43 @@ class Signals(Base):
         self.assertIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
         self.assertIn("server of its own", c["fix"])
 
-    def test_the_ran_deploy_agent_is_a_ran_server(self):
-        w, d = self.world()
-        w.install_unit("tossi-ran-deploy.service")
-        self.blocked(w, d, "tossi-ran-deploy.service")
+    def allowed(self, d):
+        c = ran(d.check({}))
+        self.assertTrue(c["ok"], c["found"])
+        self.assertEqual(c["found"], "none")
 
     def test_a_gnb_process_is_a_ran_server(self):
         w, d = self.world()
         w.run_process("gnb")
         self.blocked(w, d, "a gNB process runs")
 
-    def test_ran_software_in_helm_is_a_ran_server(self):
+    def test_a_running_ran_release_is_a_ran_server(self):
         w, d = self.world()
         w.helm_releases("tossi-ptp-0.1.0")
-        self.blocked(w, d, "tossi-ptp")
+        w.running_pods("default", "tossi-ptp-7d9f8-abcde")
+        self.blocked(w, d, "the RAN is running: Helm release tossi-ptp (tossi-ptp), 1 pod running")
+
+    def test_a_ran_chart_that_runs_no_pod_is_not_a_ran_server(self):
+        w, d = self.world()
+        w.helm_releases("tossi-ran-cu-0.1.0", "tossi-ran-du-0.1.0")
+        w.running_pods("default", "tossi-ran-cu-0", phase="Pending")       # not running yet
+        w.running_pods("other", "tossi-ran-du-0")                          # another namespace's pod of the same name
+        self.allowed(d)
 
     def test_every_ran_chart_counts(self):
         for chart in ("tossi-ran-0.1.0", "tossi-ran-du-0.1.0", "tossi-ran-ru-emulator-0.1.0", "tossi-ran-cu-1.2.3", "tossi-ran-rfsim-testbed-0.1.0", "oai-nrue-rfsim-0.1.0", "srsue-zmq-0.1.0", "isac-node-0.2.0", "leo-tracker-0.1.0"):
             w, d = self.world()
             w.helm_releases(chart)
+            w.running_pods("default", chart.rsplit("-", 1)[0] + "-0")
             self.assertFalse(ran(d.check({}))["ok"], chart)
 
-    def test_the_o1_namespace_is_a_ran_server(self):
+    def test_the_agents_that_manage_the_ran_are_not_the_ran(self):
+        # the platform host: the RAN deploy agent, the NMS's RAN agents, TossiAN's cu/du agent templates, the O1 namespace
         w, d = self.world()
-        w.namespaces("tossi-o1", "kube-system")
-        self.blocked(w, d, "tossi-o1")
-
-    def test_the_ran_agents_of_the_nms_are_a_ran_server(self):
-        w, d = self.world()
-        w.deployments(("tossi-nms", "ran-live"))
-        self.blocked(w, d, "tossi-nms/ran-live")
-
-    def test_the_cu_and_du_agents_are_a_ran_server(self):
-        w, d = self.world()
-        w.deployments(("tossi-an", "du-agent"))
-        self.blocked(w, d, "tossi-an/du-agent")
+        w.install_unit("tossi-ran-deploy.service")
+        w.namespaces("tossi-o1", "kube-system", "tossi-nms", "tossi-an")
+        w.deployments(("tossi-nms", "ran-agents"), ("tossi-nms", "ran-live"), ("tossi-an", "cu-agent"), ("tossi-an", "du-agent"))
+        self.allowed(d)
 
     def test_the_operators_declaration_is_a_ran_server(self):
         w, d = self.world(is_ran=True)
@@ -81,12 +83,12 @@ class Signals(Base):
             del os.environ["TOSSI_SMO_IS_RAN"]
 
     def test_all_the_signals_are_said_together(self):
-        w, d = self.world()
-        w.install_unit("tossi-ran-deploy.service")
+        w, d = self.world(is_ran=True)
         w.run_process("gnb")
-        w.namespaces("tossi-o1")
+        w.helm_releases("tossi-ran-du-0.1.0")
+        w.running_pods("default", "tossi-ran-du-0")
         found = ran(d.check({}))["found"]
-        for part in ("tossi-ran-deploy", "gNB", "tossi-o1"):
+        for part in ("TOSSI_SMO_IS_RAN", "gNB", "tossi-ran-du"):
             self.assertIn(part, found)
 
     def test_a_probe_that_cannot_run_is_no_signal_never_a_ran(self):
@@ -132,7 +134,7 @@ class NotRan(Base):
 class Blocked(Base):
     def test_a_blocked_deploy_changes_nothing(self):
         w, d = self.world()
-        w.install_unit("tossi-ran-deploy.service")
+        w.run_process("gnb")
         job = d.deploy({})
         finish(d, job)
         self.assertEqual(job.state, "failed")
@@ -151,7 +153,7 @@ class Owned(Base):
         w, d = self.world()
         finish(d, d.deploy({}))
         self.assertEqual(d.state()["phase"], "healthy")
-        w.install_unit("tossi-ran-deploy.service")             # a RAN appears on the SMO's server later
+        w.run_process("gnb")                                    # a RAN appears on the SMO's server later
         rep = d.check({})
         self.assertFalse(ran(rep)["ok"])
         self.assertNotEqual(rep["verdict"], "incompatible")

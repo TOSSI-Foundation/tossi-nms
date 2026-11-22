@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
-"""The RAN never shares a server with the RIC (nor with the SMO): the four signals that say "this server runs the RAN", what the guard
-does and does not touch, and the server that is NOT a RAN server (the SMO + RIC server has tossi-o1-agent, netopeer2, the TossiAN master ...)."""
+"""The RAN never RUNS on the RIC's server (nor on the SMO's): the signals that say "the RAN runs here", what the guard does and does not
+touch, and the servers that are NOT RAN servers (the SMO + RIC server; the platform host with the agents that manage the RAN)."""
 import json
 import re
 import unittest
@@ -60,21 +60,25 @@ class Signals(unittest.TestCase):
         self.assertFalse(c["ok"])
         self.assertIn("TOSSI_RIC_RAN_SERVERS", c["found"])
 
-    def test_s2_the_ran_deploy_agent_installed_is_refused(self):
-        w, d = setup()
-        w.units("tossi-ran-deploy.service")
-        refused(self, d, w, "tossi-ran-deploy.service")
-
     def test_s3_a_ran_chart_is_refused_each_one_by_its_exact_name(self):
         for chart in ("tossi-ran-0.1.0", "tossi-ran-cu-0.1.0", "tossi-ran-du-0.1.0", "tossi-ran-ru-emulator-0.1.0", "tossi-ran-rfsim-testbed-0.1.0",
                       "oai-nrue-rfsim-0.2.0", "srsue-zmq-1.0.0", "isac-node-0.1.0", "leo-tracker-0.1.0", "tossi-ptp-0.1.0"):
             with self.subTest(chart=chart):
                 w, d = setup()
                 w.helm_charts("kong-2.38.0", chart)
+                w.set_pods([pod("default", "rel1-0")])                 # the RAN release (rel1) runs a pod
                 with d.use("edge1"):
                     c = next(c for c in d.check()["checks"] if c["name"] == "No RAN on this server")
                 self.assertFalse(c["ok"], chart)
-                self.assertIn(f"RAN chart {chart.rsplit('-', 1)[0]} is installed", c["found"])
+                self.assertIn(f"the RAN is running: Helm release rel1 ({chart.rsplit('-', 1)[0]}), 1 pod running", c["found"])
+
+    def test_s3_a_ran_chart_that_runs_no_pod_is_allowed(self):
+        w, d = setup()
+        w.helm_charts("tossi-ran-cu-0.1.0", "tossi-ran-du-0.1.0")
+        w.set_pods([pod("default", "rel0-0", job="x", phase="Pending"), pod("other", "rel1-0"), pod("default", "rel10-0")])
+        with d.use("edge1"):
+            c = next(c for c in d.check()["checks"] if c["name"] == "No RAN on this server")
+        self.assertTrue(c["ok"], c["found"])
 
     def test_s3_a_chart_that_only_looks_like_one_is_not_a_signal(self):
         w, d = setup()
@@ -85,24 +89,12 @@ class Signals(unittest.TestCase):
         self.assertEqual(preflight.chart_name("tossi-ran-cu-0.1.0-rc1"), "tossi-ran-cu")
         self.assertEqual(preflight.chart_name("tossi-ran-5g-0.1.0"), "tossi-ran-5g")
 
-    def test_s3_the_o1_namespace_is_refused(self):
+    def test_the_agents_that_manage_the_ran_are_not_the_ran(self):
+        """The platform host: the RAN deploy agent, the NMS's RAN agents, TossiAN's cu/du agent templates, the O1 namespace."""
         w, d = setup()
-        w.namespaces("tossi-o1")
-        refused(self, d, w, "namespace tossi-o1")
-
-    def test_s3_each_ran_layer_agent_deployment_is_refused(self):
-        for ref in ("tossi-nms/ran-agents", "tossi-nms/ran-live", "tossi-an/cu-agent", "tossi-an/du-agent"):
-            with self.subTest(ref=ref):
-                w, d = setup()
-                w.deployments(ref)
-                with d.use("edge1"):
-                    c = next(c for c in d.check()["checks"] if c["name"] == "No RAN on this server")
-                self.assertFalse(c["ok"], ref)
-                self.assertIn(ref, c["found"])
-
-    def test_s3_the_same_names_in_other_namespaces_are_not_a_signal(self):
-        w, d = setup()
-        w.deployments("default/ran-agents", "other/cu-agent", "tossi-an/master-agent", "tossi-an/infra-agent", "tossi-nms/nms", "tossi-nms/mongodb")
+        w.units("tossi-ran-deploy.service")
+        w.namespaces("tossi-o1", "tossi-nms", "tossi-an")
+        w.deployments("tossi-nms/ran-agents", "tossi-nms/ran-live", "tossi-an/cu-agent", "tossi-an/du-agent", "tossi-an/master-agent", "tossi-nms/nms")
         with d.use("edge1"):
             c = next(c for c in d.check()["checks"] if c["name"] == "No RAN on this server")
         self.assertTrue(c["ok"], c["found"])
@@ -119,12 +111,12 @@ class Signals(unittest.TestCase):
 
     def test_every_reason_is_named_when_there_are_several(self):
         w, d = setup(servers=[RAN_EDGE])
-        w.units("tossi-ran-deploy.service")
         w.processes("gnb")
         w.helm_charts("tossi-ptp-0.1.0")
+        w.set_pods([pod("default", "rel0-abc")])
         with d.use("edge1"):
             found = next(c for c in d.check()["checks"] if c["name"] == "No RAN on this server")["found"]
-        for part in ("declared", "tossi-ran-deploy.service", "gNB process", "tossi-ptp"):
+        for part in ("declared", "gNB process", "tossi-ptp"):
             self.assertIn(part, found)
 
     def test_there_is_no_way_to_allow_it(self):
@@ -185,7 +177,7 @@ class NotRan(unittest.TestCase):
         for word in ("apply", "create", "delete", "patch", "rm ", "kill", "systemctl start", "systemctl stop", "systemctl restart", "helm install",
                      "helm upgrade", "apt", "tee ", ">>", "mkdir"):
             self.assertNotIn(word, preflight.RAN_PROBE, word)
-        self.assertEqual(re.findall(r"^\s*(?:\[ -n \"\$\()?(\w+)", preflight.RAN_PROBE, re.M)[:3], ["systemctl", "if", "helm"])
+        self.assertEqual(re.findall(r"^\s*(\w+)", preflight.RAN_PROBE, re.M), ["ps", "true"])
         self.assertIn("grep -qx gnb", preflight.RAN_PROBE)
         self.assertNotIn("pgrep", preflight.RAN_PROBE)
         self.assertNotIn("pkill", preflight.RAN_PROBE)
@@ -211,9 +203,9 @@ class NotRan(unittest.TestCase):
 
 class Survey(unittest.TestCase):
     def test_has_ran_beats_empty_cluster_shared_and_has_ric(self):
-        # no Kubernetes at all (empty), a RAN unit: has-ran
+        # no Kubernetes at all (empty), a gNB running: has-ran
         w, d = setup(no_cluster=True)
-        w.units("tossi-ran-deploy.service")
+        w.processes("gnb")
         self.assertEqual(d.survey("edge1")["kind"], "has-ran")
         # a cluster with nothing else on it
         w, d = setup()
@@ -246,7 +238,7 @@ class Survey(unittest.TestCase):
 
     def test_the_survey_changes_nothing_on_a_ran_server(self):
         w, d = setup(servers=[RAN_EDGE])
-        w.units("tossi-ran-deploy.service")
+        w.processes("gnb")
         d.survey("edge1")
         changed_nothing(self, w)
 
@@ -265,7 +257,6 @@ class AlreadyOurs(unittest.TestCase):
         with d.use("edge1"):
             self.assertEqual(finish(d, d.deploy()).state, "ok")
         before = (len(w.calls("kubectl")), [m for m in w.markers() if m.startswith(("helm-delete", "namespaces-deleted"))])
-        w.units("tossi-ran-deploy.service")
         w.processes("gnb")
         with d.use("edge1"):
             rep = d.check()

@@ -9,7 +9,7 @@ A check that fails is one of three kinds:
   advisory  said, never a block (the OS, reserved resources, GitHub as a fallback, an image that could not be looked up)
 
 One blocking check comes before the others and has no exception: "No RAN on this server". The SMO and the RIC may share a server; the RAN
-never shares one with either (ran_reasons below: four signals, read-only, one probe on the target).
+never shares one with either (ran_reasons below: the RAN running there, read-only).
 
 The numbers are those of a live M-release RIC (2026-11-20): 14 pods, ~0.7 GiB, no resource requests (config.py).
 """
@@ -32,27 +32,14 @@ SYSTEM_NAMESPACES = ("kube-system", "kube-public", "kube-node-lease", "default",
 
 
 # ---- the RAN guard ----------------------------------------------------------------------------------------------------------
-# What says "this server runs the RAN" (read off the real RAN host `seven` and off the SMO + RIC server, 2026-11-20; what the RAN host has
-# and this server has too, such as tossi-o1-agent.service, netopeer2-server, tossi-deploy.service, the TossiAN master and the NMS, is NOT a
-# signal). S1 is the operator's word (a server's role, TOSSI_RIC_RAN_SERVERS); S2..S4 are found on the server by RAN_PROBE.
-RAN_UNIT = "tossi-ran-deploy.service"                                  # S2: the TOSSI RAN deploy agent
+# The rule is about the RAN RUNNING on a server, nothing else. S1 is the operator's word (a server's role, TOSSI_RIC_RAN_SERVERS); S2 a
+# gNB process runs (RAN_PROBE, the exact command name); S3 a pod of a RAN Helm release is Running. The agents that manage the RAN (the
+# RAN deploy agent, the NMS's ran-agents / ran-live, TossiAN's cu/du agent templates, the O1 integration) live on the platform host and
+# are not the RAN; a RAN chart that is installed but runs no pod is not a running RAN either.
 RAN_CHARTS = ("tossi-ran", "tossi-ran-cu", "tossi-ran-du", "tossi-ran-ru-emulator", "tossi-ran-rfsim-testbed", "oai-nrue-rfsim", "srsue-zmq",
-              "isac-node", "leo-tracker", "tossi-ptp")               # S3: Helm charts that are the RAN (by chart name, not by prefix)
-RAN_NAMESPACE = "tossi-o1"                                             # S3: the RAN's O1 integration
-RAN_DEPLOYS = ("tossi-nms/ran-agents", "tossi-nms/ran-live", "tossi-an/cu-agent", "tossi-an/du-agent")     # S3: the RAN layer agents
-# One read-only script, run ON THE TARGET (here or over SSH). It prints one line per signal it finds and nothing else; a command that is
-# not there (no helm, no kubectl, no systemd) prints nothing: a probe that cannot run is no signal. S4 matches the exact command name.
-RAN_PROBE = r"""systemctl cat tossi-ran-deploy.service >/dev/null 2>&1 && echo "unit tossi-ran-deploy.service"
-if command -v helm >/dev/null 2>&1; then
-  helm list -A -o json 2>/dev/null | grep -o '"chart": *"[^"]*"' | sed 's/^"chart": *"\(.*\)"$/chart \1/'
-fi
-if command -v kubectl >/dev/null 2>&1; then
-  [ -n "$(kubectl get ns tossi-o1 -o name 2>/dev/null)" ] && echo "ns tossi-o1"
-  for ref in tossi-nms/ran-agents tossi-nms/ran-live tossi-an/cu-agent tossi-an/du-agent; do
-    [ -n "$(kubectl get deploy "${ref#*/}" -n "${ref%/*}" -o name 2>/dev/null)" ] && echo "deploy $ref"
-  done
-fi
-ps -eo comm 2>/dev/null | grep -qx gnb && echo "proc gnb"
+              "isac-node", "leo-tracker", "tossi-ptp")               # Helm charts that are the RAN (by chart name, not by prefix)
+# One read-only command, run ON THE TARGET (here or over SSH): it prints "proc gnb" or nothing; a command that is not there prints nothing.
+RAN_PROBE = r"""ps -eo comm 2>/dev/null | grep -qx gnb && echo "proc gnb"
 true
 """
 CHART_VERSION = re.compile(r"-v?\d+(?:\.\d+){1,3}(?:[-+][\w.]+)?$")
@@ -64,8 +51,31 @@ def chart_name(chart: str) -> str:
     return CHART_VERSION.sub("", chart or "")
 
 
+def running_ran(releases: list, pods: list) -> list[str]:
+    """The RAN Helm releases that have a Running pod, in words. A pod is the release's by its Helm labels or by its name
+    ("<release>-..."), in the release's namespace."""
+    out = []
+    for r in releases:
+        if not isinstance(r, dict):
+            continue
+        chart, name, ns = chart_name(str(r.get("chart") or "")), str(r.get("name") or ""), str(r.get("namespace") or "")
+        if not name or chart not in RAN_CHARTS:
+            continue
+        n = 0
+        for p in pods:
+            md = (p or {}).get("metadata") or {}
+            if md.get("namespace") != ns or ((p.get("status") or {}).get("phase")) != "Running":
+                continue
+            lb = md.get("labels") or {}
+            if name in (lb.get("app.kubernetes.io/instance"), lb.get("release")) or str(md.get("name") or "").startswith(name + "-"):
+                n += 1
+        if n:
+            out.append(f"the RAN is running: Helm release {name} ({chart}), {n} pod{'s' if n > 1 else ''} running")
+    return out
+
+
 def ran_reasons(cfg, sh, target: str, info: dict | None = None) -> list[str]:
-    """Why this server is a RAN server, one sentence per signal; empty: it is not. Read-only."""
+    """Why the RAN runs on this server, one sentence per signal; empty: it does not. Read-only."""
     why: list[str] = []
     info = info or {}
     if str(info.get("role") or "") == "ran":
@@ -73,26 +83,22 @@ def ran_reasons(cfg, sh, target: str, info: dict | None = None) -> list[str]:
     if target in cfg.ran_servers or str(info.get("name") or "") in cfg.ran_servers:
         why.append("it is named in TOSSI_RIC_RAN_SERVERS")
     rc, out = sh(RAN_PROBE, 60)
-    if rc != 0:
-        return why                                   # the probe did not run: no signal from it, never "RAN"
-    for line in (out or "").splitlines():
-        line = line.strip()
-        m = re.fullmatch(r"(unit|chart|ns|deploy|proc) (\S+)", line)
-        if not m:
-            continue
-        kind, what = m.groups()
-        if kind == "unit" and what == RAN_UNIT:
-            why.append(f"the TOSSI RAN deploy agent ({RAN_UNIT}) is installed")
-        elif kind == "chart" and chart_name(what) in RAN_CHARTS:
-            why.append(f"the RAN chart {chart_name(what)} is installed (Helm)")
-        elif kind == "ns" and what == RAN_NAMESPACE:
-            why.append(f"the namespace {RAN_NAMESPACE} (the RAN's O1 integration) exists")
-        elif kind == "deploy" and what in RAN_DEPLOYS:
-            why.append(f"the RAN's {what} Deployment exists")
-        elif kind == "proc" and what == "gnb":
-            why.append("a gNB process (gnb) is running")
+    if rc == 0 and any(line.strip() == "proc gnb" for line in (out or "").splitlines()):
+        why.append("a gNB process (gnb) is running")
+    rc, out = sh("helm list -A -o json", 30)
+    try:
+        releases = json.loads(out) if rc == 0 and (out or "").strip() else []
+    except ValueError:
+        releases = []
+    releases = [r for r in releases if isinstance(r, dict)] if isinstance(releases, list) else []
+    if any(chart_name(str(r.get("chart") or "")) in RAN_CHARTS for r in releases):
+        rc, out = sh("kubectl get pods -A -o json", 60)
+        try:
+            pods = (json.loads(out).get("items") or []) if rc == 0 else []
+        except (ValueError, AttributeError):
+            pods = []
+        why += running_ran(releases, pods)
     return list(dict.fromkeys(why))
-
 
 def ver(text: str) -> tuple:
     m = re.search(r"v?(\d+)\.(\d+)(?:\.(\d+))?", text or "")
@@ -180,7 +186,7 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
     # the RAN never shares a server with the RIC (the SMO may): before anything else, no exception, no setting that allows it. A RIC this
     # agent installed there stays (it is never removed because of this): said as a warning
     ran = ran_reasons(cfg, sh, target, info)
-    need_ran = "no RAN software or RAN agent on this server: the RIC never shares a server with the RAN (the SMO and the RIC may share one)"
+    need_ran = "no RAN running on this server: the RIC never shares a server with the RAN (the SMO and the RIC may share one)"
     if ran and owned:
         add("RAN on this server (not a block: the RIC is already here)", need_ran, "; ".join(ran), False, RAN_FIX)
     else:

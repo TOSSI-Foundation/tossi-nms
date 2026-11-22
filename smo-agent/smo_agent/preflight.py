@@ -28,12 +28,12 @@ K8S_MIN = (1, 30)
 # namespaces, tossi-deploy.service and the TossiAN master (the core's deploy agent and its agents live on the SMO's server too).
 RAN_CHARTS = ("tossi-ran", "tossi-ran-cu", "tossi-ran-du", "tossi-ran-ru-emulator", "tossi-ran-rfsim-testbed", "oai-nrue-rfsim", "srsue-zmq",
               "isac-node", "leo-tracker", "tossi-ptp")
-RAN_NAMESPACES = ("tossi-o1",)
-RAN_DEPLOYMENTS = {"tossi-nms": ("ran-agents", "ran-live"), "tossi-an": ("cu-agent", "du-agent")}
-# S2 (the RAN deploy agent is installed) and S4 (a gNB runs): one read-only command; a tool that is missing says nothing, and a
-# missing tool is never taken for a RAN. `grep -qx gnb` is an exact process name (never pgrep -f / pkill -f: they match themselves).
-RAN_HOST_PROBE = ("systemctl cat tossi-ran-deploy.service >/dev/null 2>&1 && echo ran-agent; "
-                  "ps -eo comm 2>/dev/null | grep -qx gnb && echo gnb; true")
+# The rule is about the RAN RUNNING on a server, nothing else: a gNB process, or a pod of a RAN Helm release that is Running. The
+# agents that manage the RAN (the RAN deploy agent, the NMS's ran-agents / ran-live, TossiAN's cu/du agent templates) live on the
+# platform host and are not the RAN; a RAN chart that is installed but runs no pod is not a running RAN either.
+# S4 (a gNB runs): one read-only command; a missing tool says nothing, and is never taken for a RAN. `grep -qx gnb` is an exact
+# process name (never pgrep -f / pkill -f: they match themselves).
+RAN_HOST_PROBE = "ps -eo comm 2>/dev/null | grep -qx gnb && echo gnb; true"
 PLUGINS = ("deploy", "undeploy", "cm-push")
 
 
@@ -77,8 +77,31 @@ def _chart_name(chart: str) -> str:
     return re.sub(r"-v?\d[\w.+]*$", "", chart or "")
 
 
+def running_ran(releases: list, pods: list) -> list[str]:
+    """The RAN Helm releases that have a Running pod, in words. A pod is the release's by its Helm labels or by its name
+    ("<release>-..."), in the release's namespace."""
+    out = []
+    for r in releases:
+        if not isinstance(r, dict):
+            continue
+        chart, name, ns = _chart_name(str(r.get("chart") or "")), str(r.get("name") or ""), str(r.get("namespace") or "")
+        if not name or not any(chart.startswith(c) for c in RAN_CHARTS):
+            continue
+        n = 0
+        for p in pods:
+            md = (p or {}).get("metadata") or {}
+            if md.get("namespace") != ns or ((p.get("status") or {}).get("phase")) != "Running":
+                continue
+            lb = md.get("labels") or {}
+            if name in (lb.get("app.kubernetes.io/instance"), lb.get("release")) or str(md.get("name") or "").startswith(name + "-"):
+                n += 1
+        if n:
+            out.append(f"the RAN is running: Helm release {name} ({chart}), {n} pod{'s' if n > 1 else ''} running")
+    return out
+
+
 def ran_signals(cfg, sh, kube: str, namespaces: set | None, target: str = "", info: dict | None = None) -> list[str]:
-    """Why this server is a RAN server (reasons, in words), or [] when nothing says so. Read-only. `namespaces`: the cluster's
+    """Why the RAN runs on this server (reasons, in words), or [] when nothing says so. Read-only. `namespaces`: the cluster's
     namespaces when a cluster answered, else None (the cluster's signals are then no signal)."""
     out: list[str] = []
     info = info or {}
@@ -89,10 +112,7 @@ def ran_signals(cfg, sh, kube: str, namespaces: set | None, target: str = "", in
     if target in getattr(cfg, "ran_servers", ()) or str(info.get("name") or "") in getattr(cfg, "ran_servers", ()):
         out.append("it is named in TOSSI_SMO_RAN_SERVERS")
     rc, text = sh(RAN_HOST_PROBE, 15)
-    seen = set((text or "").split()) if rc == 0 else set()
-    if "ran-agent" in seen:
-        out.append("the RAN deploy agent is installed (tossi-ran-deploy.service)")
-    if "gnb" in seen:
+    if rc == 0 and "gnb" in (text or "").split():
         out.append("a gNB process runs on this server")
     if namespaces is None:
         return out
@@ -101,24 +121,14 @@ def ran_signals(cfg, sh, kube: str, namespaces: set | None, target: str = "", in
         releases = json.loads(text) if rc == 0 and (text or "").strip() else []
     except ValueError:
         releases = []
-    found = sorted({f"{r.get('name')} ({_chart_name(r.get('chart', ''))})" for r in releases if isinstance(r, dict)
-                    and any(_chart_name(r.get("chart", "")).startswith(c) for c in RAN_CHARTS)})
-    if found:
-        out.append("RAN software is installed: Helm release " + ", ".join(found[:4]))
-    for n in RAN_NAMESPACES:
-        if n in namespaces:
-            out.append(f"the RAN's namespace {n} exists")
-    rc, text = sh(f"{kube} get deploy -A -o json", 60)
-    try:
-        items = json.loads(text).get("items") or [] if rc == 0 else []
-    except ValueError:
-        items = []
-    for d in items:
-        md = d.get("metadata") or {}
-        if md.get("name") in RAN_DEPLOYMENTS.get(md.get("namespace"), ()):
-            out.append(f"RAN software runs here: {md['namespace']}/{md['name']}")
+    if any(isinstance(r, dict) and any(_chart_name(str(r.get("chart") or "")).startswith(c) for c in RAN_CHARTS) for r in releases or []):
+        rc, text = sh(f"{kube} get pods -A -o json", 60)
+        try:
+            pods = (json.loads(text).get("items") or []) if rc == 0 else []
+        except ValueError:
+            pods = []
+        out += running_ran(releases if isinstance(releases, list) else [], pods)
     return out
-
 
 def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = False, plan_k8s: bool = False, quick: bool = False, sel: dict | None = None, info: dict | None = None) -> dict:
     """sh(cmd, timeout) -> (rc, output); kube: the kubectl command with the target's context; owned: this agent installed an
@@ -271,7 +281,7 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     # the RAN never shares a server with the SMO: no override. Read-only, before anything changes. An SMO this agent already installed is
     # said (a warning), never removed because of it.
     why = ran_signals(cfg, sh, kube, set(ns) if sv else None, target, info)
-    add("No RAN on this server", "no RAN software or RAN agent on this server: the SMO never shares a server with the RAN (the SMO and the RIC may share one)",
+    add("No RAN on this server", "no RAN running on this server: the SMO never shares a server with the RAN (the SMO and the RIC may share one)",
         "; ".join(why) if why else "none", not why,
         "Deploy the SMO on a server of its own, or on the RIC's server. The RAN stays on its own server.")
 

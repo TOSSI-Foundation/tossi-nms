@@ -167,7 +167,7 @@ class RanRulePerServer(unittest.TestCase):
         with d.use("edge1"):
             finish(d, d.deploy({}))
             self.assertEqual(d.state()["phase"], "healthy")
-        w.install_unit("tossi-ran-deploy.service")             # the RAN agent appears there later
+        w.run_process("gnb")                                    # a gNB starts there later
         s = d.survey("edge1")
         self.assertEqual(s["kind"], "ours")
         with d.use("edge1"):
@@ -186,12 +186,12 @@ class RanRulePerServer(unittest.TestCase):
 
     def test_the_signals_are_looked_for_on_the_server_over_ssh(self):
         w, d = self.world(servers=(EDGE,))
-        w.install_unit("tossi-ran-deploy.service")
+        w.run_process("gnb")
         before = len(w.ssh_calls())
         with d.use("edge1"):
             c = check(d.check({}))
         self.assertFalse(c["ok"])
-        self.assertIn("tossi-ran-deploy.service", c["found"])
+        self.assertIn("a gNB process runs", c["found"])
         self.assertGreater(len(w.ssh_calls()), before)
 
 
