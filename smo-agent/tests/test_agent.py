@@ -525,6 +525,26 @@ class Deploy(Base):
         self.assertIn("cancelled", st["reason"])
 
 
+class SlowInternet(Base):
+    def reach(self, rep, host):
+        return next(c for c in rep["checks"] if c["name"] == f"Reach {host}")
+
+    def test_a_server_slow_for_a_moment_is_reachable(self):
+        w, d = self.world("ok")
+        (w.fake / "curl_flaky").write_text("nexus3.o-ran-sc.org 2\n")         # no answer twice, then it answers
+        rep = d.check({})
+        self.assertTrue(self.reach(rep, "nexus3.o-ran-sc.org")["ok"])
+        self.assertEqual(sum(1 for c in w.calls("curl") if "nexus3.o-ran-sc.org" in c), 3)
+
+    def test_a_server_that_never_answers_is_said_after_three_tries(self):
+        w, d = self.world("ok")
+        (w.fake / "curl_fail").write_text("nexus3.o-ran-sc.org\n")
+        rep = d.check({})
+        self.assertFalse(self.reach(rep, "nexus3.o-ran-sc.org")["ok"])
+        self.assertEqual(sum(1 for c in w.calls("curl") if "nexus3.o-ran-sc.org" in c), 3)
+        self.assertEqual(rep["verdict"], "incompatible")
+
+
 class AfterTheFirstDeploy(Base):
     def test_a_later_fault_is_watched_never_repaired(self):
         w, d = self.world("ok")

@@ -37,6 +37,10 @@ RAN_HOST_PROBE = "ps -eo comm 2>/dev/null | grep -qx gnb && echo gnb; true"
 PLUGINS = ("deploy", "undeploy", "cm-push")
 
 
+# a command that may meet a slow moment of a server on the internet: tried up to three times, 3 s apart; its last exit code counts
+_TRIES = "for t in 1 2 3; do {cmd} && exit 0; [ $t = 3 ] || sleep ${{TOSSI_SMO_RETRY_S:-3}}; done; exit 1"
+
+
 def ver(text: str) -> tuple:
     m = re.search(r"v?(\d+)\.(\d+)(?:\.(\d+))?", text or "")
     return tuple(int(x or 0) for x in m.groups()) if m else ()
@@ -247,12 +251,13 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     for p in (() if quick else PLUGINS):
         add(f"Helm plugin {p}", "installed", "installed" if p in have else "missing", p in have, "layer-0/0-setup-helm3.sh installs it.", fixable=True)
 
+    # a server on the internet that is slow for a moment is not "unreachable": up to three tries, 20 s each, before it is said
     for host, url in ([] if quick else REACH):
-        rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' {url}", 15)
+        rc, out = sh(_TRIES.format(cmd=f"curl -sS -m 20 -o /dev/null -w '%{{http_code}}' {url}"), 80)
         add(f"Reach {host}", "reachable", "reachable" if rc == 0 else "no answer", rc == 0, "Allow this server to reach it (firewall, proxy).")
     # the registries the SMO's images come from (read off the pods of a live SMO): a 401 is the registry asking to log in, which is an answer
     for reg in ([] if quick else cfg.registries):
-        rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' https://{reg}/v2/", 15)
+        rc, out = sh(_TRIES.format(cmd=f"curl -sS -m 20 -o /dev/null -w '%{{http_code}}' https://{reg}/v2/"), 80)
         add(f"Registry {reg}", "reachable (the SMO's images are pulled from it)", "reachable" if rc == 0 else "no answer", rc == 0,
             "Allow the cluster's nodes to reach it (firewall, proxy), or give them a mirror.")
 

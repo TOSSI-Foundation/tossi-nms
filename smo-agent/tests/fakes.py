@@ -55,7 +55,7 @@ class World:
             (self.fake / "late-bin").mkdir()
             (self.bin / "kubectl").rename(self.fake / "late-bin" / "kubectl")
             _script(self.bin / "kubectl", 'echo "The connection to the server was refused" >&2; exit 1\n')
-        self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake), "TOSSI_HUB_RETRY_S": "0"}
+        self.env = {"PATH": f"{self.bin}:{ORIG_PATH}", "FAKE": str(self.fake), "TOSSI_HUB_RETRY_S": "0", "TOSSI_SMO_RETRY_S": "0"}
 
     def ssh_scripts(self) -> str:
         """Everything that was sent to a server over ssh (the scripts on stdin)."""
@@ -192,6 +192,8 @@ exit 0
         # `repo:tag` per line: 404), `hub-private` (401: the repository is not there yet, or private), or `hub-down` (no answer)
         _script(b / "curl", f'''echo "curl $*" >> {f}/curl.log
 for w in $(cat {f}/curl_fail 2>/dev/null); do case "$*" in *"$w"*) echo "curl: (28) timed out" >&2; exit 28;; esac; done
+while read -r w n; do [ -n "$w" ] || continue; case "$*" in *"$w"*) c=$(cat {f}/flaky-$w 2>/dev/null || echo 0); echo $((c+1)) > {f}/flaky-$w
+  [ "$c" -lt "$n" ] && {{ echo "curl: (28) timed out" >&2; exit 28; }};; esac; done < <(cat {f}/curl_flaky 2>/dev/null)
 if [ -f {f}/curl_routes ]; then while IFS="$(printf '\\t')" read -r k v; do case "$*" in *"$k"*) printf '%s' "$v"; exit 0;; esac; done < {f}/curl_routes; fi
 for u; do :; done
 case "$u" in
