@@ -78,7 +78,7 @@ function OpsAgent() {
       state={s.error ? "in error" : s.governance.frozen ? "kill switch on" : s.gate.may_act ? "watching" : "holding"}
       tone={s.error ? "danger" : s.governance.frozen ? "warn" : "ok"}
       rows={[
-        { label: "Autonomy", value: s.governance.label },
+        { label: "Autonomy", value: `${s.governance.autonomy} · ${String(s.governance.label).split(":")[0]}` },
         { label: "Watches", value: s.namespaces.length ? s.namespaces.join(", ") : "no SMO yet" },
         { label: "Incidents", value: `${i.open} open${i.waiting_for_operator ? `, ${i.waiting_for_operator} waiting for you` : ""}` },
         { label: "Learned fixes", value: String(s.learned) },

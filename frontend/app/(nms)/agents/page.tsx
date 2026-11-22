@@ -454,7 +454,7 @@ function AgentsView() {
                         {dom ? [dom.played_by === "ran-supervisor-agent" ? "the RAN supervisor" : "inside the MDO", ...stacks].join(" · ") : stacks.length ? stacks.join(" · ") : c.sub}
                       </div>
                       {c.domain === "ran" && layers > 0 && <div className="t-agentcol__sub">+ {layers} RAN layer agents, on the RAN agents tab</div>}
-                      {c.domain === "smo" && <div className="t-agentcol__sub">+ 3 deploy agents (SMO, Near-RT RIC, O1), on the SMO agents tab</div>}
+                      {c.domain === "smo" && <div className="t-agentcol__sub">+ 3 deploy agents, on the SMO tab</div>}
                     </div>
                     <span className="t-agentcol__count">{all.length}</span>
                   </div>
