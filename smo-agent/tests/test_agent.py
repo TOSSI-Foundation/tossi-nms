@@ -507,6 +507,23 @@ class Deploy(Base):
         finish(d, job)
         self.assertEqual(job.state, "cancelled")
 
+    def test_a_deploy_cancelled_while_installing_can_be_deployed_again(self):
+        w, d = self.world("ok")
+        script = w.dep / "smo-install/scripts/layer-2/2-install-oran.sh"
+        script.write_text("#!/bin/bash\nsleep 30\n")
+        job = d.deploy({})
+        for _ in range(200):
+            if d.state().get("phase") == "deploying":
+                break
+            time.sleep(0.05)
+        time.sleep(0.3)
+        self.assertIsNotNone(d.cancel(job.id))
+        finish(d, job)
+        self.assertEqual(job.state, "cancelled")
+        st = d.state()
+        self.assertEqual(st["phase"], "failing")
+        self.assertIn("cancelled", st["reason"])
+
 
 class AfterTheFirstDeploy(Base):
     def test_a_later_fault_is_watched_never_repaired(self):

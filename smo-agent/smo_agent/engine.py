@@ -508,7 +508,13 @@ class Deployer:
         # leftovers of an earlier failed deploy, or the operator's reinstall: cleaned first
         dirty = bool(st.get("installed")) and (reinstall or phase in ("failing", "partial"))
         name = components.flavour_name(sel)
-        work = lambda j: self._deploy(j, sel, dirty, install_k8s)                          # noqa: E731
+        def work(j):
+            ok = self._deploy(j, sel, dirty, install_k8s)
+            # a cancelled deploy leaves what it installed so far: never "deploying" (that would refuse the next deploy), but failing,
+            # so the next deploy cleans it up first
+            if j.cancelled and self.state().get("phase") == "deploying":
+                self._set(phase="failing", reason="the deploy was cancelled: deploy again to clean up what it left and start over")
+            return ok
         # an SMO of this agent's that is there is changed: under the platform's change lock (a first deploy needs none)
         return self._start("reinstall" if reinstall else "deploy", name, user,
                            (lambda j: self._leased(j, "reinstall" if reinstall else "redeploy", work)) if dirty else work)
