@@ -100,6 +100,10 @@ def ran_reasons(cfg, sh, target: str, info: dict | None = None) -> list[str]:
         why += running_ran(releases, pods)
     return list(dict.fromkeys(why))
 
+# a command that may meet a slow moment of a server on the internet: tried up to three times, 3 s apart; its last exit code counts
+_TRIES = "for t in 1 2 3; do {cmd} && exit 0; [ $t = 3 ] || sleep ${{TOSSI_RIC_RETRY_S:-3}}; done; exit 1"
+
+
 def ver(text: str) -> tuple:
     m = re.search(r"v?(\d+)\.(\d+)(?:\.(\d+))?", text or "")
     return tuple(int(x or 0) for x in m.groups()) if m else ()
@@ -274,20 +278,20 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
     if not quick:
         reach = {}
         for host, url in (("gerrit.o-ran-sc.org", "https://gerrit.o-ran-sc.org/r/ric-plt/ric-dep"), ("github.com", "https://github.com")):
-            rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' {url}", 15)
+            rc, out = sh(_TRIES.format(cmd=f"curl -sS -m 20 -o /dev/null -w '%{{http_code}}' {url}"), 80)
             reach[host] = rc == 0
         add("Reach the ric-dep repository", "gerrit.o-ran-sc.org or github.com", "reachable" if reach["gerrit.o-ran-sc.org"] or reach["github.com"] else "no answer",
             reach["gerrit.o-ran-sc.org"] or reach["github.com"], "Allow this server to reach gerrit.o-ran-sc.org (or github.com).")
         add("Reach github.com", "reachable (the fallback for gerrit)", "reachable" if reach["github.com"] else "no answer", reach["github.com"],
             "Allow this server to reach github.com.")
         if not h:
-            rc, out = sh("curl -sS -m 8 -o /dev/null -w '%{http_code}' https://get.helm.sh", 15)
+            rc, out = sh(_TRIES.format(cmd="curl -sS -m 20 -o /dev/null -w '%{http_code}' https://get.helm.sh"), 80)
             add("Reach get.helm.sh", "reachable (Helm is installed from it)", "reachable" if rc == 0 else "no answer", rc == 0,
                 "Allow this server to reach get.helm.sh, or install Helm 3 yourself.")
         # the registries the RIC's images come from (read off the pods of a live RIC): a 401 is the registry asking to log in, an answer
         regs = {}
         for reg in cfg.registries:
-            rc, out = sh(f"curl -sS -m 8 -o /dev/null -w '%{{http_code}}' https://{reg}/v2/", 15)
+            rc, out = sh(_TRIES.format(cmd=f"curl -sS -m 20 -o /dev/null -w '%{{http_code}}' https://{reg}/v2/"), 80)
             regs[reg] = rc == 0
             add(f"Registry {reg}", "reachable (the RIC's images are pulled from it)", "reachable" if rc == 0 else "no answer", rc == 0,
                 "Allow this server's nodes to reach it (firewall, proxy), or give them a mirror.")

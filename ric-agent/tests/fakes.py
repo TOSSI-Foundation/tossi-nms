@@ -95,7 +95,7 @@ class World:
             _script(self.bin / "kubectl", 'echo "The connection to the server was refused" >&2; exit 1\n')
         for t in missing:                                      # a tool the server lacks: the fake `sudo apt-get install` brings it back
             (self.bin / t).rename(self.fake / "stash" / t)
-        self.env = {"PATH": f"{self.bin}:{self.root / 'sys'}", "FAKE": str(self.fake), "TOSSI_RIC_EXTRA_PATH": str(self.bin)}      # no real folder of the host, and no empty PATH element
+        self.env = {"PATH": f"{self.bin}:{self.root / 'sys'}", "FAKE": str(self.fake), "TOSSI_RIC_EXTRA_PATH": str(self.bin), "TOSSI_RIC_RETRY_S": "0"}      # no real folder of the host, and no empty PATH element
 
     # ---- what the tests look at
     def calls(self, name: str = "kubectl") -> list[str]:
