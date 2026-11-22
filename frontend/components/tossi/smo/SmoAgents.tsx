@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Card, CardHead, PageHead, Pill, type Tone } from "@/components/tossi/ui";
+import { Card, CardHead, PageHead, type Tone } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { AgentGlyph } from "@/components/tossi/agentsUi";
 import { useAgents } from "@/utils/agents/hooks";
@@ -18,11 +18,8 @@ import { useRans } from "@/utils/o1/api";
 
 const SUB = "TOSSI SMO's agents: one operates the SMO, three deploy and connect it.";
 
-type Phase = "idle" | "deploying" | "healthy" | "partial" | "degraded" | "failing";
-const PHASE_TONE: Record<Phase, Tone> = { idle: "idle", deploying: "info", healthy: "ok", partial: "warn", degraded: "warn", failing: "danger" };
-const PHASE_TEXT: Record<Phase, string> = { idle: "nothing deployed", deploying: "deploying", healthy: "healthy", partial: "partly up", degraded: "degraded", failing: "failing" };
-const phaseTone = (p?: string | null): Tone => PHASE_TONE[(p ?? "idle") as Phase] ?? "idle";
-const phaseText = (p?: string | null) => PHASE_TEXT[(p ?? "idle") as Phase] ?? String(p);
+// a deploy agent's state line says only a problem of what it deployed; the facts below name what it deployed
+const problem = (p?: string | null) => (p === "failing" ? "Its deploy is failing" : p === "degraded" || p === "partial" ? "What it deployed is degraded" : "");
 const down = (e: unknown) => (e instanceof Error ? e.message : "not answering");
 const where = (t?: string | null) => (!t || t === "host" ? "this server" : t);
 
@@ -42,9 +39,9 @@ function SmoCard({ name, role, state, tone, rows, links }: {
           <div className="t-agent__name">{name}</div>
           <div className="t-agent__where">{role}</div>
         </div>
-        <Pill tone={tone}>{state}</Pill>
       </div>
       <div className="t-agent__body">
+        <div className={`t-ranag__state${tone === "danger" || tone === "warn" ? " is-error" : tone === "info" ? " is-running" : ""}`}>{state}</div>
         <dl className="t-smonet__rows">
           {rows.map((r) => (
             <div key={r.label} style={{ display: "contents" }}>
@@ -70,15 +67,14 @@ function OpsAgent() {
   const s = q.data;
   const links = [{ href: "/smo/ops", label: "Ops agent" }];
   if (!s)
-    return <SmoCard name="SMO ops agent" role="Watches and fixes the SMO" state={q.isPending ? "reading" : "not answering"}
+    return <SmoCard name="SMO ops agent" role="Watches and fixes the SMO" state={q.isPending ? "Reading" : "Not answering"}
       tone={q.isPending ? "idle" : "warn"} rows={[{ label: "Agent", value: q.isPending ? "…" : down(q.error) }]} links={links} />;
   const i = s.incidents;
   return (
     <SmoCard name="SMO ops agent" role="Watches and fixes the SMO"
-      state={s.error ? "in error" : s.governance.frozen ? "kill switch on" : s.gate.may_act ? "watching" : "holding"}
+      state={s.error ? "In error" : s.governance.frozen ? "Kill switch on" : "Reporting"}
       tone={s.error ? "danger" : s.governance.frozen ? "warn" : "ok"}
       rows={[
-        { label: "Autonomy", value: `${s.governance.autonomy} · ${String(s.governance.label).split(":")[0]}` },
         { label: "Watches", value: s.namespaces.length ? s.namespaces.join(", ") : "no SMO yet" },
         { label: "Incidents", value: `${i.open} open${i.waiting_for_operator ? `, ${i.waiting_for_operator} waiting for you` : ""}` },
         { label: "Learned fixes", value: String(s.learned) },
@@ -94,11 +90,11 @@ function SmoDeployAgent() {
   const answering = !!t.data;
   return (
     <SmoCard name="SMO deploy agent" role="Installs the SMO"
-      state={!answering ? (t.isPending ? "reading" : "not answering") : s?.deploying ? "deploying" : phaseText(s?.phase)}
-      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying ? "info" : phaseTone(s?.phase)}
+      state={!answering ? (t.isPending ? "Reading" : "Not answering") : s?.deploying ? "Deploying" : problem(s?.phase) || "Reporting"}
+      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying ? "info" : problem(s?.phase) ? "warn" : "ok"}
       rows={answering ? [
         { label: "Server", value: where(target) },
-        { label: "SMO", value: s?.deployed ? `${s.flavour ?? "SMO"}` : "not deployed" },
+        { label: "SMO", value: s?.deployed ? s.flavour ?? "deployed" : "not deployed" },
       ] : [{ label: "Agent", value: t.isPending ? "…" : down(t.error) }]}
       links={[{ href: "/smo/deploy", label: "Deploy" }, { href: "/smo/components", label: "Components" }]} />
   );
@@ -112,8 +108,8 @@ function RicDeployAgent() {
   const answering = !!t.data;
   return (
     <SmoCard name="Near-RT RIC deploy agent" role="Installs the Near-RT RIC"
-      state={!answering ? (t.isPending ? "reading" : "not answering") : s?.deploying ? "deploying" : phaseText(s?.phase)}
-      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying ? "info" : phaseTone(s?.phase)}
+      state={!answering ? (t.isPending ? "Reading" : "Not answering") : s?.deploying ? "Deploying" : problem(s?.phase) || "Reporting"}
+      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying ? "info" : problem(s?.phase) ? "warn" : "ok"}
       rows={answering ? [
         { label: "Server", value: where(target) },
         { label: "In the SMO", value: rics.length ? `${rics.filter((r) => r.available).length} of ${rics.length} available` : "none registered" },
@@ -128,8 +124,8 @@ function O1Agent() {
   const bad = (rans ?? []).filter((r) => r.phase === "failing" || r.phase === "degraded").length;
   return (
     <SmoCard name="O1 integration agent" role="Connects each RAN over O1"
-      state={!rans ? (q.isPending ? "reading" : "not answering") : bad ? `${bad} with problems` : rans.length ? "connected" : "no RAN yet"}
-      tone={!rans ? (q.isPending ? "idle" : "warn") : bad ? "warn" : rans.length ? "ok" : "idle"}
+      state={!rans ? (q.isPending ? "Reading" : "Not answering") : bad ? `${bad} RAN${bad > 1 ? "s" : ""} with problems` : "Reporting"}
+      tone={!rans ? (q.isPending ? "idle" : "warn") : bad ? "warn" : "ok"}
       rows={rans ? [{ label: "RANs", value: rans.length ? rans.map((r) => r.name).slice(0, 3).join(", ") + (rans.length > 3 ? ` +${rans.length - 3}` : "") : "none" }]
         : [{ label: "Agent", value: q.isPending ? "…" : down(q.error) }]}
       links={[{ href: "/o1/overview", label: "O1 overview" }, { href: "/o1/setup", label: "Setup" }]} />
