@@ -215,7 +215,8 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
   // a RIC that is here is changed by a reinstall (its data is wiped); a first deploy is the Deploy button
   const here = h === "ok" || h === "degraded" || h === "partial";
   const needsK8s = chosen?.kind === "empty" && !installK8s;
-  const sw = kindWhy(chosen);
+  // never while the servers are still being looked at, nor to a server the list does not show
+  const sw = !servers.data ? "Looking at the servers first (step 1)" : !chosen ? "Pick the server in step 1" : kindWhy(chosen);
   const deployWhy = !admin
     ? why
     : running

@@ -1,0 +1,42 @@
+// The SMO Deploy page rendered once on the server (not a browser): the Deploy button stays off until the servers have been looked at
+// and the chosen one can take the SMO.
+import { renderToString } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { Choice, ServerLook, Servers, Status } from "@/utils/smo/model";
+
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/smo/deploy" }));
+jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
+
+import { SmoDeploy } from "./SmoDeploy";
+
+const CHOICES: Choice[] = [{ key: "nonrtric", name: "Non-RT RIC", default: true }];
+const look = (over: Partial<ServerLook>): ServerLook => ({ name: "host", host: true, kind: "cluster", fits: true, recommended: false, summary: "A cluster with room.", blocks: [], ...over });
+const IDLE = { target: "host", deployed: false, phase: "idle", namespaces: [], components: [], problems: [] } as unknown as Status;
+
+function deployButton(servers: Servers | null): string {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc.setQueryData(["smo", "flavours"], { flavours: [], needs: { cpu: 20, mem_gb: 64, disk_gb: 100, k8s: "1.30", helm_min: "3.12.0", helm_max: "4.0.0" } });
+  qc.setQueryData(["smo", "components"], { components: CHOICES });
+  qc.setQueryData(["smo", "targets"], { targets: ["host"], selected: "host" });
+  if (servers) qc.setQueryData(["smo", "servers"], servers);                     // no servers: still being looked at
+  qc.setQueryData(["smo", "status", "host"], IDLE);
+  qc.setQueryData(["smo", "jobs"], []);
+  const html = renderToString(<QueryClientProvider client={qc}><SmoDeploy /></QueryClientProvider>);
+  return html.match(/<button[^>]*t-btn--primary[^>]*>/)?.[0] ?? "";
+}
+
+describe("SMO Deploy button", () => {
+  it("is off while the servers are still being looked at", () => {
+    const b = deployButton(null);
+    expect(b).toContain('disabled=""');
+    expect(b).toContain('title="Looking at the servers first (step 1)"');
+  });
+  it("is off when the chosen server cannot take the SMO, and says why", () => {
+    const b = deployButton({ selected: "host", servers: [look({ fits: false, kind: "shared", summary: "Pod slots: needs 80 free; found 55." })] });
+    expect(b).toContain('disabled=""');
+    expect(b).toContain("this server cannot take the SMO: Pod slots: needs 80 free; found 55.");
+  });
+  it("is on once the chosen server is listed and fits", () => {
+    expect(deployButton({ selected: "host", servers: [look({})] })).not.toContain('disabled=""');
+  });
+});

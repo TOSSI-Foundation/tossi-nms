@@ -44,11 +44,11 @@ const JOB: Job = {
   steps: [{ label: "Check host", state: "done" }, { label: "Install the RIC (attempt 1 of 2)", state: "done" }], log: "== Check host\n  ok  Kubernetes\nThe RIC is up\n", offset: 40,
 };
 
-function page(el: ReactElement, data: { status?: Status; targets?: Targets; servers?: Servers; jobs?: Job[]; reg?: Registrations } = {}): string {
+function page(el: ReactElement, data: { status?: Status; targets?: Targets; servers?: Servers | null; jobs?: Job[]; reg?: Registrations } = {}): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   qc.setQueryData(["ric", "flavours"], FLAVOURS);
   qc.setQueryData(["ric", "targets"], data.targets ?? { targets: ["host", "ran-seven", "edge-bare"], selected: "host" });
-  qc.setQueryData(["ric", "servers"], data.servers ?? SERVERS);
+  if (data.servers !== null) qc.setQueryData(["ric", "servers"], data.servers ?? SERVERS);   // null: still being looked at
   qc.setQueryData(["ric", "status", "host"], data.status ?? STATUS);
   qc.setQueryData(["ric", "status", "ran-seven"], { ...STATUS, target: "ran-seven", phase: "idle", deployed: false, namespaces: [], components: [], registration: null });
   qc.setQueryData(["ric", "jobs"], data.jobs ?? [JOB]);
@@ -103,6 +103,14 @@ describe("Deploy", () => {
     expect(never).toHaveLength(1);
     expect(never[0]).toContain('disabled=""');
     expect(never[0]).toContain('title="The RAN never shares a server with the RIC or the SMO."');
+  });
+  it("keeps Deploy off while the servers are still being looked at, and on once they are", () => {
+    const idle = { ...STATUS, phase: "idle" as const, deployed: false, namespaces: [], components: [], registration: null };
+    const deploy = (html: string) => html.match(/<button[^>]*t-btn--primary[^>]*>/)?.[0] ?? "";
+    const loading = deploy(page(<RicDeploy />, { servers: null, status: idle }));
+    expect(loading).toContain('disabled=""');
+    expect(loading).toContain('title="Looking at the servers first (step 1)"');
+    expect(deploy(page(<RicDeploy />, { status: idle }))).not.toContain('disabled=""');
   });
   it("puts the page's own tabs under the heading when it is the Deploy page's tab", () => {
     const t = text(page(<RicDeploy tabs={<span>TABS-HERE</span>} />));

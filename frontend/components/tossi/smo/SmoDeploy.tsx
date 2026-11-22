@@ -241,9 +241,19 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   // an SMO that is here is changed by a reinstall with the choice made above (its data is wiped); a first deploy is the Deploy button
   const here = h === "ok" || h === "degraded" || h === "partial";
   const needsK8s = chosen?.kind === "empty" && !installK8s;
+  // a deploy goes to a server the list has shown and that can take the SMO: never while the servers are still being looked at
+  const serverWhy = !servers.data
+    ? "Looking at the servers first (step 1)"
+    : !chosen
+      ? "Pick the server in step 1"
+      : !chosen.fits && chosen.kind !== "ours"
+        ? `${where} cannot take the SMO: ${chosen.summary}`
+        : "";
   const deployWhy = !admin
     ? why
-    : running
+    : serverWhy
+      ? serverWhy
+      : running
       ? `A ${running.action} job is running`
       : bad.length
         ? "This choice cannot be installed: see the rules above"
