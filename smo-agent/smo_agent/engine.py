@@ -24,7 +24,6 @@ import contextlib
 import fcntl
 import json
 import os
-import concurrent.futures
 import shlex
 import shutil
 import threading
@@ -32,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import bring, components, diagnose, health, images, master, pms, preflight
+from . import components, diagnose, health, images, master, pms, preflight
 from .config import Config
 from .runner import Runner
 from .targets import Targets
@@ -626,59 +625,6 @@ class Deployer:
         self._set(hub_patch={"hub": hub, "v": 2})
         return True
 
-    def _bring_images(self, job: Job, sel: dict) -> None:
-        """The images of this choice that the target does not have, copied from a server the agents reach that has the very same
-        image (its image ID is Docker Hub's for that tag: bring.py), a few at a time, before anything is installed. Never fails the
-        deploy: what is not brought is pulled from Docker Hub by the kubelet, as before."""
-        if not getattr(self.cfg, "bring_images", True):
-            return
-        need = [r["target"] for r in images.required(sel, self.hub)]
-        rc, out = self.sh(bring.LIST, 60)
-        if rc != 0:
-            job.log("(crictl does not answer on this server: every image is pulled from Docker Hub)")
-            return
-        here = bring.ids(out)
-        missing = [r for r in need if r not in here]
-        job.log(f"{len(need) - len(missing)} of the {len(need)} images are here already")
-        if not missing:
-            return
-        hub = bring.parse_ids(self.sh(bring.hub_ids_script(missing), 900)[1])
-        peers, runners = [], {}
-        for t in self.targets_of.listing():
-            same = t["name"] == self.cur.name or (t.get("host") and self.cur.info.get("host"))
-            if same or not t.get("connected", True):
-                continue                                      # the target itself, or a server the agents do not reach now
-            if t.get("role") == "ran":
-                continue                                      # a RAN server is never loaded with copies
-            r = self.targets_of.runner(t)
-            rc, o = r.run(bring.LIST, 60)
-            if rc == 0:
-                peers.append((t["name"], bring.ids(o)))
-                runners[t["name"]] = r
-        copies, pulls = bring.plan(missing, hub, peers)
-        if not copies:
-            job.log(f"no server the agents reach has them: {len(missing)} come from Docker Hub during the install")
-            return
-        job.log(f"{len(copies)} come over the LAN ({', '.join(sorted({s for _, s in copies}))}), {len(pulls)} from Docker Hub during the install")
-        dst = self.runner().pipe_argv(bring.IMPORT_CMD)
-        t0, done = time.time(), []
-
-        def one(item):
-            ref, src = item
-            if job.cancelled:
-                return ref, "cancelled"
-            return ref, bring.copy(runners[src].pipe_argv(bring.export_cmd(ref)), dst)
-        with concurrent.futures.ThreadPoolExecutor(bring.PARALLEL) as pool:
-            for ref, why in pool.map(one, copies):
-                done.append(ref) if not why else job.log(f"  {ref}: not brought ({why}); Docker Hub gives it")
-                if not why:
-                    job.log(f"  {ref} ({len(done)} of {len(copies)})")
-        after = bring.ids(self.sh(bring.LIST, 60)[1])
-        wrong = [r for r in done if after.get(r) != hub.get(r)]
-        for r in wrong:
-            job.log(f"  {r}: the copy is not Docker Hub's image; the kubelet pulls it from Docker Hub")
-        job.log(f"{len(done) - len(wrong)} images brought over the LAN in {int(time.time() - t0)} s")
-
     def _install_k8s(self, job: Job) -> bool:
         """Kubernetes on a server that has none, by it/dep's own tools/setup_k8s/scripts/setup_k8s.sh. That script asks
         "remove any existing cluster? (y/N)" and, answered y, purges kubeadm, kubelet, kubectl and containerd: so it runs only
@@ -781,8 +727,6 @@ class Deployer:
         job.step("Use our Docker Hub images")
         if not self._hub_patch(job):
             return False
-        job.step("Bring the images")
-        self._bring_images(job, sel)
         job.step("Install the prerequisites")
         rc, out = self._run(job, f"bash {shlex.quote(self._scripts)}/layer-0/0-setup-helm3.sh", 1200)
         if rc != 0:
