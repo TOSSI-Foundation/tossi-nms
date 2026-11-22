@@ -21,7 +21,7 @@ index 3f27fdf..72ecee9 100755
  
    echo "### Installing Strimzi Kafka Operator (From Helm repo $STRIMZI_HELM_REPO) ###"
 -  helm upgrade --install strimzi-kafka-operator "$STRIMZI_HELM_REPO"/strimzi-kafka-operator --namespace strimzi-system --version 0.45.0 --set watchAnyNamespace=true --create-namespace &
-+  helm upgrade --install strimzi-kafka-operator "$STRIMZI_HELM_REPO"/strimzi-kafka-operator --namespace strimzi-system --version 0.45.0 --set watchAnyNamespace=true --set defaultImageRegistry=docker.io --set defaultImageRepository=@HUB@ --create-namespace &
++  helm upgrade --install strimzi-kafka-operator "$STRIMZI_HELM_REPO"/strimzi-kafka-operator --namespace strimzi-system --version 0.45.0 --set watchAnyNamespace=true --set defaultImageRegistry=docker.io --set defaultImageRepository=@HUB@ --set 'extraEnvs[0].name=STRIMZI_KUBERNETES_VERSION' --set-file 'extraEnvs[0].value=@K8SVER@' --create-namespace &
  fi
  
  kubectl create namespace onap

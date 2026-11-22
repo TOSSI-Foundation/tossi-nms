@@ -61,6 +61,10 @@ class Runner:
         except ProcessLookupError:
             pass
 
+    def pipe_argv(self, cmd: str) -> list[str]:
+        """The command line that runs `cmd` here with stdin and stdout left to the caller (a stream: an image archive)."""
+        return ["bash", "-c", cmd]
+
     def cancel(self) -> None:
         self.cancelled = True
         p = self.proc
@@ -109,6 +113,13 @@ class RemoteRunner(Runner):
         user = sp["target"].split("@", 1)[0] if "@" in sp["target"] else "root"
         shell = "bash" if user == "root" else "sudo -n bash"
         return a + [sp["target"], f"{shell} -c {shlex.quote(REMOTE_WRAPPER)}"]
+
+    def pipe_argv(self, cmd: str) -> list[str]:
+        """`cmd` on the server over SSH with stdin and stdout left to the caller (a stream: an image archive). `cmd` is a fixed
+        command line, never a secret: it is in the argument list."""
+        user = self.spec["target"].split("@", 1)[0] if "@" in self.spec["target"] else "root"
+        shell = "bash" if user == "root" else "sudo -n bash"
+        return self._argv()[:-1] + [f"{shell} -c {shlex.quote(REMOTE_PRELUDE + cmd)}"]
 
     def script(self, cmd: str, cwd: str | None = None) -> str:
         env = "".join(f"export {k}={shlex.quote(v)}\n" for k, v in {**self.remote_env}.items())

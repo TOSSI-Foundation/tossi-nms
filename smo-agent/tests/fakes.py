@@ -154,6 +154,7 @@ case "$*" in
   "config current-context") echo fake-ctx;;
   "config get-contexts -o name") echo fake-ctx; echo other-ctx;;
   "version -o json") echo '{{"serverVersion":{{"gitVersion":"{self.k8s}"}}}}';;
+  "get --raw /version") cat {f}/version.json 2>/dev/null || echo '{{"major":"1","minor":"32","gitVersion":"{self.k8s}","platform":"linux/amd64"}}';;
   "get nodes -o json") cat {f}/nodes.json;;
   "get nodes") echo "n1 Ready";;
   "get pods -A -o json") python3 -c "import json;d=json.load(open('$FAKE/pods.json'));d['items'].insert(0,json.load(open('$FAKE/dns.json')));print(json.dumps(d))";;

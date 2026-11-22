@@ -200,6 +200,37 @@ class Patch(unittest.TestCase):
         self.assertEqual({n: self.read(n) for n in original}, original)              # the upstream bytes, back
         self.assertFalse((self.dep / SCRIPTS / "tossi-image-hub.sh").exists())
 
+    def test_strimzi_is_told_the_kubernetes_version_from_the_file_next_to_the_clone(self):
+        p = self.tmp / "v2.patch"
+        p.write_text(images.patch_text(HUB, "/var/lib/tossi/smo-agent/it-dep.k8s-version"))
+        self.assertEqual(self.apply(patch=p).returncode, 0)
+        line = next(x for x in self.read("install-onap.sh").splitlines() if "helm upgrade --install strimzi-kafka-operator" in x)
+        self.assertIn("--set 'extraEnvs[0].name=STRIMZI_KUBERNETES_VERSION' --set-file 'extraEnvs[0].value=/var/lib/tossi/smo-agent/it-dep.k8s-version'", line)
+
+    def test_an_earlier_agents_images_only_patch_comes_off_and_the_current_one_goes_on(self):
+        old, new = self.tmp / "v1.patch", self.tmp / "v2.patch"
+        old.write_text(images.legacy_patch_text(HUB))
+        new.write_text(images.patch_text(HUB, "/x.k8s-version"))
+        self.assertEqual(self.apply(patch=old).returncode, 0)                         # what an earlier agent left on the clone
+        self.assertNotEqual(self.apply("--check", patch=new).returncode, 0)           # the current one does not go on over it
+        self.assertEqual(self.apply("--reverse", "--check", patch=old).returncode, 0)
+        self.assertEqual(self.apply("--reverse", patch=old).returncode, 0)
+        self.assertEqual(self.apply(patch=new).returncode, 0)
+        self.assertIn("STRIMZI_KUBERNETES_VERSION", self.read("install-onap.sh"))
+
+    def test_the_version_lines_strimzi_takes(self):
+        k136 = json.dumps({"major": "1", "minor": "36", "emulationMajor": "1", "emulationMinor": "36", "minCompatibilityMajor": "1",
+                           "minCompatibilityMinor": "35", "gitVersion": "v1.36.5", "gitCommit": "ad950d1c", "gitTreeState": "clean",
+                           "buildDate": "2026-09-23T17:07:02Z", "goVersion": "go1.26.8", "compiler": "gc", "platform": "linux/amd64"})
+        got = images.strimzi_version(k136)
+        self.assertEqual(got.splitlines(), ["major=1", "minor=36", "gitVersion=v1.36.5", "gitCommit=ad950d1c", "gitTreeState=clean",
+                                            "buildDate=2026-09-23T17:07:02Z", "goVersion=go1.26.8", "compiler=gc", "platform=linux/amd64"])
+        self.assertNotIn("emulation", got)
+        self.assertIn("minor=27\n", images.strimzi_version('{"major": "1", "minor": "27+", "gitVersion": "v1.27.3-eks"}'))
+        for bad in ("", "not json", "[]", '{"gitVersion": "v1.30.1"}'):
+            with self.assertRaises(ValueError):
+                images.strimzi_version(bad)
+
     def test_the_patch_of_another_account_is_a_different_patch(self):
         other = self.tmp / "other.patch"
         other.write_text(images.patch_text("otherhub"))
@@ -248,11 +279,27 @@ class Deploy(Base):
         self.assertLess(log.index("Check the cluster"), log.index("Use our Docker Hub images"))
         self.assertLess(log.index("Use our Docker Hub images"), log.index("Install the prerequisites"))
         self.assertEqual(len(self.apply_calls(w)), 1)
-        self.assertEqual(d.state()["hub_patch"], {"hub": HUB})
+        self.assertEqual(d.state()["hub_patch"], {"hub": HUB, "v": 2})
         name = components.flavour_name(components.selection(None))
         onap = yaml.safe_load((w.dep / "smo-install" / "helm-override" / name / "onap-flavour-config.yaml").read_text())
         self.assertEqual(onap["sdnc"]["image"], f"{HUB}/sdnc-image:2.6.1")
         self.assertEqual(d.status()["image_hub"], HUB)
+
+    def test_a_deploy_on_kubernetes_1_36_hands_strimzi_the_version(self):
+        w, d = self.world("ok")
+        (w.fake / "version.json").write_text(json.dumps({"major": "1", "minor": "36", "emulationMajor": "1", "gitVersion": "v1.36.5"}))
+        job = finish(d, d.deploy({}))
+        self.assertEqual(job.state, "ok", job.log_path.read_text())
+        self.assertIn("Strimzi is told the cluster's Kubernetes version", job.log_path.read_text())
+        self.assertEqual(Path(f"{w.dep}.k8s-version").read_text(), "major=1\nminor=36\ngitVersion=v1.36.5\n")
+
+    def test_a_cluster_whose_version_cannot_be_read_stops_before_anything_is_installed(self):
+        w, d = self.world("ok")
+        (w.fake / "version.json").write_text("<html>proxy error</html>")
+        job = finish(d, d.deploy({}))
+        self.assertEqual(job.state, "failed")
+        self.assertIn("Kubernetes version could not be read", job.log_path.read_text())
+        self.assertEqual(w.ran("install"), 0)
 
     def test_a_reinstall_finds_the_patch_there_and_does_not_apply_it_again(self):
         w, d = self.world("ok")
@@ -273,7 +320,7 @@ class Deploy(Base):
         self.assertEqual(job.state, "ok", job.log_path.read_text())
         self.assertEqual(len(self.apply_calls(w, "reverse")), 1)                       # the first account's patch off ...
         self.assertEqual(len(self.apply_calls(w)), 2)                                   # ... and the new one on
-        self.assertEqual(d2.state()["hub_patch"], {"hub": "otherhub"})
+        self.assertEqual(d2.state()["hub_patch"], {"hub": "otherhub", "v": 2})
 
     # ---- every image must be on the hub, or nothing happens -------------------------------------------------------------------------
     def test_the_check_asks_docker_hub_for_every_image_of_the_choice(self):

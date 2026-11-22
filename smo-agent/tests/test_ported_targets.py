@@ -234,7 +234,7 @@ class HubPerServer(unittest.TestCase):
         self.assertTrue(re.search(r"base64 -d > '?[^ ']*\.hub\.patch", sent), "the patch is written on the server, through its runner")
         self.assertIn("apply --check", sent)
         self.assertIn("oran-flavour-config.yaml", sent)
-        self.assertEqual(st["hub_patch"], {"hub": "adityagairola23"})
+        self.assertEqual(st["hub_patch"], {"hub": "adityagairola23", "v": 2})
         with d.use("host"):
             self.assertNotIn("hub_patch", d.state())                           # this server's own state was not touched
 

@@ -66,6 +66,8 @@ class Config:
     k8s_folders: tuple = ("/etc/kubernetes", "/var/lib/kubelet", "/var/lib/etcd", "/etc/containerd")
     # every image comes from this Docker Hub account (images.py): there is no other source and no way to turn that off; an empty setting is the default
     image_hub: str = DEFAULT_HUB
+    # the images a deploy needs come over the LAN from a server the agents reach that has the same image (bring.py); 0 turns it off
+    bring_images: bool = True
     kubeconfig: str = ""            # KUBECONFIG for every command; empty: the environment's, or the one Kubernetes install makes
     # where the SMO can go: this server, or the servers the TOSSI agents reach over SSH (targets.py). The list comes from the TossiAN
     # master (the one the core's deploy agent reads) and the key is the agents' own; without a master, from servers.json in state_dir
@@ -114,6 +116,7 @@ class Config:
         c.master_token = e.get("TOSSI_SMO_MASTER_TOKEN", c.master_token)
         c.ssh_dir = e.get("TOSSI_SMO_SSH_DIR", c.ssh_dir)
         c.image_hub = hub_of(e.get("TOSSI_SMO_IMAGE_HUB", ""))
+        c.bring_images = e.get("TOSSI_SMO_BRING_IMAGES", "1").strip() != "0"
         c.ric_url = e.get("TOSSI_SMO_RIC_URL", c.ric_url).strip()
         c.ric_token = e.get("TOSSI_SMO_RIC_TOKEN", c.ric_token).strip()
         c.pms_wait_s = _int("TOSSI_SMO_PMS_WAIT_S", c.pms_wait_s)

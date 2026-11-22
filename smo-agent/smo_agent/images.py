@@ -97,8 +97,37 @@ def required(sel: dict, hub: str) -> list[dict]:
     return sorted(seen.values(), key=lambda x: x["target"])
 
 
-def patch_text(hub: str) -> str:
-    return (HERE / "patches" / "smo-install-hub.patch").read_text().replace(PLACEHOLDER, hub)
+K8S_PLACEHOLDER = "@K8SVER@"
+# what Strimzi's operator reads from the cluster's /version (Kubernetes 1.33+ adds emulationMajor and more there, and the client in
+# Strimzi 0.45 refuses a field it does not know, so the operator never starts): the agent reads /version itself and hands the operator
+# these fields through STRIMZI_KUBERNETES_VERSION (a documented setting: Strimzi then skips that call). On 1.32 it is the same data.
+VERSION_KEYS = ("major", "minor", "gitVersion", "gitCommit", "gitTreeState", "buildDate", "goVersion", "compiler", "platform")
+
+
+def patch_text(hub: str, version_file: str = "") -> str:
+    """The patch for it/dep: images from `hub`; Strimzi told the Kubernetes version from `version_file` (next to the clone)."""
+    return (HERE / "patches" / "smo-install-hub.patch").read_text().replace(PLACEHOLDER, hub).replace(K8S_PLACEHOLDER, version_file)
+
+
+def legacy_patch_text(hub: str) -> str:
+    """The patch as earlier agents applied it (images only): taken off before the current one goes on."""
+    return (HERE / "patches" / "smo-install-hub.v1.patch").read_text().replace(PLACEHOLDER, hub)
+
+
+def strimzi_version(raw: str) -> str:
+    """The cluster's /version answer (JSON) as the lines STRIMZI_KUBERNETES_VERSION takes ("major=1" ...): only the fields Strimzi
+    knows. ValueError when it is not a version answer."""
+    v = json.loads(raw)
+    if not isinstance(v, dict) or not str(v.get("major", "")).strip() or not str(v.get("minor", "")).strip():
+        raise ValueError("no major/minor in the cluster's /version answer")
+    out = []
+    for k in VERSION_KEYS:
+        val = str(v.get(k, "")).strip()
+        if k in ("major", "minor"):
+            val = re.sub(r"\D", "", val)                    # "36+" (some distributions) -> "36"
+        if val and re.fullmatch(r"[\w.:/+-]{1,80}", val):
+            out.append(f"{k}={val}")
+    return "\n".join(out) + "\n"
 
 
 # ---- is every image on the hub? ---------------------------------------------------------------------------------------------------------
