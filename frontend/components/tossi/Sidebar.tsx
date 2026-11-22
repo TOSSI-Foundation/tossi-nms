@@ -78,6 +78,9 @@ const NAV: Section[] = [
       { href: "/smo/deploy", label: "Deploy", icon: "play" },
       { href: "/smo/components", label: "Components", icon: "servers" },
       { href: "/smo/ops", label: "Ops agent", icon: "agents" },
+      // O1: how the SMO reaches each RAN (its own pages, grouped under the SMO it belongs to)
+      { href: "/o1/overview", label: "O1 overview", icon: "coordinator", sep: true },
+      { href: "/o1/setup", label: "O1 setup", icon: "play" },
     ],
   },
   {
@@ -87,14 +90,6 @@ const NAV: Section[] = [
       { href: "/ric/overview", label: "Overview", icon: "coordinator" },
       { href: "/ric/deploy", label: "Deploy", icon: "play" },
       { href: "/ric/components", label: "Components", icon: "servers" },
-    ],
-  },
-  {
-    id: "o1",
-    label: "TOSSI O1",
-    items: [
-      { href: "/o1/overview", label: "Overview", icon: "coordinator" },
-      { href: "/o1/setup", label: "Setup", icon: "play" },
     ],
   },
   {
