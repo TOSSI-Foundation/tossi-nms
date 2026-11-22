@@ -89,7 +89,7 @@ function AgentCard({ a, onOpen, master }: { a: Agent; onOpen: () => void; master
         <AgentGlyph domain={a.domain} size={master ? 48 : 42} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="t-agent__name">{a.name}</div>
-          <div className="t-agent__where">{master ? "MDO · MAO" : [tierOf(a.id), a.target].filter(Boolean).join(" · ")}</div>
+          <div className="t-agent__where">{master ? "MDO · MAO" : [tierOf(a.id), a.target].filter((x) => x && !/^[-–—]$/.test(x)).join(" · ")}</div>
         </div>
       </div>
       <div className="t-agent__body">
@@ -454,6 +454,7 @@ function AgentsView() {
                         {dom ? [dom.played_by === "ran-supervisor-agent" ? "the RAN supervisor" : "inside the MDO", ...stacks].join(" · ") : stacks.length ? stacks.join(" · ") : c.sub}
                       </div>
                       {c.domain === "ran" && layers > 0 && <div className="t-agentcol__sub">+ {layers} RAN layer agents, on the RAN agents tab</div>}
+                      {c.domain === "smo" && <div className="t-agentcol__sub">+ 3 deploy agents (SMO, Near-RT RIC, O1), on the SMO agents tab</div>}
                     </div>
                     <span className="t-agentcol__count">{all.length}</span>
                   </div>

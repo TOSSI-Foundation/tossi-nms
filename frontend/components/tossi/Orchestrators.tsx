@@ -92,8 +92,8 @@ export function MdoTop({ mdo, onOpen }: { mdo: Json; onOpen: (p: PanelId) => voi
   return (
     <section className="t-orch__box t-mdotop">
       <header>
-        <b>Multi-Domain Orchestrator</b>
-        <span>MDO · covers every domain, Core, RAN and Cloud, and decides what must be done</span>
+        <b>MDO · Multi-Domain Orchestrator</b>
+        <span>Decides across Core, RAN, Cloud and SMO; one change lock and one AI gateway for every agent</span>
       </header>
       <div className="t-orch__parts t-orch__parts--4">
         <Tile name={TITLE.imf} value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? ` · ${waiting} waiting for you` : ""}`} onOpen={() => onOpen("imf")} />

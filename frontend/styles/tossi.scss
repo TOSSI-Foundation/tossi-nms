@@ -5445,6 +5445,30 @@ select.t-input {
 .t-ranag__state.is-error { color: var(--danger-fg); }
 .t-ranag__err { font-size: 13px; color: var(--danger-fg); overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .t-ranet__sup { width: 100%; min-width: 0; } }
+/* the RAN tree has three groups (CU, DU, RU and operations) and the SMO tree two (operations, deploy and connect): equal
+   columns, a wider gap, and the line across from the first column's centre to the last's (n columns, n - 1 gaps of 24 px) */
+.t-agentnet.t-ranet, .t-agentnet.t-smonet {
+  .t-agentnet__cols { gap: 24px; }
+  .t-agentcol__list { gap: 14px; }
+}
+.t-agentnet.t-ranet {
+  .t-agentnet__cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .t-agentnet__bus { margin: 0 calc((100% - 48px) / 6); }
+}
+.t-agentnet.t-smonet {
+  .t-agentnet__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; }
+  .t-agentnet__bus { margin: 0 calc((100% - 24px) / 4); }
+  .t-agentcol { display: flex; flex-direction: column; grid-row: auto; grid-template-rows: none; }
+  .t-agentcol__list { display: flex; flex-direction: column; }
+}
+.t-smonet__rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
+.t-smonet__rows dt { color: var(--text-faint); }
+.t-smonet__rows dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.t-smonet__links { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  .t-agentnet.t-ranet .t-agentnet__cols, .t-agentnet.t-smonet .t-agentnet__cols { grid-template-columns: minmax(0, 1fr); }
+  .t-agentnet.t-ranet .t-agentnet__bus, .t-agentnet.t-smonet .t-agentnet__bus { display: none; }
+}
 
 /* TossiRAN: the Server card (Deploy > TossiRAN, top) */
 .t-ranserver .t-card__meta b { color: var(--heading); font-weight: 600; }
