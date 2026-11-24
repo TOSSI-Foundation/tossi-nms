@@ -101,6 +101,17 @@ export function StateBanner({ status }: { status: Status | undefined }) {
 }
 
 /** The addresses a person opens to see the RIC answer: the routes the agent itself checks before it calls the RIC healthy. */
+/** A Near-RT RIC runs on the server that this agent did not install (a hand-made one): its pods are shown, and only shown. */
+export function ForeignBanner({ status }: { status: Status | undefined }) {
+  if (!status?.foreign) return null;
+  return (
+    <div className="t-banner t-banner--warn" role="status">
+      A Near-RT RIC runs here that this agent did not install. It is shown read only: the agent never takes it over, changes it or removes it. To
+      have it managed here, remove it first and deploy it from the Deploy page.
+    </div>
+  );
+}
+
 export function LinksCard({ reg }: { reg: Registration | null | undefined }) {
   const links = ricLinks(reg);
   if (!links.length) return null;

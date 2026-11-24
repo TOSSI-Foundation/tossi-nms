@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card, CardHead, Empty, PageHead, Pill, Seg } from "@/components/tossi/ui";
 import { POD_TEXT, POD_TONE, RicProblem, TargetPick } from "./common";
-import { ComponentsTable, LinksCard } from "./RicParts";
+import { ComponentsTable, ForeignBanner, LinksCard } from "./RicParts";
 import { NAMESPACES, podCounts, serverLabel, upText, useRicStatus, useTargets } from "@/utils/ric/api";
 
 const SUB = "Every component of the Near-RT RIC on the selected server, and its pods. Read only.";
@@ -25,6 +25,7 @@ export function RicComponents() {
   return (
     <>
       <PageHead title="Near-RT RIC components" sub={SUB} actions={<TargetPick />} />
+      <ForeignBanner status={st} />
       <Seg
         label="Namespace"
         value={ns}

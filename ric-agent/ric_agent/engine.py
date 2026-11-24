@@ -118,6 +118,7 @@ class Target:
         self.bad_looks = 0
         self.cluster: tuple[float, dict] | None = None
         self.ip: tuple[float, str] | None = None
+        self.foreign: tuple[float, dict | None] | None = None      # a RIC here that this agent did not install: when it was looked at, and its pods
 
 
 class Deployer:
@@ -279,6 +280,24 @@ class Deployer:
         self.snap = health.snapshot(items, self.cfg.namespaces)
         self.snap_at = self.clock()
         return self.snap
+
+    FOREIGN_TTL_S = 30
+
+    def _foreign(self) -> dict | None:
+        """The pods of a RIC on the current server that this agent did not install (a hand-made one), or None. Read only, and looked at
+        at most every 30 s, because the page polls the status: it is shown, never adopted, changed or removed."""
+        t, now = self.cur, self.clock()
+        if t.foreign and now - t.foreign[0] < self.FOREIGN_TTL_S:
+            return t.foreign[1]
+        snap = None
+        rc, out = self.sh("kubectl get pods -A -o json", 90)
+        if rc == 0:
+            try:
+                snap = health.snapshot(json.loads(out).get("items") or [], self.cfg.namespaces)
+            except ValueError:
+                snap = None
+        t.foreign = (now, snap if snap and snap["total"] else None)
+        return t.foreign[1]
 
     def node_ip(self) -> str:
         """The address the RIC on the current server is reached by: its first node's InternalIP (this server: TOSSI_RIC_EXTERNAL_IP first)."""
@@ -464,7 +483,7 @@ class Deployer:
                "namespaces": [], "problems": [], "accepted": bool(st.get("accepted")), "components": [], "release": self.cfg.ref, "sha": self.cfg.sha,
                "ports": self._ports(), "a1_ok": bool(st.get("a1_ok")), "smo_url": self.cfg.smo_url,
                "can_accept": phase in ("partial", "failing") and bool(st.get("installed")) and bool(st.get("problems") or st.get("verify_problem")),
-               "registration": None}
+               "registration": None, "foreign": False}
         if phase in ("deploying", "healthy", "partial", "degraded", "failing"):
             snap = self.snap if self.clock() - self.snap_at < 5 and self.snap else self.pods()
             if snap:
@@ -474,6 +493,11 @@ class Deployer:
             if phase in ("partial", "degraded", "failing") and st.get("verify_problem"):
                 out["problems"] = out["problems"] + [st["verify_problem"]]
             out["registration"] = self._registration_here()
+        else:
+            # nothing of this agent's is here, but a RIC that someone installed by hand may be: its pods are shown, read only
+            f = self._foreign()
+            if f:
+                out.update(foreign=True, namespaces=f["namespaces"], components=self._components(f))
         return out
 
     def _components(self, snap: dict) -> list[dict]:

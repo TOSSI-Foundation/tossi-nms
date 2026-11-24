@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
 import { HealthPill, RicProblem, TargetPick } from "./common";
-import { ComponentsTable, DEPLOY_HREF, LinksCard, RegistrationCard, StateBanner } from "./RicParts";
+import { ComponentsTable, DEPLOY_HREF, ForeignBanner, LinksCard, RegistrationCard, StateBanner } from "./RicParts";
 import { healthOf, serverLabel, since, upText, useRicStatus, useTargets } from "@/utils/ric/api";
 
 const SUB = "The O-RAN SC Near-RT RIC on the selected server: whether it runs, what the SMO reads of it, and where to open it.";
@@ -24,14 +24,30 @@ export function RicOverview() {
     <>
       <PageHead title="Near-RT RIC" sub={SUB} actions={<TargetPick />} />
       <div className="t-grid t-ov-metrics">
-        <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here && st?.release ? `Release ${st.release}` : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
+        <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here && st?.release ? `Release ${st.release}` : st?.foreign ? "A RIC is here that this agent did not install" : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
         <Stat icon="servers" label="Components" value={here ? upText(comps).replace(" components up", "") : "—"} sub={here ? "up" : undefined} />
         <Stat icon="clock" label={h === "starting" ? "Installing for" : "Up for"} value={here ? since(st?.since) : "—"} sub={st?.accepted ? "kept as it is by the operator" : undefined} />
       </div>
 
       <StateBanner status={st} />
+      <ForeignBanner status={st} />
 
-      {!here ? (
+      {!here && st?.foreign ? (
+        <Card>
+          <CardHead
+            title="Components"
+            meta={upText(comps)}
+            actions={
+              <Link href="/ric/components" className="t-btn t-btn--sm">
+                All components
+              </Link>
+            }
+          />
+          <div className="t-card__body">
+            <ComponentsTable components={comps} />
+          </div>
+        </Card>
+      ) : !here ? (
         <Card>
           <CardHead title="Components" />
           <Empty
