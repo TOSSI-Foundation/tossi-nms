@@ -195,3 +195,40 @@ func TestAnUnconnectedIsacSimulationServiceSaysSo(t *testing.T) {
 		t.Fatalf("%d %q", st, b)
 	}
 }
+
+// With no TOSSI_ISAC_SIM_URL, the ISAC pages reach the service the RAN deploy agent deployed: the agent says where
+// (GET /api/deploy/isac-service) and with which token; the NMS's own token is never passed on.
+func TestTheIsacServiceIsFoundThroughTheRanDeployAgent(t *testing.T) {
+	isac := echo(t)
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/deploy/isac-service" || r.Header.Get("Authorization") != "Bearer ran-deploy-token" {
+			http.Error(w, "no", http.StatusUnauthorized)
+			return
+		}
+		_, _ = io.WriteString(w, `{"ok": true, "url": "`+isac.URL+`", "token": "isac-token"}`)
+	}))
+	t.Cleanup(agent.Close)
+	t.Setenv("TOSSI_ISAC_SIM_URL", "")
+	t.Setenv("TOSSI_RAN_DEPLOY_URL", agent.URL)
+	t.Setenv("TOSSI_RAN_DEPLOY_TOKEN", "ran-deploy-token")
+	srv := ranRouter(t, nil)
+	code, body := do(t, http.MethodGet, srv.URL+"/api/ran/isac-sim/scenes?x=1")
+	if code != http.StatusOK || body != "GET /scenes?x=1 auth=Bearer isac-token cookie=" {
+		t.Fatalf("got %d %q", code, body)
+	}
+}
+
+// The agent runs no ISAC service: the page is told why, in the agent's words.
+func TestNoIsacServiceSaysWhy(t *testing.T) {
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"ok": false, "why": "no ISAC simulation service runs: deploy isac-live-sim on the GPU server"}`)
+	}))
+	t.Cleanup(agent.Close)
+	t.Setenv("TOSSI_ISAC_SIM_URL", "")
+	t.Setenv("TOSSI_RAN_DEPLOY_URL", agent.URL)
+	srv := ranRouter(t, nil)
+	code, body := do(t, http.MethodGet, srv.URL+"/api/ran/isac-sim/scenes")
+	if code != http.StatusServiceUnavailable || !strings.Contains(body, "deploy isac-live-sim on the GPU server") {
+		t.Fatalf("got %d %q", code, body)
+	}
+}

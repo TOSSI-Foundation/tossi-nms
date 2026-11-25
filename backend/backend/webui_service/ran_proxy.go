@@ -5,6 +5,7 @@ package webui_service
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httputil"
@@ -12,6 +13,8 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/crl-core/webconsole/backend/logger"
 	"github.com/gin-gonic/gin"
@@ -36,6 +39,8 @@ func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	agents := ranUpstream("TOSSI_RAN_AGENTS_URL", os.Getenv("TOSSI_RAN_AGENTS_TOKEN"), "/api/ran", "/api")
 	backend := ranUpstream("TOSSI_RAN_URL", os.Getenv("TOSSI_RAN_LIVE_TOKEN"), "/api/ran", "/api")
 	isacSim := ranUpstream("TOSSI_ISAC_SIM_URL", os.Getenv("TOSSI_ISAC_SIM_TOKEN"), "/api/ran/isac-sim", "")
+	// not set here: the RAN deploy agent that deployed the ISAC service says where it answers and its token
+	isacFromAgent := newIsacLookup(os.Getenv("TOSSI_RAN_DEPLOY_URL"), os.Getenv("TOSSI_RAN_DEPLOY_TOKEN"))
 	handle := func(c *gin.Context) {
 		p := c.Param("path")
 		target, missing := backend, "the TOSSI RAN backend is not connected to this NMS (TOSSI_RAN_URL)"
@@ -44,6 +49,13 @@ func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 		case p == "/isac-sim" || strings.HasPrefix(p, "/isac-sim/"):
 			// mesh uploads (the service takes up to 64 MB) and scene snapshots are bigger than a RAN call
 			target, missing, limit = isacSim, "the TOSSI ISAC simulation service is not connected to this NMS (TOSSI_ISAC_SIM_URL)", 64<<20
+			if target == nil {
+				if px, why := isacFromAgent.proxy(); px != nil {
+					target = px
+				} else if why != "" {
+					missing = why
+				}
+			}
 		case p == "/deploy" || strings.HasPrefix(p, "/deploy/"):
 			target, missing = deploy, "the TOSSI RAN deploy agent is not connected to this NMS (TOSSI_RAN_DEPLOY_URL)"
 		case agentsPath.MatchString(p):
@@ -95,6 +107,12 @@ func ranUpstream(env, token, from, to string) *httputil.ReverseProxy {
 		logger.WebUILog.Errorw("TOSSI RAN address not valid", "env", env, "url", raw)
 		return nil
 	}
+	logger.WebUILog.Infow("TOSSI RAN", "env", env, "url", raw)
+	return upstreamTo(up, token, from, to)
+}
+
+// upstreamTo forwards from+rest to up's to+rest with token as its bearer (the caller's own token and cookies dropped).
+func upstreamTo(up *url.URL, token, from, to string) *httputil.ReverseProxy {
 	proxy := httputil.NewSingleHostReverseProxy(up)
 	base := proxy.Director
 	proxy.Director = func(r *http.Request) {
@@ -108,7 +126,6 @@ func ranUpstream(env, token, from, to string) *httputil.ReverseProxy {
 		}
 		r.Host = up.Host
 	}
-	logger.WebUILog.Infow("TOSSI RAN", "env", env, "url", raw)
 	return proxy
 }
 
@@ -143,4 +160,70 @@ func fromThisNms(r *http.Request) bool {
 	default:
 		return false // same-site, cross-site, none: not the NMS's own page
 	}
+}
+
+// isacLookup asks the RAN deploy agent where the ISAC simulation service it deployed answers (GET
+// /api/deploy/isac-service: url, token) and keeps the answer 30 s, so the NMS needs no TOSSI_ISAC_SIM_URL of its own.
+type isacLookup struct {
+	agent, token string
+	mu           sync.Mutex
+	at           time.Time
+	url          string
+	p            *httputil.ReverseProxy
+	why          string
+}
+
+func newIsacLookup(agent, token string) *isacLookup {
+	return &isacLookup{agent: strings.TrimRight(agent, "/"), token: token}
+}
+
+// proxy: the forwarder to the service, or nil and why not (asked again after 30 s).
+func (l *isacLookup) proxy() (*httputil.ReverseProxy, string) {
+	if l == nil || l.agent == "" {
+		return nil, ""
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.at.IsZero() && time.Since(l.at) < 30*time.Second {
+		return l.p, l.why
+	}
+	l.at = time.Now()
+	req, err := http.NewRequest(http.MethodGet, l.agent+"/api/deploy/isac-service", nil)
+	if err != nil {
+		l.p, l.why = nil, "the RAN deploy agent address is not valid"
+		return l.p, l.why
+	}
+	if l.token != "" {
+		req.Header.Set("Authorization", "Bearer "+l.token)
+	}
+	resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+	if err != nil {
+		l.p, l.why = nil, "the RAN deploy agent does not answer (it says where the ISAC simulation service runs)"
+		return l.p, l.why
+	}
+	defer resp.Body.Close()
+	var info struct {
+		Ok    bool   `json:"ok"`
+		URL   string `json:"url"`
+		Token string `json:"token"`
+		Why   string `json:"why"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&info); err != nil || !info.Ok || info.URL == "" {
+		why := info.Why
+		if why == "" {
+			why = "the RAN deploy agent runs no ISAC simulation service"
+		}
+		l.p, l.why = nil, why
+		return l.p, l.why
+	}
+	if info.URL != l.url || l.p == nil {
+		up, err := url.Parse(info.URL)
+		if err != nil || up.Host == "" {
+			l.p, l.why = nil, "the RAN deploy agent gave no valid ISAC service address"
+			return l.p, l.why
+		}
+		l.url, l.p = info.URL, upstreamTo(up, info.Token, "/api/ran/isac-sim", "")
+	}
+	l.why = ""
+	return l.p, ""
 }
