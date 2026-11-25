@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Running } from "@/components/tossi/deploy/Running";
 import { Card, CardHead, Empty, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { Check } from "@/components/tossi/ran/ops/shared";
@@ -270,6 +271,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
     <>
       <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
       {tabs}
+      <Running what="SMO" servers={servers.data?.servers} label={serverLabel} />
       <ErrLine text={err} />
       <StateBanner status={st} />
 

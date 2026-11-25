@@ -10,6 +10,7 @@ import { RicProblem, RicTerm } from "./common";
 import { RicServers } from "./RicServers";
 import { LinksCard, RegistrationCard, StateBanner } from "./RicParts";
 import { RicRans, RicXapps } from "./RicE2";
+import { Running } from "@/components/tossi/deploy/Running";
 import {
   RAN_RULE, VERDICT_TEXT, healthOf, orderChecks, ricApi, serverLabel, sharedNotice, useFlavours, useJob, useJobs, useRicAdmin, useRicRefresh, useRicStatus, useServers, useTargets,
   type Job, type Needs, type Report, type ServerLook, type Verdict,
@@ -239,6 +240,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
       <PageHead title={tabs ? "Deploy" : "Deploy Near-RT RIC"} sub={tabs ? SUB_TAB : SUB} />
       {tabs}
       <ErrLine text={err} />
+      <Running what="Near-RT RIC" servers={servers.data?.servers} label={serverLabel} />
       <StateBanner status={st} />
 
       <RicServers disabled={!!running || h === "starting"} />

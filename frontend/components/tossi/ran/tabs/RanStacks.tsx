@@ -2230,6 +2230,32 @@ function StackPicker({
   );
 }
 
+// What runs now, at the top of the page as TossiCore has it (operator 2026-11-25: "when my stack is running in RAN, ISAC,
+// SMO or Near-RT RIC, show at the top that it runs, like in core"): one row per deployed stack; a row opens that stack
+// below (its components, logs and Stop).
+function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target: string; isac: boolean; onOpen: (name: string) => void }) {
+  const up = stacks.filter((s) => s.deployed);
+  if (!up.length) return null;
+  return (
+    <Card className="t-deploycard" style={{ marginBottom: 16 }}>
+      <CardHead title="Running" meta={`${isac ? "ISAC" : "TossiRAN"} deployed by this NMS`} />
+      <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
+        {up.map((s) => (
+          <button key={s.name} type="button" className="t-runrow" onClick={() => onOpen(s.name)} title={s.desc}>
+            <span>
+              <b>{s.name}</b>
+              {target && <span className="t-faint"> · on {target}</span>}
+            </span>
+            <span className="t-runrow__go">
+              Components and logs <Icon.chevronRight size={15} />
+            </span>
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 /** The ISAC deploy page's picker: its stacks as a list (the radio/split flowchart does not describe them), and the
  *  picked stack's gaps and actions. */
 function IsacPicker({ stacks, sel, pick, actions, details, core }: { stacks: Stack[]; sel?: Stack; pick: (name: string) => void; actions: ReactNode; details: ReactNode; core?: ReactNode }) {
@@ -2374,6 +2400,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
     <>
       {head}
       {tabs}
+      <RanRunning stacks={stacks} target={(data?.tree ?? "").split(" · ").pop() ?? ""} isac={isac} onOpen={pick} />
       <div style={{ marginBottom: 16 }}>
         <RanServer stack={stack} stacks={stacks} admin={admin} why={why} onSaved={refresh} isac={isac} pending={pending} setPending={setPending} kube={kube} />
       </div>
