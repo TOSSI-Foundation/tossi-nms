@@ -11,7 +11,7 @@ import { smoApi } from "@/utils/smo/api";
 // The admin password is sent once to the SMO deploy agent, which keeps only its hash in UNMS's Secret.
 
 export type UnmsChoice = { on: boolean; aif: boolean; password: string };
-export const UNMS_DEFAULT: UnmsChoice = { on: true, aif: true, password: "" };
+export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: true, password: "" };
 export const unmsWhy = (c: UnmsChoice) => (c.on && c.password.length < 8 ? "UNMS needs an admin password of 8 characters or more" : "");
 
 type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; image?: string; why?: string };
