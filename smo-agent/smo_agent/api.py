@@ -71,7 +71,8 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
         if method == "GET" and p == "/status":
             return 200, d.status()
         if method == "POST" and p == "/deploy":
-            return 200, d.deploy(body.get("components"), user, install_k8s=bool(body.get("install_kubernetes"))).view()
+            return 200, d.deploy(body.get("components"), user, install_k8s=bool(body.get("install_kubernetes")),
+                                 unms=body.get("unms") if isinstance(body.get("unms"), dict) else None).view()
         if method == "POST" and p == "/reinstall":
             if body.get("confirm") != "reinstall":
                 return 200, {"ok": True, "would_remove": d.would_remove(),
@@ -83,6 +84,15 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             if body.get("confirm") != "stop":
                 return 200, {"ok": True, "would_remove": d.would_remove()}
             return 200, d.stop(user).view()
+        if method == "GET" and p == "/unms":
+            return 200, d.unms_status()
+        if method == "POST" and p == "/unms/deploy":
+            return 200, d.unms_deploy(user, str(body.get("password") or ""), bool(body.get("aif", True))).view()
+        if method == "POST" and p == "/unms/destroy":
+            if body.get("confirm") != "destroy":
+                return 200, {"ok": True, "would_remove": ["UNMS: its release and namespace tossi-unms (its data folder on the node is kept)"]
+                             + (["AIF: its containers and volumes, and its Fabric network"] if body.get("aif", True) else [])}
+            return 200, d.unms_destroy(user, bool(body.get("aif", True))).view()
         if method == "GET" and p == "/pms":
             return 200, d.pms_status()
         if method == "POST" and p == "/pms/sync":

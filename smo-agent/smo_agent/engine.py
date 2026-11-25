@@ -31,7 +31,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import components, pull, diagnose, health, images, master, pms, preflight
+from . import unms_ops, components, pull, diagnose, health, images, master, pms, preflight
 from .config import Config
 from .runner import Runner
 from .targets import Targets
@@ -40,6 +40,12 @@ from .targets import Targets
 # so it never touches them: a stranger's cluster may have namespaces of those names)
 SMO_PV_NAMESPACES = ("onap", "nonrtric", "smo")
 SMO_STORAGE_CLASS = "smo-storage"          # helm-override/default/oran-override.yaml, packages/pre-configuration/smo-sc.yaml
+
+
+def aif_source() -> str:
+    """Where AIF's source is taken from: TOSSI_AIF_SOURCE (a folder on this host now; a git URL once it is published)."""
+    import os
+    return os.environ.get("TOSSI_AIF_SOURCE", "")
 
 
 class Busy(Exception):
@@ -495,7 +501,8 @@ class Deployer:
         threading.Thread(target=go, daemon=True, name=f"smo-{action}").start()
         return job
 
-    def deploy(self, chosen: dict | None, user: str = "admin", reinstall: bool = False, install_k8s: bool = False) -> Job:
+    def deploy(self, chosen: dict | None, user: str = "admin", reinstall: bool = False, install_k8s: bool = False,
+               unms: dict | None = None) -> Job:
         sel = components.selection(chosen)
         st = self.state()
         phase = st.get("phase", "idle")
@@ -509,6 +516,10 @@ class Deployer:
         name = components.flavour_name(sel)
         def work(j):
             ok = self._deploy(j, sel, dirty, install_k8s)
+            # "deploy UNMS with the SMO" (the recommended way: the same server): once the SMO is up, in the same job
+            if ok and unms and not j.cancelled:
+                ok = self._unms_job(j, lambda: unms_ops.install(j, self._run, self.sh, self.cur.info.get("address", ""),
+                                                                 str(unms.get("password") or ""), bool(unms.get("aif", True)), aif_source()))
             # a cancelled deploy leaves what it installed so far: never "deploying" (that would refuse the next deploy), but failing,
             # so the next deploy cleans it up first
             if j.cancelled and self.state().get("phase") == "deploying":
@@ -517,6 +528,31 @@ class Deployer:
         # an SMO of this agent's that is there is changed: under the platform's change lock (a first deploy needs none)
         return self._start("reinstall" if reinstall else "deploy", name, user,
                            (lambda j: self._leased(j, "reinstall" if reinstall else "redeploy", work)) if dirty else work)
+
+    # ---- UNMS (+ AIF) on the SMO's server (unms_ops.py) -------------------------------------------------------------
+    def unms_status(self) -> dict:
+        info = self.cur.info
+        try:
+            return {"target": self.target(), **unms_ops.look(self.sh, info.get("address", "")), "smo": self.state().get("phase", "idle")}
+        except Exception as e:  # noqa: BLE001 - a status read never fails the page
+            return {"target": self.target(), "installed": False, "why": f"{type(e).__name__}: {e}"}
+
+    def unms_deploy(self, user: str, admin_password: str, with_aif: bool = True) -> Job:
+        return self._start("unms-deploy", "unms+aif" if with_aif else "unms", user, lambda j: self._unms_job(
+            j, lambda: unms_ops.install(j, self._run, self.sh, self.cur.info.get("address", ""), admin_password, with_aif, aif_source())))
+
+    def unms_destroy(self, user: str, aif_too: bool = True) -> Job:
+        return self._start("unms-destroy", "unms+aif" if aif_too else "unms", user,
+                           lambda j: self._unms_job(j, lambda: unms_ops.remove(j, self._run, aif_too)))
+
+    @staticmethod
+    def _unms_job(job: Job, work) -> bool:
+        """A UNMS job that fails says why and leaves the SMO's own state alone (UNMS failing is not the SMO failing)."""
+        try:
+            return bool(work())
+        except Exception as e:  # noqa: BLE001
+            job.log(f"!! {type(e).__name__}: {e}")
+            return False
 
     def stop(self, user: str = "admin") -> Job:
         st = self.state()

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Running } from "@/components/tossi/deploy/Running";
+import { UNMS_DEFAULT, UnmsCard, UnmsWithSmo, unmsWhy, type UnmsChoice } from "./Unms";
 import { Card, CardHead, Empty, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { Check } from "@/components/tossi/ran/ops/shared";
@@ -210,6 +211,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const { admin, why } = useSmoAdmin();
   const [picks, setPicks] = useState<Record<string, boolean>>({});
   const [installK8s, setInstallK8s] = useState(false);
+  const [unmsC, setUnmsC] = useState<UnmsChoice>(UNMS_DEFAULT);
   const [picked, setPicked] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [checking, setChecking] = useState(false);
@@ -328,12 +330,13 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
           meta={st && h !== "none" ? `${target}: ${st.flavour ?? "SMO"} ${h === "starting" ? `(attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2})` : ""}` : undefined}
         />
         <div className="t-card__body t-row t-ran-actions" style={{ gap: 10, flexWrap: "wrap" }}>
+          <UnmsWithSmo c={unmsC} set={setUnmsC} disabled={!admin} />
           <button
             type="button"
             className="t-btn t-btn--primary"
-            disabled={!!deployWhy || !target || !choices.length}
-            title={deployWhy || undefined}
-            onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s })).id))}
+            disabled={!!deployWhy || !target || !choices.length || !!unmsWhy(unmsC)}
+            title={deployWhy || unmsWhy(unmsC) || undefined}
+            onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s, ...(unmsC.on ? { unms: { aif: unmsC.aif, password: unmsC.password } } : {}) })).id))}
           >
             <Icon.play size={15} /> Deploy
           </button>
@@ -363,6 +366,8 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
           {deployWhy && !running && !(here && !bad.length && admin) && <span className="t-faint">{deployWhy}</span>}
         </div>
       </Card>
+
+      <UnmsCard admin={admin} why={why} target={target ?? ""} onJob={setPicked} />
 
       <Card>
         <CardHead title="Job" />

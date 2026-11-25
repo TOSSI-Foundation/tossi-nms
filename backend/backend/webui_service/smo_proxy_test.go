@@ -51,7 +51,7 @@ func smoDo(t *testing.T, method, url, body string) (int, string) {
 // what is deployed is read as the agent's own routes, with the agent's token added here and never the NMS's own token or cookie
 func TestTheSmoPagesReadTheAgentWithItsOwnToken(t *testing.T) {
 	srv := smoRouter(t, nil)
-	for _, path := range []string{"/flavours", "/components", "/targets", "/servers", "/servers?fresh=1", "/status?target=edge1", "/status", "/jobs", "/jobs/20261118185856-982de3?offset=120"} {
+	for _, path := range []string{"/flavours", "/components", "/targets", "/servers", "/servers?fresh=1", "/status?target=edge1", "/status", "/unms", "/jobs", "/jobs/20261118185856-982de3?offset=120"} {
 		code, got := smoDo(t, http.MethodGet, srv.URL+"/api/smo"+path, "")
 		route, query, _ := strings.Cut(path, "?")
 		want := "GET /api/smo" + route + "?" + query + " auth=Bearer smo-token cookie= body="
@@ -94,7 +94,7 @@ func TestChecksAreForAllAndChangesForAdminsOnly(t *testing.T) {
 	if code, _ := smoDo(t, http.MethodGet, srv.URL+"/api/smo/pms", ""); code != http.StatusOK {
 		t.Fatalf("pms: %d", code)
 	}
-	for _, path := range []string{"/deploy", "/reinstall", "/accept", "/stop", "/targets", "/pms/sync", "/jobs/20261118185856-982de3/cancel"} {
+	for _, path := range []string{"/deploy", "/reinstall", "/accept", "/stop", "/targets", "/pms/sync", "/unms/deploy", "/unms/destroy", "/jobs/20261118185856-982de3/cancel"} {
 		if code, got := smoDo(t, http.MethodPost, srv.URL+"/api/smo"+path, "{}"); code != http.StatusForbidden {
 			t.Fatalf("%s: %d %q, want 403 for a person who is not an admin", path, code, got)
 		}
