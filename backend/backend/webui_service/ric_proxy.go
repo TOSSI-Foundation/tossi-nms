@@ -10,6 +10,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/crl-core/webconsole/backend/logger"
@@ -29,6 +30,9 @@ const ricBodyMax = smoBodyMax
 // Without TOSSI_RIC_URL every call answers 503 in plain words, so the pages say what is missing instead of failing.
 //
 // The job ids use the same pattern as the SMO's (smoJob, smoJobCancel): letters, digits, dash and underscore, never a path.
+// an xApp of the RIC agent's catalog installed or removed (admins only)
+var ricXapp = regexp.MustCompile(`^/xapps/[\w-]+/(install|remove)$`)
+
 func AddRicProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
 	target := strings.TrimRight(os.Getenv("TOSSI_RIC_URL"), "/")
 	handlers := append([]gin.HandlerFunc{}, middlewares...)
@@ -84,11 +88,11 @@ func AddRicProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/flavours" || path == "/targets" || path == "/servers" || path == "/status" || path == "/registration" || path == "/e2/nodes" || path == "/jobs" || smoJob.MatchString(path)):
+		case method == http.MethodGet && (path == "/flavours" || path == "/targets" || path == "/servers" || path == "/status" || path == "/registration" || path == "/e2/nodes" || path == "/xapps" || path == "/jobs" || smoJob.MatchString(path)):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
-		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || smoJobCancel.MatchString(path)):
+		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || smoJobCancel.MatchString(path) || ricXapp.MatchString(path)):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"detail": "no such RIC endpoint"})

@@ -73,6 +73,14 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             return 200, d.registration()
         if method == "GET" and p == "/e2/nodes":
             return 200, d.e2_nodes()
+        if method == "GET" and p == "/xapps":
+            return 200, d.xapps()
+        mm = re.fullmatch(r"/xapps/([\w-]+)/(install|remove)", p)
+        if mm and method == "POST":
+            if mm.group(2) == "remove" and body.get("confirm") != "remove":
+                return 200, {"ok": True, "would_remove": [f"the xApp {mm.group(1)} (its Helm release in ricxapp); A1 policy types stay"]}
+            fn = d.xapp_install if mm.group(2) == "install" else d.xapp_remove
+            return 200, fn(mm.group(1), user).view()
         if method == "POST" and p == "/deploy":
             return 200, d.deploy(user, install_k8s=bool(body.get("install_kubernetes"))).view()
         if method == "POST" and p == "/reinstall":

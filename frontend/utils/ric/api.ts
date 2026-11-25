@@ -94,6 +94,11 @@ export type E2Node = { name: string; status: string; part: string; gnb: string }
 export const useE2Nodes = (ms = 10_000) =>
   useQuery({ queryKey: ["ric", "e2", "nodes"], queryFn: () => ricApi<{ ok: boolean; why?: string; nodes: E2Node[] }>("/e2/nodes"), retry: false, refetchInterval: ms });
 
+/** The xApps the RIC agent installs (its catalog), and which run on the selected server's RIC. */
+export type Xapp = { name: string; title: string; what: string; image: string; a1_types: number[]; installed: boolean; release_status: string; chart: string; pods: number; ready: number };
+export const useXapps = (ms = 10_000) =>
+  useQuery({ queryKey: ["ric", "xapps"], queryFn: () => ricApi<{ ok: boolean; why?: string; xapps: Xapp[] }>("/xapps"), retry: false, refetchInterval: ms });
+
 export const useJobs = (ms = 3000) =>
   useQuery({ queryKey: ["ric", "jobs"], queryFn: () => ricApi<Job[]>("/jobs"), retry: false, refetchInterval: ms });
 

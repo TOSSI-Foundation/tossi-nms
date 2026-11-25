@@ -38,7 +38,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import diagnose, e2, health, master, preflight, recipe
+from . import diagnose, e2, health, master, preflight, recipe, xapps
 from .config import RELEASES, Config
 from .fs import CommandFs
 from .runner import Runner
@@ -1118,11 +1118,95 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             try:
                 with self.use(name):
                     self.watch_once()
+                    self._a1_repair()
                     if self.clock() - self._announced.get(name, 0) >= master.ANNOUNCE_S:
                         st = self.state()          # said again: a master that was down or restarted still learns it
                         self._tell_master(bool(st.get("installed")) and st.get("phase") != "idle")
             except Exception:  # noqa: BLE001 - one server's trouble never stops the others
                 pass
+
+    # ---- xApps on a RIC of this agent's (xapps.py) --------------------------------------------------------------------
+    def xapps(self) -> dict:
+        """The catalog's xApps and which of them run on the selected server's RIC."""
+        st = self.state()
+        if not st.get("installed") or st.get("phase") == "idle":
+            return {"ok": False, "why": f"no Near-RT RIC of this agent on {self.target()}: deploy it first",
+                    "xapps": [xapps.view(x, [], []) for x in xapps.CATALOG]}
+        rc, rel = self.sh(f"helm list -n {xapps.NAMESPACE} -o json", 30)
+        rp, pods = self.sh(f"kubectl get pods -n {xapps.NAMESPACE} -o json", 30)
+        try:
+            releases = json.loads(rel) if rc == 0 and rel.strip() else []
+            items = json.loads(pods).get("items", []) if rp == 0 and pods.strip() else []
+        except ValueError:
+            return {"ok": False, "why": "the RIC's Helm or Kubernetes answered something unreadable", "xapps": []}
+        return {"ok": True, "xapps": [xapps.view(x, releases, items) for x in xapps.CATALOG]}
+
+    def xapp_install(self, name: str, user: str = "admin") -> Job:
+        x = self._xapp(name)
+        return self._start("xapp-install", name, user, lambda j: self._xapp_job(j, lambda: self._xapp_install(j, x)))
+
+    def xapp_remove(self, name: str, user: str = "admin") -> Job:
+        x = self._xapp(name)
+        q = shlex.quote
+        return self._start("xapp-remove", name, user, lambda j: self._xapp_job(
+            j, lambda: self._run(j, f"helm uninstall {q(x['name'])} -n {xapps.NAMESPACE} --ignore-not-found --wait --timeout 5m", 400)[0] == 0))
+
+    def _xapp(self, name: str) -> dict:
+        if name not in xapps.BY_NAME:
+            raise ValueError(f"no xApp {name!r}: one of {', '.join(xapps.BY_NAME)}")
+        st = self.state()
+        if not st.get("installed") or st.get("phase") not in ("healthy", "degraded", "partial"):
+            raise ValueError(f"no running Near-RT RIC of this agent on {self.target()}: deploy it first")
+        return xapps.BY_NAME[name]
+
+    @staticmethod
+    def _xapp_job(job: Job, work) -> bool:
+        """An xApp job that fails says why and leaves the RIC's own state alone (a failed xApp is not a failing RIC)."""
+        try:
+            return bool(work())
+        except Exception as e:  # noqa: BLE001
+            job.log(f"!! {type(e).__name__}: {e}")
+            return False
+
+    def _xapp_install(self, job: Job, x: dict) -> bool:
+        q = shlex.quote
+        d = f"{self.cfg.remote_dir}/xapps/{x['chart']}"
+        job.step(f"write the {x['name']} chart on {self.target()}")
+        for rel, text in xapps.chart_files(x["name"]):
+            self.fs.write(f"{d}/{rel}", text)
+        job.step(f"install {x['name']} into {xapps.NAMESPACE} ({x['image']})")
+        sets = " ".join(f"--set {q(v)}" for v in xapps.image_set(x["image"]))
+        rc, _ = self._run(job, f"helm upgrade --install {q(x['name'])} {q(d)} -n {xapps.NAMESPACE} --create-namespace {sets} --wait --timeout 10m", 900)
+        if rc:
+            return False
+        job.step("A1 policy types it serves")
+        return self._a1_types(job.log, x)
+
+    def _a1_types(self, say, x: dict) -> bool:
+        """Create every A1 policy type `x` serves that the RIC's A1 mediator lacks (through Kong on the RIC's node)."""
+        ip = self.node_ip()
+        if not ip:
+            say("!! the RIC's node address is unknown: A1 policy types not checked")
+            return False
+        base = f"http://{ip}:{self.cfg.kong_http}/a1mediator/A1-P/v2/policytypes"
+        rc, have = self.sh(f"curl -s -m 8 {shlex.quote(base)}", 20)
+        ok = rc == 0
+        for t in xapps.missing_types(have if rc == 0 else "[]", x):
+            url = f"{base}/{t['policy_type_id']}"
+            rc, code = self.sh(f"curl -s -m 10 -o /dev/null -w '%{{http_code}}' -X PUT -H 'Content-Type: application/json' "
+                               f"-d {shlex.quote(json.dumps(t))} {shlex.quote(url)}", 20)
+            done = rc == 0 and code.strip() in ("200", "201", "204")
+            say(f"A1 policy type {t['policy_type_id']} ({t['name']}): " + ("created" if done else f"NOT created (answer {code.strip() or rc})"))
+            ok = ok and done
+        return ok
+
+    def _a1_repair(self) -> None:
+        """The A1 policy types of every installed catalog xApp, created again when the RIC lost them (a restart)."""
+        if self.state().get("phase") not in ("healthy", "degraded"):
+            return
+        for x in self.xapps().get("xapps", []):
+            if x["installed"]:
+                self._a1_types(lambda _m: None, xapps.BY_NAME[x["name"]])
 
     def watch_forever(self) -> None:
         while True:

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { ErrLine, useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
-import { useE2Nodes } from "@/utils/ric/api";
+import { ricApi, useE2Nodes, useRicAdmin, useXapps } from "@/utils/ric/api";
 
 // The RAN side of E2, on the Near-RT RIC's Deploy page (operator 2026-11-25: "if any RAN is running we give a button,
 // this RAN is running, do you want to connect"): every RAN stack the RAN deploy agent runs or set up for E2, what it
@@ -98,6 +98,70 @@ export function RicE2Nodes() {
             </div>
           ))
         )}
+      </div>
+    </Card>
+  );
+}
+
+// xApps on the Near-RT RIC (operator 2026-11-25: "xApp deployment will be in the Near-RT RIC also"): the RIC agent's
+// catalog, each one installed with its image from Docker Hub and its A1 policy types created (and created again when
+// the RIC loses them). Install and remove are admin-only; a removal is confirmed first. Progress shows in the Job card.
+export function RicXapps() {
+  const { admin, why } = useRicAdmin();
+  const q = useXapps();
+  const [busy, setBusy] = useState("");
+  const [sure, setSure] = useState("");
+  const [err, setErr] = useState("");
+  const act = (name: string, what: "install" | "remove") => {
+    setErr("");
+    setBusy(name);
+    ricApi(`/xapps/${name}/${what}`, what === "remove" ? { confirm: "remove" } : {})
+      .then(() => q.refetch())
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => { setBusy(""); setSure(""); });
+  };
+  const list = q.data?.xapps ?? [];
+  return (
+    <Card>
+      <CardHead title="xApps" meta={q.data?.ok ? `${list.filter((x) => x.installed).length} of ${list.length} installed` : undefined} />
+      <div className="t-card__body t-stack" style={{ gap: 12 }}>
+        <ErrLine text={q.isError ? (q.error as Error).message : err || (q.data && !q.data.ok ? q.data.why ?? "" : "")} />
+        {list.map((x) => (
+          <div key={x.name} className="t-stack" style={{ gap: 4 }}>
+            <div className="t-row" style={{ justifyContent: "space-between", gap: 12 }}>
+              <span>
+                <b>{x.title}</b>{" "}
+                {x.installed && (
+                  <Pill tone={x.pods > 0 && x.ready === x.pods ? "ok" : "warn"} dot={false}>
+                    {x.pods > 0 && x.ready === x.pods ? "running" : `${x.ready} of ${x.pods} ready`}
+                  </Pill>
+                )}
+              </span>
+              {q.data?.ok && (
+                <span className="t-row" style={{ gap: 6 }}>
+                  {!x.installed ? (
+                    <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Install ${x.title}`} onClick={() => act(x.name, "install")}>
+                      {busy === x.name ? "Installing…" : "Install"}
+                    </button>
+                  ) : sure === x.name ? (
+                    <>
+                      <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={!admin || !!busy} onClick={() => act(x.name, "remove")}>
+                        {busy === x.name ? "Removing…" : "Remove it"}
+                      </button>
+                      <button type="button" className="t-btn t-btn--sm" onClick={() => setSure("")}>Keep</button>
+                    </>
+                  ) : (
+                    <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Remove ${x.title}`} onClick={() => setSure(x.name)}>
+                      Remove
+                    </button>
+                  )}
+                </span>
+              )}
+            </div>
+            <div className="t-faint">{x.what}</div>
+            <div className="t-faint t-mono">{x.image}{x.a1_types.length ? ` · A1 policy type ${x.a1_types.join(", ")}` : ""}</div>
+          </div>
+        ))}
       </div>
     </Card>
   );
