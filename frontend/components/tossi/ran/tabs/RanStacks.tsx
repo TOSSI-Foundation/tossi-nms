@@ -1310,9 +1310,17 @@ function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin: boolea
   return (
     <section className={`t-corelink${inUse ? " is-on" : ""}`} aria-label={`Connect ${name} to TossiCore`}>
       <div className="t-corelink__head">
-        <b className="t-corelink__title">Connect {name} to TossiCore</b>
-        <span className={`t-corelink__state${inUse ? " is-on" : ""}`}>{state}</span>
+        <b className="t-corelink__title">
+          <Icon.servers size={18} />
+          {name} → TossiCore
+        </b>
+        <span className={`t-corelink__state${inUse ? " is-on" : cores.length ? "" : " is-none"}`}>{state}</span>
       </div>
+      {!inUse && cores.length > 0 && (
+        <div className="t-corelink__what">
+          <b>Connect</b> checks the route to the AMF, routes the phones&apos; data (N3), adds SIMs for the simulated UEs and saves the core&apos;s settings for {name}. Nothing is deployed until you press Deploy.
+        </div>
+      )}
       {q.isError ? (
         <div className="t-ran-where__err">{(q.error as Error).message}</div>
       ) : !v ? (
@@ -1364,11 +1372,6 @@ function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin: boolea
             </div>
           </div>
         ))
-      )}
-      {cores.length > 0 && !inUse && (
-        <div className="t-corelink__note">
-          Connect checks the route to the AMF, sets the N3 route, adds SIMs for simulated UEs and saves these values for {name}. Nothing is deployed until you press Deploy.
-        </div>
       )}
       {job && <Term text={job.lines.join("\n")} title={`Connecting ${name} to TossiCore`} state={job.state} />}
       {(v?.errors ?? []).map((e) => (
