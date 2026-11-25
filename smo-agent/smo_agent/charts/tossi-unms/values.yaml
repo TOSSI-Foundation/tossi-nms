@@ -24,7 +24,7 @@ aif:
   # the tool server's TLS files inside that folder, and the CA of the gateway's client certificate
   toolCert: unms-tool-tls/server.crt
   toolKey: unms-tool-tls/server.key
-  clientCa: unms-tool-tls/client-ca.crt
+  clientCa: network/organizations/fabric-ca/securityorg/ca-cert.pem
   clientCn: system-provisioner
 # more environment (a model server: LLM_BASE_URL, LLM_MODEL...), as name: value
 env: {}
