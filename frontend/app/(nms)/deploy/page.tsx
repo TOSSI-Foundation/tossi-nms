@@ -487,7 +487,11 @@ function DeployView() {
   // 15 s, so a deploy started from another browser shows here too
   const status = useQuery({
     queryKey: ["deploy", "status", target],
-    queryFn: () => getDeployStatus(target),
+    // an agent restarting (./tossi install) can answer without its log lines: none, not a page that stops
+    queryFn: async () => {
+      const d = await getDeployStatus(target);
+      return { ...d, lines: Array.isArray(d?.lines) ? d.lines : [] };
+    },
     enabled: !!target,
     retry: false,
     refetchInterval: (q) => (q.state.data?.running ? 2000 : q.state.data?.busy_on ? 5000 : 15000),
