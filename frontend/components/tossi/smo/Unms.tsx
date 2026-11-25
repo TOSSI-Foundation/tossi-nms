@@ -10,9 +10,12 @@ import { smoApi } from "@/utils/smo/api";
 // the same server recommended, or on its own; AIF in a box of its own, on by default; a Destroy like the other stacks).
 // The admin password is sent once to the SMO deploy agent, which keeps only its hash in UNMS's Secret.
 
-export type UnmsChoice = { on: boolean; aif: boolean; password: string };
-export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: true, password: "" };
-export const unmsWhy = (c: UnmsChoice) => (c.on && c.password.length < 8 ? "UNMS needs an admin password of 8 characters or more" : "");
+export type UnmsChoice = { on: boolean; aif: boolean; password: string; owner: string };
+export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: true, password: "", owner: "" };
+const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+export const unmsWhy = (c: UnmsChoice) =>
+  !c.on ? "" : c.password.length < 8 ? "UNMS needs an admin password of 8 characters or more"
+    : c.aif && !EMAIL.test(c.owner) ? "AIF needs the email of the person UNMS's agents act for" : "";
 
 type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; image?: string; why?: string };
 
@@ -26,6 +29,12 @@ function UnmsFields({ c, set, disabled }: { c: UnmsChoice; set: (c: UnmsChoice) 
           <b>AIF</b> (agent identity gateway): every UNMS agent tool call is checked and signed. On by default.
         </span>
       </label>
+      {c.aif && (
+        <label className="t-stack" style={{ gap: 4, maxWidth: 360 }}>
+          <span className="t-faint">Owner of UNMS&apos;s agents (an email; AIF records it as the person they act for)</span>
+          <input type="email" className="t-input" value={c.owner} disabled={disabled} onChange={(e) => set({ ...c, owner: e.target.value })} />
+        </label>
+      )}
       <label className="t-stack" style={{ gap: 4, maxWidth: 360 }}>
         <span className="t-faint">UNMS admin password (8+ characters; only its hash is kept)</span>
         <input type="password" className="t-input" autoComplete="new-password" value={c.password} disabled={disabled} onChange={(e) => set({ ...c, password: e.target.value })} />
@@ -81,7 +90,7 @@ export function UnmsCard({ admin, why, target, onJob }: { admin: boolean; why: s
             <UnmsFields c={c} set={set} disabled={!admin} />
             <div>
               <button type="button" className="t-btn t-btn--primary" disabled={!admin || !!unmsWhy({ ...c, on: true })} title={!admin ? why : unmsWhy({ ...c, on: true }) || undefined}
-                onClick={() => go(smoApi<{ id: string }>("/unms/deploy", { aif: c.aif, password: c.password }))}>
+                onClick={() => go(smoApi<{ id: string }>("/unms/deploy", { aif: c.aif, password: c.password, owner: c.owner }))}>
                 Deploy UNMS
               </button>
             </div>

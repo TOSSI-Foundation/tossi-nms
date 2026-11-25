@@ -50,3 +50,16 @@ class UnmsOps(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Owner(unittest.TestCase):
+    def test_aif_needs_a_real_owner_email_before_anything_is_done(self):
+        logs = []
+        job = type("J", (), {"log": lambda self, t: logs.append(t), "step": lambda self, t: logs.append(t)})()
+        ran = []
+        ok = unms_ops.install(job, lambda *a, **k: ran.append(a) or (0, ""), lambda c, t=60: ran.append(c) or (0, ""),
+                              "192.0.2.2", "a-good-password", True, "/nowhere", owner="x'; reboot")
+        self.assertFalse(ok)
+        self.assertEqual(ran, [])
+        self.assertIn("owner", logs[-1])
+        self.assertTrue(unms_ops.OWNER.fullmatch("ops.team@example.org"))

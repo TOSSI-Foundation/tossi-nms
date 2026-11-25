@@ -12,6 +12,7 @@ through the job's runner (here or over SSH), like the SMO's own deploy.
 from __future__ import annotations
 
 import base64
+import re
 import io
 import json
 import shlex
@@ -61,7 +62,13 @@ def node_of(sh, address: str) -> tuple[str, str]:
     return pick["metadata"]["name"], (address if address in ips(pick) else (ips(pick) or [""])[0])
 
 
-def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif_source: str) -> bool:
+OWNER = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}")
+
+
+def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif_source: str, owner: str = "") -> bool:
+    if with_aif and not OWNER.fullmatch(owner or ""):
+        job.log("!! AIF: give the owner of UNMS's agents (an email): AIF records it on its ledger as the human they act for")
+        return False
     if with_aif:
         src = Path(aif_source) if aif_source else None
         if not src or not src.is_dir():
@@ -75,6 +82,10 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
             return False
         job.step(f"AIF source onto the server ({len(defs)} agent definitions: {', '.join(d[:-5] for d in defs)})")
         put_tree(sh, src, aif.HOME)
+        rc, out = sh(f"sed -i 's/__UNMS_OWNER__/{owner}/' " + " ".join(shlex.quote(f"{aif.HOME}/agents/{d}") for d in defs), 30)
+        if rc:
+            job.log(f"!! AIF: the agents' owner could not be set: {out.strip()[-200:]}")
+            return False
         rc, out = sh(f"printf %s {shlex.quote(base64.b64encode(aif.override(unms.TOOL_PORT).encode()).decode())} | base64 -d "
                      f"> {shlex.quote(aif.HOME + '/' + aif.OVERRIDE)}", 30)
         if rc:

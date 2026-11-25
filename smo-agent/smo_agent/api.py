@@ -87,7 +87,7 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
         if method == "GET" and p == "/unms":
             return 200, d.unms_status()
         if method == "POST" and p == "/unms/deploy":
-            return 200, d.unms_deploy(user, str(body.get("password") or ""), bool(body.get("aif", True))).view()
+            return 200, d.unms_deploy(user, str(body.get("password") or ""), bool(body.get("aif", True)), str(body.get("owner") or "")).view()
         if method == "POST" and p == "/unms/destroy":
             if body.get("confirm") != "destroy":
                 return 200, {"ok": True, "would_remove": ["UNMS: its release and namespace tossi-unms (its data folder on the node is kept)"]

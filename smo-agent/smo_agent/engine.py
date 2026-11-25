@@ -43,9 +43,11 @@ SMO_STORAGE_CLASS = "smo-storage"          # helm-override/default/oran-override
 
 
 def aif_source() -> str:
-    """Where AIF's source is taken from: TOSSI_AIF_SOURCE (a folder on this host now; a git URL once it is published)."""
+    """Where AIF's source is taken from: TOSSI_AIF_SOURCE when set (a folder; a git URL once it is published), else the
+    copy the release carries beside this agent (<release>/smo/tossi-aif, put there by the build with its UNMS agents)."""
     import os
-    return os.environ.get("TOSSI_AIF_SOURCE", "")
+    beside = Path(__file__).resolve().parents[2] / "tossi-aif"
+    return os.environ.get("TOSSI_AIF_SOURCE", "") or (str(beside) if beside.is_dir() else "")
 
 
 class Busy(Exception):
@@ -519,7 +521,8 @@ class Deployer:
             # "deploy UNMS with the SMO" (the recommended way: the same server): once the SMO is up, in the same job
             if ok and unms and not j.cancelled:
                 ok = self._unms_job(j, lambda: unms_ops.install(j, self._run, self.sh, self.cur.info.get("address", ""),
-                                                                 str(unms.get("password") or ""), bool(unms.get("aif", True)), aif_source()))
+                                                                 str(unms.get("password") or ""), bool(unms.get("aif", True)), aif_source(),
+                                                                 str(unms.get("owner") or "")))
             # a cancelled deploy leaves what it installed so far: never "deploying" (that would refuse the next deploy), but failing,
             # so the next deploy cleans it up first
             if j.cancelled and self.state().get("phase") == "deploying":
@@ -537,9 +540,9 @@ class Deployer:
         except Exception as e:  # noqa: BLE001 - a status read never fails the page
             return {"target": self.target(), "installed": False, "why": f"{type(e).__name__}: {e}"}
 
-    def unms_deploy(self, user: str, admin_password: str, with_aif: bool = True) -> Job:
+    def unms_deploy(self, user: str, admin_password: str, with_aif: bool = True, owner: str = "") -> Job:
         return self._start("unms-deploy", "unms+aif" if with_aif else "unms", user, lambda j: self._unms_job(
-            j, lambda: unms_ops.install(j, self._run, self.sh, self.cur.info.get("address", ""), admin_password, with_aif, aif_source())))
+            j, lambda: unms_ops.install(j, self._run, self.sh, self.cur.info.get("address", ""), admin_password, with_aif, aif_source(), owner)))
 
     def unms_destroy(self, user: str, aif_too: bool = True) -> Job:
         return self._start("unms-destroy", "unms+aif" if aif_too else "unms", user,

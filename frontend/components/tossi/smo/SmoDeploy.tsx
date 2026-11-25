@@ -336,7 +336,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
             className="t-btn t-btn--primary"
             disabled={!!deployWhy || !target || !choices.length || !!unmsWhy(unmsC)}
             title={deployWhy || unmsWhy(unmsC) || undefined}
-            onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s, ...(unmsC.on ? { unms: { aif: unmsC.aif, password: unmsC.password } } : {}) })).id))}
+            onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s, ...(unmsC.on ? { unms: { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner } } : {}) })).id))}
           >
             <Icon.play size={15} /> Deploy
           </button>
