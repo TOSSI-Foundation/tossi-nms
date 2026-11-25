@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
 import { HealthPill, RicProblem, TargetPick } from "./common";
 import { ComponentsTable, DEPLOY_HREF, LinksCard, RegistrationCard, StateBanner } from "./RicParts";
+import { RicE2Nodes } from "./RicE2";
 import { healthOf, serverLabel, since, upText, useRicStatus, useTargets } from "@/utils/ric/api";
 
 const SUB = "The O-RAN SC Near-RT RIC on the selected server: whether it runs, what the SMO reads of it, and where to open it.";
@@ -50,6 +51,7 @@ export function RicOverview() {
         <>
           <RegistrationCard reg={st?.registration} smoUrl={st?.smo_url} />
           <LinksCard reg={st?.registration} />
+          <RicE2Nodes />
           <Card>
             <CardHead
               title={h === "ok" ? "Components" : "Components that are not up"}

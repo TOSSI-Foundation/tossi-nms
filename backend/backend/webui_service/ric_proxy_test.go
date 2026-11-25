@@ -29,7 +29,7 @@ func ricRouter(t *testing.T, admin func(func(*gin.Context)) func(*gin.Context)) 
 // what is deployed is read as the agent's own routes, with the agent's token added here and never the NMS's own token or cookie
 func TestTheRicPagesReadTheAgentWithItsOwnToken(t *testing.T) {
 	srv := ricRouter(t, nil)
-	for _, path := range []string{"/flavours", "/targets", "/servers", "/servers?fresh=1", "/status?target=edge1", "/status", "/registration", "/jobs", "/jobs/20261120102417-026dd7?offset=120"} {
+	for _, path := range []string{"/flavours", "/targets", "/servers", "/servers?fresh=1", "/status?target=edge1", "/status", "/registration", "/e2/nodes", "/jobs", "/jobs/20261120102417-026dd7?offset=120"} {
 		code, got := smoDo(t, http.MethodGet, srv.URL+"/api/ric"+path, "")
 		route, query, _ := strings.Cut(path, "?")
 		want := "GET /api/ric" + route + "?" + query + " auth=Bearer ric-token cookie= body="

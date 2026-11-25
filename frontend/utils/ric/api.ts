@@ -89,6 +89,11 @@ export const useRicStatus = (target: string | undefined, ms = 3000) =>
 export const useRegistration = (ms = 10_000) =>
   useQuery({ queryKey: ["ric", "registration"], queryFn: () => ricApi<Registrations>("/registration"), retry: false, refetchInterval: ms });
 
+/** The E2 nodes the RIC's E2 Manager knows (each part of a gNB that set up E2: CU-CP, DU, CU-UP). */
+export type E2Node = { name: string; status: string; part: string; gnb: string };
+export const useE2Nodes = (ms = 10_000) =>
+  useQuery({ queryKey: ["ric", "e2", "nodes"], queryFn: () => ricApi<{ ok: boolean; why?: string; nodes: E2Node[] }>("/e2/nodes"), retry: false, refetchInterval: ms });
+
 export const useJobs = (ms = 3000) =>
   useQuery({ queryKey: ["ric", "jobs"], queryFn: () => ricApi<Job[]>("/jobs"), retry: false, refetchInterval: ms });
 

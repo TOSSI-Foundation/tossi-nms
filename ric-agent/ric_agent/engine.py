@@ -38,7 +38,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import diagnose, health, master, preflight, recipe
+from . import diagnose, e2, health, master, preflight, recipe
 from .config import RELEASES, Config
 from .fs import CommandFs
 from .runner import Runner
@@ -917,6 +917,21 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
                     ok = False
             out.append({"what": what, "path": path, "code": code, "ok": ok})
         return out
+
+    def e2_nodes(self) -> dict:
+        """The E2 nodes the RIC's E2 Manager knows, asked through Kong on the RIC's node (e2.nodes)."""
+        ip = self.node_ip()
+        if not ip:
+            return {"ok": False, "why": "no Near-RT RIC on the selected server (its node address is unknown)", "nodes": []}
+        rc, body = self.sh(f"curl -s -m 8 -w '\\n%{{http_code}}' http://{ip}:{self.cfg.kong_http}/e2mgr/v1/nodeb/states", 20)
+        lines = (body or "").rstrip("\n").split("\n")
+        code = lines[-1].strip() if rc == 0 and lines else "no answer"
+        if code != "200":
+            return {"ok": False, "why": f"the E2 Manager answered {code} (through Kong on {ip}:{self.cfg.kong_http})", "nodes": []}
+        try:
+            return {"ok": True, "nodes": e2.nodes("\n".join(lines[:-1]))}
+        except ValueError as x:
+            return {"ok": False, "why": str(x), "nodes": []}
 
     def _a1_ok(self) -> bool:
         ip = self.node_ip()

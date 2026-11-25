@@ -84,7 +84,7 @@ func AddRicProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/flavours" || path == "/targets" || path == "/servers" || path == "/status" || path == "/registration" || path == "/jobs" || smoJob.MatchString(path)):
+		case method == http.MethodGet && (path == "/flavours" || path == "/targets" || path == "/servers" || path == "/status" || path == "/registration" || path == "/e2/nodes" || path == "/jobs" || smoJob.MatchString(path)):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)

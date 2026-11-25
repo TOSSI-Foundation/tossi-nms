@@ -71,6 +71,8 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             return 200, d.status()
         if method == "GET" and p == "/registration":
             return 200, d.registration()
+        if method == "GET" and p == "/e2/nodes":
+            return 200, d.e2_nodes()
         if method == "POST" and p == "/deploy":
             return 200, d.deploy(user, install_k8s=bool(body.get("install_kubernetes"))).view()
         if method == "POST" and p == "/reinstall":
