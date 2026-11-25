@@ -9,6 +9,7 @@ import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { RicProblem, RicTerm } from "./common";
 import { RicServers } from "./RicServers";
 import { LinksCard, RegistrationCard, StateBanner } from "./RicParts";
+import { RicRans } from "./RicE2";
 import {
   RAN_RULE, VERDICT_TEXT, healthOf, orderChecks, ricApi, serverLabel, sharedNotice, useFlavours, useJob, useJobs, useRicAdmin, useRicRefresh, useRicStatus, useServers, useTargets,
   type Job, type Needs, type Report, type ServerLook, type Verdict,
@@ -368,6 +369,8 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
           <LinksCard reg={st?.registration} />
         </>
       )}
+
+      <RicRans />
 
       <Card>
         <CardHead title="Job" />

@@ -1379,6 +1379,75 @@ function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin: boolea
   );
 }
 
+// E2 to a Near-RT RIC for this stack (operator 2026-11-25: "when we deploy RAN we give it the E2 option, in a box like
+// TossiCore's"): off, any RIC (auto: also one deployed later, the stack then connects by itself) or one RIC the RAN
+// deploy agent found (GET /api/deploy/e2). A running stack is redeployed when that changes what it connects to.
+type E2Ric = { name: string; context: string; addr: string; port: number; reach: string };
+type E2Stack = { stack: string; want: string; deployed: boolean; ric: { name: string; addr: string; port: number } | null; connected_to: string | null; step: string };
+function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: string }) {
+  const q = useRanPoll<{ rics: E2Ric[]; stacks: E2Stack[] }>("/api/deploy/e2", 15000);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  if (!stack || !(stack.needs ?? []).includes("core")) return null;
+  const name = stack.name;
+  const rics = q.data?.rics ?? [];
+  const st = q.data?.stacks.find((x) => x.stack === name);
+  const want = st?.want ?? "off";
+  const on = want !== "off";
+  const set = (e2: string) => {
+    setErr("");
+    setBusy(true);
+    ranApi("/api/deploy/e2", { method: "POST", json: { stack: name, e2, apply: !!st?.deployed } })
+      .then(() => q.refetch())
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => setBusy(false));
+  };
+  const state = !on
+    ? "Off"
+    : st?.connected_to
+      ? `Connected to ${st.connected_to}`
+      : st?.ric
+        ? st.deployed ? "Connecting…" : "Connects on deploy"
+        : "Waiting for a Near-RT RIC";
+  const ricLabel = (r: E2Ric) => `Near-RT RIC on ${r.context} (${r.addr}:${r.port})`;
+  return (
+    <section className={`t-corelink${st?.connected_to ? " is-on" : ""}`} aria-label={`E2 for ${name}`}>
+      <div className="t-corelink__head">
+        <label className="t-corelink__title">
+          <input type="checkbox" checked={on} disabled={!admin || busy} title={!admin ? why : undefined} onChange={(e) => set(e.target.checked ? "auto" : "off")} />{" "}
+          E2 to a Near-RT RIC
+        </label>
+        <span className={`t-corelink__state${st?.connected_to ? " is-on" : ""}`}>{state}</span>
+      </div>
+      {q.isError ? (
+        <div className="t-ran-where__err">{(q.error as Error).message}</div>
+      ) : !on ? (
+        <div className="t-corelink__note">
+          {rics.length ? `${rics.length === 1 ? "A Near-RT RIC runs" : `${rics.length} Near-RT RICs run`}: switch E2 on to connect ${name} to it.` : `No Near-RT RIC runs yet. Switch E2 on and ${name} connects by itself once one is deployed.`}
+        </div>
+      ) : (
+        <>
+          <div className="t-corelink__row" role="radiogroup" aria-label="Which Near-RT RIC">
+            <label>
+              <input type="radio" name={`e2-${name}`} checked={want === "auto"} disabled={!admin || busy} onChange={() => set("auto")} /> Any Near-RT RIC (recommended): also one deployed later
+            </label>
+            {rics.map((r) => (
+              <label key={r.name}>
+                <input type="radio" name={`e2-${name}`} checked={want === r.name} disabled={!admin || busy} onChange={() => set(r.name)} /> {ricLabel(r)}
+              </label>
+            ))}
+          </div>
+          <div className="t-corelink__note">
+            E2 agents of the CU-CP, DU and CU-UP, with measurements (KPM) and control (RC).{" "}
+            {st?.ric ? (st.deployed && !st.connected_to ? `${name} is redeployed once to connect (its gNB restarts).` : "") : "When a Near-RT RIC appears, a running stack is redeployed once to connect (its gNB restarts)."}
+          </div>
+        </>
+      )}
+      {err && <div className="t-ran-where__err">{err}</div>}
+    </section>
+  );
+}
+
 const TABS = ["Readiness", "Configs", "Job log", "Components", "History"] as const;
 // ISAC deploy adds the range-Doppler receiver's options
 const ISAC_TABS = ["Readiness", "Visualizer", "Configs", "Job log", "Components", "History"] as const;
@@ -2357,7 +2426,12 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
           stacks={stacks}
           sel={stack}
           pick={pick}
-          core={<CoreLink stack={stack} admin={admin} why={why} onReady={() => { refresh(); setCoreSet((n) => n + 1); }} />}
+          core={
+            <>
+              <CoreLink stack={stack} admin={admin} why={why} onReady={() => { refresh(); setCoreSet((n) => n + 1); }} />
+              <E2Link stack={stack} admin={admin} why={why} />
+            </>
+          }
           actions={
             stack && (
               <>
