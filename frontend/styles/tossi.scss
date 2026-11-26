@@ -393,8 +393,8 @@ body {
 /* Before React has read the saved nav state (.is-ready), the first paint of a hard load
    shows it from the attributes Sidebar's inline script put on <html>: a folded section's
    list is already hidden, unless it holds the current page. Ids as in Sidebar.tsx. */
-@each $id in core, ran, smo, agents, ml, system {
-  html[data-nav-folded~="#{$id}"] .t-sidebar-wrap:not(.is-ready) .t-nav__group[data-nav-section="#{$id}"]:not([data-holds-page]) {
+@each $id in core, ran, smo, ric, agents, ml, system {
+  html[data-nav-folded~="#{$id}"] .t-sidebar-wrap:not(.is-ready) .t-nav__group[data-nav-section="#{$id}"] {
     > .t-nav__list {
       display: none;
     }
@@ -5809,3 +5809,6 @@ button.t-orch__row {
 .t-card.t-boxcard .t-card__meta { font-size: 13.5px; }
 .t-card.t-boxcard .t-card__body { font-size: 14.5px; }
 .t-card.t-boxcard input[type="checkbox"], .t-card.t-boxcard input[type="radio"] { width: 20px; height: 20px; accent-color: var(--primary); }
+
+/* the closed section holding the current page: its header says "you are in here" */
+.t-nav__group[data-holds-page] > .t-nav__head[aria-expanded="false"] { color: var(--sidebar-text-strong); box-shadow: inset 3px 0 0 var(--sidebar-indicator); }

@@ -20,7 +20,8 @@ type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?:
 // A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
 type Section = { id: string; label?: string; items: Item[] };
 
-// Which labelled sections are open, as { [section id]: boolean }; a missing id is open.
+// Which labelled sections are open, as { [section id]: boolean }; a missing id is CLOSED (operator 2026-11-26: every
+// section starts closed, one click opens it, and it stays as the operator left it).
 const SECTIONS_KEY = "tossi-nav-sections";
 // "collapsed" when the sidebar is icon-only.
 const COLLAPSED_KEY = "tossi-sidebar";
@@ -29,7 +30,7 @@ const COLLAPSED_KEY = "tossi-sidebar";
 // runs as the sidebar's HTML is parsed, before the first paint: it puts the saved folds
 // (data-nav-folded="agents ml") and icon-only mode (data-nav-collapsed) on <html>, and
 // tossi.scss shows them from there until React has read the same state (.is-ready).
-const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(localStorage.getItem(${JSON.stringify(SECTIONS_KEY)})||"{}"),f=[];if(s&&typeof s==="object")for(var k in s)if(s[k]===false)f.push(k);d.setAttribute("data-nav-folded",f.join(" "));if(localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)})==="collapsed")d.setAttribute("data-nav-collapsed","");else d.removeAttribute("data-nav-collapsed")}catch(e){}`;
+// (built after NAV below: it needs every section's id)
 
 // before paint in the browser; the server has no layout to wait for
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -130,6 +131,10 @@ export function pageName(pathname: string): string | undefined {
   return NAV.flatMap((s) => s.items).find((it) => it.href === pathname)?.label ?? OTHER_PAGES[pathname];
 }
 
+// every labelled section is folded on the first paint unless the operator opened it (true in the saved state)
+const NAV_IDS = NAV.filter((x) => x.label).map((x) => x.id);
+const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(localStorage.getItem(${JSON.stringify(SECTIONS_KEY)})||"{}"),ids=${JSON.stringify(NAV_IDS)},f=[];if(!s||typeof s!=="object")s={};for(var i=0;i<ids.length;i++)if(s[ids[i]]!==true)f.push(ids[i]);d.setAttribute("data-nav-folded",f.join(" "));if(localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)})==="collapsed")d.setAttribute("data-nav-collapsed","");else d.removeAttribute("data-nav-collapsed")}catch(e){}`;
+
 function readSections(): Record<string, boolean> {
   try {
     const v = JSON.parse(localStorage.getItem(SECTIONS_KEY) || "{}");
@@ -178,7 +183,7 @@ export default function Sidebar() {
     });
   };
   const toggleSection = (id: string) => {
-    const next = { ...openState, [id]: openState[id] === false };
+    const next = { ...openState, [id]: openState[id] !== true };
     setOpenState(next);
     try {
       localStorage.setItem(SECTIONS_KEY, JSON.stringify(next));
@@ -321,9 +326,9 @@ export default function Sidebar() {
             );
           }
 
-          // The section holding the current page always shows open.
+          // A section is open only when the operator opened it; the one holding the current page is marked, not forced open.
           const holdsPage = items.some((it) => isActive(it));
-          const open = holdsPage || openState[s.id] !== false;
+          const open = openState[s.id] === true;
           // Folded, the header carries its items' badges so alerts are never hidden.
           const badged = items.filter((it) => !!it.badge && it.badge !== "?");
           const sum = badged.reduce((n, it) => n + (typeof it.badge === "number" ? it.badge : 0), 0);
@@ -338,11 +343,8 @@ export default function Sidebar() {
                 className="t-nav__head"
                 aria-expanded={open}
                 aria-controls={listId}
-                aria-disabled={holdsPage || undefined}
-                title={holdsPage ? "Stays open while you are on one of its pages" : undefined}
-                onClick={() => {
-                  if (!holdsPage) toggleSection(s.id);
-                }}
+                title={holdsPage && !open ? "The page you are on is in here" : undefined}
+                onClick={() => toggleSection(s.id)}
               >
                 <span className="t-nav__chev">
                   <Icon.chevronDown size={12} width={2.4} />
