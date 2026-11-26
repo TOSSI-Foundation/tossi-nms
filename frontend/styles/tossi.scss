@@ -5838,3 +5838,7 @@ button.t-orch__row {
 
 /* a box set apart from the next one (RIC Deploy: RAN over E2 above step 4) */
 .t-gap-after { margin-bottom: 28px; }
+
+/* UNMS: with the SMO here, or alone for an SMO on another server */
+.t-unms-where { margin-bottom: 4px; }
+.t-unms-where__pick { height: 34px; width: auto; min-width: 180px; margin-left: 4px; }

@@ -213,6 +213,10 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const installK8s = true;               // the deploy agent decides (operator 2026-11-26)
   const [unmsC, setUnmsC] = useState<UnmsChoice>(UNMS_DEFAULT);
   const unmsQ = useUnms(target ?? "");
+  // the other servers with an SMO of this agent's: UNMS can go on this one for any of them
+  const smoElsewhere = (servers.data?.servers ?? [])
+    .filter((x) => x.name !== target && x.facts?.phase && x.facts.phase !== "idle")
+    .map((x) => ({ name: x.name, label: x.address || serverLabel(x.name) }));
   const [picked, setPicked] = useState<string | null>(null);
   const [report, setReport] = useState<Report | null>(null);
   const [checking, setChecking] = useState(false);
@@ -328,19 +332,19 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
           meta={st && h !== "none" ? `${target}: ${st.flavour ?? "SMO"} ${h === "starting" ? `(attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2})` : ""}` : undefined}
         />
         <div className="t-card__body t-row t-ran-actions" style={{ gap: 10, flexWrap: "wrap" }}>
-          {!unmsQ.data?.installed && <UnmsWithSmo c={unmsC} set={setUnmsC} disabled={!admin} smoHere={!!here} />}
-          {here && unmsC.on && !unmsQ.data?.installed && (
+          {!unmsQ.data?.installed && <UnmsWithSmo c={unmsC} set={setUnmsC} disabled={!admin} smoHere={!!here} others={smoElsewhere} />}
+          {(here || !!unmsC.smo) && unmsC.on && !unmsQ.data?.installed && (
             <button
               type="button"
               className="t-btn t-btn--primary"
               disabled={!admin || !!running || !!unmsWhy(unmsC)}
               title={!admin ? why : running ? `A ${running.action} job is running` : unmsWhy(unmsC) || undefined}
-              onClick={() => run(async () => setPicked((await smoApi<Job>("/unms/deploy", { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner })).id))}
+              onClick={() => run(async () => setPicked((await smoApi<Job>("/unms/deploy", { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner, smo: here ? "" : unmsC.smo })).id))}
             >
               <Icon.play size={15} /> Deploy UNMS
             </button>
           )}
-          {!here && <button
+          {!here && !(unmsC.on && unmsC.smo) && <button
             type="button"
             className="t-btn t-btn--primary"
             disabled={!!deployWhy || !target || !choices.length || !!unmsWhy(unmsC)}

@@ -10,8 +10,9 @@ import { smoApi } from "@/utils/smo/api";
 // the same server recommended, or on its own; AIF in a box of its own, on by default; a Destroy like the other stacks).
 // The admin password is sent once to the SMO deploy agent, which keeps only its hash in UNMS's Secret.
 
-export type UnmsChoice = { on: boolean; aif: boolean; password: string; owner: string };
-export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: true, password: "", owner: "" };
+// smo: the server whose SMO UNMS manages when it is not this one ("" = the SMO here, or the one deployed with it)
+export type UnmsChoice = { on: boolean; aif: boolean; password: string; owner: string; smo: string };
+export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: true, password: "", owner: "", smo: "" };
 const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 // empty owner: the deploy agent uses its default identity (AIF still records an owner for every agent)
 export const DEFAULT_OWNER = "unms-operator@tossi.local";
@@ -60,16 +61,38 @@ export function useUnms(target: string) {
 
 /** In the SMO's Deploy step, the one place UNMS (and AIF) is chosen (operator 2026-11-26): with a new SMO in the same
  *  deploy, or next to the SMO that already runs on this server. */
-export function UnmsWithSmo({ c, set, disabled, smoHere }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; smoHere: boolean }) {
+export function UnmsWithSmo({ c, set, disabled, smoHere, others = [] }: {
+  c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; smoHere: boolean; others?: { name: string; label: string }[];
+}) {
+  // no SMO here: UNMS can also go here alone, for an SMO that runs on another server (operator 2026-11-26)
+  const alone = !smoHere && others.length > 0;
   return (
     <div className={`t-optbox${c.on ? " is-on" : ""}`}>
       <label className="t-optbox__check t-optbox__main">
-        <input type="checkbox" checked={c.on} disabled={disabled} onChange={(e) => set({ ...c, on: e.target.checked })} />
+        <input type="checkbox" checked={c.on} disabled={disabled} onChange={(e) => set({ ...c, on: e.target.checked, smo: e.target.checked ? c.smo : "" })} />
         <span>
-          <b>{smoHere ? "Deploy UNMS next to this SMO" : "Also deploy UNMS"}</b> (the SMO operations portal with its agents) on this server{" "}
-          <Pill tone="ok" dot={false}>recommended</Pill>
+          <b>{smoHere ? "Deploy UNMS next to this SMO" : "Deploy UNMS"}</b> (the SMO operations portal with its agents) on this server
+          {smoHere && <> <Pill tone="ok" dot={false}>recommended</Pill></>}
         </span>
       </label>
+      {c.on && alone && (
+        <div className="t-optbox__fields t-unms-where">
+          <label className="t-optbox__check">
+            <input type="radio" name="unms-smo" checked={!c.smo} disabled={disabled} onChange={() => set({ ...c, smo: "" })} />
+            <span>with the new SMO deployed here in this step <Pill tone="ok" dot={false}>recommended</Pill></span>
+          </label>
+          <label className="t-optbox__check">
+            <input type="radio" name="unms-smo" checked={!!c.smo} disabled={disabled} onChange={() => set({ ...c, smo: others[0].name })} />
+            <span>
+              only UNMS here, for the SMO on{" "}
+              <select className="t-input t-unms-where__pick" value={c.smo || others[0].name} disabled={disabled || !c.smo}
+                onChange={(e) => set({ ...c, smo: e.target.value })}>
+                {others.map((o) => <option key={o.name} value={o.name}>{o.label}</option>)}
+              </select>
+            </span>
+          </label>
+        </div>
+      )}
       <UnmsFields c={c} set={set} disabled={disabled} off={!c.on} />
     </div>
   );
