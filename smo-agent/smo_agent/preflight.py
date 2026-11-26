@@ -321,7 +321,9 @@ def _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, us
     if notready:
         add("Other nodes", "all Ready and schedulable", f"not usable: {', '.join(notready)}", False, "Not a block: the SMO goes on the nodes that are ready.")
         checks[-1]["ok"], checks[-1]["advisory"] = True, True
-    dns = [p for p in pods if p["metadata"]["namespace"] == "kube-system" and p["metadata"]["name"].startswith(("coredns", "kube-dns"))]
+    dns = [p for p in pods if p["metadata"]["namespace"] == "kube-system" and (
+        ((p["metadata"].get("labels") or {}).get("k8s-app") == "kube-dns")          # the standard label (kubeadm, RKE2, K3s)
+        or "coredns" in p["metadata"]["name"] or p["metadata"]["name"].startswith("kube-dns"))]
     dns_ok = [p for p in dns if (p.get("status") or {}).get("phase") == "Running"
               and all(c.get("ready") for c in (p["status"].get("containerStatuses") or []))]
     add("Cluster DNS", "a CoreDNS pod running (the SMO's services find each other by name)", f"{len(dns_ok)} of {len(dns)} running", bool(dns_ok),

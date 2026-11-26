@@ -6,7 +6,7 @@ import json
 import unittest
 
 from ric_agent import api
-from tests.fakes import _script, pod
+from tests.fakes import _script, dns_pod, pod
 from tests.test_agent import finish
 from tests.test_remote import EDGE, setup
 
@@ -344,6 +344,16 @@ class Survey(unittest.TestCase):
         self.assertEqual([c for c in w.calls("sudo") if c not in ("sudo -n true", "sudo -n ufw status verbose")], [])
         # helm is asked two things, both reads: its version, and (the RAN probe) which charts are installed
         self.assertEqual([c for c in w.calls("helm") if "version" not in c and not c.endswith("|list -A -o json")], [])
+
+
+class Rke2Dns(unittest.TestCase):
+    def test_rke2s_coredns_is_found_by_its_standard_label(self):
+        w, d = setup()
+        p = dns_pod()
+        p["metadata"]["name"] = "rke2-coredns-rke2-coredns-7d6b8c9f5-x2x4q"
+        p["metadata"]["labels"] = {"k8s-app": "kube-dns"}
+        (w.fake / "dns.json").write_text(json.dumps(p))
+        self.assertTrue(check(d)["Cluster DNS"]["ok"])
 
 
 if __name__ == "__main__":

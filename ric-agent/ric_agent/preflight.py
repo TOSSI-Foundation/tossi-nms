@@ -346,7 +346,9 @@ def _shared_cluster(cfg, sh, checks, add, nodes, pods, ready, cpu, mem, used_cpu
     notready = [n["metadata"]["name"] for n in nodes if n not in ready]
     if notready:
         add("Other nodes", "all Ready and schedulable", f"not usable: {', '.join(notready)}", False, "Not a block: the RIC goes on the nodes that are ready.")
-    dns = [p for p in pods if p["metadata"]["namespace"] == "kube-system" and p["metadata"]["name"].startswith(("coredns", "kube-dns"))]
+    dns = [p for p in pods if p["metadata"]["namespace"] == "kube-system" and (
+        ((p["metadata"].get("labels") or {}).get("k8s-app") == "kube-dns")          # the standard label (kubeadm, RKE2, K3s)
+        or "coredns" in p["metadata"]["name"] or p["metadata"]["name"].startswith("kube-dns"))]
     dns_ok = [p for p in dns if (p.get("status") or {}).get("phase") == "Running"
               and all(c.get("ready") for c in (p["status"].get("containerStatuses") or []))]
     add("Cluster DNS", "a CoreDNS pod running (the RIC's components find each other by name)", f"{len(dns_ok)} of {len(dns)} running", bool(dns_ok),

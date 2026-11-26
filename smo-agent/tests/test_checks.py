@@ -243,5 +243,15 @@ class Survey(unittest.TestCase):
         self.assertFalse((d.cfg.state_dir / "state.json").exists() and d.state().get("installed"))
 
 
+class Rke2Dns(unittest.TestCase):
+    def test_rke2s_coredns_is_found_by_its_standard_label(self):
+        w, d = setup()
+        p = dns_pod()
+        p["metadata"]["name"] = "rke2-coredns-rke2-coredns-7d6b8c9f5-x2x4q"
+        p["metadata"]["labels"] = {"k8s-app": "kube-dns"}
+        (w.fake / "dns.json").write_text(json.dumps(p))
+        self.assertTrue(check(w, d)["Cluster DNS"]["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()
