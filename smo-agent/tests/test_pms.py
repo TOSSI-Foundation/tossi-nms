@@ -211,10 +211,12 @@ class Rics(Case):
             d.watch_once()                                                   # nothing changed: nothing written
         self.assertEqual(w.pms_events("write"), writes)
         self.reg = {"rics": [ric(), ric("second-ric", uid="elsewhere")]}
+        d._set(a1_rics=["nearrt-ric-m", "second-ric"])   # the operator chooses the new RIC for this SMO
         t[0] += 61
         d.watch_once()                                                       # a change: written
         self.assertEqual(w.pms_events("write"), writes + 1)
         self.reg = {"rics": [ric(), ric("second-ric", uid="elsewhere"), ric("third-ric", uid="elsewhere")]}
+        d._set(a1_rics=["nearrt-ric-m", "second-ric", "third-ric"])
         t[0] += 10
         d.watch_once()
         self.assertEqual(w.pms_events("write"), writes + 1)                   # another change, but a sync was made a moment ago
@@ -241,6 +243,7 @@ class Rics(Case):
         self.assertEqual(w.pms_file(), World.PMS_BASE)                       # the structural fix is made anyway
         self.assertIn("RIC agent could not be asked", d.state()["pms"]["error"])
         self.reg = {"rics": [ric()]}                                         # and it comes up later: the watch adds the RIC
+        d._set(a1_rics=["nearrt-ric-m"])                                     # once the operator chose it for this SMO
         d.clock = lambda: 1e12
         d.watch_once()
         self.assertIn("nearrt-ric-m", self.rics(w))
