@@ -308,6 +308,10 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
         </div>
       </Card>
 
+      {/* the RANs that can connect come before the deploy (operator 2026-11-26), set apart from it */}
+      <div className="t-gap-after">
+        <RicRans />
+      </div>
       <Card>
         <CardHead
           title="4 · Deploy"
@@ -368,7 +372,6 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
         </>
       )}
 
-      <RicRans />
       <RicXapps />
 
       <Card>

@@ -5835,3 +5835,6 @@ button.t-orch__row {
 /* the UNMS fields one width */
 .t-optbox__field > .t-input { width: 100%; max-width: 460px; }
 .t-optbox__fields .t-optbox__field { width: 100%; }
+
+/* a box set apart from the next one (RIC Deploy: RAN over E2 above step 4) */
+.t-gap-after { margin-bottom: 28px; }
