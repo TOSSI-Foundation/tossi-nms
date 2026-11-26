@@ -962,6 +962,10 @@ class PullFix(unittest.TestCase):
         self.assertTrue(any("delete pod ves-1" in c for c in calls))                  # another namespace are never touched
         self.assertFalse(any("ok-1" in c for c in calls))
         self.assertFalse(d._pull_fix(job, snap, tried))                               # once per pod
+        snap2 = {"namespaces": [{"name": "onap", "pods": [{"name": "onap-dcae-ves-collector-7f9d5ff87d-x2x4q", "why": "c: ImagePullBackOff"}]}]}
+        self.assertTrue(d._pull_fix(job, snap2, tried))
+        snap2["namespaces"][0]["pods"][0]["name"] = "onap-dcae-ves-collector-7f9d5ff87d-abcde"      # its replacement, still failing
+        self.assertFalse(d._pull_fix(job, snap2, tried))                              # not restarted again: once per owner
 
     def test_the_install_logs_namespace_table_keeps_only_the_smos_rows(self):
         from smo_agent.engine import NS_ROW

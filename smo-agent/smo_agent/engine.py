@@ -118,6 +118,7 @@ class Target:
         self.snap: dict | None = None        # the last look at the pods
         self.snap_at = 0.0
         self.bad_looks = 0                   # monitor: looks in a row with the pods not all up
+        self._pull_tried: set = set()        # monitor: the pods (by owner) whose pull it fixed once
         self.links: dict | None = None
         self.links_at = 0.0
 
@@ -875,11 +876,14 @@ class Deployer:
         bad = []
         for n in snap["namespaces"]:
             for p in n["pods"]:
-                if any(r in (p.get("why") or "") for r in PULL_FAIL) and (n["name"], p["name"]) not in tried:
-                    bad.append((n["name"], p["name"]))
+                # by the pod's owner (its name without the generated suffix): the restarted pod has a new name, and is not
+                # restarted again if it still cannot pull (that is not this cause: the deploy's own verdict takes over)
+                owner = (n["name"], re.sub(r"(-[a-z0-9]{8,10})?-[a-z0-9]{5}$", "", p["name"]))
+                if any(r in (p.get("why") or "") for r in PULL_FAIL) and owner not in tried:
+                    bad.append((n["name"], p["name"], owner))
         if not bad:
             return False
-        tried.update(bad)
+        tried.update(o for _, _, o in bad)
         rc, out = self.sh("kubectl get secret -A -o json", 60)
         try:
             secrets = json.loads(out).get("items") or [] if rc == 0 else []
@@ -906,7 +910,7 @@ class Deployer:
                         "emptied, the pull goes anonymous")
                 self.sh(f"kubectl -n {shlex.quote(md['namespace'])} patch secret {shlex.quote(md['name'])} --type merge "
                         f"-p {shlex.quote(json.dumps({'data': {key: empty}}))}", 30)
-        for ns, name in bad:
+        for ns, name, _ in bad:
             job.log(f"== {ns}/{name} could not pull its image: restarted to pull again now")
             self.sh(f"kubectl -n {shlex.quote(ns)} delete pod {shlex.quote(name)} --wait=false", 30)
         return True
@@ -1180,6 +1184,9 @@ class Deployer:
                 self._set(phase="partial", reason=st.get("reason", ""), problems=self._explain(snap), accepted=False)
                 return "partial"
             return "failing"
+        # a pod that cannot pull: the same fix as during a deploy, by the watcher, once per pod (no redeploy for it)
+        if st["phase"] in ("partial", "degraded") and self._pull_fix(_Say(), snap, self._pull_tried):
+            return st["phase"]
         # what is failing, in words, kept current: an explanation written earlier is not trusted (the pods change)
         prob = self._explain(snap) if snap["failed"] else []
         if st["phase"] in ("partial", "degraded") and prob != st.get("problems"):
@@ -1227,6 +1234,12 @@ NS_ROW = re.compile(r"^([a-z0-9][a-z0-9-]*)\s+(Active|Terminating)\s+\S+\s*$")
 PLACEHOLDER_USERS = ("docker",)
 HUB_HOSTS = ("docker.io", "index.docker.io", "registry-1.docker.io", "https://index.docker.io/v1/")
 PULL_FAIL = ("ImagePullBackOff", "ErrImagePull")
+
+
+class _Say:
+    """The watcher's log: the agent's own output (journal), as a job's log is during a deploy."""
+    def log(self, x: str) -> None:
+        print(f"[watch] {x}", flush=True)
 
 
 def _last(out: str, n: int = 240) -> str:
