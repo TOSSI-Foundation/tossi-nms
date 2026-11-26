@@ -465,7 +465,8 @@ function Configs({ stack, onSaved, admin, why }: { stack: string; onSaved: () =>
     return { ...s, ...patch };
   };
   const save = (patch: Record<string, string>) =>
-    ranApi<Cfg>(`/api/deploy/stacks/${stack}/settings`, { method: "PUT", json: { settings: settings(patch) } })
+    // the whole list (replace): a row deleted here is a setting removed; other callers only change what they name
+    ranApi<Cfg>(`/api/deploy/stacks/${stack}/settings`, { method: "PUT", json: { settings: settings(patch), replace: true } })
       .then((r) => {
         got(r);
         setMsg({ ok: true, text: "Saved; applies at the next build or deploy" });
