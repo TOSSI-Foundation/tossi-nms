@@ -835,7 +835,19 @@ class UpWithProblems(Base):
         self.assertEqual(d.watch_once(), "failing")                        # an install still pending: half-installed, untouched
         w.helm_releases("oran-nonrtric-1.0.0", "oran-smo-1.0.0")
         w.set_pods(True)
-        self.assertEqual(d.watch_once(), "healthy")                        # every release done and every pod up: healthy
+        d._set(selection={**(d.state().get("selection") or {}), "onap": True})
+        self.assertEqual(d.watch_once(), "failing")                        # ONAP chosen, never installed: not complete
+        w.helm_releases("oran-nonrtric-1.0.0", "oran-smo-1.0.0", "onap-1.0.0")
+        self.assertEqual(d.watch_once(), "healthy")                        # every chosen part done, every pod up: healthy
+
+    def test_a_running_smo_without_a_chosen_part_is_partial_never_healthy(self):
+        w, d = self._world("ok")
+        finish(d, d.deploy({}))
+        w.set_pods(True)
+        d._set(phase="healthy", selection={**(d.state().get("selection") or {}), "onap": True})
+        w.helm_releases("oran-nonrtric-1.0.0", "oran-smo-1.0.0")
+        self.assertEqual(d.watch_once(), "partial")
+        self.assertIn("ONAP is not installed", d.state()["reason"])
 
     def test_the_status_lists_components_and_the_links_to_open(self):
         w, d = self._world("fail,fail")

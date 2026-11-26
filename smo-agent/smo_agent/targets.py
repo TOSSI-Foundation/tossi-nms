@@ -27,6 +27,25 @@ ROLE = re.compile(r"[a-z]{1,20}")
 ADDR = re.compile(r"[A-Za-z0-9][A-Za-z0-9.\-]{0,252}")
 
 
+def own_address() -> str:
+    """This server's address as others reach it (the NMS names servers by address, never "this server"): the address
+    this agent listens on, else the source address of this server's default route (a UDP connect sends nothing)."""
+    import ipaddress
+    host = os.environ.get("TOSSI_SMO_AGENT_ADDR", "").rpartition(":")[0].strip("[]")
+    try:
+        ip = ipaddress.ip_address(host)
+        if not (ip.is_loopback or ip.is_unspecified):
+            return host
+    except ValueError:
+        pass
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sk:
+            sk.connect(("192.0.2.1", 9))
+            return sk.getsockname()[0]
+    except OSError:
+        return ""
+
+
 def own_names() -> set[str]:
     """This server as the master names one: each IPv4 address with dashes (10.1.2.3 -> 10-1-2-3), and its hostname."""
     try:
@@ -64,7 +83,7 @@ class Targets:
         got = self._from_master()
         if got is None:
             got = self._from_file()
-        out = [dict(HOST)]
+        out = [{**HOST, "address": own_address()}]
         seen = {"host"}
         for t in got:
             name = str(t.get("name") or "")

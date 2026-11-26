@@ -1027,17 +1027,34 @@ class Deployer:
     # failed) = a deploy cut off or cancelled after its install had in fact completed
     UMBRELLA = ("oran-nonrtric", "oran-smo")
 
+    # the umbrella release each choice installs, and its name for the operator
+    PARTS = (("oran-nonrtric", "Non-RT RIC", None), ("oran-smo", "SMO topology", None), ("onap", "ONAP", "onap"))
+
+    def _helm_rows(self) -> list | None:
+        rc, out = self.sh("helm list -A -o json 2>/dev/null", 30)
+        try:
+            return json.loads(out) if rc == 0 and out.strip() else ([] if rc == 0 else None)
+        except ValueError:
+            return None
+
+    def _missing_parts(self, rows: list | None = None) -> list[str]:
+        """The parts the operator chose whose release is not installed and finished (an SMO without them is never healthy:
+        its pods can all be up while a whole part, ONAP, was never installed). Helm unreadable: nothing said."""
+        rows = self._helm_rows() if rows is None else rows
+        if rows is None:
+            return []
+        sel = self.state().get("selection") or {}
+        done = {r.get("name") for r in rows if r.get("status") == "deployed"}
+        return [label for rel, label, key in self.PARTS if (key is None or sel.get(key)) and rel not in done]
+
     def _releases_complete(self) -> bool:
         if self.job:
             return False
-        rc, out = self.sh("helm list -A -o json 2>/dev/null", 30)
-        try:
-            rows = json.loads(out) if rc == 0 and out.strip() else []
-        except ValueError:
+        rows = self._helm_rows()
+        if rows is None:
             return False
         ours = [r for r in rows if r.get("namespace") in self.cfg.namespaces or r.get("name") in self.UMBRELLA]
-        names = {r.get("name") for r in ours}
-        return all(u in names for u in self.UMBRELLA) and all(r.get("status") == "deployed" for r in ours)
+        return not self._missing_parts(rows) and all(r.get("status") == "deployed" for r in ours)
 
     def watch_once(self) -> str:
         """One look at the pods of a healthy or degraded SMO, then at its PMS configuration. -> the phase now."""
@@ -1060,6 +1077,12 @@ class Deployer:
         snap = self.pods()
         if snap is None:
             return st["phase"]
+        missing = self._missing_parts()
+        if missing and health.healthy(snap):
+            why = f"{', '.join(missing)} {'is' if len(missing) == 1 else 'are'} not installed: deploy again to install what is missing"
+            if st["phase"] != "partial" or st.get("reason") != why:
+                self._set(phase="partial", reason=why, problems=[why], accepted=False)
+            return "partial"
         if st["phase"] == "failing":
             up = sum(1 for n in snap["namespaces"] for p in n["pods"] if p["state"] in ("running", "completed"))
             if health.healthy(snap):
