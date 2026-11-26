@@ -338,7 +338,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
             title={deployWhy || unmsWhy(unmsC) || undefined}
             onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s, ...(unmsC.on ? { unms: { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner } } : {}) })).id))}
           >
-            <Icon.play size={15} /> Deploy
+            <Icon.play size={15} /> {unmsC.on ? "Deploy SMO + UNMS" : "Deploy SMO"}
           </button>
           {(here || h === "failing") && (
             <ConfirmAction

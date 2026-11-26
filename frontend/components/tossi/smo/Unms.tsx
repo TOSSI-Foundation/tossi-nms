@@ -85,17 +85,18 @@ export function UnmsCard({ admin, why, target, onJob }: { admin: boolean; why: s
             <span className="t-faint">{st.aif ? `AIF on (${st.aif_containers ?? 0} containers)` : "AIF off"}</span>
           </div>
         ) : (
-          <span className="t-faint">UNMS does not run on {target || "this server"}. Deploy it with the SMO (step 4), or here on its own.</span>
+          <span className="t-faint">UNMS does not run on {target || "this server"}. Deploy it together with the SMO (tick it in step 4), or below on its own, next to an SMO that already runs.</span>
         )}
         {!st?.installed && (
           <>
             <div className="t-optbox is-on">
+              <b style={{ fontSize: 15.5 }}>Deploy UNMS on its own</b>
               <UnmsFields c={c} set={set} disabled={!admin} />
             </div>
             <div>
               <button type="button" className="t-btn t-btn--primary" disabled={!admin || !!unmsWhy({ ...c, on: true })} title={!admin ? why : unmsWhy({ ...c, on: true }) || undefined}
                 onClick={() => go(smoApi<{ id: string }>("/unms/deploy", { aif: c.aif, password: c.password, owner: c.owner }))}>
-                Deploy UNMS
+                Deploy UNMS only
               </button>
             </div>
           </>
