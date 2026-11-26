@@ -12,10 +12,12 @@ class Xapps(unittest.TestCase):
         self.assertNotIn("127.0.0.1:5000", "".join(files.values()))
         self.assertIn("registry: docker.io/adityagairola23", files["values.yaml"])
 
-    def test_the_image_goes_into_the_first_container(self):
-        self.assertEqual(xapps.image_set("docker.io/adityagairola23/handover-xapp:1.0.1"),
-                         ["containers[0].image.registry=docker.io/adityagairola23", "containers[0].image.name=handover-xapp",
-                          "containers[0].image.tag=1.0.1"])
+    def test_the_image_goes_into_the_first_container_which_keeps_its_name_and_command(self):
+        import yaml
+        got = yaml.safe_load(xapps.image_values("handover-xapp", "docker.io/someone/ho:2.0"))["containers"]
+        self.assertEqual(got[0]["image"], {"name": "ho", "registry": "docker.io/someone", "tag": "2.0"})
+        self.assertEqual(got[0]["name"], "handover-xapp")             # Helm replaces the list: a container without its name is refused
+        self.assertIn("ho_xapp.py", got[0]["command"])
 
     def test_only_a_policy_type_the_ric_lacks_is_created(self):
         x = xapps.BY_NAME["handover-xapp"]

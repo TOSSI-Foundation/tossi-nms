@@ -8,6 +8,8 @@ restart drops A1 policy types that were created by hand)."""
 from __future__ import annotations
 
 import json
+
+import yaml
 from pathlib import Path
 
 CHARTS = Path(__file__).parent / "xapp_charts"
@@ -48,11 +50,16 @@ def chart_files(name: str) -> list[tuple[str, str]]:
     return [(str(p.relative_to(root)), p.read_text()) for p in sorted(root.rglob("*")) if p.is_file()]
 
 
-def image_set(image: str) -> list[str]:
-    """--set flags that put `image` (registry/name:tag) in the dms_cli chart's first container."""
+def image_values(name: str, image: str) -> str:
+    """A values file (YAML) that puts `image` (registry/name:tag) in the chart's first container. The whole container list is
+    given, copied from the chart: Helm replaces a list as a whole, so `--set containers[0].image...` would drop the container's
+    name and command (Kubernetes then refuses it: "containers[0].name: Required value")."""
     ref, _, tag = image.rpartition(":")
     registry, _, nm = ref.rpartition("/")
-    return [f"containers[0].image.registry={registry}", f"containers[0].image.name={nm}", f"containers[0].image.tag={tag}"]
+    vals = yaml.safe_load(dict(chart_files(name))["values.yaml"]) or {}
+    containers = [dict(c) for c in vals.get("containers") or [{}]]
+    containers[0]["image"] = {**(containers[0].get("image") or {}), "registry": registry, "name": nm, "tag": tag}
+    return yaml.safe_dump({"containers": containers}, sort_keys=False)
 
 
 def missing_types(have: str, x: dict) -> list[dict]:

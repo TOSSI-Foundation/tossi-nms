@@ -1175,8 +1175,9 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         for rel, text in xapps.chart_files(x["name"]):
             self.fs.write(f"{d}/{rel}", text)
         job.step(f"install {x['name']} into {xapps.NAMESPACE} ({x['image']})")
-        sets = " ".join(f"--set {q(v)}" for v in xapps.image_set(x["image"]))
-        rc, _ = self._run(job, f"helm upgrade --install {q(x['name'])} {q(d)} -n {xapps.NAMESPACE} --create-namespace {sets} --wait --timeout 10m", 900)
+        self.fs.write(f"{d}.image.yaml", xapps.image_values(x["name"], x["image"]))      # beside the chart, not inside it
+        rc, _ = self._run(job, f"helm upgrade --install {q(x['name'])} {q(d)} -n {xapps.NAMESPACE} --create-namespace "
+                               f"-f {q(d + '.image.yaml')} --wait --timeout 10m", 900)
         if rc:
             return False
         job.step("A1 policy types it serves")
