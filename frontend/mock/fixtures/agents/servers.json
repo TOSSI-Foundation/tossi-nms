@@ -313,8 +313,8 @@
     "infra-agent-10-10-1-113-868f74fdc-dbsh7",
     "infra-agent-579667f845-2pfm8",
     "master-agent-7b959cb69c-sxqsm",
-    "orchestration-center-86b58bb87b-qpc2q",
-    "registry-center-5d86d4c799-zfq7v",
+    "tossi-anaf-orchestration-86b58bb87b-qpc2q",
+    "tossi-anaf-registry-5d86d4c799-zfq7v",
     "toolgateway-56589c89db-v4n6n",
     "tossicore-cp-agent-6fbfc46cd6-7747s",
     "tossicore-upf-agent-6c56f7f7b6-cknld"
@@ -508,18 +508,18 @@
       "kind": "tossi-anaf"
      },
      {
-      "name": "orchestration-center-86b58bb87b-qpc2q",
+      "name": "tossi-anaf-orchestration-86b58bb87b-qpc2q",
       "via": "k8s",
       "where": "tossi-anaf",
-      "how": "orchestration-center:0.7",
+      "how": "tossi-anaf-orchestration:0.7",
       "phase": "Running",
       "kind": "tossi-anaf"
      },
      {
-      "name": "registry-center-5d86d4c799-zfq7v",
+      "name": "tossi-anaf-registry-5d86d4c799-zfq7v",
       "via": "k8s",
       "where": "tossi-anaf",
-      "how": "registry-center:0.1",
+      "how": "tossi-anaf-registry:0.1",
       "phase": "Running",
       "kind": "tossi-anaf"
      },
