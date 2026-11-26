@@ -252,3 +252,26 @@ class Routes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KubeconfigPick(unittest.TestCase):
+    def test_the_first_kubeconfig_whose_cluster_answers_wins_over_a_stale_one(self):
+        import subprocess, tempfile
+        from smo_agent.runner import REMOTE_PRELUDE
+        with tempfile.TemporaryDirectory() as d:
+            stale, good = os.path.join(d, "stale"), os.path.join(d, "rke2.yaml")
+            for f in (stale, good):
+                open(f, "w").write("x")
+            os.mkdir(os.path.join(d, "bin"))
+            kc = os.path.join(d, "bin", "kubectl")       # answers only for the good file
+            open(kc, "w").write(f'#!/bin/sh\n[ "$2" = "{good}" ]\n')
+            os.chmod(kc, 0o755)
+            env = {"PATH": os.path.join(d, "bin") + ":/usr/bin:/bin", "HOME": d, "TOSSI_KUBECONFIG_CANDIDATES": f"{stale} {good}"}
+            out = subprocess.run(["bash", "-c", REMOTE_PRELUDE + 'echo "$KUBECONFIG"'], env=env, capture_output=True, text=True).stdout
+            self.assertEqual(out.strip(), good)
+            open(kc, "w").write("#!/bin/sh\nexit 1\n")     # the choice is kept (cache), even when the cluster is slow to answer
+            out = subprocess.run(["bash", "-c", REMOTE_PRELUDE + 'echo "$KUBECONFIG"'], env=env, capture_output=True, text=True).stdout
+            self.assertEqual(out.strip(), good)
+            os.remove(os.path.join(d, ".cache", "tossi-kubeconfig"))   # nothing answers, no cache: the first readable, as before
+            out = subprocess.run(["bash", "-c", REMOTE_PRELUDE + 'echo "$KUBECONFIG"'], env=env, capture_output=True, text=True).stdout
+            self.assertEqual(out.strip(), stale)

@@ -210,7 +210,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const refresh = useSmoRefresh();
   const { admin, why } = useSmoAdmin();
   const [picks, setPicks] = useState<Record<string, boolean>>({});
-  const [installK8s, setInstallK8s] = useState(false);
+  const installK8s = true;               // the deploy agent decides (operator 2026-11-26)
   const [unmsC, setUnmsC] = useState<UnmsChoice>(UNMS_DEFAULT);
   const unmsQ = useUnms(target ?? "");
   const [picked, setPicked] = useState<string | null>(null);
@@ -244,7 +244,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   };
   // an SMO that is here is changed by a reinstall with the choice made above (its data is wiped); a first deploy is the Deploy button
   const here = h === "ok" || h === "degraded" || h === "partial";
-  const needsK8s = chosen?.kind === "empty" && !installK8s;
+  const needsK8s = false;
   // a deploy goes to a server the list has shown and that can take the SMO: never while the servers are still being looked at
   const serverWhy = !servers.data
     ? "Looking at the servers first (step 1)"
@@ -314,13 +314,10 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
           }
         />
         <div className="t-card__body t-stack" style={{ gap: 12 }}>
-          <Check checked={installK8s} onChange={setInstallK8s}>
-            {`Install Kubernetes on ${where} if it has none`}
-            <span className="t-faint">
-              {" "}(Kubernetes 1.32.8 with containerd and Calico; it turns swap off for good, edits /etc/fstab and sysctl, and is never removed by this agent. It is refused where Kubernetes or Docker parts already exist.)
-            </span>
-          </Check>
-          {needsK8s && <span className="t-faint">{`${where} has no Kubernetes: tick the box above to let the deploy install it.`}</span>}
+          <span className="t-faint">
+            Kubernetes: the deploy agent decides. A cluster it finds on {where} is used; a clean server without one gets Kubernetes
+            1.32.8 (containerd, Calico; swap off for good). A server with Kubernetes parts but no working cluster is refused.
+          </span>
           {rep ? <ReportView r={rep} /> : <span className="t-faint">Not checked yet. A check reads the server and changes nothing; a deploy runs it first anyway.</span>}
         </div>
       </Card>

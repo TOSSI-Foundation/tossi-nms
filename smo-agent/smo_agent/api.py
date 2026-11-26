@@ -67,11 +67,12 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             d.select(str(body.get("name") or ""))
             return 200, {"selected": d.target()}
         if method == "POST" and p == "/check":
-            return 200, d.check(body.get("components"), bool(body.get("install_kubernetes")))
+            return 200, d.check(body.get("components"), bool(body.get("install_kubernetes", True)))
         if method == "GET" and p == "/status":
             return 200, d.status()
         if method == "POST" and p == "/deploy":
-            return 200, d.deploy(body.get("components"), user, install_k8s=bool(body.get("install_kubernetes")),
+            # Kubernetes: the agent decides (a cluster found is used; a clean server without one gets it; any other case is refused)
+            return 200, d.deploy(body.get("components"), user, install_k8s=bool(body.get("install_kubernetes", True)),
                                  unms=body.get("unms") if isinstance(body.get("unms"), dict) else None).view()
         if method == "POST" and p == "/reinstall":
             if body.get("confirm") != "reinstall":

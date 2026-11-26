@@ -66,7 +66,7 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             d.select(str(body.get("name") or ""))
             return 200, {"selected": d.target()}
         if method == "POST" and p == "/check":
-            return 200, d.check(bool(body.get("install_kubernetes")))
+            return 200, d.check(bool(body.get("install_kubernetes", True)))
         if method == "GET" and p == "/status":
             return 200, d.status()
         if method == "GET" and p == "/registration":
@@ -82,7 +82,7 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             fn = d.xapp_install if mm.group(2) == "install" else d.xapp_remove
             return 200, fn(mm.group(1), user).view()
         if method == "POST" and p == "/deploy":
-            return 200, d.deploy(user, install_k8s=bool(body.get("install_kubernetes"))).view()
+            return 200, d.deploy(user, install_k8s=bool(body.get("install_kubernetes", True))).view()
         if method == "POST" and p == "/reinstall":
             if body.get("confirm") != "reinstall":
                 return 200, {"ok": True, "would_remove": d.would_remove(),

@@ -354,13 +354,24 @@ def _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, us
     rc, out = sh(f"{kube} get sc -o name", 30)
     classes = [x.split("/")[-1] for x in (out or "").splitlines() if rc == 0]
     foreign_sc = [SMO_STORAGE_CLASS] if SMO_STORAGE_CLASS in classes else []
-    if not owned:
+    # CRDs an earlier SMO left (Helm keeps CRDs when it uninstalls): no object of any of them and no Strimzi or MariaDB operator
+    # running = nobody uses them, so the deploy removes them first; any in use is somebody else's install
+    unused = False
+    if foreign and not foreign_sc:
+        rc, n = sh(f"{kube} get {','.join(foreign)} -A -o name 2>/dev/null | wc -l", 60)
+        ro, ops = sh(f"{kube} get deploy -A -o name 2>/dev/null | grep -cE 'strimzi-cluster-operator|mariadb-operator'", 30)
+        unused = rc == 0 and n.strip() == "0" and ops.strip() in ("", "0")
+    if not owned and unused:
+        add("No operator or storage class of the SMO's already there", "no Strimzi or MariaDB CRD in use",
+            f"{len(foreign)} unused CRDs an earlier SMO left (no object of them, no operator)", False,
+            "The deploy removes them first.", fixable=True)
+    elif not owned:
         # the SMO's charts install Strimzi's and MariaDB's operators with their CRDs; Helm refuses to take over CRDs somebody else made
         add("No operator or storage class of the SMO's already there", "no Strimzi or MariaDB CRD, no storage class smo-storage",
             ", ".join((foreign[:4] + foreign_sc)) + (f" and {len(foreign) - 4} more" if len(foreign) > 4 else "") if (foreign or foreign_sc) else "none",
             not (foreign or foreign_sc),
-            "Another install of Strimzi, the MariaDB operator or a storage class of that name is on this cluster: the SMO's install would fail on it. "
-            "Use a cluster without them.")
+            "Another install of Strimzi, the MariaDB operator or a storage class of that name is on this cluster, in use: the SMO's install "
+            "would fail on it. Use a cluster without them.")
 
     others = sorted({p["metadata"]["namespace"] for p in pods if p["metadata"]["namespace"] not in cfg.namespaces + SYSTEM_NAMESPACES})
     other_pods = sum(1 for p in pods if p["metadata"]["namespace"] in others and (p.get("status") or {}).get("phase") in ("Running", "Pending"))

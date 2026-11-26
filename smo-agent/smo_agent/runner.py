@@ -73,10 +73,23 @@ class Runner:
 # RKE2, K3s). The first one that can be read; one the caller set (KUBECONFIG) wins.
 REMOTE_PRELUDE = r"""[ "$(id -u)" = 0 ] && export HOME=/root
 export PATH="$PATH:/usr/local/bin:/usr/local/sbin:/var/lib/rancher/rke2/bin"
+# the first kubeconfig whose cluster ANSWERS (a stale /root/.kube/config of an older cluster is skipped: an RKE2 server often has
+# one), kept 10 min in a cache file; none answers: the first readable, as before
 if [ -z "${KUBECONFIG:-}" ]; then
-  for f in /root/.kube/config /etc/kubernetes/admin.conf /etc/rancher/rke2/rke2.yaml /etc/rancher/k3s/k3s.yaml; do
-    if [ -r "$f" ]; then export KUBECONFIG="$f"; break; fi
-  done
+  _kc="${HOME:-/root}/.cache/tossi-kubeconfig"
+  if [ -s "$_kc" ] && [ -n "$(find "$_kc" -mmin -10 2>/dev/null)" ] && [ -r "$(cat "$_kc")" ]; then
+    export KUBECONFIG="$(cat "$_kc")"
+  else
+    _first=""
+    for f in ${TOSSI_KUBECONFIG_CANDIDATES:-/root/.kube/config /etc/kubernetes/admin.conf /etc/rancher/rke2/rke2.yaml /etc/rancher/k3s/k3s.yaml}; do
+      [ -r "$f" ] || continue
+      [ -n "$_first" ] || _first="$f"
+      if kubectl --kubeconfig "$f" --request-timeout=5s get --raw /version >/dev/null 2>&1; then
+        export KUBECONFIG="$f"; mkdir -p "${_kc%/*}" 2>/dev/null && echo "$f" > "$_kc" 2>/dev/null; break
+      fi
+    done
+    [ -n "${KUBECONFIG:-}" ] || { [ -n "$_first" ] && export KUBECONFIG="$_first"; }
+  fi
 fi
 """
 

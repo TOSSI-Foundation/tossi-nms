@@ -777,6 +777,9 @@ class Deployer:
         if dirty:
             job.step("Clean up what an earlier deploy left")
             self._cleanup(job)
+        if any(ck["fixable"] and ck["name"].startswith("No operator or storage class") for ck in rep["checks"]):
+            job.step("Remove the CRDs an earlier SMO left (unused)")
+            self._leftovers(job)
         job.step("Fetch it/dep")
         if not self._fetch(job):
             return False
