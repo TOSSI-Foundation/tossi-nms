@@ -22,25 +22,25 @@ export const unmsWhy = (c: UnmsChoice) =>
 type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; image?: string; why?: string };
 
 /** UNMS's own choices: AIF on or off, the agents' owner (optional) and its admin password. */
-function UnmsFields({ c, set, disabled }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean }) {
+function UnmsFields({ c, set, disabled, off = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean }) {
   return (
-    <div className="t-optbox__fields">
-      <label className="t-optbox__check">
-        <input type="checkbox" checked={c.aif} disabled={disabled} onChange={(e) => set({ ...c, aif: e.target.checked })} />
+    <div className={`t-optbox__fields${off ? " is-off" : ""}`}>
+      <label className="t-optbox__check" title={off ? "Tick UNMS above first: AIF comes with UNMS" : undefined}>
+        <input type="checkbox" checked={c.aif} disabled={disabled || off} onChange={(e) => set({ ...c, aif: e.target.checked })} />
         <span>
-          <b>AIF</b> (agent identity gateway): every UNMS agent tool call is checked and signed. <span className="t-faint">On by default.</span>
+          <b>AIF</b> (agent identity gateway): every UNMS agent tool call is checked and signed. <span className="t-faint">On by default{off ? "; comes with UNMS" : ""}.</span>
         </span>
       </label>
-      {c.aif && (
+      {!off && c.aif && (
         <label className="t-optbox__field">
           <span>Owner of UNMS&apos;s agents <span className="t-faint">(optional; an email AIF records as the person they act for)</span></span>
           <input type="email" className="t-input" placeholder={DEFAULT_OWNER} value={c.owner} disabled={disabled} onChange={(e) => set({ ...c, owner: e.target.value })} />
         </label>
       )}
-      <label className="t-optbox__field">
+      {!off && <label className="t-optbox__field">
         <span>UNMS admin password <span className="t-faint">(8+ characters; only its hash is kept)</span></span>
         <input type="password" className="t-input" autoComplete="new-password" value={c.password} disabled={disabled} onChange={(e) => set({ ...c, password: e.target.value })} />
-      </label>
+      </label>}
     </div>
   );
 }
@@ -62,7 +62,7 @@ export function UnmsWithSmo({ c, set, disabled, smoHere }: { c: UnmsChoice; set:
           <Pill tone="ok" dot={false}>recommended</Pill>
         </span>
       </label>
-      {c.on && <UnmsFields c={c} set={set} disabled={disabled} />}
+      <UnmsFields c={c} set={set} disabled={disabled} off={!c.on} />
     </div>
   );
 }

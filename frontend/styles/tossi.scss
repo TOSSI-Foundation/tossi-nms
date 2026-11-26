@@ -5822,3 +5822,6 @@ button.t-orch__row {
 .t-running__kind { font-size: 12px; font-weight: 600; letter-spacing: .03em; padding: 1px 8px; border-radius: 999px; background: var(--surface-2, rgba(14, 102, 128, .10)); color: var(--text-strong, inherit); }
 .t-running__where { font-weight: 600; color: var(--text-strong, inherit); }
 .t-running .t-running__body > * { margin: 0; }
+
+/* UNMS off: AIF shown (it comes with UNMS), greyed */
+.t-optbox__fields.is-off { opacity: .55; }

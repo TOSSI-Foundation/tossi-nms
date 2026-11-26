@@ -13,6 +13,8 @@ const TONE: Record<string, "ok" | "warn" | "danger" | "info"> = {
   healthy: "ok", deployed: "ok", running: "ok", deploying: "info", starting: "info", partial: "warn", degraded: "warn", failing: "danger", failed: "danger",
 };
 
+const FINE = new Set(["healthy", "deployed", "running"]);
+
 export function RunningCard({ rows, loading, empty }: { rows: RunRow[]; loading?: boolean; empty: ReactNode }) {
   return (
     <Card className="t-deploycard t-boxcard t-running" style={{ marginBottom: 16 }}>
@@ -31,7 +33,8 @@ export function RunningCard({ rows, loading, empty }: { rows: RunRow[]; loading?
                 </span>
               </span>
               <span className="t-row" style={{ gap: 8 }}>
-                <Pill tone={TONE[r.state] ?? "info"} dot={false}>{r.state}</Pill>
+                {/* exceptions only: a part that is fine says nothing */}
+                {!FINE.has(r.state) && <Pill tone={TONE[r.state] ?? "info"} dot={false}>{r.state}</Pill>}
                 {r.onOpen && <Icon.chevronRight size={15} />}
               </span>
             </>
