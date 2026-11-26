@@ -13,7 +13,7 @@ export function Running({ what, servers, label }: { what: string; servers: Look[
   const up = (servers ?? []).filter((s) => s.facts?.phase && s.facts.phase !== "idle");
   if (!up.length) return null;
   return (
-    <Card className="t-deploycard" style={{ marginBottom: 16 }}>
+    <Card className="t-deploycard t-boxcard" style={{ marginBottom: 16 }}>
       <CardHead title="Running" meta={`${what} deployed by this NMS`} />
       <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
         {up.map((s) => (

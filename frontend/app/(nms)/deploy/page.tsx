@@ -1250,7 +1250,7 @@ function DeployView() {
       {targets.isSuccess && <CoreRanLinks />}
 
       {tlist.some((t) => t.deployed) && (
-        <Card className="t-deploycard" style={{ marginBottom: 16 }}>
+        <Card className="t-deploycard t-boxcard" style={{ marginBottom: 16 }}>
           <CardHead title="Running" meta="TossiCore deployed by this NMS" />
           <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
             {tlist

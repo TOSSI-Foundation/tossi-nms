@@ -70,7 +70,7 @@ export function UnmsCard({ admin, why, target, onJob }: { admin: boolean; why: s
   const go = (p: Promise<{ id: string }>) => p.then((j) => { onJob(j.id); setSure(false); q.refetch(); }).catch((e: Error) => setErr(e.message));
   const st = q.data;
   return (
-    <Card>
+    <Card className="t-boxcard">
       <CardHead title="UNMS" meta="the SMO operations portal with its agents" />
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         <ErrLine text={q.isError ? (q.error as Error).message : err || st?.why || ""} />

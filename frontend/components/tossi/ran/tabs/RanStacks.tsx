@@ -2242,7 +2242,7 @@ function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target:
   const up = stacks.filter((s) => s.deployed);
   if (!up.length) return null;
   return (
-    <Card className="t-deploycard" style={{ marginBottom: 16 }}>
+    <Card className="t-deploycard t-boxcard" style={{ marginBottom: 16 }}>
       <CardHead title="Running" meta={`${isac ? "ISAC" : "TossiRAN"} deployed by this NMS`} />
       <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
         {up.map((s) => (

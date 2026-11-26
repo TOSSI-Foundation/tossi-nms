@@ -74,7 +74,7 @@ function Offer({ o, isAdmin, busy, onConnect }: { o: LinkOffer; isAdmin: boolean
   const name = STACK(o);
   if (!o.can_apply) return <Cannot o={o} />;
   return (
-    <Card style={{ marginBottom: 16 }}>
+    <Card className="t-boxcard" style={{ marginBottom: 16 }}>
       <CardHead title={`Connect ${name} on ${o.ran.where} to TossiCore on ${o.core.where}`} meta={o.ran.desc || undefined} />
       <div className="t-card__body" style={{ display: "grid", gap: 14 }}>
         <div>{o.why}</div>

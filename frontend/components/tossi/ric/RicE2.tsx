@@ -36,7 +36,7 @@ export function RicRans() {
   const stacks = q.data?.stacks ?? [];
   const rics = q.data?.rics ?? [];
   return (
-    <Card>
+    <Card className="t-boxcard">
       <CardHead title="RAN over E2" meta={rics.length ? `${rics.length} Near-RT RIC${rics.length > 1 ? "s" : ""} found` : "No Near-RT RIC found yet"} />
       <div className="t-card__body t-stack" style={{ gap: 10 }}>
         <ErrLine text={q.isError ? (q.error as Error).message : err} />
@@ -80,7 +80,7 @@ export function RicE2Nodes() {
   const gnbs = Array.from(new Set(nodes.map((n) => n.gnb)));
   const down = nodes.filter((n) => n.status !== "CONNECTED").length;
   return (
-    <Card>
+    <Card className="t-boxcard">
       <CardHead title="E2 nodes" meta={q.data?.ok ? `${nodes.length - down} of ${nodes.length} connected` : undefined} />
       <div className="t-card__body t-stack" style={{ gap: 10 }}>
         <ErrLine text={q.isError ? (q.error as Error).message : q.data && !q.data.ok ? q.data.why ?? "" : ""} />
@@ -122,7 +122,7 @@ export function RicXapps() {
   };
   const list = q.data?.xapps ?? [];
   return (
-    <Card>
+    <Card className="t-boxcard">
       <CardHead title="xApps" meta={q.data?.ok ? `${list.filter((x) => x.installed).length} of ${list.length} installed` : undefined} />
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         <ErrLine text={q.isError ? (q.error as Error).message : err || (q.data && !q.data.ok ? q.data.why ?? "" : "")} />

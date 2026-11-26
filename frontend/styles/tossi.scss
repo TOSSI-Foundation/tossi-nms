@@ -5800,3 +5800,12 @@ button.t-orch__row {
 .t-optbox__field .t-faint { font-weight: 400; }
 .t-optbox__field .t-input { height: 40px; font-size: 15px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); }
 .t-optbox__field .t-input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--selected-tint); }
+
+/* The deploy pages' main panels in the look of the TossiCore and E2 boxes (operator 2026-11-26: "create these boxes in
+   the other places too, TossiCore included"): Running, the core<->RAN link, RAN over E2, E2 nodes, xApps, UNMS */
+.t-card.t-boxcard { border: 2.5px solid var(--primary); border-radius: var(--radius-md); }
+.t-card.t-boxcard .t-card__head { padding-top: 14px; padding-bottom: 12px; }
+.t-card.t-boxcard .t-card__title { font-size: 17px; font-weight: 700; }
+.t-card.t-boxcard .t-card__meta { font-size: 13.5px; }
+.t-card.t-boxcard .t-card__body { font-size: 14.5px; }
+.t-card.t-boxcard input[type="checkbox"], .t-card.t-boxcard input[type="radio"] { width: 20px; height: 20px; accent-color: var(--primary); }
