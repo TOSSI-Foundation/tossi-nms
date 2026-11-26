@@ -5867,3 +5867,7 @@ button.t-orch__row {
   border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13.5px;
 }
 .t-ranrun__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-solid); }
+
+/* A1: one RIC per row */
+.t-a1-row { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.t-a1-row:last-of-type { border-bottom: 0; }

@@ -9,6 +9,7 @@ import { RicProblem, RicTerm } from "./common";
 import { RicServers } from "./RicServers";
 import { LinksCard, RegistrationCard, StateBanner } from "./RicParts";
 import { RicRans, RicXapps } from "./RicE2";
+import { RicA1Card } from "@/components/tossi/smo/A1";
 import { Running } from "@/components/tossi/deploy/Running";
 import {
   RAN_RULE, VERDICT_TEXT, healthOf, orderChecks, ricApi, serverLabel, sharedNotice, useFlavours, useJob, useJobs, useRicAdmin, useRicRefresh, useRicStatus, useServers, useTargets,
@@ -372,6 +373,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
         </>
       )}
 
+      <RicA1Card admin={admin} why={why} ricTarget={target ?? "host"} />
       <RicXapps />
 
       <Card>

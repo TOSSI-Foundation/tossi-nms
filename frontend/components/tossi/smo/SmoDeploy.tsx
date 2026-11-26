@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Running } from "@/components/tossi/deploy/Running";
+import { SmoA1Card } from "./A1";
 import { UNMS_DEFAULT, UnmsCard, UnmsWithSmo, unmsWhy, useUnms, type UnmsChoice } from "./Unms";
 import { Card, CardHead, Empty, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
@@ -381,6 +382,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
       </Card>
 
       <UnmsCard admin={admin} target={target ?? ""} onJob={setPicked} />
+      <SmoA1Card admin={admin} why={why} target={target ?? ""} onJob={setPicked} />
 
       <Card>
         <CardHead title="Job" />
