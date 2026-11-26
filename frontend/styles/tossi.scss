@@ -5788,3 +5788,15 @@ button.t-orch__row {
 .t-ran-tabswitch .t-seg { padding: 4px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
 .t-ran-tabswitch .t-seg__opt { height: 38px; padding: 0 20px; font-size: 15.5px; font-weight: 600; }
 .t-corelink label.t-corelink__title { font-size: 17px; font-weight: 700; color: var(--heading); }
+
+/* A box of options (the UNMS choices in the SMO's Deploy step and card): bolder, bigger to click (operator 2026-11-26) */
+.t-optbox { display: grid; gap: 14px; width: 100%; padding: 16px 18px; border: 2px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.t-optbox.is-on { border-color: var(--primary); }
+.t-optbox__check { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; line-height: 1.45; color: var(--ink); cursor: pointer; }
+.t-optbox__check input[type="checkbox"] { width: 20px; height: 20px; margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--primary); cursor: pointer; }
+.t-optbox__main { font-size: 15.5px; }
+.t-optbox__fields { display: grid; gap: 14px; padding-left: 32px; border-left: 3px solid var(--selected-tint); }
+.t-optbox__field { display: grid; gap: 6px; max-width: 460px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.t-optbox__field .t-faint { font-weight: 400; }
+.t-optbox__field .t-input { height: 40px; font-size: 15px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); }
+.t-optbox__field .t-input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--selected-tint); }

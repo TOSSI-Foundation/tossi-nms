@@ -63,3 +63,4 @@ class Owner(unittest.TestCase):
         self.assertEqual(ran, [])
         self.assertIn("owner", logs[-1])
         self.assertTrue(unms_ops.OWNER.fullmatch("ops.team@example.org"))
+        self.assertTrue(unms_ops.OWNER.fullmatch(unms_ops.DEFAULT_OWNER))     # what an empty owner becomes

@@ -62,12 +62,14 @@ def node_of(sh, address: str) -> tuple[str, str]:
     return pick["metadata"]["name"], (address if address in ips(pick) else (ips(pick) or [""])[0])
 
 
+DEFAULT_OWNER = "unms-operator@tossi.local"
 OWNER = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}")
 
 
 def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif_source: str, owner: str = "") -> bool:
-    if with_aif and not OWNER.fullmatch(owner or ""):
-        job.log("!! AIF: give the owner of UNMS's agents (an email): AIF records it on its ledger as the human they act for")
+    owner = (owner or "").strip() or DEFAULT_OWNER    # optional in the NMS: AIF still records an owner for every agent
+    if with_aif and not OWNER.fullmatch(owner):
+        job.log("!! AIF: the owner of UNMS's agents must be an email address (or left empty for the default)")
         return False
     if with_aif:
         src = Path(aif_source) if aif_source else None
