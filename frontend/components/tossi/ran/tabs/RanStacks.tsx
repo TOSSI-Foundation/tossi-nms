@@ -16,6 +16,7 @@ import { IsacConfig } from "@/components/tossi/isac/Isac";
 import { ConfirmAction, ConfirmBox } from "../Confirm";
 import { exitAlarmOf, lastKnown, offAir, ProcPill, replacementOf } from "../net/common";
 import { fullTime } from "../ops/shared";
+import { RunningCard, type RunRow } from "@/components/tossi/deploy/Running";
 
 // The RAN tab of Deploy: TOSSI RAN stacks built and run from the OCUDU-RAN tree on the RAN server. Pick a stack, set
 // it up (its knobs, its config files from configs/, edited in place with a dated backup, any other variable it reads),
@@ -2239,27 +2240,22 @@ function StackPicker({
 // What runs now, at the top of the page as TossiCore has it (operator 2026-11-25: "when my stack is running in RAN, ISAC,
 // SMO or Near-RT RIC, show at the top that it runs, like in core"): one row per deployed stack; a row opens that stack
 // below (its components, logs and Stop).
-function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target: string; isac: boolean; onOpen: (name: string) => void }) {
-  const up = stacks.filter((s) => s.deployed);
-  if (!up.length) return null;
-  return (
-    <Card className="t-deploycard t-boxcard" style={{ marginBottom: 16 }}>
-      <CardHead title="Running" meta={`${isac ? "ISAC" : "TossiRAN"} deployed by this NMS`} />
-      <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
-        {up.map((s) => (
-          <button key={s.name} type="button" className="t-runrow" onClick={() => onOpen(s.name)} title={s.desc}>
-            <span>
-              <b>{s.name}</b>
-              {target && <span className="t-faint"> · on {target}</span>}
-            </span>
-            <span className="t-runrow__go">
-              Components and logs <Icon.chevronRight size={15} />
-            </span>
-          </button>
-        ))}
-      </div>
-    </Card>
-  );
+type RunningRan = { stack: string; group: string; server: string; address: string; state: string };
+
+/** Every RAN and ISAC stack that runs, on any server the RAN deploy agent reaches; one opens here when it is on this
+ *  page's server and of this page's kind. */
+function RanRunning({ stacks, target, onOpen }: { stacks: Stack[]; target: string; onOpen: (name: string) => void }) {
+  const q = useRanPoll<{ running: RunningRan[] }>("/api/deploy/running", 15000);
+  const here = new Set(stacks.map((s) => s.name));
+  const rows: RunRow[] = (q.data?.running ?? []).map((r) => ({
+    key: `${r.server}/${r.stack}`,
+    what: r.stack,
+    kind: r.group === "ISAC" ? "ISAC" : "TossiRAN",
+    where: r.server === "host" ? "this server" : r.address || r.server,
+    state: r.state,
+    onOpen: r.server === target && here.has(r.stack) ? () => onOpen(r.stack) : undefined,
+  }));
+  return <RunningCard rows={rows} loading={!q.data && !q.isError} empty="No RAN or ISAC stack runs on any server. Pick one below and deploy it." />;
 }
 
 /** The ISAC deploy page's picker: its stacks as a list (the radio/split flowchart does not describe them), and the
@@ -2406,7 +2402,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
     <>
       {head}
       {tabs}
-      <RanRunning stacks={stacks} target={(data?.tree ?? "").split(" · ").pop() ?? ""} isac={isac} onOpen={pick} />
+      <RanRunning stacks={stacks} target={(data?.tree ?? "").split(" · ").pop() ?? ""} onOpen={pick} />
       <div style={{ marginBottom: 16 }}>
         <RanServer stack={stack} stacks={stacks} admin={admin} why={why} onSaved={refresh} isac={isac} pending={pending} setPending={setPending} kube={kube} />
       </div>

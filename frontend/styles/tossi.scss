@@ -5812,3 +5812,12 @@ button.t-orch__row {
 
 /* the closed section holding the current page: its header says "you are in here" */
 .t-nav__group[data-holds-page] > .t-nav__head[aria-expanded="false"] { color: var(--sidebar-text-strong); box-shadow: inset 3px 0 0 var(--sidebar-indicator); }
+
+/* Running: one slim line per running thing, at the top of every Deploy page */
+.t-running .t-running__body { display: grid; gap: 6px; padding-block: 10px; }
+.t-running__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; color: inherit; text-align: left; width: 100%; }
+.t-running__row.is-link { cursor: pointer; }
+.t-running__row.is-link:hover { border-color: var(--primary); }
+.t-running__what { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; }
+.t-running__kind { font-size: 12px; font-weight: 600; letter-spacing: .03em; padding: 1px 8px; border-radius: 999px; background: var(--surface-2, rgba(14, 102, 128, .10)); color: var(--text-strong, inherit); }
+.t-running__where { font-weight: 600; color: var(--text-strong, inherit); }

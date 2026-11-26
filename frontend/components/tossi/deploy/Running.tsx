@@ -1,31 +1,62 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Card, CardHead, Pill } from "@/components/tossi/ui";
+import { Icon } from "@/components/tossi/Icon";
 
-// What runs now, at the top of a Deploy page as TossiCore has it (operator 2026-11-25: "when my stack is running in RAN,
-// ISAC, SMO or Near-RT RIC, show at the top that it runs, like in core"): every server whose agent reports its part
-// installed (a phase other than idle), with that phase. Nothing runs: no card.
+// What runs now, at the top of every Deploy page (operator 2026-11-26: "in RAN, SMO, Near-RT RIC I can't see what's
+// running ... show what's running, where; not too detailed, not too big, clean, clear, to the point"). Always shown:
+// one line per running thing (what, which kind, on which server, its state), or one line saying nothing runs.
+export type RunRow = { key: string; what: string; kind?: string; where: string; address?: string; state: string; onOpen?: () => void };
+
+const TONE: Record<string, "ok" | "warn" | "danger" | "info"> = {
+  healthy: "ok", deployed: "ok", running: "ok", deploying: "info", starting: "info", partial: "warn", degraded: "warn", failing: "danger", failed: "danger",
+};
+
+export function RunningCard({ rows, loading, empty }: { rows: RunRow[]; loading?: boolean; empty: ReactNode }) {
+  return (
+    <Card className="t-deploycard t-boxcard t-running" style={{ marginBottom: 16 }}>
+      <CardHead title="Running" meta={loading ? "reading…" : rows.length ? `${rows.length} deployed` : undefined} />
+      <div className="t-card__body t-running__body">
+        {!loading && rows.length === 0 && <div className="t-faint">{empty}</div>}
+        {rows.map((r) => {
+          const line = (
+            <>
+              <span className="t-running__what">
+                <b>{r.what}</b>
+                {r.kind && <span className="t-running__kind">{r.kind}</span>}
+                <span className="t-faint">
+                  on <b className="t-running__where">{r.where}</b>
+                  {r.address && r.address !== r.where && <span className="t-mono"> · {r.address}</span>}
+                </span>
+              </span>
+              <span className="t-row" style={{ gap: 8 }}>
+                <Pill tone={TONE[r.state] ?? "info"} dot={false}>{r.state}</Pill>
+                {r.onOpen && <Icon.chevronRight size={15} />}
+              </span>
+            </>
+          );
+          return r.onOpen ? (
+            <button key={r.key} type="button" className="t-running__row is-link" onClick={r.onOpen} title={`Open ${r.what}`}>{line}</button>
+          ) : (
+            <div key={r.key} className="t-running__row">{line}</div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+// The SMO and Near-RT RIC pages: every server whose agent reports its part installed (a phase other than idle).
 type Look = { name: string; host?: boolean; address?: string; facts?: { phase?: string } };
-
-const TONE: Record<string, "ok" | "warn" | "danger" | "info"> = { healthy: "ok", deploying: "info", partial: "warn", degraded: "warn", failing: "danger" };
 
 export function Running({ what, servers, label }: { what: string; servers: Look[] | undefined; label: (name: string) => string }) {
   const up = (servers ?? []).filter((s) => s.facts?.phase && s.facts.phase !== "idle");
-  if (!up.length) return null;
   return (
-    <Card className="t-deploycard t-boxcard" style={{ marginBottom: 16 }}>
-      <CardHead title="Running" meta={`${what} deployed by this NMS`} />
-      <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
-        {up.map((s) => (
-          <div key={s.name} className="t-row" style={{ justifyContent: "space-between", gap: 12 }}>
-            <span>
-              <b>{what} on {label(s.name)}</b>
-              {s.address && <span className="t-mono t-faint"> · {s.address}</span>}
-            </span>
-            <Pill tone={TONE[s.facts?.phase ?? ""] ?? "info"} dot={false}>{s.facts?.phase}</Pill>
-          </div>
-        ))}
-      </div>
-    </Card>
+    <RunningCard
+      loading={!servers}
+      rows={up.map((s) => ({ key: s.name, what, where: label(s.name), address: s.address, state: s.facts?.phase ?? "" }))}
+      empty={`No ${what} deployed on any server yet.`}
+    />
   );
 }
