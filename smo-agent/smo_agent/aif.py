@@ -59,12 +59,28 @@ def tls_cmd(home: str = HOME) -> str:
             f"chown 1000:1000 {d}/server.key")
 
 
+# Docker Compose v2 (`docker compose`), which AIF's own prerequisite script only reports: the package that provides it depends on where
+# Docker came from (Docker's repository: docker-compose-plugin; Ubuntu's docker.io: docker-compose-v2), else Docker's release binary
+COMPOSE_VERSION = "v2.40.3"
+COMPOSE = (
+    'S=""; [ "$(id -u)" = 0 ] || S="sudo -n"; '
+    'if ! docker compose version >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then '
+    '$S env DEBIAN_FRONTEND=noninteractive apt-get install -y docker-compose-plugin >/dev/null 2>&1 || '
+    '$S env DEBIAN_FRONTEND=noninteractive apt-get install -y docker-compose-v2 >/dev/null 2>&1; fi; '
+    'if ! docker compose version >/dev/null 2>&1 && command -v dnf >/dev/null 2>&1; then $S dnf install -y docker-compose-plugin >/dev/null 2>&1; fi; '
+    'if ! docker compose version >/dev/null 2>&1; then d=/usr/local/lib/docker/cli-plugins; $S mkdir -p $d && '
+    f'$S curl -fsSL --retry 3 -o $d/docker-compose "https://github.com/docker/compose/releases/download/{COMPOSE_VERSION}/docker-compose-linux-$(uname -m)" && '
+    '$S chmod +x $d/docker-compose; fi; docker compose version'
+)
+
+
 def steps(home: str = HOME, tool_port: int = 8181) -> list[tuple[str, str]]:
     """The AIF install on the server, after its source is in `home`. Nothing waits for a terminal (stdin is /dev/null:
     configure-secrets takes its defaults, provisioning gets --yes)."""
     h = shlex.quote(home)
     compose = f"docker compose -f docker-compose.yml -f {OVERRIDE}"
     return [
+        ("Docker Compose v2 (installed when missing)", COMPOSE),
         ("prerequisites (Docker, Go, the Fabric tools)", f"cd {h} && bash scripts/install-prereqs.sh </dev/null"),
         ("secrets (defaults)", f"cd {h} && bash scripts/configure-secrets.sh </dev/null"),
         ("UNMS's tool-server certificate", tls_cmd(home)),

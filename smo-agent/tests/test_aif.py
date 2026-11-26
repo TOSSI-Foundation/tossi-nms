@@ -35,3 +35,14 @@ class Aif(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Compose(unittest.TestCase):
+    def test_compose_comes_first_and_does_nothing_when_it_is_there(self):
+        import subprocess, tempfile, os
+        self.assertEqual(aif.steps()[0][1], aif.COMPOSE)
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "docker"), "w").write('#!/bin/sh\necho "Docker Compose version v2.40.3"\n')
+            os.chmod(os.path.join(d, "docker"), 0o755)
+            r = subprocess.run(["bash", "-c", aif.COMPOSE], env={"PATH": d + ":/usr/bin:/bin"}, capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stdout.strip()), (0, "Docker Compose version v2.40.3"))

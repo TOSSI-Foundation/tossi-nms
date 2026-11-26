@@ -188,6 +188,7 @@ class Deployer:
     snap = property(lambda self: self.cur.snap, lambda self, v: setattr(self.cur, "snap", v))
     snap_at = property(lambda self: self.cur.snap_at, lambda self, v: setattr(self.cur, "snap_at", v))
     bad_looks = property(lambda self: self.cur.bad_looks, lambda self, v: setattr(self.cur, "bad_looks", v))
+    _pull_tried = property(lambda self: self.cur._pull_tried)
 
     def _interrupted(self) -> None:
         """The agent stopped in the middle of a deploy (on any server): nothing is assumed."""
