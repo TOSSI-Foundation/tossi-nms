@@ -1158,7 +1158,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
   const runs = (c: string) => {
     const mine = stacks.filter((x) => x.deployed && Object.values(x.placement ?? {}).includes(c)).map((x) => x.name);
     if (mine.length) return `${what}: ${mine.join(", ")}`;
-    const found = (site(c)?.stacks ?? []).filter((k) => (k.count ?? 0) > 0 && k.id && k.id !== "tossi-an" && k.id !== "other-5g").map((k) => k.name);
+    const found = (site(c)?.stacks ?? []).filter((k) => (k.count ?? 0) > 0 && k.id && k.id !== "tossi-anaf" && k.id !== "other-5g").map((k) => k.name);
     return found.length ? `${found.join(", ")} found on it` : "No 5G stack on it yet";
   };
   const run = async (fn: () => Promise<unknown>) => {

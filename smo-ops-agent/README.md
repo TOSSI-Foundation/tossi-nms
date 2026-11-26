@@ -85,7 +85,7 @@ did not install is only watched (`TOSSI_OPS_ADOPT=1` to act on it).
 
 Its own connection, like the other TOSSI agents: `POST /api/smo-ops/llm {base_url, model, api_key}`
 (the NMS page; the key is kept 0600 and never returned), else `TOSSI_OPS_LLM_URL` + `TOSSI_OPS_LLM_MODEL` (+ `TOSSI_OPS_LLM_KEY`) in the environment, else the NMS **AI model page** model (the Secret named by
-`TOSSI_AI_MODELS=<context>/<namespace>/<secret>`). Any OpenAI-compatible server (vLLM, Ollama, llama.cpp, ...), as the TossiAN agents and the NMS AI model page use.
+`TOSSI_AI_MODELS=<context>/<namespace>/<secret>`). Any OpenAI-compatible server (vLLM, Ollama, llama.cpp, ...), as the Tossi ANAF agents and the NMS AI model page use.
 A circuit breaker stops asking a model that does not answer; the rules keep working without one.
 
 ## Run

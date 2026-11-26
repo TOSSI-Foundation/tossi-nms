@@ -100,10 +100,10 @@ class Config:
     k8s_folders: tuple = ("/etc/kubernetes", "/var/lib/kubelet", "/var/lib/etcd", "/etc/containerd")
     kubeconfig: str = ""            # KUBECONFIG on THIS server; another server: found there (kubeadm, RKE2, K3s)
     external_ip: str = ""           # this server's RIC is reached by this address from outside; empty: the first node's InternalIP
-    # the servers (targets.py): the TossiAN master's list, else servers.json; reached with the agents' SSH key
+    # the servers (targets.py): the TossiANAF master's list, else servers.json; reached with the agents' SSH key
     master_url: str = ""
     master_token: str = ""
-    ssh_dir: str = "/var/lib/tossi-an/ssh"
+    ssh_dir: str = "/var/lib/tossi-anaf/ssh"
 
     def __post_init__(self):
         self.image_hub = (self.image_hub or "").strip() or DEFAULT_HUB        # empty never switches it off

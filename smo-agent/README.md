@@ -90,13 +90,13 @@ an SMO of this agent's. `target` selects the server for `GET /pms` and `POST /pm
 | `TOSSI_SMO_RIC_URL`, `TOSSI_SMO_RIC_TOKEN` | unset (no RIC agent asked), e.g. `http://127.0.0.1:8102` and its token |
 | `TOSSI_SMO_PMS_WAIT_S` | `300` (the PMS pod gets this long to be ready after its one restart) |
 
-| `TOSSI_SMO_MASTER_URL`, `TOSSI_SMO_MASTER_TOKEN` | unset (the TossiAN master that lists the servers; the installer sets both) |
-| `TOSSI_SMO_SSH_DIR` | `/var/lib/tossi-an/ssh` (the agents' SSH key, `id_ed25519`, and `known_hosts`) |
+| `TOSSI_SMO_MASTER_URL`, `TOSSI_SMO_MASTER_TOKEN` | unset (the Tossi ANAF master that lists the servers; the installer sets both) |
+| `TOSSI_SMO_SSH_DIR` | `/var/lib/tossi-anaf/ssh` (the agents' SSH key, `id_ed25519`, and `known_hosts`) |
 
 ## Which server
 
 The SMO can go on **this server** or on **another server the TOSSI agents reach over SSH** (added once on the NMS Servers page), the
-way the core's deploy agent does it: the list comes from the TossiAN master, and the agents' own key reaches them. Nothing has to be
+way the core's deploy agent does it: the list comes from the Tossi ANAF master, and the agents' own key reaches them. Nothing has to be
 installed on that server first: the agent clones `it/dep` there, installs what is missing and, on a server with no Kubernetes, installs
 it. Without a master (a lab), the servers are those in `servers.json` in the state folder:
 `{"servers": [{"name": "edge1", "address": "192.168.1.130", "user": "root", "port": 22}]}`. A user other than root needs passwordless sudo.
@@ -125,10 +125,10 @@ blocks the deploy. The signals (each is said in the report; any one is enough):
 1. the RAN deploy agent is installed on the server (`systemctl cat tossi-ran-deploy.service`);
 2. RAN software is in the cluster: a Helm release of a RAN chart (`tossi-ran*`, `oai-nrue-rfsim`, `srsue-zmq`, `isac-node`,
    `leo-tracker`, `tossi-ptp`), the namespace `tossi-o1`, the Deployments `ran-agents`/`ran-live` in `tossi-nms`, or `cu-agent`/`du-agent`
-   in `tossi-an`;
+   in `tossi-anaf`;
 3. a gNB process runs on the server (`ps -eo comm | grep -qx gnb`, an exact name);
 4. the operator declared it: `TOSSI_SMO_IS_RAN=1` (default off; it is about the server the agent runs on);
-5. **a server's role is `ran`** (the TossiAN master's target list, or `servers.json`: `{"name", "address", "user", "port", "role": "ran"}`;
+5. **a server's role is `ran`** (the Tossi ANAF master's target list, or `servers.json`: `{"name", "address", "user", "port", "role": "ran"}`;
    the field is kept only when it matches `^[a-z]{1,20}$`), or the server is named in `TOSSI_SMO_RAN_SERVERS="name,name"`. An entry of
    that setting that is not a server name is never dropped: it is said, and it blocks every deploy (a RAN declaration that silently
    disappears would let the SMO onto a RAN server).
@@ -138,7 +138,7 @@ it comes before empty / cluster / shared / has-smo, not before unreachable / no-
 recommended, and the Deploy page shows it as not choosable. A server where this agent already installed the SMO stays `ours`.
 
 What is **not** a signal, because the SMO's and the RIC's own server has it too: `tossi-o1-agent.service`, `netopeer2-server`, the
-RIC's and the SMO's namespaces, the core's deploy agent and the TossiAN master. A probe that cannot run (no `systemctl`, `helm`,
+RIC's and the SMO's namespaces, the core's deploy agent and the Tossi ANAF master. A probe that cannot run (no `systemctl`, `helm`,
 `ps`) is no signal. An SMO this agent installed itself gets a **warning** if a RAN signal appears later: it is never removed because of
 it.
 

@@ -223,9 +223,9 @@
    ]
   }
  ],
- "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEKEYexampleKEYexampleKEYexample0 tossi-an@example",
- "key_line": "from=\"10.20.0.2,10.10.1.111,192.168.250.1,192.168.252.1\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEKEYexampleKEYexampleKEYexample0 tossi-an@example",
- "tossi_an_server": {
+ "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEKEYexampleKEYexampleKEYexample0 tossi-anaf@example",
+ "key_line": "from=\"10.20.0.2,10.10.1.111,192.168.250.1,192.168.252.1\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEXAMPLEKEYexampleKEYexampleKEYexample0 tossi-anaf@example",
+ "tossi_anaf_server": {
   "name": "10.10.1.111",
   "self": true,
   "address": "10.10.1.111",
@@ -307,7 +307,7 @@
    }
   },
   "workloads": {
-   "tossi-an": [
+   "tossi-anaf": [
     "cu-agent-795cb99db4-65gkr",
     "du-agent-848d97678d-hk4d9",
     "infra-agent-10-10-1-113-868f74fdc-dbsh7",
@@ -453,15 +453,15 @@
     ]
    },
    {
-    "id": "tossi-an",
-    "label": "TossiAN",
+    "id": "tossi-anaf",
+    "label": "TossiANAF",
     "where": [
-     "tossi-an"
+     "tossi-anaf"
     ],
     "count": 11,
     "running": 11,
     "roles": {
-     "tossi-an": 10
+     "tossi-anaf": 10
     },
     "via": {
      "k8s": 11
@@ -470,63 +470,63 @@
      {
       "name": "cu-agent-795cb99db4-65gkr",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "du-agent-848d97678d-hk4d9",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "infra-agent-10-10-1-113-868f74fdc-dbsh7",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "infra-agent-579667f845-2pfm8",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "master-agent-7b959cb69c-sxqsm",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "orchestration-center-86b58bb87b-qpc2q",
       "via": "k8s",
-      "where": "tossi-an",
+      "where": "tossi-anaf",
       "how": "orchestration-center:0.7",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "registry-center-5d86d4c799-zfq7v",
       "via": "k8s",
-      "where": "tossi-an",
+      "where": "tossi-anaf",
       "how": "registry-center:0.1",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "tei-embed-587d6f4cf8-4tn92",
       "via": "k8s",
-      "where": "tossi-an",
+      "where": "tossi-anaf",
       "how": "text-embeddings-inference:cpu-1.7",
       "phase": "Running",
       "kind": "other"
@@ -534,26 +534,26 @@
      {
       "name": "toolgateway-56589c89db-v4n6n",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "tossicore-cp-agent-6fbfc46cd6-7747s",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      },
      {
       "name": "tossicore-upf-agent-6c56f7f7b6-cknld",
       "via": "k8s",
-      "where": "tossi-an",
-      "how": "tossi-an-agents:1.0-20261030-0452",
+      "where": "tossi-anaf",
+      "how": "tossi-anaf-agents:1.0-20261030-0452",
       "phase": "Running",
-      "kind": "tossi-an"
+      "kind": "tossi-anaf"
      }
     ]
    },
@@ -828,5 +828,5 @@
   "started_at": null,
   "offers": "lan"
  },
- "howto": "Add this public key to ~/.ssh/authorized_keys of the SSH user on each server, then add the server here. TossiAN reaches it from the central site, finds its workloads and watches it."
+ "howto": "Add this public key to ~/.ssh/authorized_keys of the SSH user on each server, then add the server here. TossiANAF reaches it from the central site, finds its workloads and watches it."
 }

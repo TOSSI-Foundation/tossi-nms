@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
-"""The TossiAN master learns where an SMO of this agent's is (smo_agent/master.py)."""
+"""The TossiANAF master learns where an SMO of this agent's is (smo_agent/master.py)."""
 import io
 import json
 import types
@@ -30,7 +30,7 @@ class Announce(unittest.TestCase):
             return _Resp(b'{"ok": true}')
         self.opener = opener
 
-    def test_this_server_is_the_tossian_host(self):
+    def test_this_server_is_the_tossianaf_host(self):
         self.assertEqual(master.announce(_cfg(), "host", True, opener=self.opener), "")
         url, hdr, body = self.sent[0]
         self.assertEqual(url, "http://127.0.0.1:30890/api/v1/agents/servers/deployed")
@@ -49,7 +49,7 @@ class Announce(unittest.TestCase):
                          ("smo-deployed", "smo-deploy-agent", "edge-1", "recommended"))
 
     def test_no_master_and_a_master_that_does_not_answer_are_said_never_raised(self):
-        self.assertIn("no TossiAN master", master.announce(_cfg(url=""), "host", True, opener=self.opener))
+        self.assertIn("no TossiANAF master", master.announce(_cfg(url=""), "host", True, opener=self.opener))
         self.assertEqual(self.sent, [])
 
         def down(req, timeout=0):

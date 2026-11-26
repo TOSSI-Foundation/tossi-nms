@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Where the SMO can go: this server, or a server the TOSSI agents already reach over SSH (added once on the NMS Servers page).
 
-The list comes from the TossiAN master, the same one the core's deploy agent reads, and a server is reached with the agents' own SSH
+The list comes from the TossiANAF master, the same one the core's deploy agent reads, and a server is reached with the agents' own SSH
 key: a server is connected once, for every agent. Without a master (a first install, a lab) the list is this server plus the
 servers in `servers.json` in the agent's state folder (an admin writes it: {"servers": [{"name", "address", "user", "port"}]}).
 

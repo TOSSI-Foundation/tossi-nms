@@ -18,7 +18,7 @@
 <rect x="35" y="122" width="344" height="84" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4"/>
 <text x="43" y="142" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start">Agents pages</text>
 <text x="43" y="159" font-family="'JetBrains Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="10.0" font-weight="400" fill="#0f172a" text-anchor="start">utils/agents/live.ts</text>
-<text x="43" y="173.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">TossiAN master's fleet, incidents, changes</text>
+<text x="43" y="173.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">TossiANAF master's fleet, incidents, changes</text>
 <text x="43" y="188.0" font-family="'JetBrains Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="10.0" font-weight="400" fill="#0f172a" text-anchor="start">/api/agents/api/v1/agents/*</text>
 <rect x="404" y="122" width="344" height="84" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4"/>
 <text x="412" y="142" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12" font-weight="700" fill="#0f172a" text-anchor="start">Deploy wizard (TossiCore)</text>
@@ -89,7 +89,7 @@
 <polyline points="1314,206 1280,278" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a-2563eb)" stroke-linejoin="round"/>
 <polyline points="1683,206 1440,278" fill="none" stroke="#2563eb" stroke-width="1.6" marker-end="url(#a-2563eb)" stroke-linejoin="round"/>
 <rect x="20" y="490" width="356" height="175" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.4" stroke-dasharray="6 4"/>
-<text x="30" y="512.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="start">TossiAN master — “TOSSI Agents”</text>
+<text x="30" y="512.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="start">TossiANAF master — “TOSSI Agents”</text>
 <text x="30" y="530.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#475569" text-anchor="start" font-style="italic">not in this repo</text>
 <text x="30" y="544.5" font-family="'JetBrains Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="10.0" font-weight="400" fill="#0f172a" text-anchor="start">/api/v1/agents/* (fleet, servers, models, kb, intent,</text>
 <text x="30" y="557.5" font-family="'JetBrains Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="10.0" font-weight="400" fill="#0f172a" text-anchor="start">change-records, learned)</text>
@@ -231,7 +231,7 @@
 <polyline points="335,1470 335,1480" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a-334155)" stroke-linejoin="round"/>
 <rect x="40" y="1480" width="590" height="104" rx="8" fill="#ffffff" stroke="#f472b6" stroke-width="1.4"/>
 <text x="50" y="1502.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="start">LLM client · agents/llm.py</text>
-<text x="50" y="1520.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">connection: the agent's own → the default → (beside a TossiAN) the master's</text>
+<text x="50" y="1520.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">connection: the agent's own → the default → (beside a TossiANAF) the master's</text>
 <text x="50" y="1533.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">/api/v1/agents/llm/v1 → else an error</text>
 <text x="50" y="1547.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">providers: anthropic (SDK, prompt caching) or OpenAI-compatible (OpenAI, llama.cpp, Ollama,</text>
 <text x="50" y="1560.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">vLLM)</text>
@@ -255,7 +255,7 @@
 <text x="670" y="1129.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="400" fill="#0f172a" text-anchor="start">10  L2 policy — any failure → queued for approval: knob owned by another agent · no</text>
 <text x="670" y="1146.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="400" fill="#0f172a" text-anchor="start">inverse · object changed &lt; 120 s ago · object locked by Assurance · 3 autonomous</text>
 <text x="670" y="1163.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="400" fill="#0f172a" text-anchor="start">changes per 600 s · confidence &lt; 0.6</text>
-<text x="670" y="1182.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="400" fill="#0f172a" text-anchor="start">11  Execute: TossiAN lease (opt-in) → tool handler → ledger ‘executed’ with its</text>
+<text x="670" y="1182.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="400" fill="#0f172a" text-anchor="start">11  Execute: TossiANAF lease (opt-in) → tool handler → ledger ‘executed’ with its</text>
 <text x="670" y="1199.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="400" fill="#0f172a" text-anchor="start">inverse → cooldown + lock → Assurance.</text>
 <text x="670" y="1217.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start">Answer: ok · pending · denied · error — the agent reads it as the tool result.</text>
 <text x="670" y="1236.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="11.5" font-weight="400" fill="#475569" text-anchor="start" font-style="italic">Ceilings: L0 observe · L1 recommend · L2 act within policy · L3 act with approval.</text>
@@ -280,7 +280,7 @@
 <text x="1290" y="875.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">operator, system: act · agent:&lt;name&gt;: starts at recommend; one authority for the whole team</text>
 <text x="1290" y="888.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">(agents-authority 0/1/2) · mcp:&lt;name&gt;: made on the Agents page, starts at observe</text>
 <rect x="1280" y="933" width="580" height="104" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.4"/>
-<text x="1290" y="955.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="start">Beside a TossiAN (opt-in) · master_lease.py</text>
+<text x="1290" y="955.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="start">Beside a TossiANAF (opt-in) · master_lease.py</text>
 <text x="1290" y="973.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">before every change: take the master's lease on the object, give it back after; a silent</text>
 <text x="1290" y="986.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">master holds back an agent's change but not a person's</text>
 <text x="1290" y="1000.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">adds the tool search_tossi_knowledge to every agent (past incidents, runbooks, TossiKB)</text>
@@ -365,7 +365,7 @@
 <text x="30" y="1905.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• Anthropic API</text>
 <text x="30" y="1920.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• any OpenAI-compatible server (OpenAI, llama.cpp,</text>
 <text x="30" y="1933.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">Ollama, vLLM)</text>
-<text x="30" y="1948.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• the TossiAN master's /api/v1/agents/llm/v1</text>
+<text x="30" y="1948.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• the TossiANAF master's /api/v1/agents/llm/v1</text>
 <text x="30" y="1962.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">(opt-in)</text>
 <polyline points="40,1530 30,1530 30,1850" fill="none" stroke="#db2777" stroke-width="1.6" marker-end="url(#a-db2777)" stroke-linejoin="round"/>
 <rect x="370" y="1850" width="1170" height="205" rx="12" fill="#fff7ed" stroke="#d97706" stroke-width="1.8" stroke-dasharray="6 4"/>

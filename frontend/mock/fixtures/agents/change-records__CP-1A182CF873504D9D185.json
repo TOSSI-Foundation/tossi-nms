@@ -98,7 +98,7 @@
    },
    {
     "id": "host:sriov:enp175s0f1",
-    "detail": "enp175s0f1's VFs differ from the DU's recipe: TossiAN sets them first",
+    "detail": "enp175s0f1's VFs differ from the DU's recipe: TossiANAF sets them first",
     "needs_operator": "",
     "inform": false,
     "fix": true,

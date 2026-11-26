@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
-"""The one change lock of the platform (the TossiAN master's Action Coordinator), taken before every change.
+"""The one change lock of the platform (the TossiANAF master's Action Coordinator), taken before every change.
 
-With TOSSI_MASTER_LEASE_URL set (the installer sets it when the platform runs TossiAN, with the agent token in
+With TOSSI_MASTER_LEASE_URL set (the installer sets it when the platform runs TossiANAF, with the agent token in
 TOSSI_MASTER_LEASE_TOKEN), every fix and every undo first takes the master's repair lease on its workload and gives it
-back after. The ops agent, the TossiAN agents and the RAN layer agents then never change the same thing at once, and a
+back after. The ops agent, the TossiANAF agents and the RAN layer agents then never change the same thing at once, and a
 fix waits while the master says a cause upstream of it is being repaired.
 
 Fail closed: when the lease is set but the master does not answer, nothing is changed (Held: the fix is tried again
@@ -56,7 +56,7 @@ def held(ns: str, kind: str, name: str, action: str):
     root = root_of(ns, kind, name)
     r = _post({"op": "acquire", "holder": HOLDER, "root": root, "addresses": [root], "fault": action})
     if r is None:
-        raise NotGranted("the TossiAN master (the platform's change lock) did not answer")
+        raise NotGranted("the TossiANAF master (the platform's change lock) did not answer")
     if not r.get("granted"):
         raise NotGranted(r.get("reason") or "the platform's change lock was not given")
     try:

@@ -51,7 +51,7 @@ const CLUSTERS = {
           others: { pods: 15, namespaces: ["openebs", "ricinfra", "ricplt"] } },
   "edge-bare": { address: "192.168.1.130", k8s: null, helm: null, cpu: 64, mem_gb: 251, disk_gb: 816, tools: ["git"], plugins: [] },
   "ran-host": { address: "192.168.1.117", k8s: "v1.32.0", helm: "v3.18.6", cpu: 18, mem_gb: 275, disk_gb: 57, tools: ["git", "jq"], plugins: [],
-                others: { pods: 12, namespaces: ["monitoring", "tossi-an", "tossi-nms", "tossi-o1"] } },
+                others: { pods: 12, namespaces: ["monitoring", "tossi-anaf", "tossi-nms", "tossi-o1"] } },
 };
 const state = { selected: "host", smo: {}, jobs: [], seq: 0 };
 

@@ -92,7 +92,7 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		r.Host = upstream.Host
 	}
 	proxy.FlushInterval = -1
-	logger.WebUILog.Infow("TossiAN agents API", "url", target)
+	logger.WebUILog.Infow("TossiANAF agents API", "url", target)
 	adminWrite := func(c *gin.Context) {
 		if operatorToken == "" {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "this NMS has no TOSSI Agents operator token"})

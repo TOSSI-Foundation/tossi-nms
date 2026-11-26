@@ -5,7 +5,7 @@
 //   POST /api/deploy/apply       {answers, prepare} -> starts the deploy (admins)
 //   GET  /api/deploy/status      deployed or not, progress lines, the last run (?target=)
 //   GET  /api/deploy/workloads   the core's network functions on that server now (?target=)
-//   GET  /api/deploy/targets     where TossiCore can go: this server and every server TossiAN reaches
+//   GET  /api/deploy/targets     where TossiCore can go: this server and every server Tossi ANAF reaches
 //   POST /api/deploy/destroy     {target} -> what would be removed; {target, confirm: "destroy"} -> removes it
 // Every call names its server ("target"); check / apply / destroy in the body.
 // The wizard keeps its own form (DeployRequest); toAnswers() turns it into the
@@ -114,7 +114,7 @@ export interface DeployTarget {
   user: string;
   /** the server the deploy agent and the NMS run on */
   host: boolean;
-  /** TossiAN has reached it over SSH (added on the Servers page) */
+  /** Tossi ANAF has reached it over SSH (added on the Servers page) */
   connected: boolean;
   reachable: boolean | null;
   deployed: boolean;

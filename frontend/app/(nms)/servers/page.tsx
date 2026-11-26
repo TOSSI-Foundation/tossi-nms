@@ -26,7 +26,7 @@ const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]
 function HostFacts({ s }: { s: Site }) {
   const q = useQuery({ queryKey: ["agents", "servers-listing"], queryFn: () => agentsGet("servers"), retry: false, refetchInterval: 30000 });
   const l = q.data as Json | undefined;
-  const rec: Json | undefined = s.host ? l?.tossi_an_server ?? l?.openan_server : (l?.servers ?? []).find((r: Json) => (r.address || r.name) === s.address || r.name === s.key);
+  const rec: Json | undefined = s.host ? l?.tossi_anaf_server ?? l?.openan_server : (l?.servers ?? []).find((r: Json) => (r.address || r.name) === s.address || r.name === s.key);
   const h: Json = rec?.host ?? {};
   const at = (t: unknown) => (typeof t === "number" && t > 0 ? stampZ(t * 1000) : "");
   const rows: [string, ReactNode][] = [["Address", <span key="a" className="t-mono">{s.address || s.name}</span>]];

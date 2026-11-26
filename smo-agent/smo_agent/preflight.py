@@ -25,11 +25,11 @@ K8S_MIN = (1, 30)
 # The SMO never shares a server with the RAN (the SMO and the Near-RT RIC may share one). A server is a RAN server when any of these
 # holds; every one was read from the real RAN host (`seven`) and checked NOT to hold on the server that runs the SMO and the RIC. What
 # is deliberately not a signal: tossi-o1-agent.service and netopeer2-server (the O1 agent runs beside the SMO), the SMO's and the RIC's
-# namespaces, tossi-deploy.service and the TossiAN master (the core's deploy agent and its agents live on the SMO's server too).
+# namespaces, tossi-deploy.service and the TossiANAF master (the core's deploy agent and its agents live on the SMO's server too).
 RAN_CHARTS = ("tossi-ran", "tossi-ran-cu", "tossi-ran-du", "tossi-ran-ru-emulator", "tossi-ran-rfsim-testbed", "oai-nrue-rfsim", "srsue-zmq",
               "isac-node", "leo-tracker", "tossi-ptp")
 # The rule is about the RAN RUNNING on a server, nothing else: a gNB process, or a pod of a RAN Helm release that is Running. The
-# agents that manage the RAN (the RAN deploy agent, the NMS's ran-agents / ran-live, TossiAN's cu/du agent templates) live on the
+# agents that manage the RAN (the RAN deploy agent, the NMS's ran-agents / ran-live, TossiANAF's cu/du agent templates) live on the
 # platform host and are not the RAN; a RAN chart that is installed but runs no pod is not a running RAN either.
 # S4 (a gNB runs): one read-only command; a missing tool says nothing, and is never taken for a RAN. `grep -qx gnb` is an exact
 # process name (never pgrep -f / pkill -f: they match themselves).

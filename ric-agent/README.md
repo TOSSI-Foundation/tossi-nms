@@ -9,8 +9,8 @@ Management Service's configuration.
 ## Which server
 
 The RIC can go on **this server** or on **another server the TOSSI agents reach over SSH** (added once on the NMS Servers page), the
-way the core's deploy agent and the SMO agent do it: the list comes from the TossiAN master (`GET {master}/api/v1/agents/servers/targets`,
-Bearer = the agents' token), and the agents' own key (`/var/lib/tossi-an/ssh/id_ed25519` and its `known_hosts`) reaches them.
+way the core's deploy agent and the SMO agent do it: the list comes from the Tossi ANAF master (`GET {master}/api/v1/agents/servers/targets`,
+Bearer = the agents' token), and the agents' own key (`/var/lib/tossi-anaf/ssh/id_ed25519` and its `known_hosts`) reaches them.
 **Nothing has to be on that server first**: not ric-dep, not Helm, not kubectl, not even Kubernetes. Without a master (a lab), the
 servers are those in `servers.json` in the state folder: `{"servers": [{"name": "edge1", "address": "192.168.1.130", "user": "root",
 "port": 22}]}`. A name, an address or a user that could be an ssh option or a shell word is dropped. A user other than root needs
@@ -65,13 +65,13 @@ A server is a RAN server when **any** of these holds, and the answer names each 
 
 | | Signal | How it is found |
 |---|---|---|
-| S1 | **declared** | the server's `role` is `ran` (in `servers.json` or from the TossiAN master), or its name is in `TOSSI_RIC_RAN_SERVERS` (comma list) |
+| S1 | **declared** | the server's `role` is `ran` (in `servers.json` or from the Tossi ANAF master), or its name is in `TOSSI_RIC_RAN_SERVERS` (comma list) |
 | S2 | the **RAN deploy agent** is installed | `systemctl cat tossi-ran-deploy.service` succeeds |
-| S3 | **RAN software** is in the cluster | a Helm release of the chart `tossi-ran`, `tossi-ran-cu`, `tossi-ran-du`, `tossi-ran-ru-emulator`, `tossi-ran-rfsim-testbed`, `oai-nrue-rfsim`, `srsue-zmq`, `isac-node`, `leo-tracker` or `tossi-ptp` (the exact chart name, version removed: `tossi-ran-5g` is not one); or the namespace `tossi-o1`; or the Deployments `tossi-nms/ran-agents`, `tossi-nms/ran-live`, `tossi-an/cu-agent`, `tossi-an/du-agent` |
+| S3 | **RAN software** is in the cluster | a Helm release of the chart `tossi-ran`, `tossi-ran-cu`, `tossi-ran-du`, `tossi-ran-ru-emulator`, `tossi-ran-rfsim-testbed`, `oai-nrue-rfsim`, `srsue-zmq`, `isac-node`, `leo-tracker` or `tossi-ptp` (the exact chart name, version removed: `tossi-ran-5g` is not one); or the namespace `tossi-o1`; or the Deployments `tossi-nms/ran-agents`, `tossi-nms/ran-live`, `tossi-anaf/cu-agent`, `tossi-anaf/du-agent` |
 | S4 | a **gNB runs** on the host | `ps -eo comm \| grep -qx gnb` (the exact command name) |
 
 What is **not** a signal, because the SMO + RIC server has it too: `tossi-o1-agent.service`, `netopeer2-server`, `tossi-deploy.service`,
-the TossiAN master, the NMS, the SMO's and the RIC's namespaces. A probe that cannot run (no `helm`, no `kubectl`, no systemd) is
+the Tossi ANAF master, the NMS, the SMO's and the RIC's namespaces. A probe that cannot run (no `helm`, no `kubectl`, no systemd) is
 no signal, never "RAN". S2 to S4 are one script, `RAN_PROBE` in `preflight.py`, that only reads.
 
 - **There is no override**: no setting and no field of a request allows it. To use a server that the check calls RAN by mistake, fix
@@ -198,8 +198,8 @@ Not tested for real: a pull from Docker Hub by a node (nothing is pushed yet).
 | `TOSSI_RIC_DEPLOY_TOKEN` | required |
 | `TOSSI_RIC_VAR` | `/var/lib/tossi/ric-agent` |
 | `TOSSI_RIC_DEP_DIR`, `TOSSI_RIC_REMOTE_DIR`, `TOSSI_RIC_ITDEP_DIR` | on the server: `/opt/tossi/ric-agent/ric-dep`, `/var/lib/tossi/ric-agent`, `/opt/tossi/ric-agent/it-dep` |
-| `TOSSI_RIC_MASTER_URL`, `TOSSI_RIC_MASTER_TOKEN` | the TossiAN master (the server list); empty: `servers.json` |
-| `TOSSI_RIC_SSH_DIR` | `/var/lib/tossi-an/ssh` (the agents' key `id_ed25519` and `known_hosts`) |
+| `TOSSI_RIC_MASTER_URL`, `TOSSI_RIC_MASTER_TOKEN` | the Tossi ANAF master (the server list); empty: `servers.json` |
+| `TOSSI_RIC_SSH_DIR` | `/var/lib/tossi-anaf/ssh` (the agents' key `id_ed25519` and `known_hosts`) |
 | `TOSSI_RIC_SMO_URL` | empty (the SMO the RIC is linked to; reported, never assumed) |
 | `TOSSI_RIC_NAMES` | per-server PMS names, `edge1=ric-edge,...` |
 | `TOSSI_RIC_K8S_VERSION` | `1.32.8` (only for an opt-in install on a bare server) |

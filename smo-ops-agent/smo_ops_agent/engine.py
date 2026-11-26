@@ -341,7 +341,7 @@ class Ops:
         approved = bool(inc.get("approved_by"))
         who = inc.get("approved_by") or "agent (the notice was not answered)"
         try:
-            # the deploy agent's lock (this server), then the platform's one change lock (the TossiAN master), if any
+            # the deploy agent's lock (this server), then the platform's one change lock (the TossiANAF master), if any
             with gatemod.deploy_lock(self.cfg), master_lease.held(prop.get("namespace", ""), prop.get("kind", ""),
                                                                   prop.get("workload", ""), prop["action"]) as lease:
                 lease["changed"] = True          # unless it says otherwise: a kubectl that failed half way may have changed part

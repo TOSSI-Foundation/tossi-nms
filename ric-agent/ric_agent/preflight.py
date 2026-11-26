@@ -34,7 +34,7 @@ SYSTEM_NAMESPACES = ("kube-system", "kube-public", "kube-node-lease", "default",
 # ---- the RAN guard ----------------------------------------------------------------------------------------------------------
 # The rule is about the RAN RUNNING on a server, nothing else. S1 is the operator's word (a server's role, TOSSI_RIC_RAN_SERVERS); S2 a
 # gNB process runs (RAN_PROBE, the exact command name); S3 a pod of a RAN Helm release is Running. The agents that manage the RAN (the
-# RAN deploy agent, the NMS's ran-agents / ran-live, TossiAN's cu/du agent templates, the O1 integration) live on the platform host and
+# RAN deploy agent, the NMS's ran-agents / ran-live, TossiANAF's cu/du agent templates, the O1 integration) live on the platform host and
 # are not the RAN; a RAN chart that is installed but runs no pod is not a running RAN either.
 RAN_CHARTS = ("tossi-ran", "tossi-ran-cu", "tossi-ran-du", "tossi-ran-ru-emulator", "tossi-ran-rfsim-testbed", "oai-nrue-rfsim", "srsue-zmq",
               "isac-node", "leo-tracker", "tossi-ptp")               # Helm charts that are the RAN (by chart name, not by prefix)

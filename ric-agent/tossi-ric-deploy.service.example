@@ -7,7 +7,7 @@ After=network-online.target kubelet.service
 [Service]
 EnvironmentFile=/etc/tossi/ric-deploy.env
 Environment=TOSSI_RIC_AGENT_ADDR=127.0.0.1:8102 TOSSI_RIC_VAR=/var/lib/tossi/ric-agent TOSSI_RIC_DEP_DIR=/opt/tossi/ric-agent/ric-dep
-Environment=TOSSI_RIC_SSH_DIR=/var/lib/tossi-an/ssh HOME=/root
+Environment=TOSSI_RIC_SSH_DIR=/var/lib/tossi-anaf/ssh HOME=/root
 # the server list: TOSSI_RIC_MASTER_URL and TOSSI_RIC_MASTER_TOKEN (in the EnvironmentFile), else /var/lib/tossi/ric-agent/servers.json
 WorkingDirectory=/opt/tossi/ric-agent/ric-agent
 ExecStart=/opt/tossi/ric-agent/venv/bin/python -m ric_agent

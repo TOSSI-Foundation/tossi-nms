@@ -67,11 +67,11 @@ class Config:
     # every image comes from this Docker Hub account (images.py): there is no other source and no way to turn that off; an empty setting is the default
     image_hub: str = DEFAULT_HUB
     kubeconfig: str = ""            # KUBECONFIG for every command; empty: the environment's, or the one Kubernetes install makes
-    # where the SMO can go: this server, or the servers the TOSSI agents reach over SSH (targets.py). The list comes from the TossiAN
+    # where the SMO can go: this server, or the servers the TOSSI agents reach over SSH (targets.py). The list comes from the TossiANAF
     # master (the one the core's deploy agent reads) and the key is the agents' own; without a master, from servers.json in state_dir
     master_url: str = ""
     master_token: str = ""
-    ssh_dir: str = "/var/lib/tossi-an/ssh"
+    ssh_dir: str = "/var/lib/tossi-anaf/ssh"
     # the SMO's fixed NodePorts (the ones both real installs of the pinned release had: the others are Kubernetes's to assign): another
     # service on the cluster that already holds one of them blocks the deploy
     smo_node_ports: tuple = (30091, 30092, 30093, 30094, 30095, 30205, 30266, 30267, 30417, 30490, 30493, 31575, 32001, 32081)

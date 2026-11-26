@@ -90,11 +90,11 @@ class Signals(unittest.TestCase):
         self.assertEqual(preflight.chart_name("tossi-ran-5g-0.1.0"), "tossi-ran-5g")
 
     def test_the_agents_that_manage_the_ran_are_not_the_ran(self):
-        """The platform host: the RAN deploy agent, the NMS's RAN agents, TossiAN's cu/du agent templates, the O1 namespace."""
+        """The platform host: the RAN deploy agent, the NMS's RAN agents, TossiANAF's cu/du agent templates, the O1 namespace."""
         w, d = setup()
         w.units("tossi-ran-deploy.service")
-        w.namespaces("tossi-o1", "tossi-nms", "tossi-an")
-        w.deployments("tossi-nms/ran-agents", "tossi-nms/ran-live", "tossi-an/cu-agent", "tossi-an/du-agent", "tossi-an/master-agent", "tossi-nms/nms")
+        w.namespaces("tossi-o1", "tossi-nms", "tossi-anaf")
+        w.deployments("tossi-nms/ran-agents", "tossi-nms/ran-live", "tossi-anaf/cu-agent", "tossi-anaf/du-agent", "tossi-anaf/master-agent", "tossi-nms/nms")
         with d.use("edge1"):
             c = next(c for c in d.check()["checks"] if c["name"] == "No RAN on this server")
         self.assertTrue(c["ok"], c["found"])
@@ -135,15 +135,15 @@ class Signals(unittest.TestCase):
 class NotRan(unittest.TestCase):
     def smo_and_ric_server(self, **kw):
         """What the SMO + RIC server has (read off it, 2026-11-20): the SMO's namespaces and charts, the O1 AGENT service, netopeer2, the deploy
-        agents, the TossiAN master, the NMS: none of it is the RAN."""
+        agents, the TossiANAF master, the NMS: none of it is the RAN."""
         w, d = setup(**kw)
-        w.namespaces("default", "kube-system", *SMO_NAMESPACES, "openebs", "tossi-an", "tossi-nms")
-        w.set_pods([pod(ns, f"{ns}-app-{i}") for ns in SMO_NAMESPACES for i in range(3)] + [pod("tossi-nms", "nms-1"), pod("tossi-an", "master-agent-1")])
+        w.namespaces("default", "kube-system", *SMO_NAMESPACES, "openebs", "tossi-anaf", "tossi-nms")
+        w.set_pods([pod(ns, f"{ns}-app-{i}") for ns in SMO_NAMESPACES for i in range(3)] + [pod("tossi-nms", "nms-1"), pod("tossi-anaf", "master-agent-1")])
         w.units("tossi-o1-agent.service", "tossi-smo-deploy.service", "tossi-smo-ops.service", "tossi-ric-deploy.service", "tossi-deploy.service")
         w.processes("systemd", "netopeer2-server", "kubelet", "containerd", "python3")
         w.helm_charts("onap-1.0.0", "onap-sdnc-1.0.0", "oran-nonrtric-1.0.0", "oran-smo-1.0.0", "strimzi-kafka-operator-0.45.0", "mariadb-operator-0.38.0",
                       "openebs-4.3.0", "kong-2.38.0")
-        w.deployments("tossi-an/master-agent", "tossi-an/infra-agent", "tossi-an/tossicore-cp-agent", "tossi-nms/nms", "nonrtric/a1controller")
+        w.deployments("tossi-anaf/master-agent", "tossi-anaf/infra-agent", "tossi-anaf/tossicore-cp-agent", "tossi-nms/nms", "nonrtric/a1controller")
         return w, d
 
     def test_the_server_that_has_the_smo_and_the_o1_agent_is_not_a_ran_server_and_the_ric_checks_pass(self):

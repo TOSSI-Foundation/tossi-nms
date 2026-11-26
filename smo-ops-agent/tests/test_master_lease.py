@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
-"""The platform's one change lock (the TossiAN master): taken before every change, given back after, fail closed."""
+"""The platform's one change lock (the TossiANAF master): taken before every change, given back after, fail closed."""
 import os
 import unittest
 from unittest import mock

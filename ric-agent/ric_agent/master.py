@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
 """
-master.py — the TossiAN master learns where a Near-RT RIC of this agent's is, the way the core's deploy agent tells it about a
-core (TossiAN deploy_agent/report.py):
+master.py — the TossiANAF master learns where a Near-RT RIC of this agent's is, the way the core's deploy agent tells it about a
+core (TossiANAF deploy_agent/report.py):
 
   announce(server, on)   POST /api/v1/agents/servers/deployed {server, stack "ric", deployed}: the master then watches
-                         that server (its Infra agent; the RIC is watched read-only) or stops watching it. "host" is the TossiAN host.
+                         that server (its Infra agent; the RIC is watched read-only) or stops watching it. "host" is the TossiANAF host.
   context(...)           POST /api/v1/agents/activity: what was deployed, where and how it ended — the context the agents
                          diagnose with ("the RIC was installed on edge-1 40 min ago, m-release, healthy").
 
@@ -22,7 +22,7 @@ import urllib.request
 STACK = "ric"
 AGENT = "ric-deploy-agent"
 ANNOUNCE_S = 300
-# what a reinstall or a stop changes: the lease names these, so it clashes with any TossiAN repair in the RIC
+# what a reinstall or a stop changes: the lease names these, so it clashes with any TossiANAF repair in the RIC
 # (the lease counts each namespace as an object)
 NAMESPACES = ("ricplt", "ricinfra", "ricxapp")
 LEASE_RENEW_S = 300                     # the master lets a lease lapse after 15 min without word from its holder
@@ -34,19 +34,19 @@ class NotGranted(Exception):
 
 def _post(cfg, path: str, body: dict, opener) -> str:
     if not cfg.master_url:
-        return "no TossiAN master is set (TOSSI_RIC_MASTER_URL)"
+        return "no TossiANAF master is set (TOSSI_RIC_MASTER_URL)"
     req = urllib.request.Request(f"{cfg.master_url}{path}", json.dumps(body).encode(),
                                  {"Content-Type": "application/json", "Authorization": f"Bearer {cfg.master_token}"})
     try:
         with opener(req, timeout=5) as r:
             out = json.loads(r.read() or b"{}")
     except Exception as e:  # noqa: BLE001 - the master being down never stops the RIC
-        return f"the TossiAN master did not answer ({type(e).__name__})"
+        return f"the TossiANAF master did not answer ({type(e).__name__})"
     return "" if out.get("ok", True) else str(out.get("error") or "refused")
 
 
 def announce(cfg, server: str, on: bool, opener=urllib.request.urlopen) -> str:
-    """The RIC is on (or gone from) `server` ("host"/"" = the TossiAN host). -> "" when the master took it, else why not."""
+    """The RIC is on (or gone from) `server` ("host"/"" = the TossiANAF host). -> "" when the master took it, else why not."""
     here = server in ("", "host")
     return _post(cfg, "/api/v1/agents/servers/deployed",
                  {"server": "" if here else server, "stack": STACK, "deployed": bool(on), "self": here}, opener)
@@ -71,9 +71,9 @@ def _call(cfg, path: str, body: dict, opener) -> dict | None:
 @contextlib.contextmanager
 def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: None, opener=urllib.request.urlopen,
          renew_s: int = LEASE_RENEW_S):
-    """The platform's change lock (the TossiAN master's lease) on a RIC of this agent's while the block changes it (a
+    """The platform's change lock (the TossiANAF master's lease) on a RIC of this agent's while the block changes it (a
     reinstall, a stop): renewed while it runs, given back after (changed: the namespaces settle before anyone repairs
-    them). A refusal raises NotGranted. A master that does not answer does not stop the operator's own action: no TossiAN
+    them). A refusal raises NotGranted. A master that does not answer does not stop the operator's own action: no TossiANAF
     agent changes anything while the master is down. Without a master set, nothing is asked."""
     out = {"changed": True}
     if not cfg.master_url:
@@ -83,7 +83,7 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
     ask = {"op": "acquire", "holder": holder, "root": root, "addresses": list(namespaces), "fault": action}
     got = _call(cfg, "/api/v1/agents/lease", ask, opener)
     if got is None:
-        log("(the TossiAN master did not answer: this goes on without the platform's change lock; no TossiAN agent "
+        log("(the TossiANAF master did not answer: this goes on without the platform's change lock; no TossiANAF agent "
             "changes anything while the master is down)")
         yield out
         return

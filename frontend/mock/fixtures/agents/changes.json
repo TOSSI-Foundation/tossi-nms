@@ -652,7 +652,7 @@
    "touches": [
     "upf"
    ],
-   "detail": "upf.jsonc from ConfigMap upf mounted over /opt/bess/bessctl/conf/upf.jsonc in UPF tossi-core/upf-0 (1 change(s)); upf-0 restarting so the pipeline rebuilds from it: pod \"upf-0\" deleted from tossi-core namespace (StatefulSet backup /var/lib/tossi-an/upf-sts-backup-tossi-core-1793259099.json)",
+   "detail": "upf.jsonc from ConfigMap upf mounted over /opt/bess/bessctl/conf/upf.jsonc in UPF tossi-core/upf-0 (1 change(s)); upf-0 restarting so the pipeline rebuilds from it: pod \"upf-0\" deleted from tossi-core namespace (StatefulSet backup /var/lib/tossi-anaf/upf-sts-backup-tossi-core-1793259099.json)",
    "args": {},
    "undo": null
   },
@@ -726,7 +726,7 @@
    "touches": [
     "upf"
    ],
-   "detail": "upf.jsonc from ConfigMap upf mounted over /opt/bess/bessctl/conf/upf.jsonc in UPF tossi-core/upf-0 (1 change(s)); upf-0 restarting so the pipeline rebuilds from it: pod \"upf-0\" deleted from tossi-core namespace (StatefulSet backup /var/lib/tossi-an/upf-sts-backup-tossi-core-1793258000.json)",
+   "detail": "upf.jsonc from ConfigMap upf mounted over /opt/bess/bessctl/conf/upf.jsonc in UPF tossi-core/upf-0 (1 change(s)); upf-0 restarting so the pipeline rebuilds from it: pod \"upf-0\" deleted from tossi-core namespace (StatefulSet backup /var/lib/tossi-anaf/upf-sts-backup-tossi-core-1793258000.json)",
    "args": {},
    "undo": null
   },

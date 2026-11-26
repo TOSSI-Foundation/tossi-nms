@@ -72,7 +72,7 @@ class LLMTests(unittest.TestCase):
             self.m.save({"provider": "openai", "base_url": "not-a-url", "model": "q"})
         with self.assertRaises(ValueError):
             self.m.save({"provider": "mystery", "model": "q"})
-        with self.assertRaises(ValueError):                    # only OpenAI-compatible servers, as the TossiAN agents and the AI model page
+        with self.assertRaises(ValueError):                    # only OpenAI-compatible servers, as the TossiANAF agents and the AI model page
             self.m.save({"provider": "anthropic", "base_url": "https://api.example", "model": "q"})
 
 

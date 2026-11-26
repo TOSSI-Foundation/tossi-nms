@@ -131,7 +131,7 @@ class Deployer:
         self.targets_of = targets or Targets(cfg)
         self._known: dict[str, Target] = {}
         self._tl = threading.local()         # the server a request, a job or a look is about (else: the selected one)
-        self._announced: dict[str, float] = {}  # when the TossiAN master was last told about each server's RIC (master.py)
+        self._announced: dict[str, float] = {}  # when the TossiANAF master was last told about each server's RIC (master.py)
         self._load_jobs()
         self._interrupted()
         self.cur.kubeconfig = self.cur.kubeconfig or cfg.kubeconfig or self.state().get("kubeconfig", "")
@@ -582,8 +582,8 @@ class Deployer:
         return self._start("stop", self.cfg.ref, user, lambda j: self._leased(j, "stop", self._stop))
 
     def _leased(self, job: Job, action: str, work) -> bool:
-        """`work` changes a RIC of this agent's: under the TossiAN master's lease on its namespaces (master.held), so no
-        TossiAN agent repairs it at the same time. Refused: said, nothing changed."""
+        """`work` changes a RIC of this agent's: under the TossiANAF master's lease on its namespaces (master.held), so no
+        TossiANAF agent repairs it at the same time. Refused: said, nothing changed."""
         try:
             with master.held(self.cfg, self.target(), action, log=job.log):
                 return work(job)
@@ -1057,7 +1057,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         return ok
 
     def _tell_master(self, on: bool, job: Job | None = None, kind: str = "", detail: str = "") -> None:
-        """The TossiAN master learns that this server has (or no longer has) a RIC of this agent's, and with a kind, the
+        """The TossiANAF master learns that this server has (or no longer has) a RIC of this agent's, and with a kind, the
         deploy's context for its activity feed (master.py). Never stops anything; said in the job's log when it cannot."""
         name = self.target()
         self._announced[name] = self.clock()
@@ -1069,7 +1069,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             master.context(self.cfg, name, kind, detail, {"release": self.cfg.ref, "sha": str(self.cfg.sha)[:8],
                                                           "phase": st.get("phase")})
         if why and job:
-            job.log(f"(the TossiAN master was not told: {why}. The agent tells it again within {master.ANNOUNCE_S // 60} min.)")
+            job.log(f"(the TossiANAF master was not told: {why}. The agent tells it again within {master.ANNOUNCE_S // 60} min.)")
 
     # ---- watching (after the first success: never repairing) ------------------------------------------------------
     def watch_once(self) -> str:

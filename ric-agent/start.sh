@@ -11,7 +11,7 @@
 #
 # The token is made once: /etc/tossi/ric-deploy.env (root only) and, for the person who ran sudo, a copy in
 # ~/.local/state/tossi-ric/token so they (or a script of theirs) can call the API.
-# The servers: TOSSI_RIC_MASTER_URL / TOSSI_RIC_MASTER_TOKEN in /etc/tossi/ric-deploy.env (the TossiAN master), else
+# The servers: TOSSI_RIC_MASTER_URL / TOSSI_RIC_MASTER_TOKEN in /etc/tossi/ric-deploy.env (the TossiANAF master), else
 # /var/lib/tossi/ric-agent/servers.json. This server's cluster is found the same way as another's (KUBECONFIG, else /root/.kube/config,
 # /etc/kubernetes/admin.conf, RKE2, K3s).
 set -euo pipefail
@@ -37,7 +37,7 @@ fi
 systemd-run --unit="$unit" --collect --description="TOSSI Near-RT RIC deploy agent" \
   -p Restart=on-failure -p RestartSec=5 -p WorkingDirectory="$here" -p EnvironmentFile="$env" \
   -E TOSSI_RIC_AGENT_ADDR=127.0.0.1:8102 -E TOSSI_RIC_VAR=/var/lib/tossi/ric-agent \
-  -E TOSSI_RIC_DEP_DIR=/opt/tossi/ric-agent/ric-dep -E TOSSI_RIC_SSH_DIR=/var/lib/tossi-an/ssh -E HOME=/root -E PYTHONUNBUFFERED=1 \
+  -E TOSSI_RIC_DEP_DIR=/opt/tossi/ric-agent/ric-dep -E TOSSI_RIC_SSH_DIR=/var/lib/tossi-anaf/ssh -E HOME=/root -E PYTHONUNBUFFERED=1 \
   python3 -m ric_agent
 sleep 2
 systemctl --no-pager -n 5 status "$unit" | head -10

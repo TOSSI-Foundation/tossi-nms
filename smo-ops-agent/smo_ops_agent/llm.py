@@ -6,7 +6,7 @@ Resolution (as ran-agents does): the connection set on this agent (POST /api/smo
 else TOSSI_OPS_LLM_URL / _MODEL / _KEY in the environment, else the NMS AI model page's model (the Secret named by TOSSI_AI_MODELS = <context>/<namespace>/<secret>, A2AT_LLM_*, an
 OpenAI-compatible server). With neither the agent still works on rules; it only cannot investigate an unknown issue.
 
-Any OpenAI-compatible /chat/completions server (vLLM, Ollama, llama.cpp, ...), as the TossiAN agents and the NMS AI model page use.
+Any OpenAI-compatible /chat/completions server (vLLM, Ollama, llama.cpp, ...), as the TossiANAF agents and the NMS AI model page use.
 A circuit breaker stops asking a model that does not answer (backoff 60 s up to 300 s).
 """
 from __future__ import annotations

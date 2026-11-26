@@ -63,12 +63,12 @@ export function domainOf(id: string): Domain {
   return "master";
 }
 
-// the agents' own words, with the name the NMS gives them (TossiAN, OpenAN before the rename, is TOSSI Agents); a verb
-// written for the one name agrees with the new one ("TossiAN sets them first": "TOSSI Agents set them first")
+// the agents' own words, with the name the NMS gives them (Tossi ANAF, OpenAN before the rename, is TOSSI Agents); a verb
+// written for the one name agrees with the new one ("Tossi ANAF sets them first": "TOSSI Agents set them first")
 const PLURAL: Record<string, string> = { sets: "set", has: "have", is: "are", does: "do", reaches: "reach", keeps: "keep", makes: "make", runs: "run", needs: "need", finds: "find", uses: "use" };
 const say = (s: unknown) =>
   String(s ?? "")
-    .replace(/\b(TossiAN|OpenAN)\b/g, "TOSSI Agents")
+    .replace(/\b(TossiANAF|TossiAN|OpenAN)\b/g, "TOSSI Agents")
     .replace(/\bTOSSI Agents (sets|has|is|does|reaches|keeps|makes|runs|needs|finds|uses)\b/g, (_, v: string) => `TOSSI Agents ${PLURAL[v]}`);
 
 const humanize = (k: string) =>
@@ -478,9 +478,9 @@ export function changeDetail(r: Json | null | undefined): ChangeDetail {
 }
 
 const SILENT_S = 180;
-// the agents' own stack: "tossi-an" ("openan" from agents older than the rename)
-export const isAgentsStack = (id?: string): boolean => id === "tossi-an" || id === "openan";
-const STACK_LABEL: Record<string, string> = { tossicore: "TossiCore", tossiran: "TossiRAN", sdcore: "SD-Core", "tossi-an": "TOSSI Agents", openan: "TOSSI Agents", ocudu: "OCUDU" };
+// the agents' own stack: "tossi-anaf" ("openan" from agents older than the rename)
+export const isAgentsStack = (id?: string): boolean => id === "tossi-anaf" || id === "openan";
+const STACK_LABEL: Record<string, string> = { tossicore: "TossiCore", tossiran: "TossiRAN", sdcore: "SD-Core", "tossi-anaf": "TOSSI Agents", openan: "TOSSI Agents", ocudu: "OCUDU" };
 // What the UI calls a stack: TossiCore and TossiRAN only for what is named so (ours); any other core or RAN keeps the
 // name of the stack the agents found (operator 2026-11-13: SD-Core in aether-5gc showed as "TossiCore running").
 export const stackName = (s?: string): string => {
@@ -491,7 +491,7 @@ export const stackName = (s?: string): string => {
   if (/^sd-?core$/i.test(s)) return "SD-Core";
   return s;
 };
-const STACK_DOMAIN: Record<string, Domain> = { tossicore: "core", sdcore: "core", tossiran: "ran", ocudu: "ran", "tossi-an": "master", openan: "master" };
+const STACK_DOMAIN: Record<string, Domain> = { tossicore: "core", sdcore: "core", tossiran: "ran", ocudu: "ran", "tossi-anaf": "master", openan: "master" };
 const stackDomain = (label: string): Domain | undefined =>
   STACK_DOMAIN[label] ?? (/core/i.test(label) ? "core" : /ocudu|oai|ran|gnb|cu|du/i.test(label) ? "ran" : undefined);
 
@@ -561,7 +561,7 @@ function sitesFromFacts(facts: Json | null, agents: Agent[], incidents: Incident
       role: "Runs TOSSI Agents",
       host: true,
       state: "online",
-      stacks: [{ id: "tossi-an", name: "TOSSI Agents", watched: true, how: "", domain: "master", state: "watched" }],
+      stacks: [{ id: "tossi-anaf", name: "TOSSI Agents", watched: true, how: "", domain: "master", state: "watched" }],
       agents: agents.map((a) => ({ id: a.id, name: a.name, domain: a.domain })),
       checks: serverChecks(checks),
       stackChecks: stackChecks(checks),
@@ -673,7 +673,7 @@ function hostFacts(r: Json): Partial<Site> {
 // with the operator token: the master's own servers listing
 function sitesFromListing(sv: Json, agents: Agent[], incidents: Incident[], readingsOf: (id: string) => KpiReading[], now: number): Site[] {
   const out: Site[] = [];
-  const me: Json | null = sv.tossi_an_server ?? sv.openan_server ?? null;
+  const me: Json | null = sv.tossi_anaf_server ?? sv.openan_server ?? null;
   if (me) {
     const checks = readingsOf("infra-agent");
     out.push({
@@ -854,7 +854,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
   const day = Date.now() - 86_400_000;
   const now = Date.now() / 1000;
   const fleetInst: Json = fleet?.instances || {};
-  const host: Json | null = servers?.tossi_an_server || servers?.openan_server || null;
+  const host: Json | null = servers?.tossi_anaf_server || servers?.openan_server || null;
   const hostAddr: string = host?.address || "";
 
   // where each agent works: the fleet when it is readable, else where its incidents happened

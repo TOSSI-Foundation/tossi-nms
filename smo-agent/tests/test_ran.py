@@ -65,11 +65,11 @@ class Signals(Base):
             self.assertFalse(ran(d.check({}))["ok"], chart)
 
     def test_the_agents_that_manage_the_ran_are_not_the_ran(self):
-        # the platform host: the RAN deploy agent, the NMS's RAN agents, TossiAN's cu/du agent templates, the O1 namespace
+        # the platform host: the RAN deploy agent, the NMS's RAN agents, TossiANAF's cu/du agent templates, the O1 namespace
         w, d = self.world()
         w.install_unit("tossi-ran-deploy.service")
-        w.namespaces("tossi-o1", "kube-system", "tossi-nms", "tossi-an")
-        w.deployments(("tossi-nms", "ran-agents"), ("tossi-nms", "ran-live"), ("tossi-an", "cu-agent"), ("tossi-an", "du-agent"))
+        w.namespaces("tossi-o1", "kube-system", "tossi-nms", "tossi-anaf")
+        w.deployments(("tossi-nms", "ran-agents"), ("tossi-nms", "ran-live"), ("tossi-anaf", "cu-agent"), ("tossi-anaf", "du-agent"))
         self.allowed(d)
 
     def test_the_operators_declaration_is_a_ran_server(self):
@@ -115,7 +115,7 @@ class NotRan(Base):
         w.run_process("netopeer2-serve")
         w.run_process("python3")
         w.namespaces("kube-system", "ricplt", "ricinfra", "ricxapp", "openebs")
-        w.deployments(("ricplt", "deployment-ricplt-a1mediator"), ("tossi-an", "master-agent"), ("tossi-an", "toolgateway"))
+        w.deployments(("ricplt", "deployment-ricplt-a1mediator"), ("tossi-anaf", "master-agent"), ("tossi-anaf", "toolgateway"))
         w.helm_releases("r4-a1mediator-3.0.0", "openebs-4.3.0")
         rep = d.check({})
         self.assertTrue(ran(rep)["ok"])
