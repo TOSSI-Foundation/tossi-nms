@@ -66,7 +66,75 @@ DEFAULT_OWNER = "unms-operator@tossi.local"
 OWNER = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}")
 
 
-def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif_source: str, owner: str = "") -> bool:
+
+# ---- UNMS on another server than the SMO's (operator 2026-11-26) -------------------------------------------------------------
+# UNMS reads the SMO's pods through Kubernetes and its APIs over HTTP. Next to the SMO it uses its own cluster; on another server it
+# gets a kubeconfig for the SMO's cluster (an account there with exactly the rights the chart gives UNMS in its own cluster, made
+# from the chart's own rbac.yaml) and the SMO's public addresses (the Non-RT RIC gateway, which also answers for PMS and ICS).
+ACCESS = "tossi-unms-access"                   # the account on the SMO's cluster
+SMO_SECRET = "tossi-unms-smo"                  # the kubeconfig, on UNMS's cluster
+GATEWAY_PORT = 30093
+
+
+def public_server(server: str, address: str) -> str:
+    """The SMO cluster's API address as another server reaches it: a loopback address (RKE2, K3s) becomes the SMO's own."""
+    m = re.match(r"^(https?://)(\[[^\]]+\]|[^:/]+)(.*)$", server or "")
+    if not m:
+        return server
+    host = m.group(2).strip("[]")
+    if host in ("127.0.0.1", "localhost", "::1") and address:
+        return f"{m.group(1)}{address}{m.group(3)}"
+    return server
+
+
+def kubeconfig_text(server: str, ca_b64: str, token: str) -> str:
+    """A kubeconfig for UNMS's account on the SMO's cluster (it holds a token: never written to a log)."""
+    return json.dumps({"apiVersion": "v1", "kind": "Config", "current-context": "smo",
+                       "clusters": [{"name": "smo", "cluster": {"server": server, "certificate-authority-data": ca_b64}}],
+                       "users": [{"name": ACCESS, "user": {"token": token}}],
+                       "contexts": [{"name": "smo", "context": {"cluster": "smo", "user": ACCESS}}]})
+
+
+def smo_access(job, sh, smo_address: str, tries: int = 15, pause=None) -> str:
+    """On the SMO's server (`sh` runs there): UNMS's account and its token. -> the kubeconfig text. Raises ValueError."""
+    import time
+    pause = pause or time.sleep
+    job.step("UNMS's access to the SMO's cluster (the same rights UNMS has next to an SMO)")
+    put_tree(sh, unms.CHART, CHART_DIR)
+    ns, q = unms.NAMESPACE, shlex.quote
+    rc, out = sh(f"kubectl get ns {ns} >/dev/null 2>&1 || kubectl create ns {ns}; helm template {ACCESS} {q(CHART_DIR)} -n {ns} "
+                 f"--show-only templates/rbac.yaml | kubectl apply -f -", 120)
+    if rc:
+        raise ValueError(f"the account on the SMO's cluster could not be made: {out.strip()[-200:]}")
+    tok = {"apiVersion": "v1", "kind": "Secret", "type": "kubernetes.io/service-account-token",
+           "metadata": {"name": f"{ACCESS}-token", "namespace": ns, "annotations": {"kubernetes.io/service-account.name": ACCESS}}}
+    rc, out = sh(f"printf %s {q(base64.b64encode(json.dumps(tok).encode()).decode())} | base64 -d | kubectl apply -f -", 60)
+    if rc:
+        raise ValueError(f"the account's token could not be made: {out.strip()[-200:]}")
+    data = {}
+    for _ in range(tries):                         # Kubernetes fills the token in a moment after the Secret is made
+        rc, out = sh(f"kubectl -n {ns} get secret {ACCESS}-token -o json", 30)
+        data = (json.loads(out).get("data") or {}) if rc == 0 and out.strip().startswith("{") else {}
+        if data.get("token") and data.get("ca.crt"):
+            break
+        pause(2)
+    if not (data.get("token") and data.get("ca.crt")):
+        raise ValueError("the SMO's cluster gave UNMS's account no token")
+    rc, server = sh("kubectl config view --minify --raw -o jsonpath='{.clusters[0].cluster.server}'", 30)
+    if rc or not server.strip():
+        raise ValueError("the SMO cluster's API address is unknown")
+    return kubeconfig_text(public_server(server.strip(), smo_address), data["ca.crt"], base64.b64decode(data["token"]).decode())
+
+
+def remove_access(sh) -> None:
+    """On the SMO's server: UNMS's account there and its token (the namespace stays when something else is in it)."""
+    ns, q = unms.NAMESPACE, shlex.quote
+    sh(f"helm template {ACCESS} {q(CHART_DIR)} -n {ns} --show-only templates/rbac.yaml 2>/dev/null | kubectl delete --ignore-not-found -f -; "
+       f"kubectl -n {ns} delete secret {ACCESS}-token --ignore-not-found", 120)
+
+def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif_source: str, owner: str = "",
+            remote: dict | None = None) -> bool:
+    """`remote` {kubeconfig, address}: the SMO is on another server (smo_access made the kubeconfig there)."""
     owner = (owner or "").strip() or DEFAULT_OWNER    # optional in the NMS: AIF still records an owner for every agent
     if with_aif and not OWNER.fullmatch(owner):
         job.log("!! AIF: the owner of UNMS's agents must be an email address (or left empty for the default)")
@@ -113,10 +181,19 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
     if rc:
         job.log(f"!! UNMS: the Secret could not be applied: {out.strip()[-200:]}")
         return False
+    if remote:
+        job.step(f"UNMS: the SMO on {remote['address']} (its cluster's access, never shown)")
+        doc = {"apiVersion": "v1", "kind": "Secret", "type": "Opaque", "metadata": {"name": SMO_SECRET, "namespace": unms.NAMESPACE},
+               "stringData": {"kubeconfig": remote["kubeconfig"]}}
+        rc, out = sh(f"printf %s {shlex.quote(base64.b64encode(json.dumps(doc).encode()).decode())} | base64 -d | kubectl apply -f -", 60)
+        if rc:
+            job.log(f"!! UNMS: the SMO's access could not be stored: {out.strip()[-200:]}")
+            return False
     job.step("UNMS: its chart onto the server, then installed")
     put_tree(sh, unms.CHART, CHART_DIR)
     node, ip = node_of(sh, address)
-    sets = " ".join(f"--set {shlex.quote(v)}" for v in unms.helm_args(node, aif=with_aif, aif_home=aif.HOME))
+    sets = " ".join(f"--set {shlex.quote(v)}" for v in unms.helm_args(
+        node, aif=with_aif, aif_home=aif.HOME, smo_secret=SMO_SECRET if remote else "", smo_address=(remote or {}).get("address", "")))
     rc, _ = run(job, f"helm upgrade --install {unms.RELEASE} {shlex.quote(CHART_DIR)} -n {unms.NAMESPACE} --create-namespace "
                      f"{sets} --wait --timeout 15m", 1200)
     if rc:

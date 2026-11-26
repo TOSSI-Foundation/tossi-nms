@@ -28,6 +28,11 @@ aif:
   clientCn: system-provisioner
 # more environment (a model server: LLM_BASE_URL, LLM_MODEL...), as name: value
 env: {}
+# the SMO on another server (the SMO deploy agent fills these; empty: the SMO is in this cluster)
+smo:
+  kubeconfigSecret: ""     # a Secret with key `kubeconfig`: UNMS's account on the SMO's cluster
+  address: ""              # the SMO server's address: its Non-RT RIC gateway answers for the gateway, PMS and ICS
+  gatewayPort: 30093
 resources:
   requests: {cpu: 500m, memory: 1Gi}
   limits: {memory: 4Gi}

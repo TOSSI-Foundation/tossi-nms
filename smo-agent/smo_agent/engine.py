@@ -544,13 +544,42 @@ class Deployer:
         except Exception as e:  # noqa: BLE001 - a status read never fails the page
             return {"target": self.target(), "installed": False, "why": f"{type(e).__name__}: {e}"}
 
-    def unms_deploy(self, user: str, admin_password: str, with_aif: bool = True, owner: str = "") -> Job:
-        return self._start("unms-deploy", "unms+aif" if with_aif else "unms", user, lambda j: self._unms_job(
-            j, lambda: unms_ops.install(j, self._run, self.sh, self.cur.info.get("address", ""), admin_password, with_aif, aif_source(), owner)))
+    def unms_deploy(self, user: str, admin_password: str, with_aif: bool = True, owner: str = "", smo: str = "") -> Job:
+        """UNMS on the selected server. `smo`: the server whose SMO it manages, when that is another one (the SMO must be one this
+        agent installed); empty or the same server: the SMO next to it."""
+        here = self.target()
+        smo = "" if smo in ("", here) else smo
+        if smo:
+            with self.use(smo):
+                if not self.state().get("installed"):
+                    raise ValueError(f"this agent installed no SMO on {smo}: UNMS needs an SMO to manage")
+                smo_addr = self.cur.info.get("address", "")
+            if not smo_addr:
+                raise ValueError(f"the address of {smo} is unknown")
+
+        def work(j):
+            remote = None
+            if smo:
+                with self.use(smo):                       # the account UNMS uses, made on the SMO's cluster
+                    remote = {"kubeconfig": unms_ops.smo_access(j, self.sh, smo_addr), "address": smo_addr}
+            ok = unms_ops.install(j, self._run, self.sh, self.cur.info.get("address", ""), admin_password, with_aif, aif_source(), owner,
+                                  remote=remote)
+            if ok:
+                self._set(unms_smo=smo)                   # which SMO server holds UNMS's account (Destroy removes it there too)
+            return ok
+        return self._start("unms-deploy", "unms+aif" if with_aif else "unms", user, lambda j: self._unms_job(j, lambda: work(j)))
 
     def unms_destroy(self, user: str, aif_too: bool = True) -> Job:
-        return self._start("unms-destroy", "unms+aif" if aif_too else "unms", user,
-                           lambda j: self._unms_job(j, lambda: unms_ops.remove(j, self._run, aif_too)))
+        def work(j):
+            ok = unms_ops.remove(j, self._run, aif_too)
+            smo = self.state().get("unms_smo") or ""
+            if ok and smo:
+                j.step(f"UNMS's account on the SMO's cluster ({smo})")
+                with self.use(smo):
+                    unms_ops.remove_access(self.sh)
+                self._set(unms_smo="")
+            return ok
+        return self._start("unms-destroy", "unms+aif" if aif_too else "unms", user, lambda j: self._unms_job(j, lambda: work(j)))
 
     @staticmethod
     def _unms_job(job: Job, work) -> bool:

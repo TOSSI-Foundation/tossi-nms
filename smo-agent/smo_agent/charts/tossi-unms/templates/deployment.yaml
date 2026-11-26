@@ -47,6 +47,16 @@ spec:
             {{- else }}
             - {name: AIF_ENABLED, value: "false"}
             {{- end }}
+            {{- with .Values.smo.kubeconfigSecret }}
+            - {name: KUBECONFIG, value: /etc/unms-smo/kubeconfig}
+            {{- end }}
+            {{- with .Values.smo.address }}
+            {{- $gw := printf "http://%s:%v" . $.Values.smo.gatewayPort }}
+            - {name: SMO_URL_NONRTRICGATEWAY, value: {{ $gw | quote }}}
+            - {name: SMO_URL_PMS, value: {{ $gw | quote }}}
+            - {name: SMO_URL_ICS, value: {{ $gw | quote }}}
+            - {name: PMS_URL, value: {{ $gw | quote }}}
+            {{- end }}
             {{- range $k, $v := .Values.env }}
             - {name: {{ $k }}, value: {{ $v | quote }}}
             {{- end }}
@@ -67,10 +77,17 @@ spec:
             {{- if .Values.aif.enabled }}
             - {name: aif, mountPath: /aif}
             {{- end }}
+            {{- with .Values.smo.kubeconfigSecret }}
+            - {name: smo-access, mountPath: /etc/unms-smo, readOnly: true}
+            {{- end }}
       volumes:
         - name: data
           hostPath: {path: {{ .Values.dataDir }}, type: DirectoryOrCreate}
         {{- if .Values.aif.enabled }}
         - name: aif
           hostPath: {path: {{ .Values.aif.home }}, type: Directory}
+        {{- end }}
+        {{- with .Values.smo.kubeconfigSecret }}
+        - name: smo-access
+          secret: {secretName: {{ . }}, defaultMode: 0444}     # UNMS runs as uid 1000
         {{- end }}

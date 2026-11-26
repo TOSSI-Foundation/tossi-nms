@@ -45,11 +45,17 @@ def secret_data(old: dict, admin_password: str = "", admin_name: str = "admin") 
     return {"OPERATORS": ops, "OPERATOR_SESSION_SECRET": old.get("OPERATOR_SESSION_SECRET") or secrets.token_hex(32)}
 
 
-def helm_args(node: str, image: str = IMAGE, aif: bool = True, aif_home: str = "", port: int = PORT) -> list[str]:
-    """--set values for the tossi-unms chart (charts/tossi-unms/values.yaml says what each one does)."""
+def helm_args(node: str, image: str = IMAGE, aif: bool = True, aif_home: str = "", port: int = PORT,
+              smo_secret: str = "", smo_address: str = "") -> list[str]:
+    """--set values for the tossi-unms chart (charts/tossi-unms/values.yaml says what each one does). smo_*: the SMO is on
+    another server (its cluster's kubeconfig in that Secret, its public address)."""
     repo, _, tag = image.rpartition(":")
     out = [f"node={node}", f"image.repository={repo}", f"image.tag={tag}", f"secretName={SECRET}", f"port={port}",
            f"aif.enabled={'true' if aif else 'false'}"]
     if aif and aif_home:
         out.append(f"aif.home={aif_home}")
+    if smo_secret:
+        out.append(f"smo.kubeconfigSecret={smo_secret}")
+    if smo_address:
+        out.append(f"smo.address={smo_address}")
     return out
