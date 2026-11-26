@@ -16,7 +16,7 @@ const TONE: Record<string, "ok" | "warn" | "danger" | "info"> = {
 export function RunningCard({ rows, loading, empty }: { rows: RunRow[]; loading?: boolean; empty: ReactNode }) {
   return (
     <Card className="t-deploycard t-boxcard t-running" style={{ marginBottom: 16 }}>
-      <CardHead title="Running" meta={loading ? "reading…" : rows.length ? `${rows.length} deployed` : undefined} />
+      <CardHead title="Running" meta={loading ? "reading…" : "deployed by the TOSSI deploy agents, watched by the TOSSI agents"} />
       <div className="t-card__body t-running__body">
         {!loading && rows.length === 0 && <div className="t-faint">{empty}</div>}
         {rows.map((r) => {
@@ -55,7 +55,7 @@ export function Running({ what, servers, label }: { what: string; servers: Look[
   return (
     <RunningCard
       loading={!servers}
-      rows={up.map((s) => ({ key: s.name, what, where: label(s.name), address: s.address, state: s.facts?.phase ?? "" }))}
+      rows={up.map((s) => ({ key: s.name, what, where: s.address || label(s.name), state: s.facts?.phase ?? "" }))}
       empty={`No ${what} deployed on any server yet.`}
     />
   );

@@ -1023,6 +1023,22 @@ class Deployer:
                 "live": live, "live_error": why}
 
     # ---- watching (after the first success: never repairing) --------------------------------------------------
+    # the umbrella releases smo-install always installs last: both there and every SMO release finished (none pending or
+    # failed) = a deploy cut off or cancelled after its install had in fact completed
+    UMBRELLA = ("oran-nonrtric", "oran-smo")
+
+    def _releases_complete(self) -> bool:
+        if self.job:
+            return False
+        rc, out = self.sh("helm list -A -o json 2>/dev/null", 30)
+        try:
+            rows = json.loads(out) if rc == 0 and out.strip() else []
+        except ValueError:
+            return False
+        ours = [r for r in rows if r.get("namespace") in self.cfg.namespaces or r.get("name") in self.UMBRELLA]
+        names = {r.get("name") for r in ours}
+        return all(u in names for u in self.UMBRELLA) and all(r.get("status") == "deployed" for r in ours)
+
     def watch_once(self) -> str:
         """One look at the pods of a healthy or degraded SMO, then at its PMS configuration. -> the phase now."""
         phase = self._watch_pods()
@@ -1037,8 +1053,8 @@ class Deployer:
         st = self.state()
         # "failing" is looked at again only when it was reached because the attempts ran out (the SMO was fully installed, so
         # what is up now is a fair picture). A deploy that was cut off (the agent restarted) may be half-installed: not touched.
-        concluded = st.get("phase") == "failing" and st.get("installed") and str(st.get("reason", "")).startswith(
-            ("the SMO did not come up after", "every pod still failing")) or st.get("concluded")
+        concluded = st.get("phase") == "failing" and st.get("installed") and (str(st.get("reason", "")).startswith(
+            ("the SMO did not come up after", "every pod still failing")) or self._releases_complete()) or st.get("concluded")
         if (st.get("phase") not in ("healthy", "degraded", "partial") and not (st.get("phase") == "failing" and concluded)) or self.job:
             return st.get("phase", "idle")
         snap = self.pods()

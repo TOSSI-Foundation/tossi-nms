@@ -826,6 +826,17 @@ class UpWithProblems(Base):
         d._set(phase="failing", reason="the agent restarted while the deploy was running; deploy again to clean up and start over", installed=True)
         self.assertEqual(d.watch_once(), "failing")
 
+    def test_a_cancelled_deploy_whose_install_completed_is_looked_at_again(self):
+        w, d = self._world("ok")
+        finish(d, d.deploy({}))
+        d._set(phase="failing", reason="the deploy was cancelled: deploy again to clean up what it left and start over", installed=True)
+        (w.fake / "helm-list.json").write_text(json.dumps([{"name": "oran-nonrtric", "namespace": "nonrtric", "status": "pending-install"},
+                                                          {"name": "oran-smo", "namespace": "smo", "status": "deployed"}]))
+        self.assertEqual(d.watch_once(), "failing")                        # an install still pending: half-installed, untouched
+        w.helm_releases("oran-nonrtric-1.0.0", "oran-smo-1.0.0")
+        w.set_pods(True)
+        self.assertEqual(d.watch_once(), "healthy")                        # every release done and every pod up: healthy
+
     def test_the_status_lists_components_and_the_links_to_open(self):
         w, d = self._world("fail,fail")
         (w.fake / "svc.json").write_text(json.dumps({"items": [

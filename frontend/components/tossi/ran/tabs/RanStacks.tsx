@@ -2251,7 +2251,8 @@ function RanRunning({ stacks, target, onOpen }: { stacks: Stack[]; target: strin
     key: `${r.server}/${r.stack}`,
     what: r.stack,
     kind: r.group === "ISAC" ? "ISAC" : "TossiRAN",
-    where: r.server === "host" ? "this server" : r.address || r.server,
+    // the server's address (a context named 192-168-1-11 is 192.168.1.11), never "this server"
+    where: r.address || (/^\d{1,3}(-\d{1,3}){3}$/.test(r.server) ? r.server.replace(/-/g, ".") : r.server),
     state: r.state,
     onOpen: r.server === target && here.has(r.stack) ? () => onOpen(r.stack) : undefined,
   }));
