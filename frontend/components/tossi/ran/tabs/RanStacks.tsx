@@ -1441,6 +1441,11 @@ function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: str
             ))}
           </div>
           <div className="t-corelink__note">
+            {want === "auto" && st?.ric && rics.length > 1 && (
+              <>
+                <b>Any</b> uses {st.ric.name.split("/")[0]} ({st.ric.addr}:{st.ric.port}): the RAN&apos;s own cluster first, else the first by name.{" "}
+              </>
+            )}
             E2 agents of the CU-CP, DU and CU-UP, with measurements (KPM) and control (RC).{" "}
             {st?.ric ? (st.deployed && !st.connected_to ? `${name} is redeployed once to connect (its gNB restarts).` : "") : "When a Near-RT RIC appears, a running stack is redeployed once to connect (its gNB restarts)."}
           </div>
