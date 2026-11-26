@@ -928,3 +928,43 @@ class Http(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PullFix(unittest.TestCase):
+    def _d(self):
+        w = World("ok")
+        os.environ.update(w.env)
+        d = Deployer(Config(state_dir=w.state, dep_dir=w.dep, poll_s=0, settle_samples=2, fail_grace_s=0), sleep=lambda s: None)
+        return w, d
+
+    def test_a_pod_refused_by_placeholder_hub_credentials_gets_them_emptied_and_is_restarted_once(self):
+        import base64 as b64
+        w, d = self._d()
+        cfg = {"docker.io": {"auth": b64.b64encode(b"docker:docker").decode()}}
+        secrets = {"items": [
+            {"metadata": {"namespace": "onap", "name": "onap-docker-registry-key"}, "type": "kubernetes.io/dockercfg",
+             "data": {".dockercfg": b64.b64encode(json.dumps(cfg).encode()).decode()}},
+            {"metadata": {"namespace": "onap", "name": "real-login"}, "type": "kubernetes.io/dockercfg",
+             "data": {".dockercfg": b64.b64encode(json.dumps({"docker.io": {"auth": b64.b64encode(b"alice:pw").decode()}}).encode()).decode()}},
+            {"metadata": {"namespace": "tossi-core", "name": "not-ours"}, "type": "kubernetes.io/dockercfg",
+             "data": {".dockercfg": b64.b64encode(json.dumps(cfg).encode()).decode()}}]}
+        calls = []
+        d.sh = lambda cmd, t=60: (calls.append(cmd), (0, json.dumps(secrets) if cmd.startswith("kubectl get secret") else ""))[1]
+        logs = []
+        job = type("J", (), {"log": lambda self, x: logs.append(x)})()
+        snap = {"namespaces": [{"name": "onap", "pods": [{"name": "ves-1", "why": "dcae-ves-collector-copy-etc: ImagePullBackOff"},
+                                                         {"name": "ok-1", "why": ""}]}]}
+        tried = set()
+        self.assertTrue(d._pull_fix(job, snap, tried))
+        patched = [c for c in calls if "patch secret" in c]
+        self.assertEqual(len(patched), 1)
+        self.assertIn("onap-docker-registry-key", patched[0])                         # the placeholder only: a real login and
+        self.assertTrue(any("delete pod ves-1" in c for c in calls))                  # another namespace are never touched
+        self.assertFalse(any("ok-1" in c for c in calls))
+        self.assertFalse(d._pull_fix(job, snap, tried))                               # once per pod
+
+    def test_the_install_logs_namespace_table_keeps_only_the_smos_rows(self):
+        from smo_agent.engine import NS_ROW
+        self.assertTrue(NS_ROW.match("tossi-kb           Active   11d"))
+        self.assertTrue(NS_ROW.match("onap               Active   4m28s"))
+        self.assertFalse(NS_ROW.match("release \"onap\" deployed"))

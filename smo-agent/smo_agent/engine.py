@@ -20,10 +20,12 @@ phase: idle | deploying | healthy | partial | degraded | failing
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import fcntl
 import json
 import os
+import re
 import shlex
 import shutil
 import threading
@@ -599,7 +601,13 @@ class Deployer:
     # ---- the deploy -------------------------------------------------------------------------------------------
     def _run(self, job: Job, cmd: str, timeout: int = 600, cwd: str | None = None) -> tuple[int, str]:
         job.log(f"$ {cmd}")
-        rc, out = job.runner.run(cmd, timeout, on_line=job.log, cwd=cwd)
+        mine = set(self.cfg.namespaces) | {"openebs"}
+        def line(x: str) -> None:
+            # the install script prints `kubectl get ns`: the cluster's other namespaces are not the SMO's business
+            m = NS_ROW.match(x)
+            if not (m and m.group(1) not in mine):
+                job.log(x)
+        rc, out = job.runner.run(cmd, timeout, on_line=line, cwd=cwd)
         job.log(f"[exit {rc}]")
         return rc, out
 
@@ -860,15 +868,61 @@ class Deployer:
         return self._conclude(job, f"the SMO did not come up after {c.max_cycles} attempts. Last: {reason}", info)
         return False
 
+    def _pull_fix(self, job: Job, snap: dict, tried: set) -> bool:
+        """Pods that cannot pull their image: a reinstall pulls the same way and fails the same way. Placeholder Docker Hub
+        credentials in the SMO's pull secrets are emptied (the pull goes anonymous), and those pods are restarted to pull now.
+        Once per pod. -> something was done (the wait starts over)."""
+        bad = []
+        for n in snap["namespaces"]:
+            for p in n["pods"]:
+                if any(r in (p.get("why") or "") for r in PULL_FAIL) and (n["name"], p["name"]) not in tried:
+                    bad.append((n["name"], p["name"]))
+        if not bad:
+            return False
+        tried.update(bad)
+        rc, out = self.sh("kubectl get secret -A -o json", 60)
+        try:
+            secrets = json.loads(out).get("items") or [] if rc == 0 else []
+        except ValueError:
+            secrets = []
+        for sec in secrets:
+            md, typ = sec.get("metadata") or {}, sec.get("type", "")
+            if md.get("namespace") not in self.cfg.namespaces or typ not in ("kubernetes.io/dockercfg", "kubernetes.io/dockerconfigjson"):
+                continue
+            key = ".dockercfg" if typ == "kubernetes.io/dockercfg" else ".dockerconfigjson"
+            try:
+                doc = json.loads(base64.b64decode((sec.get("data") or {}).get(key, "")) or b"{}")
+            except ValueError:
+                continue
+            auths = doc.get("auths", doc) if isinstance(doc, dict) else {}
+            def user(v):
+                try:
+                    return base64.b64decode(v.get("auth", "")).decode().split(":")[0] if v.get("auth") else v.get("username", "")
+                except ValueError:
+                    return ""
+            if any(h in HUB_HOSTS and user(v) in PLACEHOLDER_USERS for h, v in auths.items() if isinstance(v, dict)):
+                empty = base64.b64encode(b"{}" if key == ".dockercfg" else b'{"auths":{}}').decode()
+                job.log(f"== {md['namespace']}/{md['name']}: placeholder Docker Hub credentials (Docker Hub refuses the pull with 401): "
+                        "emptied, the pull goes anonymous")
+                self.sh(f"kubectl -n {shlex.quote(md['namespace'])} patch secret {shlex.quote(md['name'])} --type merge "
+                        f"-p {shlex.quote(json.dumps({'data': {key: empty}}))}", 30)
+        for ns, name in bad:
+            job.log(f"== {ns}/{name} could not pull its image: restarted to pull again now")
+            self.sh(f"kubectl -n {shlex.quote(ns)} delete pod {shlex.quote(name)} --wait=false", 30)
+        return True
+
     def _converge(self, job: Job, started: float) -> tuple[str, str]:
         c = self.cfg
         settle = health.Settle(started, c.settle_samples, c.fail_grace_s, c.converge_s)
+        tried: set = set()
         while True:
             if job.cancelled:
                 return "cancelled", ""
             snap = self.pods()
             if snap is None:
                 job.log("!! the pods could not be read (kubectl); trying again")
+            elif self._pull_fix(job, snap, tried):
+                settle = health.Settle(self.clock(), c.settle_samples, c.fail_grace_s, c.converge_s)   # their time starts again
             else:
                 up = sum(1 for n in snap["namespaces"] for p in n["pods"] if p["state"] in ("running", "completed"))
                 job.log(f"pods: {up} of {snap['total']} up, {len(snap['failed'])} failed, {len(snap['pending'])} starting")
@@ -1165,6 +1219,14 @@ class Deployer:
             except Exception:  # noqa: BLE001 - watching never stops
                 pass
             self.sleep(self.cfg.monitor_s)
+
+
+NS_ROW = re.compile(r"^([a-z0-9][a-z0-9-]*)\s+(Active|Terminating)\s+\S+\s*$")
+# what charts put in a pull secret when nobody set credentials (ONAP: global.repositoryCred docker/docker): Docker Hub answers a pull
+# that carries it with 401, while the same pull without credentials works (our images are public)
+PLACEHOLDER_USERS = ("docker",)
+HUB_HOSTS = ("docker.io", "index.docker.io", "registry-1.docker.io", "https://index.docker.io/v1/")
+PULL_FAIL = ("ImagePullBackOff", "ErrImagePull")
 
 
 def _last(out: str, n: int = 240) -> str:
