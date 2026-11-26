@@ -5821,3 +5821,4 @@ button.t-orch__row {
 .t-running__what { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; }
 .t-running__kind { font-size: 12px; font-weight: 600; letter-spacing: .03em; padding: 1px 8px; border-radius: 999px; background: var(--surface-2, rgba(14, 102, 128, .10)); color: var(--text-strong, inherit); }
 .t-running__where { font-weight: 600; color: var(--text-strong, inherit); }
+.t-running .t-running__body > * { margin: 0; }
