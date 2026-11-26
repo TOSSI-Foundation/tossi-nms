@@ -824,7 +824,9 @@ class UpWithProblems(Base):
         w, d = self._world("ok")
         finish(d, d.deploy({}))
         d._set(phase="failing", reason="the agent restarted while the deploy was running; deploy again to clean up and start over", installed=True)
-        self.assertEqual(d.watch_once(), "failing")
+        (w.fake / "helm-list.json").write_text(json.dumps([{"name": "oran-nonrtric", "namespace": "nonrtric", "status": "deployed"},
+                                                          {"name": "oran-smo", "namespace": "smo", "status": "pending-install"}]))
+        self.assertEqual(d.watch_once(), "failing")                        # its install never finished: untouched
 
     def test_a_cancelled_deploy_whose_install_completed_is_looked_at_again(self):
         w, d = self._world("ok")
