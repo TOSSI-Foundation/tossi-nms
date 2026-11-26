@@ -5787,3 +5787,4 @@ button.t-orch__row {
 .t-corelink [role="radiogroup"] label:has(input:checked) { border-color: var(--primary); background: var(--selected-tint); font-weight: 600; }
 .t-ran-tabswitch .t-seg { padding: 4px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
 .t-ran-tabswitch .t-seg__opt { height: 38px; padding: 0 20px; font-size: 15.5px; font-weight: 600; }
+.t-corelink label.t-corelink__title { font-size: 17px; font-weight: 700; color: var(--heading); }
