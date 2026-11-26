@@ -45,14 +45,21 @@ function UnmsFields({ c, set, disabled }: { c: UnmsChoice; set: (c: UnmsChoice) 
   );
 }
 
-/** In the SMO's Deploy step: UNMS with this SMO, in the same deploy (the recommended way: the same server). */
-export function UnmsWithSmo({ c, set, disabled }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean }) {
+/** UNMS on the selected server, as its agent reports it (step 4 and the UNMS card read the same answer). */
+export function useUnms(target: string) {
+  return useQuery({ queryKey: ["smo", "unms", target], queryFn: () => smoApi<UnmsStatus>("/unms"), retry: false, refetchInterval: 10_000 });
+}
+
+/** In the SMO's Deploy step, the one place UNMS (and AIF) is chosen (operator 2026-11-26): with a new SMO in the same
+ *  deploy, or next to the SMO that already runs on this server. */
+export function UnmsWithSmo({ c, set, disabled, smoHere }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; smoHere: boolean }) {
   return (
     <div className={`t-optbox${c.on ? " is-on" : ""}`}>
       <label className="t-optbox__check t-optbox__main">
         <input type="checkbox" checked={c.on} disabled={disabled} onChange={(e) => set({ ...c, on: e.target.checked })} />
         <span>
-          <b>Also deploy UNMS</b> (the SMO operations portal with its agents) on this server <Pill tone="ok" dot={false}>recommended</Pill>
+          <b>{smoHere ? "Deploy UNMS next to this SMO" : "Also deploy UNMS"}</b> (the SMO operations portal with its agents) on this server{" "}
+          <Pill tone="ok" dot={false}>recommended</Pill>
         </span>
       </label>
       {c.on && <UnmsFields c={c} set={set} disabled={disabled} />}
@@ -60,48 +67,30 @@ export function UnmsWithSmo({ c, set, disabled }: { c: UnmsChoice; set: (c: Unms
   );
 }
 
-/** UNMS on the selected server: what runs, deploy it on its own, destroy it. */
-export function UnmsCard({ admin, why, target, onJob }: { admin: boolean; why: string; target: string; onJob: (id: string) => void }) {
-  const q = useQuery({ queryKey: ["smo", "unms", target], queryFn: () => smoApi<UnmsStatus>("/unms"), retry: false, refetchInterval: 10_000 });
-  const [c, set] = useState<UnmsChoice>(UNMS_DEFAULT);
+/** UNMS on the selected server once it runs: its address, AIF, and Destroy. Not running: no card (step 4 deploys it). */
+export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: string; onJob: (id: string) => void }) {
+  const q = useUnms(target);
   const [sure, setSure] = useState(false);
   const [aifToo, setAifToo] = useState(true);
   const [err, setErr] = useState("");
   const go = (p: Promise<{ id: string }>) => p.then((j) => { onJob(j.id); setSure(false); q.refetch(); }).catch((e: Error) => setErr(e.message));
   const st = q.data;
+  if (!st?.installed) return null;
   return (
     <Card className="t-boxcard">
       <CardHead title="UNMS" meta="the SMO operations portal with its agents" />
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
-        <ErrLine text={q.isError ? (q.error as Error).message : err || st?.why || ""} />
-        {st?.installed ? (
-          <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-            <Pill tone={st.ready ? "ok" : "warn"} dot={false}>{st.ready ? "running" : "starting"}</Pill>
-            {st.url && (
-              <a className="t-link" href={st.url} target="_blank" rel="noreferrer">
-                {st.url}
-              </a>
-            )}
-            <span className="t-faint">{st.aif ? `AIF on (${st.aif_containers ?? 0} containers)` : "AIF off"}</span>
-          </div>
-        ) : (
-          <span className="t-faint">UNMS does not run on {target || "this server"}. Deploy it together with the SMO (tick it in step 4), or below on its own, next to an SMO that already runs.</span>
-        )}
-        {!st?.installed && (
-          <>
-            <div className="t-optbox is-on">
-              <b style={{ fontSize: 15.5 }}>Deploy UNMS on its own</b>
-              <UnmsFields c={c} set={set} disabled={!admin} />
-            </div>
-            <div>
-              <button type="button" className="t-btn t-btn--primary" disabled={!admin || !!unmsWhy({ ...c, on: true })} title={!admin ? why : unmsWhy({ ...c, on: true }) || undefined}
-                onClick={() => go(smoApi<{ id: string }>("/unms/deploy", { aif: c.aif, password: c.password, owner: c.owner }))}>
-                Deploy UNMS only
-              </button>
-            </div>
-          </>
-        )}
-        {st?.installed && admin && (
+        <ErrLine text={err || st.why || ""} />
+        <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+          <Pill tone={st.ready ? "ok" : "warn"} dot={false}>{st.ready ? "running" : "starting"}</Pill>
+          {st.url && (
+            <a className="t-link" href={st.url} target="_blank" rel="noreferrer">
+              {st.url}
+            </a>
+          )}
+          <span className="t-faint">{st.aif ? `AIF on (${st.aif_containers ?? 0} containers)` : "AIF off"}</span>
+        </div>
+        {admin && (
           sure ? (
             <div className="t-stack" style={{ gap: 8 }}>
               <label className="t-row" style={{ gap: 8 }}>
