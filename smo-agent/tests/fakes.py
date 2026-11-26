@@ -165,6 +165,7 @@ case "$*" in
   "get pv -o json") cat {f}/pvs.json;;
   auth\\ can-i*) cat {f}/rights 2>/dev/null || echo yes;;
   "get crd -o name") cat {f}/crd.txt 2>/dev/null;;
+  "get deploy -A -o name") cat {f}/deploy-names.txt 2>/dev/null;;
   "get sc -o name") cat {f}/sc.txt 2>/dev/null;;
   get\\ ns\\ *--no-headers*) ;;
   get\\ cm\\ *|get\\ sts\\ *|get\\ pod\\ *|patch\\ cm\\ *|exec\\ *|delete\\ pod\\ *|get\\ ns\\ kube-system*) python3 {f}/pmsfake.py "$@"; exit $?;;

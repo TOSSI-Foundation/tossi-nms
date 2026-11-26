@@ -91,9 +91,15 @@ class SharedCluster(unittest.TestCase):
     def test_someone_elses_strimzi_or_mariadb_operator_or_storage_class_blocks(self):
         w, d = setup()
         (w.fake / "crd.txt").write_text("customresourcedefinition.apiextensions.k8s.io/kafkas.kafka.strimzi.io\ncustomresourcedefinition.apiextensions.k8s.io/foos.example.com\n")
+        (w.fake / "deploy-names.txt").write_text("deployment.apps/strimzi-cluster-operator\n")       # someone's Strimzi runs: in use
         c = check(w, d)["No operator or storage class of the SMO's already there"]
         self.assertFalse(c["ok"])
+        self.assertFalse(c["fixable"])
         self.assertIn("kafkas.kafka.strimzi.io", c["found"])
+        (w.fake / "deploy-names.txt").write_text("")                     # no operator, no object: an earlier SMO's leftovers
+        c = check(w, d)["No operator or storage class of the SMO's already there"]
+        self.assertTrue(c["fixable"])
+        self.assertIn("unused CRDs", c["found"])
         (w.fake / "crd.txt").write_text("")
         (w.fake / "sc.txt").write_text("storageclass.storage.k8s.io/smo-storage\n")
         c = check(w, d)["No operator or storage class of the SMO's already there"]
