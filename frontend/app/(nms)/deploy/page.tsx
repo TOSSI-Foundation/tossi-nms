@@ -16,6 +16,7 @@ import { Icon } from "@/components/tossi/Icon";
 import { type ConPartTone } from "@/components/tossi/console/Console";
 import { ConfirmBox } from "@/components/tossi/ran/Confirm";
 import { RanStacks } from "@/components/tossi/ran/tabs/RanStacks";
+import { Deploy as DappDeploy } from "@/components/tossi/dapps/Deploy";
 import { CoreRanLinks } from "@/components/tossi/deploy/CoreRanLinks";
 import { SmoDeploy } from "@/components/tossi/smo/SmoDeploy";
 import { RicDeploy } from "@/components/tossi/ric/RicDeploy";
@@ -450,7 +451,7 @@ function DeployView() {
   // ISAC is part of TossiRAN: its stacks are a second row under the TossiRAN tab (?view=isac)
   const tabs = (
     <ViewSwitch
-      value={view === "isac" ? "ran" : view}
+      value={view === "isac" || view === "dapp" ? "ran" : view}
       onChange={setView}
       options={[
         { value: "main", label: "TossiCore" },
@@ -469,6 +470,7 @@ function DeployView() {
         options={[
           { value: "ran", label: "RAN stacks" },
           { value: "isac", label: "ISAC" },
+          { value: "dapp", label: "dApps" },
         ]}
       />
       <CoreRanLinks />
@@ -1222,6 +1224,14 @@ function DeployView() {
   }, [follow, confirming, st?.running, st?.lines.length]);
 
   if (view === "ran" || view === "isac") return <RanStacks key={view} tabs={ranTabs} isac={view === "isac"} />;
+  // the dApp variants of the RAN stacks: the dApps page's Deploy view (dApps > Deploy), here beside the RAN stacks
+  if (view === "dapp")
+    return (
+      <div className="t-ran-tabs t-ai">
+        {ranTabs}
+        <DappDeploy />
+      </div>
+    );
   // the O-RAN SC SMO and Near-RT RIC are deployed by their own agents: their pages are these tabs
   if (view === "smo") return <SmoDeploy tabs={tabs} />;
   if (view === "ric") return <RicDeploy tabs={tabs} />;

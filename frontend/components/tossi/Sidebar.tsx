@@ -69,6 +69,7 @@ const NAV: Section[] = [
       { href: "/ran/scenes", label: "Scenes", icon: "journal" },
       { href: "/isac", label: "ISAC", icon: "radio", sep: true },
       { href: "/ai-studio", label: "AI studio", icon: "dataset" },
+      { href: "/dapps", label: "dApps", icon: "bolt" },
     ],
   },
   {

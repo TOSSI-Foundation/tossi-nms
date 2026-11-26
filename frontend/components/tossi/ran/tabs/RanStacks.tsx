@@ -99,7 +99,7 @@ const otherOf = (r: Cfg) =>
         !r.slots.some((x) => x.key === k && x.own),
     ),
   );
-type Comp = { name: string; state: "up" | "down"; pid: string | null; containers?: { name: string; state: "up" | "down"; restarts?: number }[] };
+export type Comp = { name: string; state: "up" | "down"; pid: string | null; containers?: { name: string; state: "up" | "down"; restarts?: number }[] };
 /** The RAN processes on the RAN host and the cells they report, from /api/servers: the same records as /api/state
  *  without the cells' history. */
 const useHostProcs = () => useRanPoll<{ procs: Proc[]; cells?: { endpoint: string; pci: number; stale: boolean; ues: number }[] }>("/api/servers", 2000);
@@ -206,7 +206,7 @@ function impactOf(key: string, live: Live) {
 }
 
 /** A log in the dark terminal: follows the end unless you scroll up. */
-function Term({ text, title, state, tall }: { text: string; title: ReactNode; state?: string; tall?: boolean }) {
+export function Term({ text, title, state, tall }: { text: string; title: ReactNode; state?: string; tall?: boolean }) {
   const ref = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
   useEffect(() => {
@@ -413,7 +413,8 @@ function Editor({ stack, path, onClose }: { stack: string; path: string | null; 
   );
 }
 
-function Configs({ stack, onSaved, admin, why }: { stack: string; onSaved: () => void; admin: boolean; why: string }) {
+/** `lean` (dApps › Deploy): no free "Other settings" and no DAPP_* knobs, which the dApp settings card already sets */
+export function Configs({ stack, onSaved, admin, why, lean = false }: { stack: string; onSaved: () => void; admin: boolean; why: string; lean?: boolean }) {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [rows, setRows] = useState<{ k: string; v: string }[]>([]);
@@ -486,7 +487,7 @@ function Configs({ stack, onSaved, admin, why }: { stack: string; onSaved: () =>
       {cfg.knobs.some((k) => on(k.when)) && (
         <div className="t-ran-fields">
           {cfg.knobs
-            .filter((k) => on(k.when))
+            .filter((k) => on(k.when) && !(lean && k.key.startsWith("DAPP_")))
             .map((k) => (
               <Field key={k.key} label={k.label} hint={k.help || undefined}>
                 <select className="t-input t-mono" value={k.value} disabled={!admin} onChange={(e) => save({ [k.key]: e.target.value })}>
@@ -640,7 +641,7 @@ function Configs({ stack, onSaved, admin, why }: { stack: string; onSaved: () =>
           </div>
         </div>
       )}
-      <div className="t-ran-stack">
+      {!lean && <div className="t-ran-stack">
         <div className="t-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
           <span className="t-ran-slot__label">Other settings</span>
           <span className="t-row">
@@ -676,7 +677,7 @@ function Configs({ stack, onSaved, admin, why }: { stack: string; onSaved: () =>
             </button>
           </div>
         ))}
-      </div>
+      </div>}
       <Editor
         stack={stack}
         path={edit}
@@ -858,7 +859,7 @@ function HostProcesses({ admin, why, alarms }: { admin: boolean; why: string; al
   );
 }
 
-function Components({ stack, comps, failed }: { stack: string; comps: Comp[] | undefined; failed: boolean }) {
+export function Components({ stack, comps, failed }: { stack: string; comps: Comp[] | undefined; failed: boolean }) {
   // a pod, or one container of a pod of several ("pod|container": the FAPI split's DU runs du, odu-low and xfapi)
   const [pick, setPick] = useState("");
   const [pod, cont] = pick.split("|");

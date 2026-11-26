@@ -12,6 +12,7 @@ import { ChangePasswordModal } from "@/app/(nms)/users/modals";
 import { useMlEvaluations } from "@/utils/ml";
 import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { setCoreServer } from "@/utils/core";
+import { RanJobBar } from "./ran/RanActivity";
 import { RAN_SAMPLE, SAMPLE, SAMPLE_PARTS } from "@/utils/sample";
 
 // One menu open at a time; a click outside, Esc or moving focus out of it closes it (Esc gives focus back to its
@@ -334,6 +335,7 @@ function UserMenu() {
 export default function TopBar() {
   return (
     <div className="t-topbar">
+      <RanJobBar />
       <SiteSelect />
       <ClearCoreServer />
       <FindButton />

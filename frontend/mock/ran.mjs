@@ -909,6 +909,12 @@ const STACKS = [
   { name: "aerial-gpu", group: "Acceleration", desc: "NVIDIA Aerial L1 on the GPU with OCUDU L2", error: "stacks/aerial-gpu.conf: line 12: CUDA_HOME: unbound variable" },
   { name: "cu-du-split", group: "Radio & RAN", desc: "CU and DU as separate processes over F1, one host", components: ["ocudu-cu", "ocudu-du"], start_order: ["ocudu-cu", "ocudu-du"], needs: ["core5g"], oai_branch: "",
     ocudu: { branch: "dev", local: "dev_26_10", merged: true, build_dir: "build", built: true, targets: "ocu odu", cmake: "" }, configs: [{ name: "cu.yaml", exists: true }, { name: "du_rfsim.yaml", exists: true }] },
+  { name: "rfsim-cu-du-dapp", group: "Simulation", radio: "rfsim", dapp: true, variant_of: "rfsim-cu-du", desc: "CU and DU over F1 on the rfsimulator, the DU with the dApp runtime (Class B scheduler, Class C spectrum and SRS) and its e3bridge",
+    components: ["ocudu-cu", "ocudu-du"], start_order: ["ocudu-cu", "ocudu-du"], needs: ["core5g"], oai_branch: "develop",
+    ocudu: { branch: "dapp", local: "dapp_26_10", merged: true, build_dir: "build_dapp", built: true, targets: "ocu odu", cmake: "-DENABLE_DAPP=ON" }, configs: [{ name: "cu.yaml", exists: true }, { name: "du_rfsim.yaml", exists: true }] },
+  { name: "split72-cu-du-dapp", group: "Radio & RAN", radio: "commercial", dapp: true, variant_of: "split72-cu-du", desc: "CU and DU with a split 7.2 O-RU over Open Fronthaul, the DU with the dApp runtime",
+    components: ["ocudu-cu", "ocudu-du"], start_order: ["ocudu-cu", "ocudu-du"], needs: ["core5g", "ptp4l", "dpdk"], oai_branch: "",
+    ocudu: { branch: "dapp", local: "dapp_26_10", merged: true, build_dir: "build_dapp", built: true, targets: "ocu odu", cmake: "-DENABLE_DAPP=ON -DENABLE_DPDK=ON" }, configs: [{ name: "cu.yaml", exists: true }, { name: "gnb_liteon_n78.yaml", exists: true }] },
   { name: "liteon-7.2", group: "Radio & RAN", desc: "Split 7.2 gNB with a LITEON O-RU over Open Fronthaul (PTP and DPDK needed)", components: ["ocudu-gnb"], start_order: ["ocudu-gnb"], needs: ["core5g", "ptp4l", "dpdk"], oai_branch: "",
     ocudu: { branch: "dev", local: "dev_26_10", merged: true, build_dir: "build", built: true, targets: "gnb", cmake: "-DENABLE_DPDK=ON" }, configs: [{ name: "gnb_liteon_n78.yaml", exists: true }, { name: "ru_liteon.yaml", exists: false }] },
 ];
@@ -950,7 +956,7 @@ function stackConfigs(name) {
       files: value.split(" ").filter(Boolean).map((n) => ({ name: n, path: cfgPath(n), exists: !MISSING.has(n), editable: !MISSING.has(n) })) };
   });
   const known = new Set([...knobs.map((k) => k.key), ...slots.map((x) => x.key)]);
-  return { stack: name, knobs, slots, other: Object.fromEntries(Object.entries(own).filter(([k]) => !known.has(k))),
+  return { stack: name, knobs, slots, settings: { ...Object.fromEntries(knobs.map((k) => [k.key, k.value])), ...own }, other: Object.fromEntries(Object.entries(own).filter(([k]) => !known.has(k))),
     choices: INVENTORY.configs.filter((c) => c.startsWith("configs/")).map((c) => c.slice(8)) };
 }
 
@@ -1454,6 +1460,252 @@ function decide(id, approve) {
   return { status: "ok", action_id: p.action_id, result: { applied: false, note: `${SAMPLE}; ${p.tool} is recorded as executed in this sample only` } };
 }
 
+// ---- dApps ----------------------------------------------------------------------------------------------------------
+// The RAN deploy agent's dApp catalog (/deploy/dapps) and ran-live's view of the dApp DUs (/dapps): one rfsim CU/DU with
+// the scheduler, spectrum and SRS-ISAC reference dApps active and its e3bridge on, one split-7.2 DU with the scheduler
+// dApp only and no bridge. Counters grow with the clock (2000 slots/s at 30 kHz SCS); actions change this sample only.
+
+const DAPP_TAG = "910c70d";
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+const IFACE = { 65542: ["0x00010006", "B"], 65537: ["0x00010001", "C"], 65538: ["0x00010002", "C"], 65539: ["0x00010003", "A"] };
+const ifs = (...ids) => ids.map((id) => ({ id, hex: IFACE[id][0], class: IFACE[id][1], capabilities: 0 }));
+const OK_CHECKS = [
+  { name: "manifest schema", ok: true, detail: "ocudu.dapp.manifest/v1" },
+  { name: "artifact sha256", ok: true, detail: "matches the manifest" },
+  { name: "sbom digest", ok: true, detail: "SPDX 2.3, artifact digest listed" },
+  { name: "preflight", ok: true, detail: "ocudu-dapp-preflight: ABI v1, symbols resolved, 1000 dry invocations" },
+];
+const refPkg = (stem, name, cls, iface, placement, artifact, bytes, status, note) => ({
+  id: `ref:${stem}`, source: "reference", stem, name, package_id: sha(name).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/, "$1-$2-$3-$4-$5"),
+  vendor: "OCUDU reference", version: "1.0.0", class: cls, interfaces: iface, placements: [placement], backends: ["cpu"], artifact, bytes,
+  sha256: sha(artifact), status, note, uploaded_at: null, user: null, checks: OK_CHECKS,
+});
+const dappPkgs = new Map([
+  refPkg("ref_scheduler_cpu", "org.ocudu.reference.scheduler.cpu", "B", ifs(65542), "in_process", "ref_scheduler_cpu.so", 97744, "tested", "MAC scheduler hook every slot"),
+  refPkg("ref_spectrum_cpu", "org.ocudu.reference.spectrum.cpu", "C", ifs(65537), "in_process", "ref_spectrum_cpu.so", 71208, "tested", "UL power per PRB"),
+  refPkg("ref_srs_isac_cpu", "org.ocudu.reference.srs_isac.cpu", "C", ifs(65538), "in_process", "ref_srs_isac_cpu.so", 88112, "tested", "needs periodic SRS on the cell"),
+  refPkg("ref_srs_isacd_cpu", "org.ocudu.reference.srs_isacd.cpu", "C", ifs(65538), "out_of_process", "ref_srs_isacd_cpu", 412560, "tested", "separate process"),
+  refPkg("ref_spectrum_observerd_cpu", "org.ocudu.reference.spectrum_observerd.cpu", "C", ifs(65537), "out_of_process", "ref_spectrum_observerd_cpu", 398024, "untested", "separate process"),
+  refPkg("ref_srs_channel_estimator_cpu", "org.ocudu.reference.srs_channel_estimator.cpu", "A", ifs(65539), "in_process", "ref_srs_channel_estimator_cpu.so", 120336, "untested", ""),
+].map((p) => [p.id, p]));
+const dappCtrs = new Map([["c:spectrum-watch", { id: "c:spectrum-watch", name: "spectrum-watch", image: "docker.io/adityagairola23/spectrum-watch:0.2", args: ["--interval", "1"],
+  env: { E3_STREAM: "classc.spectrum" }, note: "logs PRBs above -95 dB", added_at: "2026-11-24 16:20" }]]);
+const preflightAt = new Map(); // uploaded package id -> when its preflight ends
+
+function catalogView(t = NOW()) {
+  for (const [id, end] of preflightAt) {
+    if (t < end) continue;
+    const p = dappPkgs.get(id);
+    const bad = /corrupt|bad/i.test(p.artifact);
+    p.status = bad ? "invalid" : "valid";
+    p.note = bad ? "preflight: dlopen failed: invalid ELF header" : "preflight passed";
+    p.checks = [...p.checks.filter((c) => c.name !== "preflight"), { name: "preflight", ok: !bad, detail: bad ? "ocudu-dapp-preflight: invalid ELF header" : OK_CHECKS[3].detail }];
+    preflightAt.delete(id);
+  }
+  return { supported: true, why: null, tag: DAPP_TAG, images: { refs: `docker.io/adityagairola23/tossi-dapp-refs:${DAPP_TAG}`, bridge: `docker.io/adityagairola23/tossi-dapp-e3bridge:${DAPP_TAG}` },
+    packages: [...dappPkgs.values()], containers: [...dappCtrs.values()] };
+}
+
+function upload(b, t = NOW()) {
+  const bin = Buffer.from(String(b.artifact_b64 ?? ""), "base64");
+  if (!bin.length) throw new Bad(400, "artifact_b64: empty");
+  if (bin.length > 900 * 1024) throw new Bad(400, `artifact is ${Math.round(bin.length / 1024)} KB: at most 900 KB`);
+  let man;
+  try {
+    man = JSON.parse(b.manifest);
+  } catch {
+    throw new Bad(400, "manifest: not JSON");
+  }
+  try {
+    JSON.parse(b.sbom);
+  } catch {
+    throw new Bad(400, "sbom: not JSON");
+  }
+  const id = `pkg:${id12()}`, stem = String(b.artifact_name ?? "dapp").replace(/\.so$/, "");
+  const cls = ["A", "B", "C"].includes(man.class) ? man.class : "B";
+  const p = { id, source: "uploaded", stem, name: man.name ?? b.name ?? stem, package_id: man.package_id ?? randomBytes(16).toString("hex"), vendor: man.vendor ?? "", version: man.version ?? "0.0.0",
+    class: cls, interfaces: ifs(cls === "B" ? 65542 : 65537), placements: [String(b.artifact_name).endsWith(".so") ? "in_process" : "out_of_process"], backends: ["cpu"],
+    artifact: b.artifact_name, bytes: bin.length, sha256: createHash("sha256").update(bin).digest("hex"), status: "checking", note: "preflight running",
+    uploaded_at: new Date(t * 1000).toISOString().slice(0, 16).replace("T", " "), user: "admin", checks: OK_CHECKS.slice(0, 3) };
+  dappPkgs.set(id, p);
+  preflightAt.set(id, t + 6);
+  return p;
+}
+
+// the dApp DUs and their instances
+const SCHED_SCHEMA = [
+  { key: "rank_mode", kind: "str", default: "conventional_passthrough", minimum: null, maximum: null, read_only: false, choices: ["conventional_passthrough", "pf_lite", "round_robin"] },
+  { key: "mcs_offset", kind: "int", default: 0, minimum: -5, maximum: 5, read_only: false, choices: null },
+  { key: "prb_cap", kind: "int", default: 106, minimum: 1, maximum: 273, read_only: false, choices: null },
+  { key: "ewma_alpha", kind: "float", default: 0.1, minimum: 0, maximum: 1, read_only: false, choices: null },
+  { key: "abi_version", kind: "int", default: 1, minimum: null, maximum: null, read_only: true, choices: null },
+];
+const SPEC_SCHEMA = [
+  { key: "decimation", kind: "int", default: 17, minimum: 1, maximum: 64, read_only: false, choices: null },
+  { key: "average", kind: "bool", default: true, minimum: null, maximum: null, read_only: false, choices: null },
+];
+const SRS_SCHEMA = [
+  { key: "report_period_slots", kind: "int", default: 10, minimum: 1, maximum: 640, read_only: false, choices: null },
+  { key: "threshold_db", kind: "float", default: -12.5, minimum: -40, maximum: 0, read_only: false, choices: null },
+];
+const mkInst = (instance, stem, schema, rate, extra = {}) => {
+  const p = dappPkgs.get(`ref:${stem}`);
+  return { instance, package_id: p.package_id, name: p.name, state: "active", placement: "in-process", backend: "cpu", generation: 3, binding: "bound", last_incident: null,
+    stem, schema, rate, values: Object.fromEntries(schema.map((k) => [k.key, k.default])), ...extra };
+};
+const dappDus = [
+  { pod: "rfsim-du-6f7c9d5b8-x2kqp", ns: "tossi-ran", release: "rfsim", stack: "rfsim-cu-du-dapp", node: "node1", container: "tossi-ran-du", ready: true, bridge: true, error: null,
+    insts: [mkInst("1", "ref_scheduler_cpu", SCHED_SCHEMA, 2000, { generation: 5 }), mkInst("2", "ref_spectrum_cpu", SPEC_SCHEMA, 118.4), mkInst("3", "ref_srs_isac_cpu", SRS_SCHEMA, 200)],
+    incidents: [{ id: 11, timestamp_ns: (T0 - 2400) * 1e9, instance: "1", cause: "deadline", action: "fallback", detail: "slot 4711: 112 us > 100 us budget, conventional result used" },
+      { id: 12, timestamp_ns: (T0 - 900) * 1e9, instance: "3", cause: "invalid_input", action: "skipped", detail: "no SRS configured for rnti 0x4602" }] },
+  { pod: "split72-du-58d4b7f9c-q8wmn", ns: "tossi-ran", release: "split72", stack: "split72-cu-du-dapp", node: "node2", container: "tossi-ran-du", ready: true, bridge: false, error: null,
+    insts: [mkInst("1", "ref_scheduler_cpu", SCHED_SCHEMA, 2000)], incidents: [] },
+];
+const dappDu = (q) => {
+  const d = dappDus.find((x) => x.pod === q.get("pod") && x.ns === (q.get("ns") ?? x.ns));
+  if (!d) throw new Bad(404, `no dApp DU ${q.get("pod")} in ${q.get("ns")}`);
+  return d;
+};
+const dappInst = (d, id) => {
+  const i = d.insts.find((x) => x.instance === id);
+  if (!i) throw new Bad(404, `no instance ${id} on ${d.pod}`);
+  return i;
+};
+const instView = ({ stem, schema, rate, values, ...i }) => i; // eslint-disable-line no-unused-vars
+function duView(d) {
+  return { pod: d.pod, ns: d.ns, release: d.release, stack: d.stack, node: d.node, container: d.container, ready: d.ready, bridge: d.bridge, error: d.error,
+    packages: [...new Set(d.insts.map((i) => i.stem))].map((s) => {
+      const p = dappPkgs.get(`ref:${s}`);
+      return { package_id: p.package_id, name: p.name, version: p.version, signature: "unsigned", sbom: "verified", interfaces: p.interfaces.map((x) => ({ id: x.id, class: x.class })) };
+    }),
+    instances: d.insts.map(instView),
+    health: { total: d.incidents.length, deadline_misses: d.incidents.filter((x) => x.cause === "deadline").length, fallbacks: 18, breaker_opened: 0, breaker_state: "closed", quarantined: 0 } };
+}
+function dappMetrics(d, i, t = NOW()) {
+  const run = t - T0 + 12.5; // seconds the instance has run (25018 slots at start)
+  const on = i.state === "active" || i.state === "shadow";
+  const n = Math.floor(run * i.rate * (on ? 1 : 0.2));
+  const host = { "host.lifecycle_state": on ? 2 : 1, "host.breaker_state": 0, "host.breaker_failures": 0, "host.activity.invocations": n };
+  if (i.stem === "ref_scheduler_cpu") {
+    const calls = n + 18;
+    return { ...host, "class_b.policy.invocations": calls, "class_b.policy.accepted": n, "class_b.policy.evaluation_accepted": 0, "class_b.policy.fallbacks": 18,
+      "class_b.policy.validation_rejections": 0, "class_b.policy.deadline_misses": d.incidents.filter((x) => x.cause === "deadline").length,
+      "class_b.policy.dapp_time_ns": Math.round(calls * (2050 + 150 * Math.sin(t / 7))), "class_b.policy.total_time_ns": Math.round(calls * 3400) };
+  }
+  return { ...host, "class_c.route.publications": n, "class_c.route.payload_bytes": n * (i.stem === "ref_spectrum_cpu" ? 424 : 1536), "class_c.route.drops.backpressure": 0, "class_c.route.drops.invalid": 0 };
+}
+function dappLive(d, t = NOW()) {
+  if (!d.bridge) return { bridge: false };
+  const run = t - T0 + 10;
+  const stream = (i, iface, size) => ({ count: Math.floor(run * i.rate), rate_hz: r1(i.rate * (1 + 0.01 * jit(i.stem, Math.floor(t)))), dropped: 0,
+    last_seq: 19231 + Math.floor(run * i.rate), age_s: r2(0.05 + 0.05 * rnd(i.stem, Math.floor(t))), bytes: Math.floor(run * i.rate) * size, interface: iface });
+  const [, spec, srs] = d.insts;
+  const k = Math.floor(t);
+  const prb = Array.from({ length: 106 }, (_, p) => r1(-112 + 3 * jit("prb", k * 131 + p) + (p >= 20 && p < 52 ? 34 + 2 * jit("ue", k * 7 + p) : 0) + (p >= 70 && p < 78 ? 18 : 0)));
+  return {
+    e3: { connected: true, since: T0 - 3600, advertised: ["0x00010001", "0x00010002", "0x00010006"], subscribed: ["0x00010001", "0x00010002"], reconnects: 0, error: null },
+    streams: { "classc.spectrum": stream(spec, "0x00010001", 424), "classc.srs_isac": stream(srs, "0x00010002", 1536) },
+    spectrum: spec.state === "active" ? { nof_prb: 106, prb_power_db: prb, age_s: 0.4 } : null,
+    health: { ok: true },
+  };
+}
+function dappAction(b) {
+  const d = dappDus.find((x) => x.pod === b.pod && x.ns === b.ns);
+  if (!d) return { ok: false, error: `no dApp DU ${b.pod} in ${b.ns}` };
+  const job = `job-${id6()}`, dry = !!b.dry_run;
+  if (b.op === "lifecycle") {
+    const i = d.insts.find((x) => x.instance === b.instance);
+    if (!i) return { ok: false, error: `no instance ${b.instance}` };
+    const to = { activate: "active", deactivate: "inactive", shadow: "shadow", unload: "unloaded", retry: i.state, probe: i.state }[b.action];
+    if (!to) return { ok: false, error: `unknown action ${b.action}` };
+    if (!dry) {
+      if (b.action === "unload") d.insts = d.insts.filter((x) => x !== i);
+      else i.state = to;
+    }
+    return { ok: true, status: "accepted", job, output: `job=${job}\ninstance=${i.instance}\naction=${b.action}\ndry_run=${dry}\nstate=${dry ? i.state : to}\n(${SAMPLE})` };
+  }
+  if (b.op === "config_set") {
+    const i = d.insts.find((x) => x.instance === b.instance);
+    if (!i) return { ok: false, error: `no instance ${b.instance}` };
+    if (b.generation !== i.generation) return { ok: false, error: `generation ${b.generation} is stale: the instance is at ${i.generation}` };
+    for (const [k, v] of Object.entries(b.set ?? {})) {
+      const s = i.schema.find((x) => x.key === k);
+      if (!s || s.read_only) return { ok: false, error: `${k}: not a writable key` };
+      if (s.minimum != null && v < s.minimum) return { ok: false, error: `${k}: below ${s.minimum}` };
+      if (s.maximum != null && v > s.maximum) return { ok: false, error: `${k}: above ${s.maximum}` };
+    }
+    if (!dry) {
+      Object.assign(i.values, b.set);
+      i.generation += 1;
+    }
+    return { ok: true, status: "accepted", job, output: `job=${job}\ngeneration=${i.generation}\nboundary=${b.boundary ?? "slot"}\ndry_run=${dry}\n(${SAMPLE})` };
+  }
+  if (b.op === "incidents_clear") {
+    d.incidents = d.incidents.filter((x) => x.id > Number(b.through));
+    return { ok: true, status: "accepted", job, output: `cleared through ${b.through}` };
+  }
+  return { ok: false, error: `unknown op ${b.op}` };
+}
+/** An operator's proposal of a dApp change through the agents' gateway: it waits for approval like an agent's. */
+function proposeDapp(tool, b, t = NOW()) {
+  const a = b.args ?? {};
+  if (!a.pod || !a.instance) throw new Bad(400, "args: pod and instance are required");
+  if (!String(b.rationale ?? "").trim()) throw new Bad(400, "rationale is required");
+  if (ag.killed) return { status: "denied", reason: "kill switch engaged" };
+  const id = id12(), object = `dapp:${a.pod}/${a.instance}`;
+  const p = { id, action_id: id, principal: "operator:nms", tool, args: a, object, data_class: 4, mode: "approval", reason: `${tool} is L3: it needs your approval`, created: t,
+    rationale: b.rationale, confidence: null, expected_effect: { scope: {}, within_s: 120, ...(b.expected_effect ?? {}) } };
+  ag.pending.set(id, p);
+  record({ kind: "action", action_id: id, principal: p.principal, tool, object, data_class: 4, outcome: "awaiting_approval", reason: p.reason }, t);
+  return { status: "pending", action_id: id, reason: p.reason };
+}
+const DAPP_ROUTES = [
+  ["GET", /^\/deploy\/dapps\/catalog$/, () => [200, catalogView()]],
+  ["POST", /^\/deploy\/dapps\/packages$/, (m, q, b) => [201, upload(b)]],
+  ["GET", /^\/deploy\/dapps\/packages\/([^/]+)$/, (m) => {
+    catalogView();
+    const p = dappPkgs.get(decodeURIComponent(m[1]));
+    if (!p) throw new Bad(404, "no such package");
+    return [200, p];
+  }],
+  ["DELETE", /^\/deploy\/dapps\/packages\/([^/]+)$/, (m) => {
+    const id = decodeURIComponent(m[1]), p = dappPkgs.get(id);
+    if (!p) throw new Bad(404, "no such package");
+    if (p.source === "reference") throw new Bad(409, "reference packages come with the dApp image");
+    dappPkgs.delete(id);
+    return [200, { deleted: id }];
+  }],
+  ["GET", /^\/deploy\/dapps\/containers$/, () => [200, { containers: [...dappCtrs.values()] }]],
+  ["POST", /^\/deploy\/dapps\/containers$/, (m, q, b) => {
+    const name = String(b.name ?? "").trim();
+    if (!/^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$/.test(name)) throw new Bad(400, "name: lower-case letters, digits and -");
+    if (!/^[\w./:@-]+$/.test(String(b.image ?? ""))) throw new Bad(400, "image: not an image reference");
+    if (dappCtrs.has(`c:${name}`)) throw new Bad(409, `c:${name} exists`);
+    const c = { id: `c:${name}`, name, image: b.image, args: b.args ?? [], env: b.env ?? {}, note: b.note ?? "", added_at: new Date().toISOString().slice(0, 16).replace("T", " ") };
+    dappCtrs.set(c.id, c);
+    return [201, c];
+  }],
+  ["DELETE", /^\/deploy\/dapps\/containers\/([^/]+)$/, (m) => {
+    const id = decodeURIComponent(m[1]);
+    if (!dappCtrs.delete(id)) throw new Bad(404, "no such container dApp");
+    return [200, { deleted: id }];
+  }],
+  ["GET", /^\/dapps\/state$/, () => [200, { dus: dappDus.map(duView) }]],
+  ["GET", /^\/dapps\/metrics$/, (m, q) => {
+    const d = dappDu(q);
+    return [200, { metrics: dappMetrics(d, dappInst(d, q.get("instance"))), at: Date.now() }];
+  }],
+  ["GET", /^\/dapps\/config$/, (m, q) => {
+    const i = dappInst(dappDu(q), q.get("instance"));
+    return [200, { generation: i.generation, values: i.values, schema: i.schema }];
+  }],
+  ["GET", /^\/dapps\/incidents$/, (m, q) => [200, { incidents: dappDu(q).incidents }]],
+  ["GET", /^\/dapps\/jobs$/, (m, q) => [200, { jobs: [{ job: "job-1a2b3c", state: "succeeded", instance: dappDu(q).insts[0]?.instance ?? null, op: "config_set" }] }]],
+  ["GET", /^\/dapps\/live$/, (m, q) => [200, dappLive(dappDu(q))]],
+  ["POST", /^\/dapps\/action$/, (m, q, b) => [200, dappAction(b)]],
+  ["POST", /^\/agents\/tools\/(set_dapp_config|set_dapp_state)$/, (m, q, b) => [200, proposeDapp(m[1], b)]],
+];
+
 // ---- routes ---------------------------------------------------------------------------------------------------------
 
 const num = (q, k, d) => {
@@ -1512,6 +1764,7 @@ function cmdReply(endpoint, cmd, args) {
 }
 
 const routes = [
+  ...DAPP_ROUTES,
   ["GET", /^\/health$/, () => [200, { ok: true, auth: false }]],
   ["GET", /^\/inventory$/, () => [200, { ...INVENTORY, sudo: true }]],
   ["GET", /^\/state$/, () => {

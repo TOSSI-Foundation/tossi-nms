@@ -5842,3 +5842,28 @@ button.t-orch__row {
 /* UNMS: with the SMO here, or alone for an SMO on another server */
 .t-unms-where { margin-bottom: 4px; }
 .t-unms-where__pick { height: 34px; width: auto; min-width: 180px; margin-left: 4px; }
+/* the RAN deploy agent's job in the top bar (RanActivity): its step over a moving bar along the bar's bottom edge */
+.t-ranjob {
+  display: inline-flex; align-items: baseline; gap: 6px; max-width: min(520px, 45vw); margin-right: auto;
+  padding: 4px 10px; border-radius: var(--radius-md); background: var(--info-bg, var(--surface-muted)); color: var(--text);
+  font-size: 13.5px; white-space: nowrap; overflow: hidden; text-decoration: none;
+  &.is-ok { background: var(--ok-bg, var(--surface-muted)); }
+  &.is-bad { background: var(--danger-bg, var(--surface-muted)); }
+}
+.t-ranjob__step { overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+.t-ranjob__bar {
+  position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; overflow: hidden; pointer-events: none;
+  &::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 30%; left: -30%;
+    background: var(--accent, var(--ok-solid)); animation: t-ranjob-run 1.4s ease-in-out infinite;
+  }
+  &.is-ok::after { left: 0; width: 100%; animation: none; background: var(--ok-solid); }
+  &.is-bad::after { left: 0; width: 100%; animation: none; background: var(--danger-solid); }
+}
+@keyframes t-ranjob-run { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .t-ranjob__bar::after { animation: none; left: 0; width: 100%; opacity: .5; } }
+.t-ranrun {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13.5px;
+}
+.t-ranrun__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-solid); }

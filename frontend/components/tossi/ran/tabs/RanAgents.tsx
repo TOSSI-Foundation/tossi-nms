@@ -57,6 +57,8 @@ const CHANGE: Record<string, { what: string; impact?: string; stops?: boolean }>
   set_slice_ratio: { what: "Change a slice's PRB share", impact: "Every UE in that slice on that DU gets the new share at once." },
   set_ru_time_offset: { what: "Change a radio unit's timing offset", impact: "A wrong offset takes every cell on that radio unit off the air.", stops: true },
   restart_process: { what: "Restart a RAN process", impact: "Its cells go off the air while it restarts: their UEs drop and reattach.", stops: true },
+  set_dapp_config: { what: "Change a dApp's config", impact: "The dApp on that DU runs with the new values from the next slot; in authority mode the scheduler follows it." },
+  set_dapp_state: { what: "Activate or deactivate a dApp", impact: "Deactivated, the DU's conventional path takes over at once; activated, the dApp's results are used from the next slot." },
 };
 
 const OUTCOME_TONE: Record<string, Tone> = {

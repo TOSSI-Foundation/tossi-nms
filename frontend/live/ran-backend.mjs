@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import YAML from "yaml";
 import { makeLogs } from "./ran-logs.mjs";
 import { makeAi } from "./ran-ai.mjs";
+import { makeDapp } from "./ran-dapp.mjs";
 const parseYaml = (text) => YAML.parse(text);
 
 const run = promisify(execFile);
@@ -315,6 +316,7 @@ const LOG_LINE = /^(\d{4}-\d\d-\d\dT[0-9:.]+) \[([A-Za-z0-9_-]+)\s*\] \[([IWED])
 // the Logs page (layer telemetry, log files) and every run's files saved: ran-logs.mjs
 const logs = makeLogs({ procs, ctx, run, LOG_LINE });
 const ai = makeAi();                              // AI studio's data lake: the datasets in the runs logs keeps
+const dapp = makeDapp({ ctx, run, forward });     // /api/dapps/...: the dApp DUs' ocudu-dappctl (ran-dapp.mjs)
 const asText = (l) => `${l.t} [${l.layer.padEnd(8)}] [${l.level}] ${l.text}`;
 /** The UE's gNB, its DU UE index, and its lines from the gNB's log (the newest `max`), read in the pod. */
 async function ueLines(rnti, max = 20000) {
@@ -512,6 +514,8 @@ export async function ranApi(method, path, query, body) {
   if (lg) return lg;
   const a = await ai.api(method, path, query, body);   // /api/ai/...
   if (a) return a;
+  const d = await dapp.api(method, path, query, body);   // /api/dapps/...
+  if (d) return d;
   const t = now();
   if (path === "/api/uesim" || path.startsWith("/api/uesim/")) return uesim(method, path, query, body);
   if (method === "GET" && path === "/api/health") return [200, { ok: true, auth: false }];

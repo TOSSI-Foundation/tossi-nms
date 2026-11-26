@@ -45,4 +45,8 @@
   .t-ai-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
   .t-ai-form { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
   .t-ai-form .t-input { margin: 0; }
+  .t-ai-form > .t-ranconfirm { max-width: none; }
+  .t-card__head + .t-ai-form { padding-top: 16px; }   // not flush against the card head's rule
+  .t-kv { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }   // dApp counters: long names, no overlap
+  .t-kv dt { overflow-wrap: anywhere; }   // a form's confirm box as wide as the form (dApps > Deploy)
 }
