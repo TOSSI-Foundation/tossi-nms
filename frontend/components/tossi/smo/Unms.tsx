@@ -23,6 +23,7 @@ type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: s
 
 /** UNMS's own choices: AIF on or off, the agents' owner (optional) and its admin password. */
 function UnmsFields({ c, set, disabled, off = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean }) {
+  const [show, setShow] = useState(false);                // the operator can check what was typed
   return (
     <div className={`t-optbox__fields${off ? " is-off" : ""}`}>
       <label className="t-optbox__check" title={off ? "Tick UNMS above first: AIF comes with UNMS" : undefined}>
@@ -39,7 +40,14 @@ function UnmsFields({ c, set, disabled, off = false }: { c: UnmsChoice; set: (c:
       )}
       {!off && <label className="t-optbox__field">
         <span>UNMS admin password <span className="t-faint">(8+ characters; only its hash is kept)</span></span>
-        <input type="password" className="t-input" autoComplete="new-password" value={c.password} disabled={disabled} onChange={(e) => set({ ...c, password: e.target.value })} />
+        <span className="t-pwd">
+          <input type={show ? "text" : "password"} className="t-input" autoComplete="new-password" value={c.password} disabled={disabled}
+            onChange={(e) => set({ ...c, password: e.target.value })} />
+          <button type="button" className="t-pwd__eye" onClick={() => setShow(!show)} aria-pressed={show}
+            aria-label={show ? "Hide the password" : "Show the password"} title={show ? "Hide the password" : "Show the password"}>
+            {show ? "Hide" : "Show"}
+          </button>
+        </span>
       </label>}
     </div>
   );
