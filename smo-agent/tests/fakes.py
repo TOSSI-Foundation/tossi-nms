@@ -336,9 +336,18 @@ except OSError:
 items = [pod("nonrtric", "pms-0", res == "ok", "ImagePullBackOff" if res == "pullfail" else "CrashLoopBackOff"), pod("smo", "dfc-0", True)]
 items += [pod("onap", "up-5d8c9f7b%d-abcde" % i, True) for i in range(extra)]
 open(fake + "/pods.json", "w").write(json.dumps({{"items": items}}))
+# the umbrella releases the real install leaves (Helm), next to any the test put there
+try:
+    rel = json.load(open(fake + "/helm-list.json"))
+except (OSError, ValueError):
+    rel = []
+have = {{r["name"] for r in rel}}
+rel += [{{"name": n, "namespace": ns, "chart": n + "-1.0.0", "status": "deployed"}}
+        for n, ns in (("oran-nonrtric", "nonrtric"), ("oran-smo", "smo"), ("onap", "onap")) if n not in have]
+open(fake + "/helm-list.json", "w").write(json.dumps(rel))
 PY
 exit 0
 ''')
         for n in ("uninstall-onap", "uninstall-nonrtric", "uninstall-smo", "uninstall-simulators", "uninstall-cicd"):
-            _script(s / "sub-scripts" / f"{n}.sh", f'echo "{n}" >> {f}/markers; echo \'{{"items": []}}\' > {f}/pods.json; exit 0\n')
-        _script(s / "uninstall-all.sh", f'echo "uninstall-all" >> {f}/markers; echo \'{{"items": []}}\' > {f}/pods.json; exit 0\n')
+            _script(s / "sub-scripts" / f"{n}.sh", f'echo "{n}" >> {f}/markers; echo \'{{"items": []}}\' > {f}/pods.json; rm -f {f}/helm-list.json; exit 0\n')
+        _script(s / "uninstall-all.sh", f'echo "uninstall-all" >> {f}/markers; echo \'{{"items": []}}\' > {f}/pods.json; rm -f {f}/helm-list.json; exit 0\n')

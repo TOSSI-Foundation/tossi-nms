@@ -915,6 +915,35 @@ class Deployer:
                         "(the SMO's data folders are on the cluster's own nodes)")
         return self._gone(job)
 
+    # the custom resource definitions the SMO's install brings (Helm keeps CRDs when it uninstalls): by the release that put
+    # them there, or Strimzi's label (its chart ships them unannotated)
+    CRD_RELEASES = ("mariadb-operator-crds", "mariadb-operator", "strimzi-kafka-operator")
+
+    def _leftovers(self, job: Job) -> None:
+        """After a Stop: the SMO install's CRDs no object uses any more, and the openebs namespace it made when empty. A
+        CRD of a release someone else installed (openebs there before the SMO) or still in use is never touched."""
+        rc, out = self.sh("kubectl get crd -o json", 60)
+        try:
+            crds = json.loads(out).get("items") or [] if rc == 0 else []
+        except ValueError:
+            crds = []
+        ours = set(self.CRD_RELEASES) | ({"openebs"} if not self.state().get("openebs_preexisting") else set())
+        rc, ops = self.sh("kubectl get deploy -A -o name 2>/dev/null | grep -c strimzi-cluster-operator", 30)
+        strimzi_runs = ops.strip() not in ("", "0")
+        for c in crds:
+            md = c.get("metadata") or {}
+            rel = (md.get("annotations") or {}).get("meta.helm.sh/release-name")
+            if not (rel in ours or ((md.get("labels") or {}).get("app") == "strimzi" and not strimzi_runs)):
+                continue
+            name = md.get("name", "")
+            rc, n = self.sh(f"kubectl get {shlex.quote(name)} -A --no-headers 2>/dev/null | wc -l", 30)
+            if rc == 0 and n.strip() == "0":
+                self._run(job, f"kubectl delete crd {shlex.quote(name)} --wait=false", 60)
+        if not self.state().get("openebs_preexisting"):
+            rc, n = self.sh("kubectl get all -n openebs --no-headers 2>/dev/null | wc -l", 30)
+            if rc == 0 and n.strip() == "0":
+                self._run(job, "kubectl delete ns openebs --ignore-not-found --wait=false", 60)
+
     def _is_cluster_node(self) -> bool:
         """Is this server one of the cluster's nodes? Only then are its /dockerdata folders the SMO's."""
         rc, out = self.sh("kubectl get nodes -o json", 60)
@@ -946,6 +975,8 @@ class Deployer:
         job.step("Remove the SMO")
         self._set(phase="deploying", reason="removing")
         ok = self._cleanup(job)
+        if ok and not self.cfg.dedicated_cluster:
+            self._leftovers(job)
         if ok:
             self._set(phase="idle", reason="", flavour=None, selection=None, cycle=0, healthy_once=False, attempts=[], since=None, installed=False,
                       pms=None, pms_base=None, pms_entries=[], pms_managed=[], pms_applied="", pms_synced_at=0)
