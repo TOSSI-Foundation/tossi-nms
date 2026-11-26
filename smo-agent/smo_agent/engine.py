@@ -1122,6 +1122,58 @@ class Deployer:
         finally:
             self.pms_lock.release()
 
+    # ---- A1: which Near-RT RICs each SMO controls (the operator's choice) --------------------------------------------------
+    def _smo_targets(self) -> list[tuple[str, str, dict]]:
+        """(server, address, state) of every server with an SMO of this agent's."""
+        out = []
+        for t in self.targets_of.listing():
+            f = (self.cfg.state_dir if t.get("host") else self.cfg.state_dir / "targets" / t["name"]) / "state.json"
+            try:
+                st = json.loads(f.read_text()) if f.exists() else {}
+            except (OSError, ValueError):
+                st = {}
+            if st.get("installed"):
+                out.append((t["name"], t.get("address", ""), st))
+        return out
+
+    def a1_view(self) -> dict:
+        """Every Near-RT RIC the RIC agent knows, whether this SMO controls it, and which other SMO does."""
+        here = self.target()
+        try:
+            reg = self.pms.registration() or {}
+        except Exception as e:  # noqa: BLE001 - the RIC agent down: said, the choices still shown
+            reg = {"error": str(e)}
+        held: dict = {}
+        smos = self._smo_targets()
+        for name, _, st in smos:
+            for r in pms.chosen_rics(st):
+                held.setdefault(r, []).append(name)
+        mine = set(pms.chosen_rics(self.state()))
+        names = [r for r in reg.get("rics") or [] if isinstance(r, dict) and r.get("name")]
+        known = {r["name"] for r in names}
+        rics = [{"name": r["name"], "server": r.get("target", ""), "available": bool(r.get("available")), "chosen": r["name"] in mine,
+                 "held_by": [h for h in held.get(r["name"], []) if h != here]} for r in names]
+        # a RIC chosen here that the RIC agent no longer reports: shown, so it can be released
+        rics += [{"name": n, "server": "", "available": False, "chosen": True, "held_by": [], "gone": True} for n in sorted(mine - known)]
+        return {"smo": here, "installed": bool(self.state().get("installed")), "rics": rics,
+                "smos": [{"name": n, "address": a} for n, a, _ in smos], **({"error": reg["error"]} if reg.get("error") else {})}
+
+    def a1_set(self, ric: str, on: bool, user: str = "admin") -> Job:
+        """This SMO takes (on) or releases a Near-RT RIC over A1, then its PMS is synced. A RIC another SMO controls is refused."""
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}", ric or ""):
+            raise ValueError("a Near-RT RIC name is needed")
+        here, st = self.target(), self.state()
+        if not st.get("installed"):
+            raise ValueError(f"this agent installed no SMO on {here}")
+        if on:
+            for name, _, ost in self._smo_targets():
+                if name != here and ric in pms.chosen_rics(ost):
+                    raise ValueError(f"{ric} is controlled by the SMO on {name}: release it there first (two SMOs on one RIC "
+                                     "delete each other's policies)")
+        cur = pms.chosen_rics(st)
+        self._set(a1_rics=sorted(set(cur) | {ric}) if on else [x for x in cur if x != ric])
+        return self.pms_sync(user)
+
     def pms_sync(self, user: str = "admin") -> Job:
         """The operator's "sync now": the same sync as a job (log and steps), the file is written again even when nothing changed."""
         st = self.state()

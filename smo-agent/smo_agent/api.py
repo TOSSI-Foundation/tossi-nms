@@ -68,6 +68,10 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             return 200, {"selected": d.target()}
         if method == "POST" and p == "/check":
             return 200, d.check(body.get("components"), bool(body.get("install_kubernetes", True)))
+        if method == "GET" and p == "/a1":
+            return 200, d.a1_view()
+        if method == "POST" and p == "/a1":
+            return 200, d.a1_set(str(body.get("ric") or ""), bool(body.get("on", True)), user).view()
         if method == "GET" and p == "/status":
             return 200, d.status()
         if method == "POST" and p == "/deploy":

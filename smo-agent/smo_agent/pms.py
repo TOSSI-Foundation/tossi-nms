@@ -69,6 +69,13 @@ def fix_yml(text: str) -> tuple[str, bool]:
     return text[:m.start()] + m.group(1) + CONF_PATH + text[m.end():], True
 
 
+def chosen_rics(st: dict) -> list[str]:
+    """The Near-RT RICs this SMO controls over A1, as the operator chose them. An SMO from before the choice existed keeps
+    the RICs its PMS already had (nothing that runs is dropped by an upgrade)."""
+    v = st.get("a1_rics")
+    return list(v) if isinstance(v, list) else list(st.get("pms_managed") or [])
+
+
 def entries_from(doc, own_uid: str) -> tuple[list[dict], list[str]]:
     """The agent's PMS entries from the RIC agent's registration, and what was left out (with the reason)."""
     out, left = [], []
@@ -209,6 +216,11 @@ class Pms:
                 entries, info["left_out"] = entries_from(reg, uid)
         except PmsError as e:
             info["error"] = str(e)                       # a RIC agent that is down changes nothing: what was applied stays
+        # A1: only the Near-RT RICs the operator chose for this SMO (operator 2026-11-26: never every RIC automatically; one
+        # RIC in two SMOs' PMS makes each delete the other's policies on every sync)
+        chosen = set(chosen_rics(st))
+        info["left_out"] = info["left_out"] + [f"{e['name']}: not chosen for this SMO" for e in entries if e["name"] not in chosen]
+        entries = [e for e in entries if e["name"] in chosen]
         cfg, managed, conflicts = merge(base, entries)
         # the chart's RICs go through an A1 controller (SDNC); a choice without it would leave every one of them UNAVAILABLE
         cfg, info["direct"] = direct(cfg, self.missing_controllers(cfg))
