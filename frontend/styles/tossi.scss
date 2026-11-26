@@ -5827,7 +5827,10 @@ button.t-orch__row {
 .t-optbox__fields.is-off { opacity: .55; }
 
 /* a password field with Show / Hide inside it */
-.t-pwd { position: relative; display: flex; align-items: center; width: 100%; }
+.t-pwd { position: relative; display: block; width: 100%; max-width: 380px; }
 .t-pwd .t-input { width: 100%; padding-right: 64px; }
-.t-pwd__eye { position: absolute; right: 6px; border: 0; background: transparent; color: var(--text-link, var(--primary)); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.t-pwd__eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--text-link, var(--primary)); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .t-pwd__eye:hover { background: rgba(14, 102, 128, .08); }
+
+/* the UNMS fields one width */
+.t-optbox__field > .t-input { width: 100%; max-width: 380px; }
