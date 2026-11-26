@@ -45,6 +45,8 @@ class Case(Base):
 
     def deployed(self, **kw):
         w, d = self.pms_world(**kw)
+        # A1 is the operator's choice (2026-11-26): the RICs this test registers are chosen for the SMO, as an operator would
+        d._set(a1_rics=[r.get("name") for r in (getattr(self, "reg", None) or {}).get("rics") or [] if isinstance(r, dict)])
         job = finish(d, d.deploy({}))
         return w, d, job
 
