@@ -30,6 +30,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
+import re
 import os
 import shlex
 import shutil
@@ -1112,6 +1113,43 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             return "degraded"
         return st["phase"]
 
+    # Route distribution (the RIC's RMR bus): the Routing Manager pushes each part its routing table. A part that started
+    # before the Routing Manager (or across its restart) never takes the new table: the Routing Manager logs "Updating
+    # Routes to Endpoint: <part>:<port> failed" over and over, and the part keeps its old routes (live 2026-11-27: the
+    # Subscription Manager could not reach E2 Termination, every xApp KPM subscription timed out at the gNB). A restart of
+    # that part makes it ask for the routes again.
+    ROUTE_FAILS = 3                # failed pushes to one part within the window before it is restarted
+    ROUTE_WINDOW = "5m"
+    ROUTE_EVERY_S = 600            # one restart of a part per 10 minutes at most (never a loop)
+
+    def _route_repair(self, log=None) -> list[str]:
+        """The parts the Routing Manager cannot push routes to: restarted (once per ROUTE_EVERY_S). -> the restarted ones."""
+        st = self.state()
+        if not st.get("installed") or st.get("phase") not in ("healthy", "degraded") or self.job:
+            return []
+        rc, out = self.sh(f"kubectl logs -n {self.cfg.namespaces[0]} deploy/deployment-ricplt-rtmgr --since={self.ROUTE_WINDOW} 2>/dev/null", 60)
+        if rc != 0:
+            return []
+        fails: dict[str, int] = {}
+        for m in re.finditer(r"Updating Routes to Endpoint: (service-ricplt-([a-z0-9]+)-rmr[a-z0-9-]*)\.[a-z0-9-]+:\d+ failed", out or ""):
+            fails[m.group(2)] = fails.get(m.group(2), 0) + 1
+        done = dict(st.get("route_repairs") or {})
+        restarted = []
+        for part, n in sorted(fails.items()):
+            if n < self.ROUTE_FAILS or self.clock() - float(done.get(part, 0)) < self.ROUTE_EVERY_S:
+                continue
+            dep = f"deployment-ricplt-{part}"
+            rc2, _ = self.sh(f"kubectl rollout restart deployment/{dep} -n {self.cfg.namespaces[0]}", 60)
+            if rc2 == 0:
+                done[part] = self.clock()
+                restarted.append(dep)
+                msg = f"{dep} restarted: the Routing Manager could not push it its routes {n} times in {self.ROUTE_WINDOW} (it asks again on start)"
+                (log or (lambda s: None))(msg)
+                self._tell_master(True, None, "ric-route-repair", msg)
+        if restarted:
+            self._set(route_repairs=done)
+        return restarted
+
     def watch_all(self) -> None:
         """One look at every server that has a RIC of this agent's (each with its own state)."""
         if self.clock() - getattr(self, "_introduced_at", 0.0) >= master.INTRODUCE_S:
@@ -1122,6 +1160,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
                 with self.use(name):
                     self.watch_once()
                     self._a1_repair()
+                    self._route_repair()
                     if self.clock() - self._announced.get(name, 0) >= master.ANNOUNCE_S:
                         st = self.state()          # said again: a master that was down or restarted still learns it
                         self._tell_master(bool(st.get("installed")) and st.get("phase") != "idle")

@@ -320,17 +320,11 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
         </div>
       </Card>
 
-      {/* the RANs that can connect come before the deploy (operator 2026-11-26), set apart from it */}
+      {/* E2 (the RANs that can connect), then A1, then the deploy (operator 2026-11-26/27) */}
       <div className="t-gap-after">
         <RicRans ricAddr={chosen?.address} />
       </div>
 
-      {here && (
-        <>
-          <RegistrationCard reg={st?.registration} smoUrl={st?.smo_url} />
-          <LinksCard reg={st?.registration} />
-        </>
-      )}
 
       <RicA1Card admin={admin} why={why} ricTarget={target ?? "host"} />
 
@@ -386,6 +380,13 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
           {deployWhy && !running && <span className="t-faint">{deployWhy}</span>}
         </div>
       </Card>
+      {here && (
+        <>
+          <RegistrationCard reg={st?.registration} smoUrl={st?.smo_url} />
+          <LinksCard reg={st?.registration} />
+        </>
+      )}
+
       <RicXapps />
 
       <Card>
