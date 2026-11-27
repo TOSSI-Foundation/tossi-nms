@@ -38,7 +38,21 @@ const addrOf = (agent: string) => {
 // their snapshots, so every page names them the same
 const TITLES = new Map<string, string>();
 
+// every watched stack has its own agents (TOSSI Agents 2026-11-27): the first stack's are cu-agent, du-agent ..., each
+// further one's <role>-<server> ("cu-agent-192-168-1-113"). The role decides where an agent stands and what it does.
+const ROLES = ["tossicore-cp-agent", "tossicore-upf-agent", "sdcore-cp-agent", "sdcore-upf-agent", "cu-agent", "du-agent"];
+export function roleOf(id: string): string {
+  return ROLES.find((r) => id === r || id.startsWith(`${r}-`)) ?? id;
+}
+/** the server a further stack's agent watches ("192.168.1.113"), "" for the first stack's */
+export function stackServerOf(id: string): string {
+  const r = roleOf(id);
+  return r !== id && ROLES.includes(r) ? addrOf(id.slice(r.length + 1)) : "";
+}
+
 export function agentName(id: string): string {
+  const role = roleOf(id);
+  if (role !== id) return `${agentName(role)} · ${stackServerOf(id)}`;
   if (id === "master" || id === "Master" || id.startsWith("master")) return "MDO";
   const told = TITLES.get(id);
   if (told) return told;
@@ -57,7 +71,7 @@ export function agentName(id: string): string {
 
 export function domainOf(id: string): Domain {
   if (id.startsWith("tossicore") || id.startsWith("sdcore")) return "core";
-  if (id === "cu-agent" || id === "du-agent" || id.startsWith("ran-")) return "ran";
+  if (["cu-agent", "du-agent"].includes(roleOf(id)) || id.startsWith("ran-")) return "ran";
   if (id.startsWith("infra")) return "infra";
   if (id.startsWith("smo-")) return "smo";
   return "master";
@@ -901,7 +915,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       id,
       name,
       domain: domainOf(id),
-      role: String(kpiAgents[id]?.role || "") || ROLE[domainOf(id) === "infra" ? "infra" : id] || (checks.length ? `Reports ${checks.length} live readings.` : "Coordinates the other agents."),
+      role: String(kpiAgents[id]?.role || "") || ROLE[domainOf(id) === "infra" ? "infra" : roleOf(id)] || (checks.length ? `Reports ${checks.length} live readings.` : "Coordinates the other agents."),
       target: where || "—",
       server: place.address || undefined,
       stack: place.stack || undefined,
@@ -927,7 +941,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
   }
 
   const ORDER = ["tossicore-cp-agent", "sdcore-cp-agent", "tossicore-upf-agent", "sdcore-upf-agent", "cu-agent", "du-agent"];
-  const order = (id: string) => (ORDER.indexOf(id) === -1 ? 9 : ORDER.indexOf(id));
+  const order = (id: string) => (ORDER.indexOf(roleOf(id)) === -1 ? 9 : ORDER.indexOf(roleOf(id)));
   const kpiGroups: KpiGroup[] = Object.entries(kpiAgents).sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b)).map(([id, v]) => ({
     agent: id,
     title: agentName(id),
