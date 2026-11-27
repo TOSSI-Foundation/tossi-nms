@@ -65,7 +65,10 @@ export function Deploy() {
           <>
             <div className="t-ai-bar">
               <b>{stack.name}</b>
-              {stack.deployed && <Pill tone="ok">deployed</Pill>}
+              {/* what is happening now, at the top (operator 2026-11-27: "can't see it started or not") */}
+              {job?.state === "running" ? <Pill tone="info">{job.action === "stop" ? "stopping…" : "deploying…"} live log below</Pill>
+                : job && job.state === "failed" && (job.ended ?? 0) > Date.now() / 1000 - 3600 ? <Pill tone="danger">last {job.action} failed: see the log below</Pill>
+                : stack.deployed ? <Pill tone="ok">deployed</Pill> : null}
             </div>
             {radioOf(stack) === "rfsim" && (
               <div className="t-ai-bar t-faint">
@@ -79,22 +82,10 @@ export function Deploy() {
             )}
             <ErrLine text={stack.error ?? err} />
             <Settings key={`${stack.name}-${ver}`} stack={stack} others={ranStacks(stacks.data?.stacks ?? []).map((s) => s.name).filter((n) => n !== stack.name)} pkgs={cat.data.packages} containers={cat.data.containers.map((c) => c.id)} admin={admin} why={why}
-              onJob={() => jobs.refetch()} onSaved={() => setVer((n) => n + 1)} setErr={setErr} />
+              onJob={() => jobs.refetch()} onSaved={() => setVer((n) => n + 1)} setErr={setErr} running={job?.state === "running"} />
           </>
         )}
       </Card>
-      {stack && (
-        <Card bar="steel" style={{ marginTop: 16 }}>
-          <CardHead title="Configs" meta={<span className="t-faint">its knobs, helm values and config files; saved here, applied at the next deploy</span>} />
-          <div className="t-card__body">
-            <DappYaml key={`y-${stack.name}-${ver}`} name={stack.name} />
-            <StackConfigs lean key={`${stack.name}-${ver}`} stack={stack.name} onSaved={() => { setVer((n) => n + 1); stacks.refetch(); }} admin={admin} why={why} />
-          </div>
-        </Card>
-      )}
-      {/* straight from the stack's status, not its "deployed" flag (the stack list polls every 10 s) */}
-      {stack && <StackComponents key={stack.name} name={stack.name} />}
-      {stack && radio === "rfsim" && <StackComponents name="ue-sim" title="UEs (UE simulator)" />}
       <Card bar="steel" style={{ marginTop: 16 }}>
         <CardHead title="Job log" meta={job ? <span className="t-faint">{job.action} · {job.stack} · {stamp(job.started * 1000)}</span> : undefined} />
         <div className="t-card__body">
@@ -102,6 +93,21 @@ export function Deploy() {
             onCancel={(id) => ranApi(`/api/deploy/jobs/${id}/cancel`, { method: "POST", json: {} }).then(() => jobs.refetch()).catch((e: Error) => setErr(e.message))} />
         </div>
       </Card>
+      {stack && (
+        <Card bar="steel" style={{ marginTop: 16 }}>
+          <CardHead title="Configs" meta={<span className="t-faint">its knobs, helm values and config files; saved here, applied at the next deploy</span>} />
+          <div className="t-card__body">
+            <details className="t-dapp-yaml">
+              <summary>Show the dApp config the DU starts with</summary>
+              <DappYaml key={`y-${stack.name}-${ver}`} name={stack.name} />
+            </details>
+            <StackConfigs lean key={`${stack.name}-${ver}`} stack={stack.name} onSaved={() => { setVer((n) => n + 1); stacks.refetch(); }} admin={admin} why={why} />
+          </div>
+        </Card>
+      )}
+      {/* straight from the stack's status, not its "deployed" flag (the stack list polls every 10 s) */}
+      {stack && <StackComponents key={stack.name} name={stack.name} />}
+      {stack && radio === "rfsim" && <StackComponents name="ue-sim" title="UEs (UE simulator)" />}
     </>
   );
 }
@@ -121,8 +127,9 @@ const usable = (p: Pkg) => p.status !== "invalid" && p.status !== "checking";
 /** Class A needs the GPU receiver path, not ported to this TOSSI-RAN: the agent blocks a deploy that loads one */
 const loadable = (p: Pkg) => p.class !== "A";
 
-function Settings({ stack, others, pkgs, containers, admin, why, onJob, onSaved, setErr }: {
+function Settings({ stack, others, pkgs, containers, admin, why, onJob, onSaved, setErr, running }: {
   stack: Stack; others: string[]; pkgs: Pkg[]; containers: string[]; admin: boolean; why: string; onJob: () => void; onSaved: () => void; setErr: (s: string) => void;
+  running?: boolean;
 }) {
   const [saved, setSaved] = useState<Record<string, string> | null>(null);
   const [dapps, setDapps] = useState(parseDapps("ref:ref_scheduler_cpu"));
@@ -240,22 +247,25 @@ function Settings({ stack, others, pkgs, containers, admin, why, onJob, onSaved,
                 {others.join(", ")} {others.length === 1 ? "is" : "are"} running on this server: two RAN stacks collide (ports, the core, the radio). Stop {others.length === 1 ? "it" : "them"} first (Running now, above).
               </div>
             )}The DU restarts with these dApps.<pre className="t-mono t-faint" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxWidth: "100%" }}>{Object.entries(next).filter(([k]) => k !== "DAPP_ALLOW" || mode === "authority").map(([k, v]) => `${k}=${v}`).join("\n")}</pre></>}
-            yes={changed ? "Save and deploy" : "Deploy"} danger={false} busy={busy}
+            yes={changed ? "Yes, save and deploy" : "Yes, deploy"} danger={false} busy={busy}
             onCancel={() => setAsk(false)} onYes={() => run("all")} />
         )}
       </div>
       <div className="t-ai-foot">
         <span className="t-faint">{saved ? (changed ? "Not saved yet" : "Saved") : "Reading the stack's settings…"}</span>
         <span className="t-ai-actions">
-          <button type="button" className="t-btn" disabled={!admin || busy || !changed || !dapps.size} title={why || (!dapps.size ? "Pick at least one dApp" : "")}
+          <button type="button" className="t-btn" disabled={!admin || busy || running || !changed || !dapps.size} title={why || (!dapps.size ? "Pick at least one dApp" : "")}
             onClick={() => { setErr(""); setBusy(true); save().then(() => setNote("Saved: it applies at the next deploy.")).catch((e: Error) => setErr(`Save: ${e.message}`)).finally(() => setBusy(false)); }}>
             Save
           </button>
-          <ConfirmAction label="Stop" className="t-btn" disabled={!admin || busy} title={why || undefined}
+          <ConfirmAction label="Stop" className="t-btn t-btn--stop" disabled={!admin || busy || running} title={running ? "A job is running: wait for it (live log below)" : why || undefined}
             question={`Stop ${stack.name}?`} detail="Its cells go off the air and every UE on them drops." yes="Yes, stop it" onConfirm={() => run("stop")} />
-          <button type="button" className="t-btn t-btn--primary" disabled={!admin || busy || !saved || !dapps.size || !!stack.error} title={why} onClick={() => setAsk(true)}>
-            Check &amp; deploy
-          </button>
+          {!ask && (
+            <button type="button" className="t-btn t-btn--primary" disabled={!admin || busy || running || !saved || !dapps.size || !!stack.error}
+              title={running ? "A job is running: wait for it (live log below)" : why} onClick={() => setAsk(true)}>
+              {running ? "Deploying…" : "Deploy"}
+            </button>
+          )}
         </span>
       </div>
     </>

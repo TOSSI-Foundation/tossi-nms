@@ -5933,3 +5933,7 @@ button.t-orch__row {
 
 /* KPI pages: the stack picker (one stack, or all), when more than one stack reports */
 .t-kpi-stacks { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+
+/* dApps: the rendered config, folded away under the live log (operator 2026-11-27) */
+.t-dapp-yaml { margin-bottom: 12px; }
+.t-dapp-yaml > summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
