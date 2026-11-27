@@ -6028,3 +6028,9 @@ button.t-orch__row {
   border-bottom: 1px solid var(--divider);
   > .t-corelink { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; }
 }
+
+/* Overview: core and framework as the NMS reads them itself (works without TOSSI Agents) */
+.t-corefw { display: grid; gap: 6px; }
+.t-corefw__line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; b { min-width: 92px; color: var(--heading); } }
+.t-corefw__bad { padding-left: 102px; color: var(--warn-fg); font-size: 14px; }
+@media (max-width: 700px) { .t-corefw__bad { padding-left: 0; } }

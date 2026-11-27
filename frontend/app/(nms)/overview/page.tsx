@@ -23,6 +23,7 @@ import { AgentChip, DOMAIN_LABEL, IncidentPill, SeverityTag, occurrencesText } f
 import { Icon, type IconName } from "@/components/tossi/Icon";
 import { MissionControl, type McCounter } from "@/components/tossi/overview/MissionControl";
 import { RunningStacks } from "@/components/tossi/overview/RunningStacks";
+import { CoreFramework } from "@/components/tossi/overview/CoreFramework";
 import { useServers as useSmoServers } from "@/utils/smo/api";
 import { useServers as useRicServers } from "@/utils/ric/api";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
@@ -1412,6 +1413,7 @@ export default function OverviewPage() {
         return (
           <>
             {(queueFirst || offline) && queueCard}
+            <CoreFramework />
             <RunningStacks core={deployed === true ? { server: coreServer, parts: rows ? rows.map((r) => ({ name: r.label, state: r.state })) : null } : null} />
           </>
         );
