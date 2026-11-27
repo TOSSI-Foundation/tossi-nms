@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead, Pill } from "@/components/tossi/ui";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
@@ -23,7 +24,7 @@ export const unmsWhy = (c: UnmsChoice) =>
 type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; image?: string; why?: string };
 
 /** UNMS's own choices: AIF on or off, the agents' owner (optional) and its admin password. */
-function UnmsFields({ c, set, disabled, off = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean }) {
+export function UnmsFields({ c, set, disabled, off = false, current = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean; current?: boolean }) {
   const [show, setShow] = useState(false);                // the operator can check what was typed
   return (
     <div className={`t-optbox__fields${off ? " is-off" : ""}`}>
@@ -42,7 +43,7 @@ function UnmsFields({ c, set, disabled, off = false }: { c: UnmsChoice; set: (c:
       {!off && <label className="t-optbox__field">
         <span>UNMS admin password <span className="t-faint">(8+ characters; only its hash is kept)</span></span>
         <span className="t-pwd">
-          <input type={show ? "text" : "password"} className="t-input" autoComplete="new-password" value={c.password} disabled={disabled}
+          <input type={show ? "text" : "password"} className="t-input" autoComplete={current ? "current-password" : "new-password"} value={c.password} disabled={disabled}
             onChange={(e) => set({ ...c, password: e.target.value })} />
           <button type="button" className="t-pwd__eye" onClick={() => setShow(!show)} aria-pressed={show}
             aria-label={show ? "Hide the password" : "Show the password"} title={show ? "Hide the password" : "Show the password"}>
@@ -120,6 +121,7 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
             </a>
           )}
           <span className="t-faint">{st.aif ? `AIF on (${st.aif_containers ?? 0} containers)` : "AIF off"}</span>
+          <Link className="t-link" href="/smo/unms">Manage UNMS</Link>
         </div>
         {admin && (
           sure ? (

@@ -33,5 +33,20 @@ class Unms(unittest.TestCase):
         self.assertIn("aif.enabled=false", unms.helm_args("smo1", aif=False))
 
 
+class Verify(unittest.TestCase):
+    def test_a_password_is_checked_against_its_entry(self):
+        e = unms.operator_entry("admin", "admin", "test-pass-123")
+        self.assertTrue(unms.verify_password(e, "test-pass-123"))
+        self.assertFalse(unms.verify_password(e, "test-pass-124"))
+        self.assertFalse(unms.verify_password("garbage", "test-pass-123"))
+        self.assertFalse(unms.verify_password("admin:admin:salt:scrypt$zz", "x"))
+
+    def test_the_admin_entry_is_found_among_the_operators(self):
+        v = unms.operator_entry("viewer1", "viewer", "viewer-pass-1")
+        a = unms.operator_entry("admin", "admin", "test-pass-123")
+        self.assertEqual(unms.admin_entry(f"{v},{a}"), a)
+        self.assertEqual(unms.admin_entry(v), "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -155,3 +155,35 @@ describe("Overview and Components", () => {
     expect(t).toContain("Reinstall");
   });
 });
+
+describe("A RIC this agent did not install", () => {
+  // what the agent answers for a RIC that was deployed by hand: nothing of its own (idle), the pods that run there, and foreign: true
+  const HAND_MADE: Status = {
+    ...STATUS, phase: "idle", deployed: false, flavour: null, registration: null, foreign: true,
+    namespaces: [{ name: "ricplt", pods: [pod("deployment-ricplt-a1mediator-f4888dfd7-xvvxr"), pod("deployment-ricplt-appmgr-549d488cb8-45tmd")] }],
+    components: [{ name: "deployment-ricplt-a1mediator", namespace: "ricplt", up: 1, total: 1, state: "running" }, { name: "deployment-ricplt-appmgr", namespace: "ricplt", up: 1, total: 1, state: "running" }],
+  };
+  it("lists its components and pods on the Components page, with the words that it is read only and not managed", () => {
+    const t = text(page(<RicComponents />, { status: HAND_MADE }));
+    expect(t).toContain("A Near-RT RIC runs here that this agent did not install.");
+    expect(t).toContain("never takes it over, changes it or removes it");
+    expect(t).toContain("deployment-ricplt-a1mediator");
+    expect(t).toContain("deployment-ricplt-appmgr-549d488cb8-45tmd");
+    expect(t).not.toContain("No RIC components");
+    expect(t).not.toContain("Nothing runs in the ricplt");
+  });
+  it("is told on the Overview too, and does not offer Reinstall, Keep or Stop for what is not its own", () => {
+    const html = page(<RicOverview />, { status: HAND_MADE });
+    const t = text(html);
+    expect(t).toContain("A RIC is here that this agent did not install");
+    expect(t).toContain("A Near-RT RIC runs here that this agent did not install.");
+    expect(t).toContain("deployment-ricplt-appmgr");
+    expect(t).not.toContain("No RIC deployed by this agent here");
+    for (const b of ["Reinstall", "Keep it as it is", "Stop the RIC"]) expect(t).not.toContain(b);
+  });
+  it("still says nothing runs when nothing runs", () => {
+    const t = text(page(<RicComponents />, { status: { ...HAND_MADE, foreign: false, namespaces: [], components: [] } }));
+    expect(t).toContain("No RIC components");
+    expect(t).not.toContain("did not install");
+  });
+});

@@ -22,13 +22,16 @@ import os
 import shlex
 from pathlib import Path
 
-HOME = "/var/lib/tossi-aif/AgentIdentityFabric"        # where AIF lives on the SMO's server (the UNMS chart mounts it)
+HOME = os.environ.get("TOSSI_AIF_HOME", "/var/lib/tossi-aif/AgentIdentityFabric")      # where AIF lives on the SMO's server (the UNMS chart mounts it)
 REF = "4200a26"
 REGISTRY = "docker.io/adityagairola23"
 # the AIF source: for now the TOSSI-Foundation copy on this agent's host; a git URL once it is published
 SOURCE = os.environ.get("TOSSI_AIF_SOURCE", "")
 APP = ("identity-service", "gateway", "mcp-demo")      # AIF's own images (the rest are the upstream Fabric, Keycloak)
 OVERRIDE = "docker-compose.tossi.yml"
+GO = 'PATH="/usr/local/go/bin:$PATH"'
+WAIT_ID = "timeout 180 bash -c 'until (exec 3<>/dev/tcp/127.0.0.1/8082) 2>/dev/null; do sleep 2; done' && sleep 5 && "
+PROJECTS = ("agent-identity-fabric", "network")
 
 
 def definitions(src: str) -> list[str]:
@@ -90,7 +93,7 @@ def steps(home: str = HOME, tool_port: int = 8181) -> list[tuple[str, str]]:
                      "bash scripts/gen-gateway-secret.sh </dev/null"),
         ("identity service, gateway (images from Docker Hub)", f"cd {h} && {compose} pull {' '.join(APP)} && "
                                                               f"{compose} up -d --no-build {' '.join(APP)}"),
-        ("the UNMS agents' identities", f"cd {h} && make provision ARGS=--yes </dev/null"),
+        ("the UNMS agents' identities", f"cd {h} && {WAIT_ID}{GO} make provision ARGS=--yes </dev/null"),
     ]
 
 
@@ -99,3 +102,35 @@ def down_steps(home: str = HOME) -> list[tuple[str, str]]:
     h = shlex.quote(home)
     return [("AIF's containers", f"cd {h} && docker compose -f docker-compose.yml -f {OVERRIDE} down -v --remove-orphans"),
             ("the Fabric network", f"cd {h} && bash scripts/network-down.sh </dev/null 2>&1 | tail -3 || true")]
+
+
+def sdk_step(home: str = HOME) -> tuple[str, str]:
+    sdk = shlex.quote(f"{home}/sdk/typescript")
+    return ("the SDK UNMS signs with", f'docker run --rm -v {sdk}:/w -w /w node:22 sh -c "npm ci && npm run build"')
+
+
+def _fabric(home: str, verb: str, *patterns: str) -> str:
+    fn = ("r() { docker ps -a --filter label=com.docker.compose.project=network "
+          "--format '{{.Names}}|{{.Label \"com.docker.compose.project.working_dir\"}}' | "
+          f"awk -F'|' -v b={shlex.quote(home)} 'index($2, b \"/\") == 1 || $2 == b {{print $1}}' | grep -E \"$1\" | xargs -r docker {verb}; }}")
+    return fn + "; " + " && ".join(f"r {shlex.quote(p)}" for p in patterns)
+
+
+def _chaincode(verb: str) -> str:
+    return f"docker ps -a --format '{{{{.Names}}}}' | grep '^dev-peer' | xargs -r docker {verb}"
+
+
+def compose_cmd(home: str) -> str:
+    return f"cd {shlex.quote(home)} && docker compose -f docker-compose.yml -f {OVERRIDE}"
+
+
+def restart_steps(home: str = HOME) -> list[tuple[str, str]]:
+    return [("the Fabric network (CAs, orderer, peers; the peers start their chaincode again)",
+             _chaincode("rm -f") + " && " + _fabric(home, "restart", "^ca", "^orderer", "^peer")),
+            ("Keycloak, identity service, gateway", f"{compose_cmd(home)} restart keycloak identity-service gateway")]
+
+
+def start_steps(home: str = HOME) -> list[tuple[str, str]]:
+    return [("the old chaincode containers removed (the peers start them again on first use)", _chaincode("rm -f")),
+            ("the Fabric network's containers (CAs, orderer, peers, cli)", _fabric(home, "start", "^ca", "^orderer", "^peer", "^cli")),
+            ("Keycloak, identity service, gateway", f"{compose_cmd(home)} up -d --no-build")]

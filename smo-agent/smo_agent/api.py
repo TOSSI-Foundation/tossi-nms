@@ -34,6 +34,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .config import Config
+from . import unms_issues, unms_ops
 from .engine import Busy, Deployer
 
 MAX_BODY = 1 << 20
@@ -55,6 +56,8 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
     p = m.group(1) or "/"
     user = str(body.get("user") or "admin")[:40]
     try:
+        if p == "/unms" or p.startswith(("/unms/", "/aif/")):
+            return _unms_route(d, method, p, q, body, user)
         if method == "GET" and p == "/flavours":
             return 200, d.flavours()
         if method == "GET" and p == "/components":
@@ -85,16 +88,6 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
             if body.get("confirm") != "stop":
                 return 200, {"ok": True, "would_remove": d.would_remove()}
             return 200, d.stop(user).view()
-        if method == "GET" and p == "/unms":
-            return 200, d.unms_status()
-        if method == "POST" and p == "/unms/deploy":
-            return 200, d.unms_deploy(user, str(body.get("password") or ""), bool(body.get("aif", True)), str(body.get("owner") or ""),
-                                      str(body.get("smo") or "")).view()
-        if method == "POST" and p == "/unms/destroy":
-            if body.get("confirm") != "destroy":
-                return 200, {"ok": True, "would_remove": ["UNMS: its release and namespace tossi-unms (its data folder on the node is kept)"]
-                             + (["AIF: its containers and volumes, and its Fabric network"] if body.get("aif", True) else [])}
-            return 200, d.unms_destroy(user, bool(body.get("aif", True))).view()
         if method == "GET" and p == "/pms":
             return 200, d.pms_status()
         if method == "POST" and p == "/pms/sync":
@@ -114,6 +107,89 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
     except ValueError as e:
         return 400, {"detail": str(e)}
     return 404, {"detail": f"cannot {method} {p}"}
+
+
+def _text(body: dict, key: str, limit: int = 200) -> str:
+    v = body.get(key, "")
+    if not isinstance(v, str) or len(v) > limit:
+        raise ValueError(f"{key} must be text of at most {limit} characters")
+    return v
+
+
+def _flag(body: dict, key: str, default: bool) -> bool:
+    v = body.get(key, default)
+    if not isinstance(v, bool):
+        raise ValueError(f"{key} must be true or false")
+    return v
+
+
+def _password(body: dict, key: str, required: bool) -> str:
+    v = _text(body, key, 200)
+    if (v or required) and len(v) < 8:
+        raise ValueError("a password needs at least 8 characters")
+    return v
+
+
+def _owner(body: dict) -> str:
+    v = _text(body, "owner", 254).strip()
+    if v and not unms_ops.OWNER.fullmatch(v):
+        raise ValueError("the owner must be an email address (or empty for the default)")
+    return v
+
+
+def _tail(q: dict) -> int:
+    try:
+        n = int((q.get("tail") or ["300"])[0])
+    except ValueError:
+        n = 300
+    return max(20, min(2000, n))
+
+
+def _unms_route(d: Deployer, method: str, p: str, q: dict, body: dict, user: str) -> tuple[int, object]:
+    if method == "GET":
+        if p == "/unms":
+            return 200, d.unms_status()
+        if p == "/unms/issues":
+            return 200, d.unms_issues()
+        if p == "/unms/logs":
+            return 200, d.unms_logs(str((q.get("src") or [""])[0])[:120], _tail(q))
+        return 404, {"detail": f"cannot {method} {p}"}
+    if method != "POST":
+        return 404, {"detail": f"cannot {method} {p}"}
+    if p == "/unms/deploy":
+        return 200, d.unms_deploy(user, _password(body, "password", False), _flag(body, "aif", True), _owner(body), _text(body, "smo", 120),
+                                  _flag(body, "replace_aif", False)).view()
+    if p == "/unms/redeploy":
+        return 200, d.unms_redeploy(user, _password(body, "password", True), _flag(body, "aif", True), _owner(body)).view()
+    if p == "/unms/password":
+        return 200, d.unms_password(user, _text(body, "old"), _password(body, "new", True)).view()
+    if p == "/unms/restart":
+        return 200, d.unms_restart(user).view()
+    if p == "/unms/fix":
+        fid = _text(body, "id", 40)
+        if fid not in unms_issues.IDS:
+            raise ValueError("unknown issue")
+        return 200, d.unms_fix(user, fid).view()
+    return _destroy_route(d, p, body, user)
+
+
+def _destroy_route(d: Deployer, p: str, body: dict, user: str) -> tuple[int, object]:
+    if p == "/aif/restart":
+        return 200, d.aif_restart(user).view()
+    if p == "/aif/delegations":
+        return 200, d.aif_delegations(user, body.get("days")).view()
+    gone = body.get("confirm") == "destroy"
+    if p == "/unms/destroy":
+        aif_too = _flag(body, "aif", True)
+        if not gone:
+            return 200, {"ok": True, "would_remove": ["UNMS: its release and namespace tossi-unms (its data folder on the node is kept)"]
+                         + (["AIF: its containers and volumes, and its Fabric network"] if aif_too else [])}
+        return 200, d.unms_destroy(user, aif_too).view()
+    if p == "/aif/destroy":
+        if not gone:
+            return 200, {"ok": True, "would_remove": ["AIF: its containers and volumes, and its Fabric network (its folder is kept)"]}
+        return 200, d.aif_destroy(user).view()
+    return 404, {"detail": f"cannot POST {p}"}
 
 
 def handler(d: Deployer, token: str):

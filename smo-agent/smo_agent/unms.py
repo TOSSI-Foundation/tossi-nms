@@ -13,6 +13,7 @@ agent identity gateway every UNMS agent's tool call goes through) on by default.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 from pathlib import Path
 
@@ -34,6 +35,28 @@ def operator_entry(name: str, role: str, password: str, salt: str | None = None)
     salt = salt or secrets.token_hex(16)
     h = hashlib.scrypt(password.encode(), salt=salt.encode(), n=16384, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=32)
     return f"{name}:{role}:{salt}:scrypt${h.hex()}"
+
+
+def verify_password(entry: str, password: str) -> bool:
+    parts = entry.split(":", 3)
+    if len(parts) != 4 or not parts[3].startswith("scrypt$"):
+        return False
+    try:
+        want = bytes.fromhex(parts[3][len("scrypt$"):])
+        h = hashlib.scrypt(password.encode(), salt=parts[2].encode(), n=16384, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=32)
+    except ValueError:
+        return False
+    return hmac.compare_digest(h, want)
+
+
+def admin_entry(operators: str, name: str = "admin") -> str:
+    return next((e for e in operators.split(",") if e.split(":", 1)[0] == name), "")
+
+
+def rotate_admin(old: dict, new_password: str, admin_name: str = "admin") -> dict:
+    entry = operator_entry(admin_name, "admin", new_password)
+    kept = [e for e in old.get("OPERATORS", "").split(",") if e and e.split(":", 1)[0] != admin_name]
+    return {"OPERATORS": ",".join([entry] + kept), "OPERATOR_SESSION_SECRET": secrets.token_hex(32)}
 
 
 def secret_data(old: dict, admin_password: str = "", admin_name: str = "admin") -> dict:

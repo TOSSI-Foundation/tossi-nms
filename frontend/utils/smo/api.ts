@@ -21,7 +21,7 @@ import type { Choice, Flavour, Needs, Servers, Status, Job, Targets } from "./mo
 /** The SMO agent's answer was an error: its own words (`detail`, or `why`), never a bare status code. */
 export class SmoError extends Error {}
 
-function token(): string {
+export function token(): string {
   const m = typeof document !== "undefined" ? document.cookie.match(/(?:^|;\s*)user_token=([^;]+)/) : null;
   return m ? decodeURIComponent(m[1]) : "";
 }

@@ -1,0 +1,64 @@
+import { renderToString } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { UStatus } from "./unmsLogic";
+
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/smo/unms" }));
+jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
+
+import { UnmsPage } from "./UnmsPage";
+
+const BASE: UStatus = {
+  target: "host", installed: false, ready: false, url: "", image: "", aif: false, aif_containers: 0, pod: null,
+  aif_info: { home: "/opt/aif", installed: false, expires: null, hours: null, containers: [] },
+  outside: { unms_units: [], aif: null },
+};
+
+function page(st: UStatus, jobs: unknown[] = []): string {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  qc.setQueryData(["smo", "targets"], { targets: ["host"], selected: "host" });
+  qc.setQueryData(["smo", "unms-full", "host"], st);
+  qc.setQueryData(["smo", "jobs"], jobs);
+  qc.setQueryData(["smo", "unms-issues"], { issues: [] });
+  return renderToString(<QueryClientProvider client={qc}><UnmsPage /></QueryClientProvider>);
+}
+
+describe("UNMS page", () => {
+  it("renders from the agent's error shape", () => {
+    expect(page({ target: "host", installed: false, why: "no" } as unknown as UStatus)).toContain("Deploy UNMS");
+  });
+  it("shows the deploy form when UNMS is not installed", () => {
+    const h = page(BASE);
+    expect(h).toContain("Deploy UNMS + AIF");
+    expect(h).toContain("Confirm the admin password");
+    expect(h).not.toContain("Redeploy");
+  });
+  it("shows the actions when UNMS is installed", () => {
+    const h = page({ ...BASE, installed: true, ready: true, url: "http://x:3000", aif: true, aif_info: { ...BASE.aif_info, installed: true, expires: 1, containers: [{ name: "gw", state: "running", status: "Up", group: "service" }] } });
+    for (const t of ["Restart", "Redeploy", "Change password", "Destroy", "Remove AIF", "running"]) expect(h).toContain(t);
+    expect(h).not.toContain("Change the admin password");
+    expect(h).not.toContain("current-password");
+    expect(h).not.toContain("Deploy UNMS + AIF");
+  });
+  it("lays the facts out as label and value, and the delegations row", () => {
+    const pod = { name: "p-1", phase: "Running", ready: true, restarts: 0, reason: "", since: null };
+    const exp = Math.floor(Date.now() / 1000) + 3 * 86400 + 3600;
+    const h = page({ ...BASE, installed: true, ready: true, image: "img:1", aif: true, aif_containers: 16, pod,
+      aif_info: { ...BASE.aif_info, installed: true, expires: exp, hours: 720, containers: [] } });
+    for (const l of ["Image", "Pod", "Restarts", "Up since", "AIF"]) expect(h).toContain(`<dt class="t-faint">${l}</dt>`);
+    expect(h).toContain("3 days left</span>");
+    expect(h).toContain("<span>30 days</span>");
+    for (const t of ["Renew now", "Change lifetime", "Set and renew"]) expect(h).toContain(t);
+  });
+  it("heads the past jobs column Date", () => {
+    const job = (id: string) => ({ id, action: "unms-restart", state: "ok", started: 1000, ended: 1010, steps: [], log: "" });
+    const h = page({ ...BASE, installed: true }, [job("a"), job("b")]);
+    expect(h).toContain("<th>Date</th>");
+    expect(h).not.toContain("<th>When</th>");
+  });
+  it("warns about an AIF outside and asks for a replace box", () => {
+    const h = page({ ...BASE, outside: { unms_units: [], aif: { home: "/srv/old-aif", running: 3, total: 9 } } });
+    expect(h).toContain("/srv/old-aif");
+    expect(h).toContain("Replace it (its data is backed up first)");
+    expect(h).toMatch(/<button[^>]*t-btn--primary[^>]*disabled/);
+  });
+});

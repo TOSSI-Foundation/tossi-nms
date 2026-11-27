@@ -15,6 +15,8 @@ const toRan = ranUrl ? [{ source: "/api/ran/:path*", destination: `${ranUrl}/api
 // TOSSI_RAN_DEPLOY_URL: the RAN Deploy tab's /api/deploy/... goes to that deploy runner (the automation dashboard
 // backend, e.g. http://127.0.0.1:8000) even while the rest of TOSSI RAN answers from the mock.
 const ranDeployUrl = (process.env.TOSSI_RAN_DEPLOY_URL || "").replace(/\/+$/, "");
+const unmsUrl = (process.env.TOSSI_UNMS_URL || "").replace(/\/+$/, "");
+const toUnms = unmsUrl ? [{ source: "/api/unms/:path*", destination: `${unmsUrl}/api/:path*` }] : [];
 const toRanDeploy = ranDeployUrl ? [{ source: "/api/ran/deploy/:path*", destination: `${ranDeployUrl}/api/deploy/:path*` }] : [];
 
 // The top bar says when the NMS shows sample data (utils/sample.ts): every page in this preview build, and TOSSI RAN unless
@@ -56,6 +58,7 @@ module.exports = mock || live
             toMock("/api/o1/:path*"),
             toMock("/api/subscriber"),
             toMock("/api/subscriber/:path*"),
+            ...toUnms,
             ...toRanDeploy,
             ...toRan,
           ],

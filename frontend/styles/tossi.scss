@@ -3900,6 +3900,16 @@ button.t-choice:not(.is-on):not(:disabled):hover {
   position: static;
   margin-top: 2px;
 }
+.t-table tr.is-selected > td {
+  background: var(--selected-tint);
+}
+.t-sidebar:not(.is-collapsed) .t-nav__item.is-nested {
+  padding-left: 28px;
+  font-weight: 500;
+}
+.t-sidebar__links a.t-sidebar__aif {
+  font-size: 13px;
+}
 a.t-sidebar__sign {
   display: block;
   text-decoration: none !important;
@@ -5842,3 +5852,41 @@ button.t-orch__row {
 /* UNMS: with the SMO here, or alone for an SMO on another server */
 .t-unms-where { margin-bottom: 4px; }
 .t-unms-where__pick { height: 34px; width: auto; min-width: 180px; margin-left: 4px; }
+
+:root { --bar-teal: #0e7c94; --bar-violet: #7d5ab0; --bar-rose: #c7303a; --bar-navy: #2d5f8a; --bar-amber: #b07a0c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bar-teal: #3fc4dc; --bar-violet: #b394e0; --bar-rose: #f0726f; --bar-navy: #6fa3d6; --bar-amber: #e0a63a; } }
+:root[data-theme="dark"] { --bar-teal: #3fc4dc; --bar-violet: #b394e0; --bar-rose: #f0726f; --bar-navy: #6fa3d6; --bar-amber: #e0a63a; }
+.t-bar { height: 10px; border-radius: 999px; background: var(--idle-bg); overflow: hidden; }
+.t-bar__fill { height: 100%; border-radius: 999px; transition: width .4s ease; background: var(--bar-teal); }
+.t-bar__fill.is-violet { background: var(--bar-violet); }
+.t-bar__fill.is-rose { background: var(--bar-rose); }
+.t-bar__fill.is-navy { background: var(--bar-navy); }
+.t-bar__fill.is-amber { background: var(--bar-amber); }
+.t-unms-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; margin: 0; }
+.t-unms-fact { display: contents; }
+.t-unms-fact dt { margin: 0; }
+.t-unms-fact dd { margin: 0; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.t-unms-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.t-unms-panel { display: grid; gap: 14px; padding: 16px 18px; width: 100%; max-width: 640px; }
+.t-unms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
+.t-unms-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.t-unms-deleg { display: grid; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.t-unms-deleg__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.t-unms-deleg__facts { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 8px 24px; }
+.t-unms-deleg__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.t-unms-deleg__life { display: inline-flex; align-items: center; gap: 10px; margin: 0; }
+.t-unms-deleg__life .t-input { width: 84px; text-align: right; }
+.t-unms-deleg__actions .t-input, .t-unms-deleg__actions .t-btn { height: 40px; box-sizing: border-box; margin: 0; }
+.t-unms-deleg__renew { margin-left: auto; }
+.t-unms-note, .t-unms-warn { padding: 10px 14px; border-radius: var(--radius-md); background: var(--warn-bg); color: var(--warn-fg); border-left: 4px solid var(--warn-solid); font-size: 14px; line-height: 1.5; display: grid; gap: 8px; }
+.t-unms-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--warn-solid); border-radius: 999px; background: var(--warn-bg); color: var(--warn-fg); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.t-unms-float { position: fixed; top: 90px; right: 24px; z-index: 60; width: min(480px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; display: grid; gap: 10px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); }
+.t-unms-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.t-unms-issue { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.t-unms-issue__detail { margin: 0; max-height: 140px; overflow: auto; padding: 8px 10px; font-size: 12.5px; white-space: pre-wrap; background: var(--idle-bg); border-radius: var(--radius-sm); }
+.t-unms-runs { table-layout: fixed; width: 100%; }
+.t-unms-runs th:nth-child(1) { width: 30%; }
+.t-unms-runs th:nth-child(3) { width: 96px; }
+.t-unms-runs th:nth-child(4) { width: 104px; }
+.t-unms-runs th:nth-child(5) { width: 56px; }
+.t-unms-runs td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

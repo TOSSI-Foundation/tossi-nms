@@ -9,6 +9,7 @@ import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { SEVERITIES, SEVERITY_LABEL, useAlarms } from "@/utils/alarms";
 import { Icon, type IconName } from "./Icon";
 import TossiLogo from "./Logo";
+import { useUnmsSite } from "./unms/shared";
 
 // Every item shows its icon, open or collapsed, so the labels line up.
 // badgeText says what the badge counts, for screen readers and the folded header ("1 open").
@@ -16,7 +17,7 @@ import TossiLogo from "./Logo";
 // A badge is a count, or "?" when what it counts cannot be read.
 // every item has an icon for the collapsed bar; open, only the showIcon ones show it (Overview, Deploy)
 // sep: a divider above the item; also: other pages that light it (the tabs of its page)
-type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?: string[]; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean };
+type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?: string[]; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean; nested?: boolean };
 // A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
 type Section = { id: string; label?: string; items: Item[] };
 
@@ -78,6 +79,8 @@ const NAV: Section[] = [
       { href: "/smo/overview", label: "Overview", icon: "coordinator" },
       { href: "/smo/deploy", label: "Deploy", icon: "play" },
       { href: "/smo/components", label: "Components", icon: "servers" },
+      { href: "/smo/unms", label: "UNMS", icon: "shield" },
+      { href: "/smo/unms/console", label: "UNMS console", icon: "shield", nested: true },
       { href: "/smo/ops", label: "Ops agent", icon: "agents" },
       // O1: how the SMO reaches each RAN (its own pages, grouped under the SMO it belongs to)
       { href: "/o1/overview", label: "O1 overview", icon: "coordinator", sep: true },
@@ -149,6 +152,7 @@ export default function Sidebar() {
   const { user } = useAuth();
   const { data } = useAgents();
   const { site } = useSite();
+  const { aif } = useUnmsSite();
   const [collapsed, setCollapsed] = useState(false);
   const [openState, setOpenState] = useState<Record<string, boolean>>({});
   const [ready, setReady] = useState(false);
@@ -254,7 +258,7 @@ export default function Sidebar() {
       <li key={it.href} className={it.sep ? "t-nav__gap" : undefined}>
         <Link
           href={it.href}
-          className={`t-nav__item${active ? " is-active" : ""}`}
+          className={`t-nav__item${active ? " is-active" : ""}${it.nested ? " is-nested" : ""}`}
           title={collapsed ? it.label : undefined}
           aria-label={collapsed || it.badge ? name : undefined}
           aria-current={active ? "page" : undefined}
@@ -382,6 +386,12 @@ export default function Sidebar() {
               <Icon.bug size={16} />
               {!collapsed && "Report a bug"}
             </a>
+            {aif && (
+              <Link href="/smo/unms" className="t-sidebar__aif" title="Secured by AIF" aria-label="Secured by AIF">
+                <Icon.shield size={16} />
+                {!collapsed && "Secured by AIF"}
+              </Link>
+            )}
           </div>
           {!collapsed && (
             <a className="t-sidebar__sign" href="https://tossi.org" target="_blank" rel="noreferrer" title="TOSSI official site">
