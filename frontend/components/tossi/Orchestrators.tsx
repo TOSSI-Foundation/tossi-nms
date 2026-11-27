@@ -83,8 +83,42 @@ const go = (href: string, text: string) => (
   </Link>
 );
 
-// the top box: the MDO and what it decides
-export function MdoTop({ mdo, onOpen }: { mdo: Json; onOpen: (p: PanelId) => void }) {
+// one domain the MDO oversees, from its agents' own reports: how many, how many report, what is wrong
+type DomAgent = { domain: string; state: string; openIncidents?: number; checks?: { healthy?: boolean | null }[] };
+const OVERSEES: { domain: string; key: PanelId; label: string }[] = [
+  { domain: "core", key: "core", label: "Core" },
+  { domain: "ran", key: "ran", label: "RAN" },
+  { domain: "infra", key: "cloud", label: "Cloud" },
+  { domain: "smo", key: "smo", label: "SMO" },
+];
+function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId) => void }) {
+  return (
+    <div className="t-mdotop__doms">
+      {OVERSEES.map((d) => {
+        const list = agents.filter((a) => a.domain === d.domain);
+        const silent = list.filter((a) => a.state === "unreachable").length;
+        const failing = list.reduce((t, a) => t + (a.checks ?? []).filter((c) => c.healthy === false).length, 0);
+        const open = list.reduce((t, a) => t + (a.openIncidents ?? 0), 0);
+        const bad = silent > 0 || failing > 0 || open > 0;
+        const words = !list.length
+          ? "no agents here"
+          : [silent ? `${silent} not reporting` : "all reporting", failing ? plural(failing, "check") + " failing" : "", open ? plural(open, "open incident") : ""]
+              .filter(Boolean)
+              .join(" · ");
+        return (
+          <button key={d.domain} type="button" className={`t-mdotop__dom${bad ? " is-bad" : ""}`} onClick={() => onOpen(d.key)}>
+            <b>{d.label}</b>
+            <span>{plural(list.length, "agent")}</span>
+            <span className="t-mdotop__dom-state">{words}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// the top box: the MDO, every domain it oversees (their agents and health), then what it decides
+export function MdoTop({ mdo, onOpen, agents = [] }: { mdo: Json; onOpen: (p: PanelId) => void; agents?: DomAgent[] }) {
   const imf = mdo.intent_management_function ?? {};
   const open = Number(mdo.cross_domain_agent?.open_incidents ?? 0);
   const inv = mdo.network_inventory ?? {};
@@ -93,8 +127,11 @@ export function MdoTop({ mdo, onOpen }: { mdo: Json; onOpen: (p: PanelId) => voi
     <section className="t-orch__box t-mdotop">
       <header>
         <b>MDO · Multi-Domain Orchestrator</b>
-        <span>Decides across Core, RAN, Cloud and SMO; one change lock and one AI gateway for every agent</span>
+        <span>The main orchestrator: it oversees every domain and all {plural(agents.filter((a) => a.domain !== "master").length, "agent")} below, decides who fixes what, and holds one change lock and one AI gateway for all of them</span>
       </header>
+      <div className="t-mdotop__label">Oversees</div>
+      <Oversees agents={agents} onOpen={onOpen} />
+      <div className="t-mdotop__label">What it does</div>
       <div className="t-orch__parts t-orch__parts--4">
         <Tile name={TITLE.imf} value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? ` · ${waiting} waiting for you` : ""}`} onOpen={() => onOpen("imf")} />
         <Tile name={TITLE.cda} value={open ? plural(open, "open incident") : "No open incident"} bad={open > 0} onOpen={() => onOpen("cda")} />

@@ -55,10 +55,10 @@ function Health({ checks, silent }: { checks: KpiReading[]; silent?: boolean }) 
           {ok}/{checks.length} OK
         </span>
       </div>
-      <div className="t-segs">
-        {ordered(checks).map((c, k) => (
-          <span key={k} className={c.healthy === true ? "is-ok" : c.healthy === false ? "is-bad" : ""} title={`${readingLabel(c.name)}: ${readingValue(c)}`} />
-        ))}
+      {/* one plain bar: the share passing, the share failing (operator 2026-11-27: the segmented bars "look AI made") */}
+      <div className="t-agent__bar" title={`${ok} passing · ${bad} failing · ${none} no reading yet`}>
+        <span className="is-ok" style={{ width: `${(ok / checks.length) * 100}%` }} />
+        <span className="is-bad" style={{ width: `${(bad / checks.length) * 100}%` }} />
       </div>
     </div>
   );
@@ -426,7 +426,7 @@ function AgentsView() {
         <div className={`t-agentnet${here.some((a) => a.domain === "ran" && a.parent && here.some((p) => p.id === a.parent && p.domain === "ran")) ? " has-org" : ""}`}>
           <div className="t-agentnet__top" style={{ gap: 14, flexWrap: "wrap" }}>
             {orch.mdo && orch.shared ? (
-              <MdoTop mdo={orch.mdo} onOpen={setPanel} />
+              <MdoTop mdo={orch.mdo} onOpen={setPanel} agents={here} />
             ) : (
               masters.map((a) => <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />)
             )}
