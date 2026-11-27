@@ -133,6 +133,7 @@ function ReportView({ r }: { r: Report }) {
 }
 
 function JobView({ id }: { id: string }) {
+  const addr = useAddr();
   const q = useJob(id);
   const refresh = useSmoRefresh();
   const { admin } = useSmoAdmin();
@@ -147,7 +148,7 @@ function JobView({ id }: { id: string }) {
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <Pill tone={JOB_TONE[j.state]}>{j.state === "running" ? "Running" : j.state === "ok" ? "Done" : j.state === "failed" ? "Failed" : "Cancelled"}</Pill>
         <span>{ACTION_TEXT[j.action]}</span>
-        <span className="t-faint">{`on ${j.target || "this server"}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
+        <span className="t-faint">{`on ${addr(j.target || "host")}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
         {j.state === "running" && (
           <button
             type="button"
@@ -175,6 +176,7 @@ function JobView({ id }: { id: string }) {
 }
 
 function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onPick: (id: string) => void }) {
+  const addr = useAddr();
   if (jobs.length < 2) return null;
   return (
     <div className="t-ran-scroll">
@@ -186,7 +188,7 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
           {jobs.slice(0, 8).map((j) => (
             <tr key={j.id} className={`is-clickable${j.id === current ? " is-selected" : ""}`} onClick={() => onPick(j.id)}>
               <td>{ACTION_TEXT[j.action]}</td>
-              <td className="t-mono">{j.target || "—"}</td>
+              <td className="t-mono">{addr(j.target || "host")}</td>
               <td><Pill tone={JOB_TONE[j.state]}>{j.state}</Pill></td>
               <td>{dur((j.ended ?? Date.now() / 1000) - j.started)}</td>
               <td>{stamp(j.started * 1000)}</td>
