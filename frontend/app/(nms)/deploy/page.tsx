@@ -269,6 +269,8 @@ const NF_INFO: Record<string, [string, string, string]> = {
   nssf: ["NSSF", "slice selection", "Control plane"],
   nrf: ["NRF", "function registry", "Control plane"],
   nef: ["NEF", "network exposure", "Control plane"],
+  senf: ["SenF", "sensing (objects around the gNBs, for AFs through the NEF)", "Control plane"],
+  lmf: ["LMF", "UE positioning", "Control plane"],
   nwdaf: ["NWDAF", "network data analytics", "Control plane"],
   upf: ["UPF", "user plane", "User plane"],
   eupf: ["eUPF", "user plane (eBPF/XDP)", "User plane"],

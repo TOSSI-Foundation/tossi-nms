@@ -36,7 +36,7 @@ const partOf = (c: Comp): Part => ({
   group: groupOf(c.namespace),
 });
 // the 5G core's network functions; the rest of its parts (MongoDB, Kafka, device plugins ...) are its platform
-const NF = new Set(["AMF", "AUSF", "BSF", "CHF", "LMF", "MCX", "NEF", "NRF", "NSSF", "NWDAF", "PCF", "SCP", "SMF", "SMSF", "UDM", "UDR", "UDSF", "UPF", "IMS", "SEPP"]);
+const NF = new Set(["AMF", "AUSF", "BSF", "CHF", "IMS", "LMF", "MCX", "NEF", "NRF", "NSSF", "NWDAF", "PCF", "SCP", "SENF", "SEPP", "SMF", "SMSF", "UDM", "UDR", "UDSF", "UPF"]);
 const corePart = (p: Part): Part => NF.has(p.name.toUpperCase())
   ? { ...p, name: p.name.toUpperCase(), group: "Network functions" }
   : { ...p, name: cleanName(p.name).toLowerCase(), group: "Platform" };

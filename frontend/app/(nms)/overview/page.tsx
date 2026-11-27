@@ -139,9 +139,9 @@ type NfRow = { nf: string; label: string; pods: LiveNf[]; state: "ok" | "warn" |
 const nfLabel = (nf: string) => (nf === "mongodb" ? "MongoDB" : nf === "eupf" ? "eUPF" : nf.toUpperCase());
 const isUserPlane = (nf: string) => /^(upf|eupf|bess)/.test(nf);
 const CRITICAL = ["amf", "smf", "ausf", "udm", "udr", "pcf", "nssf", "nrf", "mongodb"];
-// the 5G core's network-function types (3GPP TS 23.501 section 6.2, the LMF of TS 23.273); any other workload of the core's
+// the 5G core's network-function types (3GPP TS 23.501 section 6.2, the LMF of TS 23.273, the SenF of TS 23.137); any other workload of the core's
 // namespace (its database, message bus, helpers) supports the NFs and is not counted as one
-const NF_TYPES = new Set(["amf", "smf", "upf", "nrf", "ausf", "udm", "udr", "pcf", "nssf", "nef", "nwdaf", "lmf", "chf", "bsf", "scp", "sepp", "smsf", "n3iwf", "nssaaf", "udsf", "gmlc", "tngf", "twif", "nsacf", "easdf", "mbsmf", "mbsf", "dccf", "adrf", "mfaf", "eir"]);
+const NF_TYPES = new Set(["amf", "smf", "upf", "nrf", "ausf", "udm", "udr", "pcf", "nssf", "nef", "nwdaf", "lmf", "senf", "chf", "bsf", "scp", "sepp", "smsf", "n3iwf", "nssaaf", "udsf", "gmlc", "tngf", "twif", "nsacf", "easdf", "mbsmf", "mbsf", "dccf", "adrf", "mfaf", "eir"]);
 const isNf = (r: NfRow) => NF_TYPES.has(r.nf.toLowerCase().replace(/-\d+$/, ""));
 
 function nfRows(nfs: LiveNf[]): NfRow[] {
