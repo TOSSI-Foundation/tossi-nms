@@ -33,6 +33,7 @@ class PmsPerServer(unittest.TestCase):
         w, d = self.world({"rics": [ric()]})
         before = len(w.ssh_calls())
         with d.use("edge1"):
+            d._set(a1_rics=["nearrt-ric-m"])                 # the operator chose it for this SMO (A1, never automatic)
             job = finish(d, d.deploy({}))
             st = d.state()
         self.assertEqual(job.state, "ok", job.log_path.read_text())
@@ -51,6 +52,7 @@ class PmsPerServer(unittest.TestCase):
     def test_the_in_cluster_address_is_for_a_ric_in_the_cluster_of_that_server_and_the_kong_one_for_any_other(self):
         w, d = self.world({"rics": [ric(uid="uid-smo"), ric(name="far-ric", uid="uid-other")]})
         with d.use("edge1"):
+            d._set(a1_rics=["nearrt-ric-m", "far-ric"])
             finish(d, d.deploy({}))
         urls = {r["name"]: r["baseUrl"] for r in w.pms_file()["config"]["ric"] if r["name"] in ("nearrt-ric-m", "far-ric")}
         self.assertEqual(urls["nearrt-ric-m"], "http://service-ricplt-a1mediator-http.ricplt:10000")
@@ -71,6 +73,7 @@ class PmsPerServer(unittest.TestCase):
     def test_the_watcher_gives_the_pms_of_the_server_that_has_an_smo_its_new_rics_and_leaves_the_others(self):
         w, d = self.world({"rics": []})
         with d.use("edge1"):
+            d._set(a1_rics=["tossi-nrt-ric"])                # chosen under the new name; the RIC reports the former one
             finish(d, d.deploy({}))
         self.assertEqual(w.pms_file(), World.PMS_BASE)
         self.reg = {"rics": [ric()]}

@@ -6,7 +6,7 @@ import { Icon, type IconName } from "@/components/tossi/Icon";
 import { useRanPoll } from "@/utils/ran/api";
 import { useServers as useSmoServers, useSmoStatus } from "@/utils/smo/api";
 import { useServers as useRicServers, useRicStatus, useE2Nodes } from "@/utils/ric/api";
-import { useA1 } from "@/components/tossi/smo/A1";
+import { useA1, ricWhere } from "@/components/tossi/smo/A1";
 
 // The Overview's main view (operator 2026-11-26): the stacks this NMS deployed and runs now - TossiCore, the RAN and ISAC
 // stacks, the SMO, the Near-RT RIC - each where it runs and its parts. A part that is fine is a quiet chip; one that is not
@@ -116,7 +116,7 @@ function SmoCard({ name, address }: { name: string; address: string }) {
   const a1 = useA1(name);
   const comps = (st.data as { components?: Comp[]; phase?: string } | undefined);
   // A1: the Near-RT RICs this SMO controls (the operator's choice on the Deploy page)
-  const ties: Tie[] = (a1.data?.rics ?? []).filter((r) => r.chosen).map((r) => ({ label: `A1 → ${r.name}`, ok: r.available && !r.gone }));
+  const ties: Tie[] = (a1.data?.rics ?? []).filter((r) => r.chosen).map((r) => ({ label: `A1 → RIC on ${ricWhere(r) || r.name}`, ok: r.available && !r.gone }));
   return <StackCard icon="coordinator" name="TOSSI SMO" kind="SMO" where={address || name} state={comps?.phase}
     parts={comps ? (comps.components ?? []).map(partOf) : null} href="/smo/overview" loading={st.isLoading} ties={ties} />;
 }

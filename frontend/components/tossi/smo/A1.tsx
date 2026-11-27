@@ -10,7 +10,9 @@ import { smoApi } from "@/utils/smo/api";
 // is chosen automatically. One RIC is controlled by one SMO only: two SMOs' policy services would delete each other's
 // policies on that RIC. The same choice is shown from both sides: the SMO's Deploy page and the Near-RT RIC's Deploy page.
 
-type A1Ric = { name: string; server: string; available: boolean; chosen: boolean; held_by: string[]; gone?: boolean };
+type A1Ric = { name: string; server: string; address?: string; available: boolean; chosen: boolean; held_by: string[]; gone?: boolean };
+// where a RIC runs, as an address (never "host": the operator 2026-11-26), else its server's name
+export const ricWhere = (r: A1Ric) => r.address || (r.server && r.server !== "host" ? r.server : "");
 type A1View = { smo: string; installed: boolean; rics: A1Ric[]; smos: { name: string; address: string }[]; error?: string };
 
 export function useA1(target: string) {
@@ -50,7 +52,8 @@ export function SmoA1Card({ admin, why, target, onJob }: { admin: boolean; why: 
                 <input type="checkbox" checked={r.chosen} disabled={!admin || !!busy || (!r.chosen && !!other)}
                   onChange={(e) => set(r.name, e.target.checked)} />
                 <span>
-                  <b>{r.name}</b> {r.server && <span className="t-faint">on {r.server}</span>}{" "}
+                  <b>TOSSI NRT RIC</b> {ricWhere(r) && <span>on <span className="t-mono">{ricWhere(r)}</span></span>}{" "}
+                  <span className="t-faint t-mono">({r.name})</span>{" "}
                   {r.gone ? <Pill tone="warn" dot={false}>no longer reported</Pill>
                     : !r.available ? <Pill tone="warn" dot={false}>not available</Pill> : null}
                   {other && <span className="t-faint"> · controlled by the SMO on {smoLabel(v, other)}</span>}
@@ -94,7 +97,7 @@ export function RicA1Card({ admin, why, ricTarget }: { admin: boolean; why: stri
           <span className="t-faint">This Near-RT RIC is not reported yet (it shows here once it runs).</span>
         ) : holder ? (
           <div className="t-row" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-            <span><b>{ric.name}</b> is controlled by the SMO on <b>{smoLabel(v, holder)}</b></span>
+            <span>This RIC <span className="t-faint t-mono">({ric.name})</span> is controlled by the SMO on <b>{smoLabel(v, holder)}</b></span>
             <button type="button" className="t-btn t-btn--sm" disabled={!admin || busy} title={!admin ? why : undefined}
               onClick={() => act({ ric: ric.name, on: false, target: holder }, "Released: its policies are no longer managed by that SMO.")}>
               {busy ? "Releasing…" : "Release"}
@@ -102,7 +105,7 @@ export function RicA1Card({ admin, why, ricTarget }: { admin: boolean; why: stri
           </div>
         ) : (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <span><b>{ric.name}</b> has no SMO.</span>
+            <span>This RIC <span className="t-faint t-mono">({ric.name})</span> has no SMO.</span>
             <select className="t-input t-unms-where__pick" value={pick || v.smos[0].name} disabled={!admin || busy} onChange={(e) => setPick(e.target.value)}>
               {v.smos.map((s) => <option key={s.name} value={s.name}>SMO on {s.address || s.name}</option>)}
             </select>

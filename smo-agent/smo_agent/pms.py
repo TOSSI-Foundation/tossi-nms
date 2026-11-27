@@ -69,6 +69,12 @@ def fix_yml(text: str) -> tuple[str, bool]:
     return text[:m.start()] + m.group(1) + CONF_PATH + text[m.end():], True
 
 
+def ric_key(name: str) -> str:
+    """A RIC's name for comparing: the RIC agent's former default `nearrt-ric-m[-<server>]` (2026-11-27 renamed
+    `tossi-nrt-ric[-<server>]`) is the same RIC, so a choice made under either name holds with an old or a new RIC agent."""
+    return re.sub(r"^nearrt-ric-m(?=$|-)", "tossi-nrt-ric", str(name or ""))
+
+
 def chosen_rics(st: dict) -> list[str]:
     """The Near-RT RICs this SMO controls over A1, as the operator chose them. An SMO from before the choice existed keeps
     the RICs its PMS already had (nothing that runs is dropped by an upgrade)."""
@@ -218,9 +224,9 @@ class Pms:
             info["error"] = str(e)                       # a RIC agent that is down changes nothing: what was applied stays
         # A1: only the Near-RT RICs the operator chose for this SMO (operator 2026-11-26: never every RIC automatically; one
         # RIC in two SMOs' PMS makes each delete the other's policies on every sync)
-        chosen = set(chosen_rics(st))
-        info["left_out"] = info["left_out"] + [f"{e['name']}: not chosen for this SMO" for e in entries if e["name"] not in chosen]
-        entries = [e for e in entries if e["name"] in chosen]
+        chosen = {ric_key(x) for x in chosen_rics(st)}
+        info["left_out"] = info["left_out"] + [f"{e['name']}: not chosen for this SMO" for e in entries if ric_key(e["name"]) not in chosen]
+        entries = [e for e in entries if ric_key(e["name"]) in chosen]
         cfg, managed, conflicts = merge(base, entries)
         # the chart's RICs go through an A1 controller (SDNC); a choice without it would leave every one of them UNAVAILABLE
         cfg, info["direct"] = direct(cfg, self.missing_controllers(cfg))

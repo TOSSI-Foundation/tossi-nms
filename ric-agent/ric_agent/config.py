@@ -47,7 +47,8 @@ class Config:
     itdep_sha: str = "8f797d67cc00e1130b60be582393cbaabebd93fe"
     recipe_base: str = "RECIPE_EXAMPLE/example_recipe_oran_m_release.yaml"
     patch_file: Path = Path(__file__).parent / "patches" / "ric-dep-m-release-ingress.patch"   # shipped with the agent, copied to the target
-    name: str = "nearrt-ric-m"          # how the RIC on this server is named to the SMO (PMS ric name); another server: <name>-<server>
+    name: str = "tossi-nrt-ric"         # how the RIC on this server is named to the SMO (PMS ric name); another server: <name>-<server>
+    #                                     (was nearrt-ric-m until 2026-11-27; the SMO agent treats both as the same RIC)
     names: dict = field(default_factory=dict)   # per-server names: TOSSI_RIC_NAMES="edge1=ric-edge,lab=ric-lab"
     release_prefix: str = "r4"
     namespaces: tuple = ("ricplt", "ricinfra", "ricxapp")

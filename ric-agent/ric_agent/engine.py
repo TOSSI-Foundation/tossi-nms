@@ -424,7 +424,7 @@ class Deployer:
         if phase not in ("healthy", "degraded", "partial") or not st.get("installed"):
             return None
         ip = self.node_ip()
-        return {"name": c.ric_name(t.name, bool(t.info.get("host"))), "target": t.name, "phase": phase,
+        return {"name": c.ric_name(t.name, bool(t.info.get("host"))), "target": t.name, "address": ip or "", "phase": phase,
                 "available": phase == "healthy" or bool(st.get("a1_ok")), "release": c.ref, "sha": c.sha, **self.cluster_id(),
                 "a1": {"in_cluster_url": f"http://{A1_SERVICE}.{c.namespaces[0]}:{A1_PORT}",
                        "external_url": f"http://{ip}:{c.kong_http}/a1mediator" if ip else "",

@@ -1145,16 +1145,19 @@ class Deployer:
             reg = {"error": str(e)}
         held: dict = {}
         smos = self._smo_targets()
+        key = pms.ric_key                          # the former default name and the new one are the same RIC
         for name, _, st in smos:
             for r in pms.chosen_rics(st):
-                held.setdefault(r, []).append(name)
-        mine = set(pms.chosen_rics(self.state()))
+                held.setdefault(key(r), []).append(name)
+        mine_raw = pms.chosen_rics(self.state())
+        mine = {key(x) for x in mine_raw}
         names = [r for r in reg.get("rics") or [] if isinstance(r, dict) and r.get("name")]
-        known = {r["name"] for r in names}
-        rics = [{"name": r["name"], "server": r.get("target", ""), "available": bool(r.get("available")), "chosen": r["name"] in mine,
-                 "held_by": [h for h in held.get(r["name"], []) if h != here]} for r in names]
+        known = {key(r["name"]) for r in names}
+        rics = [{"name": r["name"], "server": r.get("target", ""), "address": r.get("address", ""), "available": bool(r.get("available")),
+                 "chosen": key(r["name"]) in mine, "held_by": [h for h in held.get(key(r["name"]), []) if h != here]} for r in names]
         # a RIC chosen here that the RIC agent no longer reports: shown, so it can be released
-        rics += [{"name": n, "server": "", "available": False, "chosen": True, "held_by": [], "gone": True} for n in sorted(mine - known)]
+        rics += [{"name": n, "server": "", "address": "", "available": False, "chosen": True, "held_by": [], "gone": True}
+                 for n in sorted(mine_raw) if key(n) not in known]
         return {"smo": here, "installed": bool(self.state().get("installed")), "rics": rics,
                 "smos": [{"name": n, "address": a} for n, a, _ in smos], **({"error": reg["error"]} if reg.get("error") else {})}
 
@@ -1167,11 +1170,12 @@ class Deployer:
             raise ValueError(f"this agent installed no SMO on {here}")
         if on:
             for name, _, ost in self._smo_targets():
-                if name != here and ric in pms.chosen_rics(ost):
+                if name != here and pms.ric_key(ric) in {pms.ric_key(x) for x in pms.chosen_rics(ost)}:
                     raise ValueError(f"{ric} is controlled by the SMO on {name}: release it there first (two SMOs on one RIC "
                                      "delete each other's policies)")
         cur = pms.chosen_rics(st)
-        self._set(a1_rics=sorted(set(cur) | {ric}) if on else [x for x in cur if x != ric])
+        rest = [x for x in cur if pms.ric_key(x) != pms.ric_key(ric)]
+        self._set(a1_rics=sorted(set(rest) | {ric}) if on else rest)
         return self.pms_sync(user)
 
     def pms_sync(self, user: str = "admin") -> Job:

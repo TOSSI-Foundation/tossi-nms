@@ -327,3 +327,13 @@ class Wire(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Rename(unittest.TestCase):
+    def test_the_former_default_name_and_the_new_one_are_the_same_ric(self):
+        from smo_agent import pms
+        self.assertEqual(pms.ric_key("nearrt-ric-m"), "tossi-nrt-ric")
+        self.assertEqual(pms.ric_key("nearrt-ric-m-edge1"), "tossi-nrt-ric-edge1")
+        self.assertEqual(pms.ric_key("tossi-nrt-ric"), "tossi-nrt-ric")
+        self.assertEqual(pms.ric_key("nearrt-ric-mx"), "nearrt-ric-mx")              # another name is left alone
+        self.assertEqual(pms.ric_key("ric1"), "ric1")
