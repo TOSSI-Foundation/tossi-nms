@@ -22,6 +22,9 @@ import { Card, CardHead, Empty, Kv, PageHead, Pill, Term, ago, clock, dur, stamp
 import { AgentChip, DOMAIN_LABEL, IncidentPill, SeverityTag, occurrencesText } from "@/components/tossi/agentsUi";
 import { Icon, type IconName } from "@/components/tossi/Icon";
 import { MissionControl, type McCounter } from "@/components/tossi/overview/MissionControl";
+import { RunningStacks } from "@/components/tossi/overview/RunningStacks";
+import { useServers as useSmoServers } from "@/utils/smo/api";
+import { useServers as useRicServers } from "@/utils/ric/api";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { RanUnauthorized, useRanPoll, type Pending } from "@/utils/ran/api";
 import { SEVERITIES, useAlarms } from "@/utils/alarms";
@@ -90,6 +93,8 @@ const checkLabel = (name: string) => CHECK_LABEL[name] ?? `${readingLabel(name)}
 const PRODUCTS = [
   { key: "core", name: "TossiCore", tag: "TOSSI Core Stack", href: "/deploy" },
   { key: "ran", name: "TossiRAN", tag: "TOSSI RAN Stacks", href: "/deploy?view=ran" },
+  { key: "smo", name: "TOSSI SMO", tag: "Service management and orchestration", href: "/smo/deploy" },
+  { key: "ric", name: "TOSSI NRT RIC", tag: "Near-RT RIC and xApps", href: "/ric/deploy" },
 ];
 
 const norm = (a?: string) => (a && /^\d+-\d+-\d+-\d+$/.test(a) ? a.replace(/-/g, ".") : a ?? "");
@@ -1401,25 +1406,13 @@ export default function OverviewPage() {
         // With TOSSI Agents not connected or not answering, the queue's empty state (saying why) sits beside the configuration.
         // With their change list never read, the card stays: it says a change that waits may be missing.
         const queueFirst = !offline && (agentsPending || queue.length > 0 || !!changesNever);
+        // (operator 2026-11-26) the service path, agents at work, recent activity and network configuration made way for
+        // the stacks that run, with their parts; what waits for the operator still comes first
+        void path; void work; void activity; void config;
         return (
           <>
-            {queueFirst && (
-              <div className="t-ov-split">
-                <div className="t-ov-col">{queueCard}</div>
-                {activity && <div className="t-ov-col">{activity}</div>}
-              </div>
-            )}
-            {path}
-            <div className="t-ov-split">
-              <div className="t-ov-col">
-                {offline && queueCard}
-                {work}
-              </div>
-              <div className="t-ov-col">
-                {!queueFirst && activity}
-                {config}
-              </div>
-            </div>
+            {(queueFirst || offline) && queueCard}
+            <RunningStacks core={deployed === true ? { server: coreServer, parts: rows ? rows.map((r) => ({ name: r.label, state: r.state })) : null } : null} />
           </>
         );
       })()}
@@ -1578,7 +1571,17 @@ function Verdict({ v, waitingTotal, nothingWaits }: { v: VerdictModel; waitingTo
 }
 
 function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreOn: string; servers: number }) {
-  const state = (k: string) => (k !== "core" ? "" : deploying !== null ? `Deploying on ${deploying}` : coreOn ? `Running on ${coreOn}` : "");
+  // where each product runs now (the same reads as the Running section below; one request each, shared)
+  const ranQ = useRanPoll<{ running: { server: string; address: string }[] }>("/api/deploy/running", 15000);
+  const smoQ = useSmoServers();
+  const ricQ = useRicServers();
+  const on = (xs: string[]) => (xs.length ? `Running on ${Array.from(new Set(xs)).join(", ")}` : "");
+  const upOn = (d?: { servers: { name: string; address?: string; facts?: { phase?: string } }[] }) =>
+    (d?.servers ?? []).filter((x) => x.facts?.phase && x.facts.phase !== "idle").map((x) => x.address || x.name);
+  const state = (k: string) =>
+    k === "core" ? (deploying !== null ? `Deploying on ${deploying}` : coreOn ? `Running on ${coreOn}` : "")
+      : k === "ran" ? on((ranQ.data?.running ?? []).map((r) => r.address || norm(r.server)))
+      : k === "smo" ? on(upOn(smoQ.data)) : k === "ric" ? on(upOn(ricQ.data)) : "";
   return (
     <Card className="t-ov-setup">
       <CardHead title={<span role="heading" aria-level={2}>Build your network</span>} meta="Deploy your 5G network, then set up what the agents need." />
@@ -1602,6 +1605,7 @@ function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreO
             { key: "servers", name: "Servers", text: servers > 0 ? `${servers} connected` : "Add the servers your network runs on", href: "/servers" },
             { key: "model", name: "AI model", text: "The model the agents reason with", href: "/models" },
             { key: "kb", name: "Knowledge base", text: "3GPP and O-RAN references", href: "/knowledge" },
+            { key: "dapps", name: "dApps", text: "Real-time apps beside the DU", href: "/dapps" },
           ].map((x) => (
             <Link key={x.key} href={x.href} className="t-ov-setupbox">
               <span style={{ minWidth: 0 }}>
