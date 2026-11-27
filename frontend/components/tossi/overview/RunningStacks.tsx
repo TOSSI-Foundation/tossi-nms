@@ -12,26 +12,79 @@ import { useA1 } from "@/components/tossi/smo/A1";
 // stacks, the SMO, the Near-RT RIC - each where it runs and its parts. A part that is fine is a quiet chip; one that is not
 // says so. Nothing running: one line pointing to Build your network above.
 
-type Part = { name: string; state: "ok" | "warn" | "bad"; note?: string };
+type Part = { name: string; state: "ok" | "warn" | "bad"; note?: string; group?: string };
 type Comp = { name: string; namespace?: string; up?: number; total?: number; state?: string };
+
+// Parts are shown grouped (operator 2026-11-27: "systematic"), under a short heading, in this order; names without the
+// prefixes every part of a group repeats and without a pod's random suffix.
+const GROUP: Record<string, string> = {
+  nonrtric: "Non-RT RIC", onap: "ONAP", smo: "SMO", ricplt: "Platform", ricinfra: "Infrastructure", ricxapp: "xApps",
+};
+const GROUP_ORDER = ["Network functions", "Non-RT RIC", "SMO", "ONAP", "Platform", "Infrastructure", "xApps", "Operators"];
+const groupOf = (ns?: string) => (ns ? GROUP[ns] ?? "Operators" : undefined);
+const PREFIX = /^(deployment|statefulset|daemonset)-|^(ricplt|ricxapp|ricinfra)-|^r4-infrastructure-|^onap-|^oran-nonrtric-|^oran-smo-/g;
+export const cleanName = (n: string) => {
+  let x = n.replace(PREFIX, "").replace(PREFIX, "");
+  const m = x.match(/^(.+)-([a-z0-9]{5})$/i);                       // a pod's random suffix (init-net-plnq8)
+  if (m && /\d/.test(m[2]) && /[a-z]/i.test(m[2])) x = m[1];
+  return x;
+};
 const partOf = (c: Comp): Part => ({
-  name: c.name,
+  name: cleanName(c.name),
   state: c.state === "failed" ? "bad" : c.state === "starting" ? "warn" : "ok",
   note: c.total && c.total > 1 ? `${c.up ?? 0}/${c.total}` : undefined,
+  group: groupOf(c.namespace),
 });
+// the 5G core's network functions; the rest of its parts (MongoDB, Kafka, device plugins ...) are its platform
+const NF = new Set(["AMF", "AUSF", "BSF", "CHF", "LMF", "MCX", "NEF", "NRF", "NSSF", "NWDAF", "PCF", "SCP", "SMF", "SMSF", "UDM", "UDR", "UDSF", "UPF", "IMS", "SEPP"]);
+const corePart = (p: Part): Part => NF.has(p.name.toUpperCase())
+  ? { ...p, name: p.name.toUpperCase(), group: "Network functions" }
+  : { ...p, name: cleanName(p.name).toLowerCase(), group: "Platform" };
+const WIDE_AT = 14;      // a stack with more parts takes a full row, below the others: it never stretches a small one
 const FINE = new Set(["healthy", "deployed", "running", "ok"]);
 const TONE: Record<string, "ok" | "warn" | "danger" | "info"> = { deploying: "info", starting: "info", partial: "warn", degraded: "warn", failing: "danger", failed: "danger" };
 
 // A link to another stack (A1 from an SMO to a RIC, E2 from gNBs to a RIC): shown under the card's title.
 type Tie = { label: string; ok: boolean };
 
+function Groups({ parts }: { parts: Part[] }) {
+  // one part per name (replicas folded together: the worst state counts)
+  const by = new Map<string, Part>();
+  const rank = { ok: 0, warn: 1, bad: 2 } as const;
+  for (const p of parts) {
+    const k = `${p.group ?? ""}/${p.name}`;
+    const was = by.get(k);
+    if (!was || rank[p.state] > rank[was.state]) by.set(k, p);
+  }
+  const groups = new Map<string, Part[]>();
+  for (const p of by.values()) groups.set(p.group ?? "", [...(groups.get(p.group ?? "") ?? []), p]);
+  const order = [...groups.keys()].sort((a, b) => (GROUP_ORDER.indexOf(a) + 100) % 100 - (GROUP_ORDER.indexOf(b) + 100) % 100 || a.localeCompare(b));
+  const chips = (list: Part[]) => list.sort((a, b) => a.name.localeCompare(b.name)).map((p) => (
+    <span key={p.name} className={`t-part t-part--${p.state}`} title={p.state === "ok" ? "running" : p.state === "warn" ? "starting" : "not running"}>
+      {p.name}{p.note && <span className="t-part__n">{p.note}</span>}
+    </span>
+  ));
+  if (order.length === 1) return <span className="t-stack-run__parts">{chips(groups.get(order[0])!)}</span>;
+  return (
+    <span className="t-part-groups">
+      {order.map((g) => (
+        <span key={g} className="t-part-group">
+          <span className="t-part-group__label">{g || "Other"} <span className="t-part-group__n">{groups.get(g)!.length}</span></span>
+          <span className="t-stack-run__parts">{chips(groups.get(g)!)}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function StackCard({ icon, name, kind, where, state, parts, href, loading, ties }: {
   icon: IconName; name: string; kind: string; where: string; state?: string; parts: Part[] | null; href: string; loading?: boolean; ties?: Tie[];
 }) {
   const I = Icon[icon];
   const bad = (parts ?? []).filter((p) => p.state !== "ok").length;
+  const wide = (parts?.length ?? 0) > WIDE_AT;
   return (
-    <Link href={href} className="t-stack-run">
+    <Link href={href} className={`t-stack-run${wide ? " t-stack-run--wide" : ""}`}>
       <span className="t-stack-run__head">
         <span className="t-stack-run__icon"><I size={18} /></span>
         <span className="t-stack-run__title">
@@ -46,19 +99,13 @@ function StackCard({ icon, name, kind, where, state, parts, href, loading, ties 
           {ties.map((t) => <span key={t.label} className={t.ok ? "" : "is-warn"}>{t.label}</span>)}
         </span>
       )}
-      <span className="t-stack-run__parts">
-        {loading || parts === null ? (
-          <span className="t-faint">Reading its parts…</span>
-        ) : parts.length === 0 ? (
-          <span className="t-faint">No parts reported.</span>
-        ) : (
-          parts.map((p) => (
-            <span key={p.name} className={`t-part t-part--${p.state}`} title={p.state === "ok" ? "running" : p.state === "warn" ? "starting" : "not running"}>
-              {p.name}{p.note && <span className="t-part__n">{p.note}</span>}
-            </span>
-          ))
-        )}
-      </span>
+      {loading || parts === null ? (
+        <span className="t-faint">Reading its parts…</span>
+      ) : parts.length === 0 ? (
+        <span className="t-faint">No parts reported.</span>
+      ) : (
+        <Groups parts={parts} />
+      )}
       {bad > 0 && <span className="t-stack-run__foot">{bad} part{bad > 1 ? "s" : ""} not running</span>}
     </Link>
   );
@@ -144,7 +191,7 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
             </div>
           )}
           <div className="t-stack-runs">
-            {core && <StackCard icon="core" name="TossiCore" kind="5G core" where={core.server || "this server"} parts={core.parts} href="/deploy" />}
+            {core && <StackCard icon="core" name="TossiCore" kind="5G core" where={core.server || "this server"} parts={core.parts && core.parts.map(corePart)} href="/deploy" />}
             {rans.map((r) => (
               <StackCard key={`${r.server}/${r.stack}`} icon={r.group === "ISAC" ? "signal" : "tower"} name={r.stack}
                 kind={r.group === "ISAC" ? "ISAC" : "TossiRAN"} where={r.address || ipOf(r.server)} state={r.state}
