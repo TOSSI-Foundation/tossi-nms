@@ -15,6 +15,8 @@ import time
 
 from . import images
 
+SOFT_AT = float(__import__('os').environ.get('TOSSI_SMO_SOFT_AT', '0.75'))   # a resource at >= 75% of the need: a condition, not a refusal
+
 REACH = [("gerrit.o-ran-sc.org", "https://gerrit.o-ran-sc.org/r/it/dep"), ("nexus3.o-ran-sc.org", "https://nexus3.o-ran-sc.org/repository/helm.release/index.yaml"),
          ("strimzi.io", "https://strimzi.io/charts/index.yaml"), ("github.com", "https://github.com"), ("get.helm.sh", "https://get.helm.sh"),
          ("openebs.github.io", "https://openebs.github.io/openebs/index.yaml"), ("helm.mariadb.com", "https://helm.mariadb.com/mariadb-operator/index.yaml"),
@@ -140,8 +142,11 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     server before it is chosen): not the tools, the plugins and the registries."""
     checks: list[dict] = []
 
-    def add(name, need, found, ok, fix="", fixable=False):
-        checks.append({"name": name, "need": need, "found": found, "ok": bool(ok), "fixable": bool(fixable and not ok),
+    def add(name, need, found, ok, fix="", fixable=False, ratio=None):
+        # ratio (found / needed) of a resource: within reach (>= SOFT_AT) is a condition the operator is told, not a refusal
+        # (operator 2026-11-27: "don't refuse everything; where it can run with a condition, say it in yellow")
+        soft = not ok and ratio is not None and ratio >= SOFT_AT
+        checks.append({"name": name, "need": need, "found": found, "ok": bool(ok), "fixable": bool(fixable and not ok), "soft": soft,
                        **({"fix": fix} if fix and not ok else {})})
 
     if getattr(cfg, "ran_servers_bad", ()):
@@ -186,8 +191,8 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
         rc, out = sh("nproc; free -g | awk '/^Mem:/{print $2}'", 10)
         hv = (out or "").split()
         hc, hm = (int(hv[0]), int(hv[1])) if len(hv) >= 2 and hv[0].isdigit() and hv[1].isdigit() else (0, 0)
-        add("CPUs on this server", f"{cfg.need_cpu}", str(hc), hc >= cfg.need_cpu, "The server is too small for the SMO.")
-        add("Memory on this server", f"{cfg.need_mem_gb} GB", f"{hm} GB", hm >= cfg.need_mem_gb, "The server is too small for the SMO.")
+        add("CPUs on this server", f"{cfg.need_cpu}", str(hc), hc >= cfg.need_cpu, "The server is too small for the SMO.", ratio=hc / max(cfg.need_cpu, 1))
+        add("Memory on this server", f"{cfg.need_mem_gb} GB", f"{hm} GB", hm >= cfg.need_mem_gb, "The server is too small for the SMO.", ratio=hm / max(cfg.need_mem_gb, 1))
         # setup_k8s.sh runs `apt-get -y autoremove` without asking: on a server with packages nobody needs any more, that removes them
         rc, out = sh("apt-get -s autoremove 2>/dev/null | grep '^Remv' | awk '{print $2}'", 60)
         gone = [x for x in (out or "").split() if x]
@@ -201,8 +206,8 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     cpu = sum(cpu_m((n["status"].get("allocatable") or {}).get("cpu")) for n in ready) / 1000
     mem = sum(mem_gb((n["status"].get("allocatable") or {}).get("memory")) for n in ready)
     if not (no_cluster and plan_k8s):
-        add("CPUs", f"{cfg.need_cpu}", f"{cpu:g}", cpu >= cfg.need_cpu, "The cluster is too small for the SMO.")
-        add("Memory", f"{cfg.need_mem_gb} GB", f"{mem:.0f} GB", mem >= cfg.need_mem_gb, "The cluster is too small for the SMO.")
+        add("CPUs", f"{cfg.need_cpu}", f"{cpu:g}", cpu >= cfg.need_cpu, "The cluster is too small for the SMO.", ratio=cpu / max(cfg.need_cpu, 1))
+        add("Memory", f"{cfg.need_mem_gb} GB", f"{mem:.0f} GB", mem >= cfg.need_mem_gb, "The cluster is too small for the SMO.", ratio=mem / max(cfg.need_mem_gb, 1))
     # the SMO shares the cluster with what runs there now: what is still unreserved
     used_cpu = sum(cpu_m(((c.get("resources") or {}).get("requests") or {}).get("cpu")) for p in pods
                    if (p.get("status") or {}).get("phase") in ("Running", "Pending") for c in (p.get("spec") or {}).get("containers") or []) / 1000
@@ -219,7 +224,7 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     m = re.search(r"\s(\d+)G\s+\d+%", out or "")
     if m:
         free = int(m.group(1))
-    add("Disk", f"{cfg.need_disk_gb} GB free", f"{free} GB", free >= cfg.need_disk_gb, "Free disk space where /dockerdata-nfs lives.")
+    add("Disk", f"{cfg.need_disk_gb} GB free", f"{free} GB", free >= cfg.need_disk_gb, "Free disk space where /dockerdata-nfs lives.", ratio=free / max(cfg.need_disk_gb, 1))
 
     # a host firewall that drops routed traffic breaks pod networking (Kubernetes sets bridge-nf-call-iptables): the agent
     # says so and never changes the operator's firewall
@@ -291,8 +296,8 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
         "Deploy the SMO on a server of its own, or on the RIC's server. The RAN stays on its own server.")
 
     advisory = ("Unreserved", "Operating system") + (("No RAN on this server",) if owned else ())           # said, never a block
-    blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["name"].startswith(advisory)]
-    warns = [c for c in checks if not c["ok"] and c["name"].startswith(advisory)]
+    blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["soft"] and not c["name"].startswith(advisory)]
+    warns = [c for c in checks if not c["ok"] and (c["soft"] or c["name"].startswith(advisory))]
     prep = [c for c in checks if c["fixable"]]
     return {
         "flavour": flavour, "target": target, "t": time.time(), "checks": checks, "cluster": cluster,
@@ -335,7 +340,7 @@ def _shared_cluster(cfg, sh, kube, checks, add, nodes, pods, ready, cpu, mem, us
     # reinstall removes them first)
     running = sum(1 for p in pods if (p.get("status") or {}).get("phase") in ("Running", "Pending") and p["metadata"]["namespace"] not in cfg.namespaces)
     add("Pod slots", f"{cfg.need_pods} free (the SMO is about 70 pods)", f"{slots - running} free of {slots}", slots - running >= cfg.need_pods,
-        "Raise the kubelet's maxPods or add a node: a node takes 110 pods by default.")
+        "Raise the kubelet's maxPods or add a node: a node takes 110 pods by default.", ratio=(slots - running) / max(cfg.need_pods, 1))
 
     # what it would collide with
     services = _items(sh, f"{kube} get svc -A -o json", 60)

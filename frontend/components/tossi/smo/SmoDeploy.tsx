@@ -30,6 +30,9 @@ const ONAP_KEYS = ["onap"];
 
 
 /** A server's name as the operator reads it: its address (never "this server": operator 2026-11-26/27). */
+
+const unmsKept: { c: UnmsChoice } = { c: UNMS_DEFAULT };   // see SmoDeploy: the UNMS choice across re-draws
+
 function useAddr(): (name: string) => string {
   const s = useServers();
   return (name: string) => s.data?.servers.find((x) => x.name === name)?.address || serverLabel(name);
@@ -217,7 +220,10 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const { admin, why } = useSmoAdmin();
   const [picks, setPicks] = useState<Record<string, boolean>>({});
   const installK8s = true;               // the deploy agent decides (operator 2026-11-26)
-  const [unmsC, setUnmsC] = useState<UnmsChoice>(UNMS_DEFAULT);
+  // the UNMS choice outlives a re-draw of this page (a deploy starting re-mounted it and the tick was lost: operator
+  // 2026-11-27); kept in this page's memory only, never stored (it holds the password)
+  const [unmsC, setUnmsCState] = useState<UnmsChoice>(() => unmsKept.c);
+  const setUnmsC = (c: UnmsChoice) => { unmsKept.c = c; setUnmsCState(c); };
   const unmsQ = useUnms(target ?? "");
   // the other servers with an SMO of this agent's: UNMS can go on this one for any of them
   const smoElsewhere = (servers.data?.servers ?? [])

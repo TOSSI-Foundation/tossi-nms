@@ -21,6 +21,8 @@ import time
 
 from . import images
 
+SOFT_AT = float(__import__('os').environ.get('TOSSI_RIC_SOFT_AT', '0.75'))   # a resource at >= 75% of the need: a condition, not a refusal
+
 K8S_MIN = (1, 30)
 HELM_MIN, HELM_MAX = (3, 0, 0), (4, 0, 0)
 MANIFEST_ACCEPT = ("application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.index.v1+json, "
@@ -176,8 +178,11 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
     the images; info: the server's description (its role) from targets.py."""
     checks: list[dict] = []
 
-    def add(name, need, found, ok, fix="", fixable=False):
-        checks.append({"name": name, "need": need, "found": found, "ok": bool(ok), "fixable": bool(fixable and not ok),
+    def add(name, need, found, ok, fix="", fixable=False, ratio=None):
+        # ratio (found / needed) of a resource: within reach (>= SOFT_AT) is a condition the operator is told, not a refusal
+        # (operator 2026-11-27: "don't refuse everything; where it can run with a condition, say it in yellow")
+        soft = not ok and ratio is not None and ratio >= SOFT_AT
+        checks.append({"name": name, "need": need, "found": found, "ok": bool(ok), "fixable": bool(fixable and not ok), "soft": soft,
                        **({"fix": fix} if fix and not ok else {})})
 
     for msg in cfg.problems():
@@ -219,8 +224,8 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
         rc, out = sh("nproc; free -g | awk '/^Mem:/{print $2}'", 10)
         hv = (out or "").split()
         hc, hm = (int(hv[0]), int(hv[1])) if len(hv) >= 2 and hv[0].isdigit() and hv[1].isdigit() else (0, 0)
-        add("CPUs on this server", f"{cfg.need_cpu}", str(hc), hc >= cfg.need_cpu, "The server is too small for the RIC.")
-        add("Memory on this server", f"{cfg.need_mem_gb} GB", f"{hm} GB", hm >= cfg.need_mem_gb, "The server is too small for the RIC.")
+        add("CPUs on this server", f"{cfg.need_cpu}", str(hc), hc >= cfg.need_cpu, "The server is too small for the RIC.", ratio=hc / max(cfg.need_cpu, 1))
+        add("Memory on this server", f"{cfg.need_mem_gb} GB", f"{hm} GB", hm >= cfg.need_mem_gb, "The server is too small for the RIC.", ratio=hm / max(cfg.need_mem_gb, 1))
         # setup_k8s.sh runs `apt-get -y autoremove` without asking: on a server with packages nobody needs any more, that removes them
         rc, out = sh("apt-get -s autoremove 2>/dev/null | grep '^Remv' | awk '{print $2}'", 60)
         gone = [x for x in (out or "").split() if x]
@@ -237,8 +242,8 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
                    if (p.get("status") or {}).get("phase") in ("Running", "Pending") for c in (p.get("spec") or {}).get("containers") or [])
     if not (no_cluster and plan_k8s):
         add("Nodes", "one Ready, schedulable node", f"{len(ready)} of {len(nodes)}", bool(ready), "Bring a node to Ready.")
-        add("CPUs", f"{cfg.need_cpu}", f"{cpu:g}", cpu >= cfg.need_cpu, "The cluster is too small for the RIC.")
-        add("Memory", f"{cfg.need_mem_gb} GB", f"{mem:.0f} GB", mem >= cfg.need_mem_gb, "The cluster is too small for the RIC.")
+        add("CPUs", f"{cfg.need_cpu}", f"{cpu:g}", cpu >= cfg.need_cpu, "The cluster is too small for the RIC.", ratio=cpu / max(cfg.need_cpu, 1))
+        add("Memory", f"{cfg.need_mem_gb} GB", f"{mem:.0f} GB", mem >= cfg.need_mem_gb, "The cluster is too small for the RIC.", ratio=mem / max(cfg.need_mem_gb, 1))
     if ready:
         # what runs there reserves part of it: said, never a block (the RIC itself requests nothing)
         add("Unreserved CPUs", f"{cfg.need_cpu}", f"{cpu - used_cpu:g}", cpu - used_cpu >= cfg.need_cpu, "What runs on this cluster already reserves most of it.")
@@ -249,7 +254,7 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
     rc, out = sh("df -P -BG /var/lib/containerd 2>/dev/null || df -P -BG /", 10)
     m = re.search(r"\s(\d+)G\s+\d+%", out or "")
     free = int(m.group(1)) if m else 0
-    add("Disk", f"{cfg.need_disk_gb} GB free", f"{free} GB", free >= cfg.need_disk_gb, "Free disk space on this server (the RIC's images and volumes).")
+    add("Disk", f"{cfg.need_disk_gb} GB free", f"{free} GB", free >= cfg.need_disk_gb, "Free disk space on this server (the RIC's images and volumes).", ratio=free / max(cfg.need_disk_gb, 1))
 
     # a host firewall that drops routed traffic breaks pod networking: said, never changed
     rc, out = sh("sudo -n ufw status verbose 2>/dev/null", 15)
@@ -318,8 +323,8 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
 
     cluster = _shared_cluster(cfg, sh, checks, add, nodes, pods, ready, cpu, mem, used_cpu, used_mem, owned) if sv else {"exists": False}
 
-    blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["name"].startswith(ADVISORY)]
-    warns = [c for c in checks if not c["ok"] and c["name"].startswith(ADVISORY)]
+    blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["soft"] and not c["name"].startswith(ADVISORY)]
+    warns = [c for c in checks if not c["ok"] and (c["soft"] or c["name"].startswith(ADVISORY))]
     prep = [c for c in checks if c["fixable"]]
     return {
         "release": cfg.ref, "sha": cfg.sha, "target": target, "t": time.time(), "checks": checks, "cluster": cluster, "ran": ran,
@@ -357,7 +362,7 @@ def _shared_cluster(cfg, sh, checks, add, nodes, pods, ready, cpu, mem, used_cpu
     slots = sum(int((n["status"].get("allocatable") or {}).get("pods") or 0) for n in ready)
     running = sum(1 for p in pods if (p.get("status") or {}).get("phase") in ("Running", "Pending") and p["metadata"]["namespace"] not in cfg.namespaces)
     add("Pod slots", f"{cfg.need_pods} free (the RIC is 14 pods)", f"{slots - running} free of {slots}", slots - running >= cfg.need_pods,
-        "Raise the kubelet's maxPods or add a node: a node takes 110 pods by default.")
+        "Raise the kubelet's maxPods or add a node: a node takes 110 pods by default.", ratio=(slots - running) / max(cfg.need_pods, 1))
 
     # the RIC's NodePorts: its Kong's (settings) and the two the charts fix
     wanted = {cfg.kong_http: "the RIC's Kong (HTTP)", cfg.kong_tls: "the RIC's Kong (TLS)", cfg.o1_netconf_port: "the o1mediator's NETCONF port (fixed by the chart)",

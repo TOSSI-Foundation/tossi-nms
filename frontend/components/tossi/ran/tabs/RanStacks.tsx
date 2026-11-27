@@ -1394,12 +1394,16 @@ function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: str
   const q = useRanPoll<{ rics: E2Ric[]; stacks: E2Stack[] }>("/api/deploy/e2", 15000);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [choosing, setChoosing] = useState(false);       // E2 ticked, no RIC picked yet (nothing saved)
   if (!stack || !(stack.needs ?? []).includes("core")) return null;
   const name = stack.name;
   const rics = q.data?.rics ?? [];
   const st = q.data?.stacks.find((x) => x.stack === name);
   const want = st?.want ?? "off";
-  const on = want !== "off";
+  // E2 only to a Near-RT RIC the operator picks (operator 2026-11-27: a stack connected by itself to a RIC never chosen):
+  // ticking E2 opens the list, nothing is saved until one is picked; "auto" (an earlier "any RIC") is never offered again
+  const on = want !== "off" || choosing;
+  const legacy = want === "auto";
   const set = (e2: string) => {
     setErr("");
     setBusy(true);
@@ -1412,15 +1416,17 @@ function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: str
     ? "Off"
     : st?.connected_to
       ? `Connected to ${st.connected_to}`
-      : st?.ric
-        ? st.deployed ? "Connecting…" : "Connects on deploy"
-        : "Waiting for a Near-RT RIC";
+      : want === "off" || legacy
+        ? "Choose a Near-RT RIC"
+        : st?.ric
+          ? st.deployed ? "Connecting…" : "Connects on deploy"
+          : "Its Near-RT RIC is not running";
   const ricLabel = (r: E2Ric) => `Near-RT RIC on ${r.context} (${r.addr}:${r.port})`;
   return (
     <section className={`t-corelink${st?.connected_to ? " is-on" : ""}`} aria-label={`E2 for ${name}`}>
       <div className="t-corelink__head">
         <label className="t-corelink__title">
-          <input type="checkbox" checked={on} disabled={!admin || busy} title={!admin ? why : undefined} onChange={(e) => set(e.target.checked ? "auto" : "off")} />{" "}
+          <input type="checkbox" checked={on} disabled={!admin || busy} title={!admin ? why : undefined} onChange={(e) => (e.target.checked ? setChoosing(true) : (setChoosing(false), set("off")))} />{" "}
           E2 to a Near-RT RIC
         </label>
         <span className={`t-corelink__state${st?.connected_to ? " is-on" : ""}`}>{state}</span>
@@ -1429,28 +1435,27 @@ function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: str
         <div className="t-ran-where__err">{(q.error as Error).message}</div>
       ) : !on ? (
         <div className="t-corelink__note">
-          {rics.length ? `${rics.length === 1 ? "A Near-RT RIC runs" : `${rics.length} Near-RT RICs run`}: switch E2 on to connect ${name} to it.` : `No Near-RT RIC runs yet. Switch E2 on and ${name} connects by itself once one is deployed.`}
+          {rics.length ? `${rics.length === 1 ? "A Near-RT RIC runs" : `${rics.length} Near-RT RICs run`}: tick E2 and choose the one ${name} connects to.` : "No Near-RT RIC runs yet: deploy one (Tossi NRT RIC › Deploy), then choose it here."}
         </div>
       ) : (
         <>
           <div className="t-corelink__row" role="radiogroup" aria-label="Which Near-RT RIC">
-            <label>
-              <input type="radio" name={`e2-${name}`} checked={want === "auto"} disabled={!admin || busy} onChange={() => set("auto")} /> Any Near-RT RIC (recommended): also one deployed later
-            </label>
             {rics.map((r) => (
               <label key={r.name}>
-                <input type="radio" name={`e2-${name}`} checked={want === r.name} disabled={!admin || busy} onChange={() => set(r.name)} /> {ricLabel(r)}
+                <input type="radio" name={`e2-${name}`} checked={want === r.name} disabled={!admin || busy} onChange={() => (setChoosing(false), set(r.name))} /> {ricLabel(r)}
               </label>
             ))}
           </div>
           <div className="t-corelink__note">
-            {want === "auto" && st?.ric && rics.length > 1 && (
+            {legacy && (
               <>
-                <b>Any</b> uses {st.ric.name.split("/")[0]} ({st.ric.addr}:{st.ric.port}): the RAN&apos;s own cluster first, else the first by name.{" "}
+                <b>E2 was set to &quot;any Near-RT RIC&quot; before.</b> It no longer connects by itself: choose the RIC {name} connects to
+                {st?.connected_to ? ` (it stays on ${st.connected_to} until then)` : ""}.{" "}
               </>
             )}
+            {!rics.length && "No Near-RT RIC runs yet: deploy one (Tossi NRT RIC › Deploy), then choose it here. "}
             E2 agents of the CU-CP, DU and CU-UP, with measurements (KPM) and control (RC).{" "}
-            {st?.ric ? (st.deployed && !st.connected_to ? `${name} is redeployed once to connect (its gNB restarts).` : "") : "When a Near-RT RIC appears, a running stack is redeployed once to connect (its gNB restarts)."}
+            {st?.deployed ? `Choosing a RIC redeploys ${name} once to connect (its gNB restarts).` : ""}
           </div>
         </>
       )}
