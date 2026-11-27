@@ -36,7 +36,7 @@ export function CoreFramework() {
         : `${agentsUp} of ${f.agents.length} agents running` + (svcDown.length ? ` · ${svcDown.length} service${svcDown.length === 1 ? "" : "s"} not answering` : " · every service answers");
   const bad = down.length + unregistered.length + agentsDown.length + svcDown.length;
   return (
-    <Card bar={bad ? "warn" : "steel"} style={{ marginBottom: 16 }}>
+    <Card bar={bad ? "rose" : "steel"} style={{ marginBottom: 16 }}>
       <CardHead title="Core and framework" meta={<span className="t-faint">read by the NMS itself · works without TOSSI Agents</span>} />
       <div className="t-card__body t-corefw">
         <div className="t-corefw__line">
