@@ -1114,6 +1114,9 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
 
     def watch_all(self) -> None:
         """One look at every server that has a RIC of this agent's (each with its own state)."""
+        if self.clock() - getattr(self, "_introduced_at", 0.0) >= master.INTRODUCE_S:
+            self._introduced_at = self.clock()                 # this agent in the registry, through the master (MDO)
+            master.introduce(self.cfg)
         for name in self._servers_with_state():
             try:
                 with self.use(name):

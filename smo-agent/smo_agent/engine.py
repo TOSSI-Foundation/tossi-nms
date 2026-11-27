@@ -1288,6 +1288,9 @@ class Deployer:
 
     def watch_all(self) -> None:
         """One look at every server that has an SMO of this agent's (each with its own state)."""
+        if self.clock() - getattr(self, "_introduced_at", 0.0) >= master.INTRODUCE_S:
+            self._introduced_at = self.clock()                 # this agent in the registry, through the master (MDO)
+            master.introduce(self.cfg)
         for t in self.targets_of.listing():
             f = (self.cfg.state_dir if t.get("host") else self.cfg.state_dir / "targets" / t["name"]) / "state.json"
             if not f.exists():

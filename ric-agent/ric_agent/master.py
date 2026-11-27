@@ -102,3 +102,19 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
         stop.set()
         _call(cfg, "/api/v1/agents/lease", {"op": "release", "holder": holder, "root": root, "changed": bool(out["changed"])},
               opener)
+
+
+SKILLS = [('deploy', 'Deploy the Near-RT RIC', 'Install the O-RAN SC Near-RT RIC on a server'), ('stop', 'Remove the RIC', 'Uninstall what this agent installed'), ('xapps', 'xApps', 'Install or remove an xApp, with its A1 policy types'), ('e2-nodes', 'E2 nodes', 'The gNBs connected over E2'), ('status', 'Status', "The RIC's parts and their state")]
+INTRODUCE_S = 60                                       # within the master's 3-minute live window
+
+
+def introduce(cfg, opener=urllib.request.urlopen) -> str:
+    """This agent in the registry through the master (the MDO): its address, domain and skills. -> "" or why not."""
+    import os
+    addr = os.environ.get("TOSSI_RIC_AGENT_ADDR", "")
+    host, _, port = addr.rpartition(":")
+    if not host or host in ("127.0.0.1", "localhost", "0.0.0.0"):
+        return "listening on the loopback only: nobody else could call it"
+    return _post(cfg, "/api/v1/agents/domain-agents",
+                 {"name": AGENT, "domain": "ric", "role": "worker", "url": f"http://{addr}/api/ric", "server": host,
+                  "skills": [{"id": i, "name": n, "description": d} for i, n, d in SKILLS]}, opener)

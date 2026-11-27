@@ -102,3 +102,19 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
         stop.set()
         _call(cfg, "/api/v1/agents/lease", {"op": "release", "holder": holder, "root": root, "changed": bool(out["changed"])},
               opener)
+
+
+SKILLS = [('deploy', 'Deploy the SMO', 'Install the SMO on a server, healing its first deploy'), ('stop', 'Remove the SMO', 'Uninstall what this agent installed'), ('a1', 'A1 choice', 'Which Near-RT RICs this SMO controls'), ('pms-sync', 'Policy service sync', "Give the SMO's policy service its RICs"), ('unms', 'UNMS', 'Deploy or remove the UNMS portal and AIF'), ('status', 'Status', "The SMO's parts and their state")]
+INTRODUCE_S = 60                                       # within the master's 3-minute live window
+
+
+def introduce(cfg, opener=urllib.request.urlopen) -> str:
+    """This agent in the registry through the master (the MDO): its address, domain and skills. -> "" or why not."""
+    import os
+    addr = os.environ.get("TOSSI_SMO_AGENT_ADDR", "")
+    host, _, port = addr.rpartition(":")
+    if not host or host in ("127.0.0.1", "localhost", "0.0.0.0"):
+        return "listening on the loopback only: nobody else could call it"
+    return _post(cfg, "/api/v1/agents/domain-agents",
+                 {"name": AGENT, "domain": "smo", "role": "worker", "url": f"http://{addr}/api/smo", "server": host,
+                  "skills": [{"id": i, "name": n, "description": d} for i, n, d in SKILLS]}, opener)
