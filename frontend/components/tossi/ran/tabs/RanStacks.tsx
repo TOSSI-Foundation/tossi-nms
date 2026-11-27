@@ -2352,7 +2352,10 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
   // (the UE simulator's own stack is deployed from TossiRAN, UE simulator)
   const stacks = (data?.stacks ?? []).filter((s) => (s.group === "ISAC") === isac && s.group !== "UE simulator");
   const stack = sel === NEW ? undefined : (stacks.find((s) => s.name === sel) ?? stacks.find((s) => s.deployed) ?? stacks[0]);
-  const compsQ = useRanPoll<{ components: Comp[] }>(stack ? `/api/deploy/stacks/${stack.name}/status` : null, 5000);
+  type NtnPass = { phase: "in view" | "over" | "waiting" | "unknown"; words: string; elevation?: number | null; ue?: string | null };
+  const compsQ = useRanPoll<{ components: Comp[]; pass?: NtnPass | null }>(stack ? `/api/deploy/stacks/${stack.name}/status` : null, 5000);
+  // an NTN stack's satellite pass, from its LEO tracker: Running to Kubernetes says nothing of the pass (operator 2026-11-27)
+  const pass = compsQ.data?.pass ?? null;
   const comps = compsQ.data?.components;
   const live = liveOf(comps, procsQ.data, (stack?.configs ?? []).map((c) => c.name));
   const active = jobs.find((j) => j.state === "running" || j.state === "orphaned");
@@ -2509,6 +2512,11 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
               <Card>
                 <div className="t-card__body t-ran-stack">
                   <Seg options={isac ? ISAC_TABS : TABS} value={tab} onChange={setTab} />
+                  {pass && (
+                    <div className={`t-banner ${pass.phase === "over" ? "t-banner--warn" : pass.phase === "in view" ? "t-banner--ok" : ""}`} role="status" style={{ marginTop: 10 }}>
+                      <b>Satellite pass:</b>&nbsp;<span>{pass.words}</span>
+                    </div>
+                  )}
                   {tab === "Readiness" && <div className="t-ran-agent"><Readiness key={`${stack.name}-${coreSet}`} stack={stack.name} /></div>}
                   {tab === "Visualizer" && <IsacConfig />}
                   {tab === "Configs" && (
