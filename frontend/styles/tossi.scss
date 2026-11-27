@@ -5982,3 +5982,20 @@ button.t-orch__row {
   &:hover { background: var(--surface-muted); }
 }
 @media (max-width: 900px) { .t-mdotop__doms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Agents page (operator 2026-11-27): a monolithic gNB's CU and DU agents in one "gNB agent" box, each part opens its agent */
+.t-agent--gnb { cursor: default; }
+.t-agent__part {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  b { font-size: 14.5px; }
+  &:hover { background: var(--surface-muted); }
+}

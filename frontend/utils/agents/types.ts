@@ -20,6 +20,9 @@ export interface Agent {
   checks?: KpiReading[];
   lastSeen?: string;
   openIncidents?: number;
+  /** the NF instances it watches, from its facts ("cu-n2:rfsim-gnb" -> "rfsim-gnb"): a CU and a DU agent watching the
+   * same one are watching one monolithic gNB */
+  instances?: string[];
   /** the agent it sits under (the DU agent for the PHY agent, the RAN supervisor for the DU agent): the nearest of the
    * parents it reports that runs; none for the master */
   parent?: string;

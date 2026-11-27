@@ -80,7 +80,60 @@ const treeOrder = (list: Agent[]) => {
   return out.length === list.length ? out : list;
 };
 
-function AgentCard({ a, onOpen, master }: { a: Agent; onOpen: () => void; master?: boolean }) {
+// a monolithic gNB (rfsim-gnb, split8-*-gnb, split72-gnb ...): one process runs the CU and the DU, so the CU agent and
+// the DU agent of its stack both watch it. They are shown as ONE "gNB agent" box (operator 2026-11-27), each still
+// opening on its own. -> the CU agent's id -> its DU agent, for every such pair
+const isRole = (a: Agent, r: "cu" | "du") => new RegExp(`^${r}-agent(-|$)`).test(a.id);
+function gnbPairs(list: Agent[]): Map<string, Agent> {
+  const out = new Map<string, Agent>();
+  for (const cu of list.filter((a) => isRole(a, "cu"))) {
+    const du = list.find(
+      (d) => isRole(d, "du") && d.server === cu.server && d.stack === cu.stack && (d.instances ?? []).some((i) => (cu.instances ?? []).includes(i)),
+    );
+    if (du) out.set(cu.id, du);
+  }
+  return out;
+}
+
+function GnbCard({ cu, du, onOpen }: { cu: Agent; du: Agent; onOpen: (a: Agent) => void }) {
+  const gnb = (cu.instances ?? []).filter((i) => (du.instances ?? []).includes(i));
+  const open = (cu.openIncidents ?? 0) + (du.openIncidents ?? 0);
+  return (
+    <div className="t-agent t-dom--ran t-agent--gnb">
+      <div className="t-agent__band">
+        <AgentGlyph domain="ran" size={42} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="t-agent__name">gNB agent</div>
+          <div className="t-agent__where">{[gnb.join(", "), cu.target].filter((x) => x && !/^[-–—]$/.test(x)).join(" · ")}</div>
+        </div>
+      </div>
+      <div className="t-agent__body">
+        <div className="t-agent__role">One gNB process runs the CU and the DU: its CU agent and DU agent watch it together.</div>
+        {[
+          ["CU part", cu],
+          ["DU part", du],
+        ].map(([label, a]) => {
+          const ag = a as Agent;
+          return (
+            <button key={ag.id} type="button" className="t-agent__part" onClick={() => onOpen(ag)} title={`Open the ${ag.name}`}>
+              <b>{label as string}</b>
+              <AgentStatePill state={ag.state} lastSeen={ag.lastSeen} />
+              <Health checks={ag.checks ?? []} silent={ag.state === "unreachable"} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="t-agent__foot">
+        <Icon.clock size={14} stroke="var(--text-faint)" />
+        <span>{[cu.lastAction, du.lastAction].filter(Boolean).sort((x, y) => (x!.at < y!.at ? 1 : -1)).map((x) => `${x!.text} · ${ago(x!.at)}`)[0] ?? "No actions yet"}</span>
+        {open > 0 && <span className="t-pill t-pill--warn no-dot">{open} open {open === 1 ? "incident" : "incidents"}</span>}
+      </div>
+    </div>
+  );
+}
+
+function AgentCard({ a, onOpen, master, pair, onAgent }: { a: Agent; onOpen: () => void; master?: boolean; pair?: Agent; onAgent?: (a: Agent) => void }) {
+  if (pair && onAgent) return <GnbCard cu={a} du={pair} onOpen={onAgent} />;
   const checks = a.checks ?? [];
   const top = ordered(checks).slice(0, master ? 0 : 3);
   return (
@@ -166,7 +219,7 @@ function Hang({ list, onOpen, through, top }: { list: Agent[]; onOpen: (a: Agent
 // what is under an agent: its sub-agents with none of their own hanging on its line, then the ones that have their own
 // (the DU and CU agents): their cards side by side in one row, one column wide each and one height (the grid's row),
 // and what is under each of them in the next row
-function Under({ a, all, onOpen, top }: { a: Agent; all: Agent[]; onOpen: (a: Agent) => void; top?: boolean }) {
+function Under({ a, all, onOpen, top, pairs }: { a: Agent; all: Agent[]; onOpen: (a: Agent) => void; top?: boolean; pairs?: Map<string, Agent> }) {
   const kids = kidsIn(a.id, all);
   const big = kids.filter((k) => kidsIn(k.id, all).length > 0);
   const small = kids.filter((k) => kidsIn(k.id, all).length === 0);
@@ -178,13 +231,13 @@ function Under({ a, all, onOpen, top }: { a: Agent; all: Agent[]; onOpen: (a: Ag
           {big.map((k) => (
             <div key={k.id} className="t-org__kid">
               <div className="t-org__node">
-                <AgentCard a={k} onOpen={() => onOpen(k)} />
+                <AgentCard a={k} onOpen={() => onOpen(k)} pair={pairs?.get(k.id)} onAgent={onOpen} />
               </div>
             </div>
           ))}
           {big.map((k) => (
             <div key={`${k.id}:under`} className="t-org__under">
-              <Under a={k} all={all} onOpen={onOpen} />
+              <Under a={k} all={all} onOpen={onOpen} pairs={pairs} />
             </div>
           ))}
         </div>
@@ -194,13 +247,13 @@ function Under({ a, all, onOpen, top }: { a: Agent; all: Agent[]; onOpen: (a: Ag
 }
 
 // one agent at the top of a column's chart and everything under it
-function Branch({ a, all, onOpen, top }: { a: Agent; all: Agent[]; onOpen: (a: Agent) => void; top?: boolean }) {
+function Branch({ a, all, onOpen, top, pairs }: { a: Agent; all: Agent[]; onOpen: (a: Agent) => void; top?: boolean; pairs?: Map<string, Agent> }) {
   return (
     <div className="t-org__branch">
       <div className={`t-org__node${top ? " is-top" : ""}`}>
-        <AgentCard a={a} onOpen={() => onOpen(a)} />
+        <AgentCard a={a} onOpen={() => onOpen(a)} pair={pairs?.get(a.id)} onAgent={onOpen} />
       </div>
-      <Under a={a} all={all} onOpen={onOpen} top={top} />
+      <Under a={a} all={all} onOpen={onOpen} top={top} pairs={pairs} />
     </div>
   );
 }
@@ -435,7 +488,9 @@ function AgentsView() {
           <div className="t-agentnet__bus" />
           <div className="t-agentnet__cols">
             {COLS.map((c) => {
-              const all = treeOrder(here.filter((a) => a.domain === c.domain));
+              const pairs = gnbPairs(here.filter((a) => a.domain === c.domain));
+              const paired = new Set(Array.from(pairs.values()).map((d) => d.id));
+              const all = treeOrder(here.filter((a) => a.domain === c.domain && !paired.has(a.id)));
               const org = all.some((a) => parentIn(a, all));
               const list = all;
               const stacks = Array.from(new Set(list.map((a) => a.stack).filter(Boolean)));
@@ -462,11 +517,11 @@ function AgentsView() {
                     {org ? (
                       <div className="t-org">
                         {kidsIn(undefined, all).map((r) => (
-                          <Branch key={r.id} a={r} all={all} onOpen={setOpen} top />
+                          <Branch key={r.id} a={r} all={all} onOpen={setOpen} top pairs={pairs} />
                         ))}
                       </div>
                     ) : (
-                      list.map((a) => <AgentCard key={a.id} a={a} onOpen={() => setOpen(a)} />)
+                      list.map((a) => <AgentCard key={a.id} a={a} onOpen={() => setOpen(a)} pair={pairs.get(a.id)} onAgent={setOpen} />)
                     )}
                     {list.length === 0 && <div className="t-agentcol__empty">No {c.title} agents on this site.</div>}
                   </div>

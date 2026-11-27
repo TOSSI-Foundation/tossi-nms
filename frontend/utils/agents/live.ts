@@ -892,6 +892,18 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
     return placed[id] || { address: "", stack: "" };
   };
 
+  // the NF instances an agent watches: what its facts are about (a CU/DU agent's facts end in ":<deployment>")
+  const instancesOf = (id: string): string[] =>
+    Array.from(
+      new Set(
+        ((facts?.[id]?.facts || []) as Json[])
+          .map((f) => String(f?.id || ""))
+          .filter((x) => /^(cu|du)-[a-z0-9-]+:/.test(x))
+          .map((x) => x.slice(x.indexOf(":") + 1))
+          .filter(Boolean),
+      ),
+    ).sort();
+
   const readingsOf = (id: string): KpiReading[] =>
     Object.entries((kpiAgents[id]?.kpis || {}) as Json).map(([k, r]) => ({
       name: humanize(k),
@@ -928,6 +940,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       checks,
       lastSeen: ts ? iso(ts) : undefined,
       openIncidents: mine.filter((i) => i.status !== "fixed").length,
+      instances: instancesOf(id),
     };
   });
 
