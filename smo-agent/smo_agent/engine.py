@@ -975,11 +975,30 @@ class Deployer:
             self._run(job, f"kubectl -n {ns} logs {p['name']} --all-containers --tail=20 2>&1 | tail -n 40", 60)
 
     # ---- clean-up ---------------------------------------------------------------------------------------------
+    # the SMO's Kafka objects: Strimzi's topic and user operators hold each one (a finalizer) until they removed it from the
+    # broker. With the broker down they never can, and the uninstall scripts' deletes wait forever (live 2026-11-27: 24
+    # topics stuck from 09:51, the reinstall's clean-up hung 20 min behind a broker crash-looping on a missing Keycloak realm)
+    KAFKA_KINDS = ("kafkatopic", "kafkauser")
+
+    def _release_kafka_objects(self, job: Job) -> None:
+        """Before the SMO is removed: its Kafka topics and users let go of Strimzi's finalizer. The broker that holds them is
+        removed with them, so nothing is left behind; only the SMO's own namespaces are touched."""
+        for ns in SMO_PV_NAMESPACES:
+            rc, out = self.sh(f"kubectl get {','.join(self.KAFKA_KINDS)} -n {shlex.quote(ns)} -o name 2>/dev/null", 60)
+            names = [n for n in (out or "").split() if n.strip()] if rc == 0 else []
+            if not names:
+                continue
+            patch = shlex.quote('{"metadata":{"finalizers":null}}')
+            for n in names:
+                self.sh(f"kubectl patch {shlex.quote(n)} -n {shlex.quote(ns)} --type=merge -p {patch}", 30)
+            job.log(f"== {ns}: {len(names)} Kafka topics/users let go of Strimzi's hold (the broker goes with them)")
+
     def _cleanup(self, job: Job) -> bool:
         """uninstall-all.sh on a dedicated cluster. On a shared one only what 2-install-oran.sh makes is removed: its three
         uninstall scripts (not the simulators' or the CI's, whose namespaces are not ours), and the SMO's own volumes instead
         of the one line that deletes every PersistentVolume of the cluster."""
         sc, c = self._scripts, self.cfg
+        self._release_kafka_objects(job)
         if c.dedicated_cluster:
             self._run(job, f"bash {shlex.quote(sc)}/uninstall-all.sh", 1800, cwd=sc)
         else:

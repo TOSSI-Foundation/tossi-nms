@@ -63,6 +63,8 @@ export type Status = {
   /** a deploy job is installing it now: the pods that exist so far */
   deploying?: boolean;
   flavour?: string;
+  /** the components the SMO was deployed with (its choice), as the agent keeps it */
+  selection?: Record<string, boolean>;
   since?: number;
   namespaces: Namespace[];
   phase?: Phase;

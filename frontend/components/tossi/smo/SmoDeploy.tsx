@@ -238,7 +238,11 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   if (ch.error && !ch.data) return <SmoProblem error={ch.error} what="components" />;
   const needs: Needs | undefined = fl.data?.needs;
   const choices = ch.data?.components ?? [];
-  const sel = selection(choices, picks);
+  // an SMO deployed (or deploying): its own choice is what the page shows, the operator's changes on top (operator
+  // 2026-11-27: "when I deployed it, it should show the things I chose")
+  const now0 = status.data;
+  const deployed = now0 && now0.phase && now0.phase !== "idle" ? now0.selection ?? {} : {};
+  const sel = selection(choices, { ...deployed, ...picks });
   const bad = ruleProblems(choices, sel);
   const key = JSON.stringify([sel, installK8s, target]);
   // a check is of one choice on one cluster: another choice makes it old
