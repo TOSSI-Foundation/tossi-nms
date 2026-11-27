@@ -23,7 +23,7 @@ FIX = Path(__file__).parent / "fixtures"
 HUB = images.DEFAULT_HUB
 GIT = shutil.which("git", path="/usr/bin:/usr/local/bin:/bin") or "git"
 SCRIPTS = "smo-install/scripts/sub-scripts"
-REC = components.selection(None)
+REC = components.selection({"common": False, "ranpm": False})   # the SMO the live image list was taken from (no common services)
 FULL = dict(components.FULL)
 # the images the live SMO pulled (the recommended choice, 2026-11-20): the ground truth the required list is held to
 LIVE = [x.strip() for x in (FIX / "live-smo-images.txt").read_text().splitlines() if x.strip()]
@@ -336,7 +336,7 @@ class Deploy(Base):
         self.assertTrue(ck["ok"], ck)
         self.assertEqual(rep["verdict"], "ready" if not rep["prepare"] else "prepare")
         heads = [x for x in w.calls("curl") if "/manifests/" in x]
-        self.assertEqual(len(heads), len(images.required(REC, HUB)))
+        self.assertEqual(len(heads), len(images.required(components.selection(None), HUB)))   # the default choice
         self.assertTrue(all(f"/v2/{HUB}/" in x for x in heads))
         self.assertIn(f"all {len(heads)} images of this choice on {HUB}", ck["need"])
 
@@ -348,7 +348,7 @@ class Deploy(Base):
         block = " ".join(p["text"] for p in rep["problems"] if p["level"] == "block")
         self.assertIn(f"{HUB}/sdnc-image:2.6.1", block)
         self.assertIn(f"{HUB}/kubectl:1.25.15", block)
-        self.assertIn("2 of 54 are not on", block)
+        self.assertIn("2 of 70 are not on", block)
         self.assertIn("the admin team must push the images from /home/four/sushant/images-oci first", block)
 
     def test_a_repository_that_is_not_there_yet_is_missing_too(self):

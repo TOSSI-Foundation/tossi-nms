@@ -48,7 +48,9 @@ FULL = {c["key"]: c["default"] for c in COMPONENTS}                # the Full SM
 # 2026-11-18: minio-0 and minio-client never started); since 2026-11-27 a build of the same MinIO release replaces them (images.REPLACED).
 # They stay off here until a full SMO with them has run (Keycloak/OPA settings of MinIO untested); RANPM's components all use MinIO
 # (oran_oom/smo/ranpm/charts/dfc, pm-producer-json2kafka, kafka-producer-pm-*), so it goes with them. The operator may choose both.
-RECOMMENDED = {"common": False, "ranpm": False}
+# 2026-11-27: the replacement MinIO ran in a full SMO on one (S3 round trip, RANPM's dfc/pmlog/producers up, no Keycloak/OPA
+# error): the common services and RANPM are part of the recommended SMO again (they go together: Kafka's Keycloak realm)
+RECOMMENDED: dict = {}
 PRESELECTED = {**FULL, **RECOMMENDED}
 
 

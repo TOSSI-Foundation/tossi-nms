@@ -117,13 +117,12 @@ def without_hub(doc: dict, which: str = "oran") -> dict:
 
 
 class Choice(unittest.TestCase):
-    def test_the_preselected_choice_leaves_out_the_common_services_and_ranpm(self):
-        sel = components.selection({})
+    def test_the_preselected_choice_is_the_full_smo_with_the_common_services_and_ranpm(self):
+        sel = components.selection({})                   # 2026-11-27: MinIO replaced and proven, the common services are back
         self.assertEqual(sel, components.PRESELECTED)
-        self.assertEqual((sel["common"], sel["ranpm"]), (False, False))
-        self.assertTrue(all(v for k, v in sel.items() if k not in ("common", "ranpm", "a1controller")))   # the rest of the SMO stays
+        self.assertEqual((sel["common"], sel["ranpm"]), (True, True))
         self.assertEqual(components.problems(sel)[0], [])                                                # and it is allowed
-        self.assertFalse(components.is_full(sel))
+        self.assertTrue(components.is_full(sel))
         self.assertNotEqual(FULL_FLAVOUR, "default")
 
     def test_the_full_smo_is_the_default_flavours_choice_in_a_folder_of_its_own(self):
@@ -154,17 +153,17 @@ class Choice(unittest.TestCase):
     def test_the_agent_offers_the_recommended_choice_and_says_what_the_default_flavour_has(self):
         d = deployer(World())
         by = {c["key"]: c for c in d.components()["components"]}
-        self.assertEqual((by["common"]["default"], by["common"]["in_default_flavour"]), (False, True))
-        self.assertEqual((by["ranpm"]["default"], by["ranpm"]["in_default_flavour"]), (False, True))
+        self.assertEqual((by["common"]["default"], by["common"]["in_default_flavour"]), (True, True))
+        self.assertEqual((by["ranpm"]["default"], by["ranpm"]["in_default_flavour"]), (True, True))
         self.assertEqual((by["pms"]["default"], by["pms"]["in_default_flavour"]), (True, True))
-        self.assertNotIn("Common services", " ".join(d.flavours()["flavours"][0]["includes"]))
+        self.assertIn("Common services", " ".join(d.flavours()["flavours"][0]["includes"]))
 
     def test_the_common_services_need_ranpm_for_kafkas_keycloak_realm(self):
         bad = components.problems(components.selection({"common": True, "ranpm": False}))[0]
         self.assertTrue(any("need RANPM" in b for b in bad))
 
     def test_ranpm_needs_the_common_services(self):
-        bad, _ = components.problems(components.selection({"ranpm": True}))
+        bad, _ = components.problems(components.selection({"ranpm": True, "common": False}))
         self.assertEqual(bad, ["RANPM needs the common services (its components use MinIO)."])
         self.assertEqual(components.problems(components.selection({"ranpm": True, "common": True}))[0], [])
 
@@ -187,7 +186,7 @@ class Choice(unittest.TestCase):
         base = w.dep / "smo-install" / "helm-override" / name
         # the choice itself, beside the values that point every image at our Docker Hub (test_hub.py checks those)
         self.assertEqual(without_hub(yaml.safe_load((base / "oran-flavour-config.yaml").read_text())),
-                         {"nonrtric": {"installA1simulator": False, "installRanpm": False}, "common": {"enabled": False}})
+                         {"nonrtric": {"installA1simulator": False}})
         self.assertEqual(set(without_hub(yaml.safe_load((base / "onap-flavour-config.yaml").read_text()) or {}, "onap")), {"policy"})    # only the ONAP fixes
         # the same choice, the same folder
         self.assertEqual(components.flavour_name(sel), name)
