@@ -5880,7 +5880,7 @@ button.t-orch__row {
 .t-ov-setup .t-ov-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1200px) { .t-ov-setup .t-ov-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .t-ov-setup .t-ov-products { grid-template-columns: minmax(0, 1fr); } }
-.t-ov-setup .t-ov-product { border-width: 3px; border-color: var(--ink-faint, var(--input-border)); border-left-color: var(--primary); }
+.t-ov-setup .t-ov-product { border-width: 3px; border-left-width: 6px; border-color: var(--ink-faint, var(--input-border)); border-left-color: var(--primary); }
 .t-ov-setup .t-ov-setupbox { border-width: 3px; border-color: var(--ink-faint, var(--input-border)); }
 .t-ov-setup .t-ov-setups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .t-ov-setup .t-ov-setups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
