@@ -74,13 +74,33 @@ COMPOSE = (
 )
 
 
-def steps(home: str = HOME, tool_port: int = 8181) -> list[tuple[str, str]]:
+
+# AIF's images, as its compose files and Fabric's core.yaml name them upstream: every one comes from our Docker Hub instead
+# (operator rule: images only from docker.io/<hub>; name = the last part of the source path, tag unchanged)
+AIF_IMAGES = ("hyperledger/fabric-orderer", "hyperledger/fabric-peer", "hyperledger/fabric-tools", "hyperledger/fabric-ca",
+              "quay.io/keycloak/keycloak", "prom/prometheus", "grafana/grafana")
+COMPOSE_FILES = ("docker-compose.yml", "network/docker-compose-net.yml", "network/docker-compose-ca.yml")
+
+
+def hub_cmd(home: str, hub: str) -> str:
+    """One command, on the server, run in AIF's folder: its images renamed to docker.io/<hub>/..., and the chaincode builder
+    and runtime the peers pull (fabric-ccenv, fabric-baseos, at the peers' two-digit version) too."""
+    h = shlex.quote(home)
+    seds = " ".join(f"-e 's#image: *{src}:#image: docker.io/{hub}/{src.rsplit('/', 1)[1]}:#'" for src in AIF_IMAGES)
+    files = " ".join(shlex.quote(f) for f in COMPOSE_FILES)
+    return (f"cd {h} && sed -i {seds} {files} && "
+            f"v=$(grep -m1 -oE 'fabric-peer:[0-9]+\\.[0-9]+' network/docker-compose-net.yml | cut -d: -f2) && [ -n \"$v\" ] && "
+            f"sed -i -e \"s#\\$(DOCKER_NS)/fabric-ccenv:\\$(TWO_DIGIT_VERSION)#docker.io/{hub}/fabric-ccenv:$v#\" "
+            f"-e \"s#\\$(DOCKER_NS)/fabric-baseos:\\$(TWO_DIGIT_VERSION)#docker.io/{hub}/fabric-baseos:$v#\" network/peercfg/core.yaml")
+
+def steps(home: str = HOME, tool_port: int = 8181, hub: str = "adityagairola23") -> list[tuple[str, str]]:
     """The AIF install on the server, after its source is in `home`. Nothing waits for a terminal (stdin is /dev/null:
     configure-secrets takes its defaults, provisioning gets --yes)."""
     h = shlex.quote(home)
     compose = f"docker compose -f docker-compose.yml -f {OVERRIDE}"
     return [
         ("Docker Compose v2 (installed when missing)", COMPOSE),
+        ("its images from our Docker Hub", hub_cmd(home, hub)),
         ("prerequisites (Docker, Go, the Fabric tools)", f"cd {h} && bash scripts/install-prereqs.sh </dev/null"),
         ("secrets (defaults)", f"cd {h} && bash scripts/configure-secrets.sh </dev/null"),
         ("UNMS's tool-server certificate", tls_cmd(home)),
