@@ -182,7 +182,8 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
   const status = useRicStatus(target);
   const servers = useServers();
   const chosen = servers.data?.servers.find((x) => x.name === target);
-  const where = serverLabel(target ?? "host");
+  // the address, never "this server" or a host name (operator 2026-11-26/27)
+  const where = chosen?.address || serverLabel(target ?? "host");
   const jobs = useJobs();
   const refresh = useRicRefresh();
   const { admin, why } = useRicAdmin();
@@ -236,7 +237,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
   const keepWhy = !admin ? why : running ? `A ${running.action} job is running` : "";
 
   return (
-    <>
+    <div className="t-deploy-page">
       <PageHead title={tabs ? "Deploy" : "Deploy Near-RT RIC"} sub={tabs ? SUB_TAB : SUB} />
       {tabs}
       <ErrLine text={err} />
@@ -313,6 +314,16 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
       <div className="t-gap-after">
         <RicRans />
       </div>
+
+      {here && (
+        <>
+          <RegistrationCard reg={st?.registration} smoUrl={st?.smo_url} />
+          <LinksCard reg={st?.registration} />
+        </>
+      )}
+
+      <RicA1Card admin={admin} why={why} ricTarget={target ?? "host"} />
+
       <Card>
         <CardHead
           title="4 · Deploy"
@@ -354,7 +365,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
           )}
           <ConfirmAction
             label="Stop the RIC"
-            className="t-btn"
+            className="t-btn t-btn--stop"
             disabled={!admin || h === "none" || !!running}
             title={!admin ? why : h === "none" ? `No RIC of this agent is deployed on ${where}` : running ? `A ${running.action} job is running` : undefined}
             question={`Remove the RIC from ${where}?`}
@@ -365,15 +376,6 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
           {deployWhy && !running && <span className="t-faint">{deployWhy}</span>}
         </div>
       </Card>
-
-      {here && (
-        <>
-          <RegistrationCard reg={st?.registration} smoUrl={st?.smo_url} />
-          <LinksCard reg={st?.registration} />
-        </>
-      )}
-
-      <RicA1Card admin={admin} why={why} ricTarget={target ?? "host"} />
       <RicXapps />
 
       <Card>
@@ -389,6 +391,6 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
           )}
         </div>
       </Card>
-    </>
+    </div>
   );
 }

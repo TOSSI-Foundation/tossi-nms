@@ -451,6 +451,7 @@ function DeployView() {
   // ISAC is part of TossiRAN: its stacks are a second row under the TossiRAN tab (?view=isac)
   const tabs = (
     <ViewSwitch
+      primary
       value={view === "isac" || view === "dapp" ? "ran" : view}
       onChange={setView}
       options={[

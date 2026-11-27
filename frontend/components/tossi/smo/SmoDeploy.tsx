@@ -200,7 +200,8 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const status = useSmoStatus(target);
   const servers = useServers();
   const chosen = servers.data?.servers.find((x) => x.name === target);
-  const where = serverLabel(target ?? "host");
+  // the address, never "this server" or a host name (operator 2026-11-26/27)
+  const where = chosen?.address || serverLabel(target ?? "host");
   const jobs = useJobs();
   const refresh = useSmoRefresh();
   const { admin, why } = useSmoAdmin();
@@ -270,7 +271,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const reinstallWhy = !admin ? why : running ? `A ${running.action} job is running` : bad.length ? "This choice cannot be installed: see the rules above" : "";
 
   return (
-    <>
+    <div className="t-deploy-page">
       <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
       {tabs}
       <Running what="SMO" servers={servers.data?.servers} label={serverLabel} />
@@ -321,10 +322,12 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
         </div>
       </Card>
 
+      <SmoA1Card admin={admin} why={why} target={target ?? ""} onJob={setPicked} />
+
       <Card>
         <CardHead
           title="4 · Deploy"
-          meta={st && h !== "none" ? `${target}: ${st.flavour ?? "SMO"} ${h === "starting" ? `(attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2})` : ""}` : undefined}
+          meta={st && h !== "none" ? `${where}: ${st.flavour ?? "SMO"} ${h === "starting" ? `(attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2})` : ""}` : undefined}
         />
         <div className="t-card__body t-row t-ran-actions" style={{ gap: 10, flexWrap: "wrap" }}>
           {!unmsQ.data?.installed && <UnmsWithSmo c={unmsC} set={setUnmsC} disabled={!admin} smoHere={!!here} others={smoElsewhere} />}
@@ -363,7 +366,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
           )}
           <ConfirmAction
             label="Stop the SMO"
-            className="t-btn"
+            className="t-btn t-btn--stop"
             disabled={!admin || h === "none" || !!running}
             title={!admin ? why : h === "none" ? `No SMO is deployed on ${where}` : running ? `A ${running.action} job is running` : undefined}
             question={`Remove the SMO from ${where}?`}
@@ -376,7 +379,6 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
       </Card>
 
       <UnmsCard admin={admin} target={target ?? ""} onJob={setPicked} />
-      <SmoA1Card admin={admin} why={why} target={target ?? ""} onJob={setPicked} />
 
       <Card>
         <CardHead title="Job" />
@@ -391,6 +393,6 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
           )}
         </div>
       </Card>
-    </>
+    </div>
   );
 }

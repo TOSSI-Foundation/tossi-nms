@@ -30,9 +30,9 @@ export function useRanTab(): [boolean, (on: boolean) => void] {
 }
 
 /** A switch of more than two views (Deploy: TossiCore, TossiRAN, ISAC). */
-export function ViewSwitch({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+export function ViewSwitch({ value, onChange, options, primary }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; primary?: boolean }) {
   return (
-    <div className="t-ran-tabswitch">
+    <div className={`t-ran-tabswitch${primary ? " t-ran-tabswitch--primary" : ""}`}>
       <Seg options={options} value={options.some((o) => o.value === value) ? value : "main"} onChange={onChange} />
     </div>
   );

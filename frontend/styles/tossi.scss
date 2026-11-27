@@ -5785,6 +5785,10 @@ button.t-orch__row {
 .t-corelink [role="radiogroup"] label:has(input:checked) { border-color: var(--primary); background: var(--selected-tint); font-weight: 600; }
 .t-ran-tabswitch .t-seg { padding: 4px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
 .t-ran-tabswitch .t-seg__opt { height: 38px; padding: 0 20px; font-size: 15.5px; font-weight: 600; }
+/* the Deploy page's product switch (TossiCore | TossiRAN | Tossi SMO | Tossi NRT RIC): the top level, bolder than any switch below it */
+.t-ran-tabswitch--primary .t-seg { padding: 5px; border: 3px solid var(--primary); }
+.t-ran-tabswitch--primary .t-seg__opt { height: 44px; padding: 0 24px; font-size: 16.5px; font-weight: 700; color: var(--text); }
+.t-ran-tabswitch--primary .t-seg__opt.is-active { box-shadow: inset 0 0 0 2px var(--primary); color: var(--text-link); }
 .t-corelink label.t-corelink__title { font-size: 17px; font-weight: 700; color: var(--heading); }
 
 /* A box of options (the UNMS choices in the SMO's Deploy step and card): bolder, bigger to click (operator 2026-11-26) */
@@ -5915,3 +5919,11 @@ button.t-orch__row {
 .t-ov-attention__item .t-faint { color: var(--text-muted); }
 .t-ov-attention__item:hover { text-decoration: underline; }
 .t-ov-attention__item.is-bad { color: var(--danger-fg, var(--danger, #c53030)); }
+
+/* SMO and RIC Deploy pages: a gap between every box (operator 2026-11-27: "boxes merged to each other") */
+.t-deploy-page { display: flex; flex-direction: column; gap: 16px; }
+.t-deploy-page > .t-card { margin: 0; }
+/* Stop the SMO / Stop the RIC: removes everything, so it reads red and bold */
+.t-btn.t-btn--stop { border: 2px solid var(--danger-solid); color: var(--danger-fg); font-weight: 700; background: var(--surface); }
+.t-btn.t-btn--stop:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger-strong); }
+.t-btn.t-btn--stop:disabled { opacity: .55; }
