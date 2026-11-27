@@ -6019,3 +6019,12 @@ button.t-orch__row {
 .t-run__end b { color: var(--term-ok); letter-spacing: 0.08em; }
 .t-run__end.is-bad { background: color-mix(in srgb, var(--term-bad) 12%, transparent); border-color: color-mix(in srgb, var(--term-bad) 45%, transparent); }
 .t-run__end.is-bad b { color: var(--term-bad); }
+
+/* dApps page: the core box sits inside the dApps card as one of its sections, not a second framed card, with room
+   below it before "dApps the DU loads" (operator 2026-11-27) */
+.t-dapps-core {
+  margin: 4px 0 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--divider);
+  > .t-corelink { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; }
+}

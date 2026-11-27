@@ -85,7 +85,9 @@ export function Deploy() {
             <ErrLine text={stack.error ?? err} />
             {/* which core this stack's gNB serves, as on the TOSSI RAN page (operator 2026-11-27: "I don't have any option
                 of which core to connect to in our dApps page"): the same box, the same saved choice */}
-            <CoreLink stack={stack as never} admin={admin} why={why} onReady={() => setVer((n) => n + 1)} />
+            <div className="t-dapps-core">
+              <CoreLink stack={stack as never} admin={admin} why={why} onReady={() => setVer((n) => n + 1)} />
+            </div>
             <Settings key={`${stack.name}-${ver}`} stack={stack} others={ranStacks(stacks.data?.stacks ?? []).map((s) => s.name).filter((n) => n !== stack.name)} pkgs={cat.data.packages} containers={cat.data.containers.map((c) => c.id)} admin={admin} why={why}
               onJob={() => jobs.refetch()} onSaved={() => setVer((n) => n + 1)} setErr={setErr} running={job?.state === "running"} />
           </>
