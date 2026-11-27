@@ -24,6 +24,13 @@ const ACTION_TEXT = { check: "Check", deploy: "Deploy", stop: "Stop", reinstall:
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Why the RIC cannot be deployed on a server of this kind, in words, or "" when the agent may try (it decides at the check). */
+
+/** A server's name as the operator reads it: its address (never "this server": operator 2026-11-26/27). */
+function useAddr(): (name: string) => string {
+  const s = useServers();
+  return (name: string) => s.data?.servers.find((x) => x.name === name)?.address || serverLabel(name);
+}
+
 function kindWhy(s: ServerLook | undefined): string {
   switch (s?.kind) {
     case "has-ran":
@@ -42,6 +49,7 @@ function kindWhy(s: ServerLook | undefined): string {
 }
 
 function ReportView({ r }: { r: Report }) {
+  const addr = useAddr();
   const c = r.cluster;
   const shared = sharedNotice(c ? { name: r.target, kind: "shared", fits: true, recommended: false, summary: "", blocks: [], facts: { cluster: c } } : undefined);
   const ran = r.ran ?? [];
@@ -49,7 +57,7 @@ function ReportView({ r }: { r: Report }) {
     <>
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <Pill tone={VERDICT_TONE[r.verdict as Verdict]}>{VERDICT_TEXT[r.verdict as Verdict]}</Pill>
-        <span className="t-faint">{`checked ${stamp(r.t * 1000)} on ${serverLabel(r.target || "host")}`}</span>
+        <span className="t-faint">{`checked ${stamp(r.t * 1000)} on ${addr(r.target || "host")}`}</span>
       </div>
       {ran.length > 0 && (
         <div className="t-banner t-banner--down" role="alert">
@@ -108,6 +116,7 @@ function ReportView({ r }: { r: Report }) {
 }
 
 function JobView({ id }: { id: string }) {
+  const addr = useAddr();
   const q = useJob(id);
   const refresh = useRicRefresh();
   const { admin } = useRicAdmin();
@@ -122,7 +131,7 @@ function JobView({ id }: { id: string }) {
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <Pill tone={JOB_TONE[j.state]}>{j.state === "running" ? "Running" : j.state === "ok" ? "Done" : j.state === "failed" ? "Failed" : "Cancelled"}</Pill>
         <span>{ACTION_TEXT[j.action]}</span>
-        <span className="t-faint">{`on ${serverLabel(j.target || "host")}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
+        <span className="t-faint">{`on ${addr(j.target || "host")}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
         {j.state === "running" && (
           <button
             type="button"
@@ -150,6 +159,7 @@ function JobView({ id }: { id: string }) {
 }
 
 function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onPick: (id: string) => void }) {
+  const addr = useAddr();
   if (jobs.length < 2) return null;
   return (
     <div className="t-ran-scroll">
@@ -161,7 +171,7 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
           {jobs.slice(0, 8).map((j) => (
             <tr key={j.id} className={`is-clickable${j.id === current ? " is-selected" : ""}`} onClick={() => onPick(j.id)}>
               <td>{ACTION_TEXT[j.action]}</td>
-              <td className="t-mono">{serverLabel(j.target || "host")}</td>
+              <td className="t-mono">{addr(j.target || "host")}</td>
               <td><Pill tone={JOB_TONE[j.state]}>{j.state}</Pill></td>
               <td>{dur((j.ended ?? Date.now() / 1000) - j.started)}</td>
               <td>{stamp(j.started * 1000)}</td>

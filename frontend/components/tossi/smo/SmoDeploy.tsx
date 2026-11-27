@@ -28,6 +28,13 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const SMO_KEYS = ["common", "teiv"];
 const ONAP_KEYS = ["onap"];
 
+
+/** A server's name as the operator reads it: its address (never "this server": operator 2026-11-26/27). */
+function useAddr(): (name: string) => string {
+  const s = useServers();
+  return (name: string) => s.data?.servers.find((x) => x.name === name)?.address || serverLabel(name);
+}
+
 function Picker({ choices, sel, onChange, disabled }: { choices: Choice[]; sel: Record<string, boolean>; onChange: (s: Record<string, boolean>) => void; disabled: boolean }) {
   const groups: { title: string; keys: Choice[] }[] = [
     { title: "Non-RT RIC", keys: choices.filter((c) => !SMO_KEYS.includes(c.key) && !ONAP_KEYS.includes(c.key)) },
@@ -78,12 +85,13 @@ function Picker({ choices, sel, onChange, disabled }: { choices: Choice[]; sel: 
 }
 
 function ReportView({ r }: { r: Report }) {
+  const addr = useAddr();
   const shared = sharedNotice(r.cluster ? { name: r.target, kind: "shared", fits: true, recommended: false, summary: "", blocks: [], facts: { cluster: r.cluster } } : undefined);
   return (
     <>
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <Pill tone={VERDICT_TONE[r.verdict as Verdict]}>{VERDICT_TEXT[r.verdict as Verdict]}</Pill>
-        <span className="t-faint">{`checked ${stamp(r.t * 1000)} on ${serverLabel(r.target || "host")}`}</span>
+        <span className="t-faint">{`checked ${stamp(r.t * 1000)} on ${addr(r.target || "host")}`}</span>
       </div>
       {shared && (
         <div className="t-smo-list">
