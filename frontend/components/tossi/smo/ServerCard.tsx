@@ -5,7 +5,7 @@ import type { BadgeTone } from "@/utils/smo/model";
 
 // what the card reads of a server's look: the SMO's and the RIC's looks both have it
 type Look = {
-  name: string; address?: string; kind?: string; fits?: boolean; summary?: string; blocks: string[]; fix?: string;
+  name: string; address?: string; kind?: string; fits?: boolean; summary?: string; blocks: string[]; warns?: string[]; fix?: string;
   facts?: { kubernetes?: string; cpu?: string; memory?: string;
     cluster?: { exists?: boolean; nodes?: number; ready?: number; cpu?: number | string; free_cpu?: number | string; mem_gb?: number | string; free_mem_gb?: number | string } };
 };
@@ -34,7 +34,9 @@ export function ServerCard({ s, badge, on, disabled, why, never, rule, onChoose 
 }) {
   const first = never ? rule ?? "" : s.blocks[0] ?? "";
   const more = never ? s.blocks.length : Math.max(0, s.blocks.length - 1);
-  const full = [s.summary, ...(never && rule ? [rule] : []), ...s.blocks, s.fix ?? ""].filter(Boolean).join("\n");
+  // nothing refuses it: its first condition, in yellow (it can run)
+  const cond = !first && (s.warns ?? []).length ? s.warns![0] : "";
+  const full = [s.summary, ...(never && rule ? [rule] : []), ...s.blocks, ...(s.warns ?? []), s.fix ?? ""].filter(Boolean).join("\n");
   const facts = compactFacts(s);
   const name = extraName(s);
   return (
@@ -58,6 +60,12 @@ export function ServerCard({ s, badge, on, disabled, why, never, rule, onChoose 
       </span>
       {s.summary && <span className="t-smo-server__text">{s.summary}</span>}
       {facts && <span className="t-smo-server__facts">{facts}</span>}
+      {cond && (
+        <span className="t-smo-server__cond">
+          {cond}
+          {(s.warns ?? []).length > 1 && <span className="t-smo-server__more"> · +{(s.warns ?? []).length - 1} more</span>}
+        </span>
+      )}
       {first && (
         <span className="t-smo-server__why">
           {first}

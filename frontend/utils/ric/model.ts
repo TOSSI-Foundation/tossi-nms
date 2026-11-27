@@ -234,6 +234,8 @@ export function serverBadge(s: ServerLook): { text: string; tone: BadgeTone } {
       return { text: "Kubernetes parts, no cluster", tone: "danger" };
   }
   if (!s.fits) return { text: "Cannot hold the RIC", tone: "danger" };
+  // it can run here, with a condition (fewer CPUs, less disk than asked ...): yellow, the condition on the card (operator 2026-11-27)
+  if ((s.warns ?? []).length > 0) return { text: "Can run · with a condition", tone: "warn" };
   if (s.kind === "empty") return { text: "Recommended · a dedicated server, the agent installs Kubernetes", tone: "ok" };
   if (s.kind === "cluster") return { text: "Recommended · a cluster with nothing else on it", tone: "ok" };
   return { text: "Shared cluster · allowed, checked", tone: "warn" };
