@@ -79,6 +79,10 @@ def problems(sel: dict) -> tuple[list[str], list[str]]:
     # its data collector and producers use MinIO, one of the common services
     if sel["ranpm"] and not sel["common"]:
         bad.append("RANPM needs the common services (its components use MinIO).")
+    # the common services switch Kafka to Keycloak logins (patch-strimzi-kafka.sh: an OAuth listener on nonrtric-realm), and
+    # only RANPM's install creates that realm: alone they leave Kafka crashing, "Realm does not exist" (live 2026-11-27)
+    if sel["common"] and not sel["ranpm"] and sel["onap"]:
+        bad.append("The common services need RANPM: RANPM's install creates the Keycloak realm Kafka logs in with (without it the Kafka broker never starts).")
     return bad, warn
 
 

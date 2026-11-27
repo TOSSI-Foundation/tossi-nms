@@ -159,6 +159,10 @@ class Choice(unittest.TestCase):
         self.assertEqual((by["pms"]["default"], by["pms"]["in_default_flavour"]), (True, True))
         self.assertNotIn("Common services", " ".join(d.flavours()["flavours"][0]["includes"]))
 
+    def test_the_common_services_need_ranpm_for_kafkas_keycloak_realm(self):
+        bad = components.problems(components.selection({"common": True, "ranpm": False}))[0]
+        self.assertTrue(any("need RANPM" in b for b in bad))
+
     def test_ranpm_needs_the_common_services(self):
         bad, _ = components.problems(components.selection({"ranpm": True}))
         self.assertEqual(bad, ["RANPM needs the common services (its components use MinIO)."])
