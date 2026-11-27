@@ -105,6 +105,9 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
 
 
 SKILLS = [('deploy', 'Deploy the SMO', 'Install the SMO on a server, healing its first deploy'), ('stop', 'Remove the SMO', 'Uninstall what this agent installed'), ('a1', 'A1 choice', 'Which Near-RT RICs this SMO controls'), ('pms-sync', 'Policy service sync', "Give the SMO's policy service its RICs"), ('unms', 'UNMS', 'Deploy or remove the UNMS portal and AIF'), ('status', 'Status', "The SMO's parts and their state")]
+# how the master (the MDO) calls each skill when a plan step asks for it: method, path under this agent's API
+CALLS = {"deploy": ("POST", "/deploy"), "stop": ("POST", "/stop"), "a1": ("POST", "/a1"), "pms-sync": ("POST", "/pms/sync"),
+         "status": ("GET", "/status")}
 INTRODUCE_S = 60                                       # within the master's 3-minute live window
 
 
@@ -117,4 +120,6 @@ def introduce(cfg, opener=urllib.request.urlopen) -> str:
         return "listening on the loopback only: nobody else could call it"
     return _post(cfg, "/api/v1/agents/domain-agents",
                  {"name": AGENT, "domain": "smo", "role": "worker", "url": f"http://{addr}/api/smo", "server": host,
-                  "skills": [{"id": i, "name": n, "description": d} for i, n, d in SKILLS]}, opener)
+                  "token": os.environ.get("TOSSI_SMO_DEPLOY_TOKEN", ""),
+                  "skills": [{"id": i, "name": n, "description": d, **({"call": {"method": CALLS[i][0], "path": CALLS[i][1]}} if i in CALLS else {})}
+                             for i, n, d in SKILLS]}, opener)

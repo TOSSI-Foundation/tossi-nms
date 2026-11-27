@@ -61,6 +61,25 @@ class Announce(unittest.TestCase):
             b'{"ok": false, "error": "stack must be a stack id"}')), "stack must be a stack id")
 
 
+class Introduce(unittest.TestCase):
+    def test_each_skill_says_how_the_master_calls_it_and_the_token_goes_with_it(self):
+        import os
+        from unittest import mock
+        sent = []
+
+        def opener(req, timeout=0):
+            sent.append(json.loads(req.data))
+            return _Resp(b'{"ok": true}')
+        with mock.patch.dict(os.environ, {"TOSSI_SMO_AGENT_ADDR": "192.0.2.5:8100", "TOSSI_SMO_DEPLOY_TOKEN": "api-tok"}):
+            self.assertEqual(master.introduce(_cfg(), opener=opener), "")
+        body = sent[0]
+        self.assertEqual(body["token"], "api-tok")
+        calls = {s["id"]: s.get("call") for s in body["skills"]}
+        self.assertEqual(calls["status"], {"method": "GET", "path": "/status"})
+        self.assertEqual(calls["deploy"], {"method": "POST", "path": "/deploy"})
+        self.assertTrue(set(master.CALLS) <= set(calls))
+
+
 class Lease(unittest.TestCase):
     def _opener(self, answer):
         self.sent = []

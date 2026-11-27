@@ -105,6 +105,9 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
 
 
 SKILLS = [('deploy', 'Deploy the Near-RT RIC', 'Install the O-RAN SC Near-RT RIC on a server'), ('stop', 'Remove the RIC', 'Uninstall what this agent installed'), ('xapps', 'xApps', 'Install or remove an xApp, with its A1 policy types'), ('e2-nodes', 'E2 nodes', 'The gNBs connected over E2'), ('status', 'Status', "The RIC's parts and their state")]
+# how the master (the MDO) calls each skill when a plan step asks for it: method, path under this agent's API
+CALLS = {"deploy": ("POST", "/deploy"), "stop": ("POST", "/stop"), "xapps": ("POST", "/xapps/{xapp}/{op}"),
+         "e2-nodes": ("GET", "/e2/nodes"), "status": ("GET", "/status")}
 INTRODUCE_S = 60                                       # within the master's 3-minute live window
 
 
@@ -117,4 +120,6 @@ def introduce(cfg, opener=urllib.request.urlopen) -> str:
         return "listening on the loopback only: nobody else could call it"
     return _post(cfg, "/api/v1/agents/domain-agents",
                  {"name": AGENT, "domain": "ric", "role": "worker", "url": f"http://{addr}/api/ric", "server": host,
-                  "skills": [{"id": i, "name": n, "description": d} for i, n, d in SKILLS]}, opener)
+                  "token": os.environ.get("TOSSI_RIC_DEPLOY_TOKEN", ""),
+                  "skills": [{"id": i, "name": n, "description": d, **({"call": {"method": CALLS[i][0], "path": CALLS[i][1]}} if i in CALLS else {})}
+                             for i, n, d in SKILLS]}, opener)
