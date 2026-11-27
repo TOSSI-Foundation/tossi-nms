@@ -5881,6 +5881,9 @@ button.t-orch__row {
 @media (max-width: 1200px) { .t-ov-setup .t-ov-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .t-ov-setup .t-ov-products { grid-template-columns: minmax(0, 1fr); } }
 .t-ov-setup .t-ov-product { border-width: 3px; border-left-width: 6px; border-color: var(--ink-faint, var(--input-border)); border-left-color: var(--primary); }
+/* a soft teal shade from the stripe across the tile (operator 2026-11-27): the products read as the page's main choices */
+.t-ov-setup .t-ov-product { background: linear-gradient(90deg, var(--selected-tint) 0%, var(--selected-tint) 35%, var(--surface) 100%); }
+.t-ov-setup .t-ov-product:hover { background: var(--selected-tint); }
 .t-ov-setup .t-ov-setupbox { border-width: 3px; border-color: var(--ink-faint, var(--input-border)); }
 .t-ov-setup .t-ov-setups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .t-ov-setup .t-ov-setups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
