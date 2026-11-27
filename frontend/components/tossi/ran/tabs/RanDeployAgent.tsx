@@ -42,6 +42,7 @@ const VERDICT: Record<Report["verdict"], [Tone, string]> = {
 // what approving a change does, in words
 const CHANGE: Record<string, string> = {
   save_settings: "Save these settings for the stack",
+  edit_stack_file: "Change this file (the old one is kept)",
   run_action: "Run this job",
   delete_pod: "Delete this pod (its controller starts a new one)",
   // AI studio's ML agent
@@ -239,7 +240,15 @@ export function AgentChat({ stack, admin, why, base = "/api/deploy/agent", hint,
         {v.pending && (
           <div className="t-ran-agent__pending" role="alert">
             <b>{CHANGE[v.pending.tool] ?? v.pending.tool}</b>
-            <pre className="t-mono">{JSON.stringify(v.pending.input, null, 2)}</pre>
+            {v.pending.tool === "edit_stack_file" ? (
+              <div className="t-ran-agent__diff">
+                <div className="t-faint t-mono">{String(v.pending.input.path ?? "")}</div>
+                <pre className="is-del">{String(v.pending.input.find ?? "")}</pre>
+                <pre className="is-add">{String(v.pending.input.replace ?? "")}</pre>
+              </div>
+            ) : (
+              <pre className="t-mono">{JSON.stringify(v.pending.input, null, 2)}</pre>
+            )}
             {!admin && <div className="t-faint">{why}</div>}
             <div className="t-ran-fields__go">
               <button type="button" className="t-btn t-btn--primary" disabled={!admin} onClick={() => post("/decide", { approve: true })}>

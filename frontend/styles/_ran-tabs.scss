@@ -32,6 +32,8 @@
     li { margin: 2px 0; } code { font-size: 13px; padding: 0 4px; border-radius: 4px; background: var(--surface-muted); } }
   .t-ran-agent__h { font-weight: 700; color: var(--heading); }
   .t-ran-agent__code { margin: 4px 0 8px; padding: 8px 10px; border-radius: 6px; background: var(--surface-muted); font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+  .t-ran-agent__diff { display: flex; flex-direction: column; gap: 4px; pre { margin: 0; padding: 6px 8px; border-radius: 6px; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+    .is-del { background: var(--danger-bg); color: var(--danger-fg); } .is-add { background: var(--ok-bg); color: var(--ok-fg); } }
   .t-ran-agent__work { font-size: 13px; color: var(--text-muted); .is-err { color: var(--danger-fg); } }
   .t-ran-agent__step { margin: 6px 0 0 16px; pre { max-height: 200px; overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 4px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--surface-muted); } }
   .t-ran-agent__msg.is-user { align-self: flex-end; max-width: 85%; padding: 6px 10px; border-radius: 8px; background: var(--brand-bg, rgba(0,150,160,.12)); }
