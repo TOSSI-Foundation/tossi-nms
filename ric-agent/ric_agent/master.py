@@ -121,5 +121,18 @@ def introduce(cfg, opener=urllib.request.urlopen) -> str:
     return _post(cfg, "/api/v1/agents/domain-agents",
                  {"name": AGENT, "domain": "ric", "role": "worker", "url": f"http://{addr}/api/ric", "server": host,
                   "token": os.environ.get("TOSSI_RIC_DEPLOY_TOKEN", ""),
-                  "skills": [{"id": i, "name": n, "description": d, **({"call": {"method": CALLS[i][0], "path": CALLS[i][1]}} if i in CALLS else {})}
+                  "skills": [{"id": i, "name": n, "description": d, **({"call": {"method": CALLS[i][0], "path": CALLS[i][1]}} if i in CALLS else {}),
+                              **({"params": PARAMS[i]()} if i in PARAMS else {})}
                              for i, n, d in SKILLS]}, opener)
+
+
+def _xapp_params() -> dict:
+    from ric_agent import xapps
+    return {"xapp": {"description": "the xApp, from the catalog", "values": [x["name"] for x in xapps.CATALOG]},
+            "op": {"description": "install it, or remove it (with confirm: remove)", "values": ["install", "remove"]}}
+
+
+# what the planner must fill in for a skill, and what exists now (master: shown on the skill's card)
+PARAMS = {"xapps": _xapp_params,
+          "stop": lambda: {"confirm": {"description": "stop: remove the RIC; without it only what would be removed is shown",
+                                       "values": ["stop"]}}}

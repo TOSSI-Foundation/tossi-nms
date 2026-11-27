@@ -48,6 +48,17 @@ def route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[int
         return 400, {"detail": str(e)}
 
 
+def flag(v) -> bool | None:
+    """true/false as JSON, 1/0, or the words true/false/on/off; None for anything else (never a guess)."""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, int) and v in (0, 1):
+        return bool(v)
+    if isinstance(v, str):
+        return {"true": True, "false": False, "1": True, "0": False, "on": True, "off": False}.get(v.strip().lower())
+    return None
+
+
 def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[int, object]:
     m = re.fullmatch(r"/api/smo(/.*)?", path)
     if not m:
@@ -71,7 +82,11 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
         if method == "GET" and p == "/a1":
             return 200, d.a1_view()
         if method == "POST" and p == "/a1":
-            return 200, d.a1_set(str(body.get("ric") or ""), bool(body.get("on", True)), user).view()
+            # strict: a plan step may send the text "false", which bool() would read as true (control instead of release)
+            on = flag(body.get("on"))
+            if on is None:
+                return 400, {"detail": "on: true (this SMO controls the RIC) or false (release it)"}
+            return 200, d.a1_set(str(body.get("ric") or ""), on, user).view()
         if method == "GET" and p == "/status":
             return 200, d.status()
         if method == "POST" and p == "/deploy":

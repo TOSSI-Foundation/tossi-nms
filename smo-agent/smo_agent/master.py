@@ -121,5 +121,12 @@ def introduce(cfg, opener=urllib.request.urlopen) -> str:
     return _post(cfg, "/api/v1/agents/domain-agents",
                  {"name": AGENT, "domain": "smo", "role": "worker", "url": f"http://{addr}/api/smo", "server": host,
                   "token": os.environ.get("TOSSI_SMO_DEPLOY_TOKEN", ""),
-                  "skills": [{"id": i, "name": n, "description": d, **({"call": {"method": CALLS[i][0], "path": CALLS[i][1]}} if i in CALLS else {})}
+                  "skills": [{"id": i, "name": n, "description": d, **({"call": {"method": CALLS[i][0], "path": CALLS[i][1]}} if i in CALLS else {}),
+                              **({"params": PARAMS[i]} if i in PARAMS else {})}
                              for i, n, d in SKILLS]}, opener)
+
+
+# what the planner must fill in for a skill (master: shown on the skill's card)
+PARAMS = {"a1": {"ric": {"description": "the Near-RT RIC's name (as the A1 view lists it)", "required": True},
+                 "on": {"description": "true: this SMO controls it; false: release it", "values": ["true", "false"], "required": True}},
+          "stop": {"confirm": {"description": "stop: remove the SMO; without it only what would be removed is shown", "values": ["stop"]}}}

@@ -78,6 +78,9 @@ class Introduce(unittest.TestCase):
         self.assertEqual(calls["status"], {"method": "GET", "path": "/status"})
         self.assertEqual(calls["deploy"], {"method": "POST", "path": "/deploy"})
         self.assertTrue(set(master.CALLS) <= set(calls))
+        xa = next(s for s in body["skills"] if s["id"] == "xapps")
+        self.assertIn("handover-xapp", xa["params"]["xapp"]["values"])
+        self.assertEqual(xa["params"]["op"]["values"], ["install", "remove"])
 
 
 class Lease(unittest.TestCase):
