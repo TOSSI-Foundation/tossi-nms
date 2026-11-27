@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Card, CardHead, Empty, Pill, Seg, stamp } from "@/components/tossi/ui";
 import { ConfirmAction, ConfirmBox } from "@/components/tossi/ran/Confirm";
 import { Check } from "@/components/tossi/ran/ops/shared";
-import { Components, Configs as StackConfigs, JobLog, Term, type Comp, type Job } from "@/components/tossi/ran/tabs/RanStacks";
+import { Components, Configs as StackConfigs, CoreLink, JobLog, Term, type Comp, type Job } from "@/components/tossi/ran/tabs/RanStacks";
 import { RunningStacks, ranStacks } from "@/components/tossi/ran/RanActivity";
 import { ErrLine, useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
@@ -81,6 +81,9 @@ export function Deploy() {
               </div>
             )}
             <ErrLine text={stack.error ?? err} />
+            {/* which core this stack's gNB serves, as on the TOSSI RAN page (operator 2026-11-27: "I don't have any option
+                of which core to connect to in our dApps page"): the same box, the same saved choice */}
+            <CoreLink stack={stack as never} admin={admin} why={why} onReady={() => setVer((n) => n + 1)} />
             <Settings key={`${stack.name}-${ver}`} stack={stack} others={ranStacks(stacks.data?.stacks ?? []).map((s) => s.name).filter((n) => n !== stack.name)} pkgs={cat.data.packages} containers={cat.data.containers.map((c) => c.id)} admin={admin} why={why}
               onJob={() => jobs.refetch()} onSaved={() => setVer((n) => n + 1)} setErr={setErr} running={job?.state === "running"} />
           </>

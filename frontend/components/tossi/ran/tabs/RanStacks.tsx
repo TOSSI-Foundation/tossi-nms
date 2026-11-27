@@ -1276,7 +1276,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
 // N3 route through the core's server, SIMs for simulated UEs, its core settings saved); nothing is deployed until Deploy.
 const plmnText = (p?: string) => (p && p.length >= 5 ? `${p.slice(0, 3)}/${p.slice(3)}` : p || "-");
 const sdText = (d?: string) => (d && /^\d+$/.test(d) ? Number(d).toString(16).padStart(6, "0") : d || "-");
-function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin: boolean; why: string; onReady: () => void }) {
+export function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin: boolean; why: string; onReady: () => void }) {
   const tq = useRanPoll<{ targets: string[]; selected: string }>("/api/deploy/targets", 30000);
   const name = stack?.name ?? "";
   const pl = stack?.placement ?? {};

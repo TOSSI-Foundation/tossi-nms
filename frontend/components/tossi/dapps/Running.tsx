@@ -373,7 +373,7 @@ export function Live() {
           <ErrLine text={v.e3.error ?? ""} />
           <Scroll>
             <table className="t-table">
-              <thead><tr><th>Stream</th><th>Interface</th><th style={{ textAlign: "right" }}>Count</th><th style={{ textAlign: "right" }}>Rate</th><th style={{ textAlign: "right" }}>Dropped</th><th style={{ textAlign: "right" }}>Last seq</th><th style={{ textAlign: "right" }}>Age</th></tr></thead>
+              <thead><tr><th>Stream</th><th>Interface</th><th style={{ textAlign: "right" }}>Count</th><th style={{ textAlign: "right" }}>Rate</th><th style={{ textAlign: "right" }} title="The gNB sends the bridge about 10 a second (E3_INTERVAL_MS); the rest are skipped for this page only. The dApps get every one.">Skipped (thinned)</th><th style={{ textAlign: "right" }}>Last seq</th><th style={{ textAlign: "right" }}>Age</th></tr></thead>
               <tbody>
                 {Object.entries(v.streams ?? {}).map(([k, s]) => (
                   <tr key={k}>
@@ -381,7 +381,7 @@ export function Live() {
                     <td className="t-mono">{s.interface ?? "—"}</td>
                     <td className="t-mono" style={{ textAlign: "right" }}>{(s.count ?? 0).toLocaleString()}</td>
                     <td className="t-mono" style={{ textAlign: "right" }}>{n1(s.rate_hz)} Hz</td>
-                    <td className="t-mono" style={{ textAlign: "right", color: s.dropped ? "var(--danger-fg)" : undefined }}>{s.dropped}</td>
+                    <td className="t-mono" style={{ textAlign: "right" }}>{s.dropped}</td>
                     <td className="t-mono" style={{ textAlign: "right" }}>{s.last_seq}</td>
                     <td className="t-mono" style={{ textAlign: "right" }}>{n1(s.age_s)} s</td>
                   </tr>
