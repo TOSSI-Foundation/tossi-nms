@@ -5512,10 +5512,6 @@ select.t-input {
 .t-org__mini:not(.is-bad),
 .t-ranserver__pill:not(.is-on),
 .t-chg-diff { border-color: var(--input-border); }
-/* Build your network: one bold line on all four sides of the box and of every tile in it (operator 2026-11-27) */
-.t-card.t-ov-setup { border: 3px solid var(--border-strong); }
-.t-ov-setup .t-ov-product { border: 3px solid var(--input-border); border-left-color: var(--primary); }
-.t-ov-setup .t-ov-setupbox { border: 3px solid var(--input-border); }
 .t-ov-setup .t-ov-product:hover,
 .t-ov-setup .t-ov-setupbox:hover { border-color: var(--primary); }
 
@@ -5875,12 +5871,13 @@ button.t-orch__row {
 .t-a1-row:last-of-type { border-bottom: 0; }
 
 /* Overview (operator 2026-11-26): Build your network with bolder lines, four products, four setup tiles */
-.t-ov-setup.t-card { border-width: 2px; border-color: var(--primary); }
+/* Build your network: one bold line on all four sides of the box and of every tile in it (operator 2026-11-27) */
+.t-ov-setup.t-card { border-width: 3px; border-color: var(--primary); }
 .t-ov-setup .t-ov-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1200px) { .t-ov-setup .t-ov-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .t-ov-setup .t-ov-products { grid-template-columns: minmax(0, 1fr); } }
-.t-ov-setup .t-ov-product { border-width: 2px; border-color: var(--ink-faint, var(--input-border)); border-left-width: 5px; border-left-color: var(--primary); }
-.t-ov-setup .t-ov-setupbox { border-width: 2px; border-color: var(--ink-faint, var(--input-border)); }
+.t-ov-setup .t-ov-product { border-width: 3px; border-color: var(--ink-faint, var(--input-border)); border-left-color: var(--primary); }
+.t-ov-setup .t-ov-setupbox { border-width: 3px; border-color: var(--ink-faint, var(--input-border)); }
 .t-ov-setup .t-ov-setups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 900px) { .t-ov-setup .t-ov-setups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
