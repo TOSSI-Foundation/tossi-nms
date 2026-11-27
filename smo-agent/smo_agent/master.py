@@ -80,7 +80,10 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
         yield out
         return
     holder, root = f"{STACK}-{server or 'host'}", f"{STACK}:{server or 'host'}"
-    ask = {"op": "acquire", "holder": holder, "root": root, "addresses": list(namespaces), "fault": action}
+    # the operator's own action (it is only taken around a Stop / Reinstall the operator clicked): the master runs it now
+    # instead of holding it for the slot kept for live UE/gNB faults (live 2026-11-27: "Stop" refused while another repair
+    # ran); a repair on the SAME namespaces still comes first
+    ask = {"op": "acquire", "holder": holder, "root": root, "addresses": list(namespaces), "fault": action, "operator": True}
     got = _call(cfg, "/api/v1/agents/lease", ask, opener)
     if got is None:
         log("(the TossiANAF master did not answer: this goes on without the platform's change lock; no TossiANAF agent "

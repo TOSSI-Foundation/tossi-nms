@@ -98,6 +98,7 @@ class Lease(unittest.TestCase):
             ran.append(1)
         self.assertEqual(ran, [1])
         self.assertEqual((self.sent[0]["op"], self.sent[0]["holder"], self.sent[0]["root"]), ("acquire", "smo-edge-1", "smo:edge-1"))
+        self.assertIs(self.sent[0]["operator"], True)        # the operator's own Stop / Reinstall: never held for the repair slots
         self.assertIn("onap", self.sent[0]["addresses"])                 # clashes with the ops agent's smo:onap/... leases
         self.assertEqual((self.sent[-1]["op"], self.sent[-1]["changed"]), ("release", True))
 
