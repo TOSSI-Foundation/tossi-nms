@@ -5,7 +5,8 @@ import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
 import { Icon, type IconName } from "@/components/tossi/Icon";
 import { useRanPoll } from "@/utils/ran/api";
 import { useServers as useSmoServers, useSmoStatus } from "@/utils/smo/api";
-import { useServers as useRicServers, useRicStatus } from "@/utils/ric/api";
+import { useServers as useRicServers, useRicStatus, useE2Nodes } from "@/utils/ric/api";
+import { useA1 } from "@/components/tossi/smo/A1";
 
 // The Overview's main view (operator 2026-11-26): the stacks this NMS deployed and runs now - TossiCore, the RAN and ISAC
 // stacks, the SMO, the Near-RT RIC - each where it runs and its parts. A part that is fine is a quiet chip; one that is not
@@ -21,8 +22,11 @@ const partOf = (c: Comp): Part => ({
 const FINE = new Set(["healthy", "deployed", "running", "ok"]);
 const TONE: Record<string, "ok" | "warn" | "danger" | "info"> = { deploying: "info", starting: "info", partial: "warn", degraded: "warn", failing: "danger", failed: "danger" };
 
-function StackCard({ icon, name, kind, where, state, parts, href, loading }: {
-  icon: IconName; name: string; kind: string; where: string; state?: string; parts: Part[] | null; href: string; loading?: boolean;
+// A link to another stack (A1 from an SMO to a RIC, E2 from gNBs to a RIC): shown under the card's title.
+type Tie = { label: string; ok: boolean };
+
+function StackCard({ icon, name, kind, where, state, parts, href, loading, ties }: {
+  icon: IconName; name: string; kind: string; where: string; state?: string; parts: Part[] | null; href: string; loading?: boolean; ties?: Tie[];
 }) {
   const I = Icon[icon];
   const bad = (parts ?? []).filter((p) => p.state !== "ok").length;
@@ -37,6 +41,11 @@ function StackCard({ icon, name, kind, where, state, parts, href, loading }: {
         {state && !FINE.has(state) && <Pill tone={TONE[state] ?? "info"} dot={false}>{state}</Pill>}
         <Icon.chevronRight size={15} />
       </span>
+      {ties && ties.length > 0 && (
+        <span className="t-stack-run__ties">
+          {ties.map((t) => <span key={t.label} className={t.ok ? "" : "is-warn"}>{t.label}</span>)}
+        </span>
+      )}
       <span className="t-stack-run__parts">
         {loading || parts === null ? (
           <span className="t-faint">Reading its parts…</span>
@@ -57,17 +66,36 @@ function StackCard({ icon, name, kind, where, state, parts, href, loading }: {
 
 function SmoCard({ name, address }: { name: string; address: string }) {
   const st = useSmoStatus(name, 10_000);
+  const a1 = useA1(name);
   const comps = (st.data as { components?: Comp[]; phase?: string } | undefined);
+  // A1: the Near-RT RICs this SMO controls (the operator's choice on the Deploy page)
+  const ties: Tie[] = (a1.data?.rics ?? []).filter((r) => r.chosen).map((r) => ({ label: `A1 → ${r.name}`, ok: r.available && !r.gone }));
   return <StackCard icon="coordinator" name="TOSSI SMO" kind="SMO" where={address || name} state={comps?.phase}
-    parts={comps ? (comps.components ?? []).map(partOf) : null} href="/smo/overview" loading={st.isLoading} />;
+    parts={comps ? (comps.components ?? []).map(partOf) : null} href="/smo/overview" loading={st.isLoading} ties={ties} />;
 }
 
-function RicCard({ name, address }: { name: string; address: string }) {
+function RicCard({ name, address, only }: { name: string; address: string; only: boolean }) {
   const st = useRicStatus(name, 10_000);
+  const a1 = useA1("");
+  const e2 = useE2Nodes(15_000);
   const comps = (st.data as { components?: Comp[]; phase?: string } | undefined);
+  const ties: Tie[] = [];
+  const mine = a1.data?.rics.find((r) => r.server === name);
+  const holder = mine ? (mine.chosen ? a1.data!.smo : mine.held_by[0] || "") : "";
+  if (holder) ties.push({ label: `A1 ← SMO on ${a1.data!.smos.find((x) => x.name === holder)?.address || holder}`, ok: true });
+  // E2: the RIC agent lists the nodes of one RIC (the selected server's): shown only when this is the only RIC
+  const nodes = only && e2.data?.ok ? e2.data.nodes : null;
+  if (nodes) {
+    const up = nodes.filter((n) => /connected/i.test(n.status) && !/dis/i.test(n.status)).length;
+    ties.push({ label: nodes.length ? `E2: ${up}/${nodes.length} node${nodes.length > 1 ? "s" : ""} connected` : "E2: no gNB connected", ok: nodes.length > 0 && up === nodes.length });
+  }
   return <StackCard icon="servers" name="TOSSI NRT RIC" kind="Near-RT RIC" where={address || name} state={comps?.phase}
-    parts={comps ? (comps.components ?? []).map(partOf) : null} href="/ric/overview" loading={st.isLoading} />;
+    parts={comps ? (comps.components ?? []).map(partOf) : null} href="/ric/overview" loading={st.isLoading} ties={ties} />;
 }
+
+// One line per stack that is not fine, above the cards (nothing when all are): the operator sees what needs them first.
+type Issue = { key: string; what: string; where: string; href: string; bad: boolean };
+const BAD = new Set(["failing", "failed"]);
 
 type RanRun = { stack: string; group: string; server: string; address: string; state: string; parts?: { name: string; state: string }[] };
 const helmPart = (x: { name: string; state: string }): Part => ({ name: x.name, state: x.state === "deployed" ? "ok" : x.state === "failed" ? "bad" : "warn" });
@@ -82,6 +110,21 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
   const rics = (ric.data?.servers ?? []).filter(up);
   const rans = ran.data?.running ?? [];
   const none = !core && rans.length === 0 && smos.length === 0 && rics.length === 0;
+  const issues: Issue[] = [];
+  const coreBad = (core?.parts ?? []).filter((p) => p.state !== "ok");
+  if (core && coreBad.length) issues.push({ key: "core", what: `TossiCore: ${coreBad.map((p) => p.name).join(", ")} not running`, where: core.server, href: "/deploy", bad: coreBad.some((p) => p.state === "bad") });
+  for (const r of rans) {
+    const off = (r.parts ?? []).filter((x) => x.state !== "deployed");
+    if (!FINE.has(r.state) || off.length)
+      issues.push({ key: `ran/${r.server}/${r.stack}`, what: `${r.stack}: ${off.length ? `${off.map((x) => x.name).join(", ")} not running` : r.state}`,
+        where: r.address || ipOf(r.server), href: r.group === "ISAC" ? "/isac" : "/ran/overview", bad: BAD.has(r.state) || off.some((x) => x.state === "failed") });
+  }
+  for (const [list, label, href] of [[smos, "TOSSI SMO", "/smo/overview"], [rics, "TOSSI NRT RIC", "/ric/overview"]] as const) {
+    for (const x of list) {
+      const ph = x.facts?.phase ?? "";
+      if (ph && !FINE.has(ph)) issues.push({ key: `${label}/${x.name}`, what: `${label}: ${ph}`, where: x.address || x.name, href, bad: BAD.has(ph) });
+    }
+  }
   return (
     <Card className="t-boxcard t-ov-running">
       <CardHead title={<span role="heading" aria-level={2}>Running</span>} meta="deployed by this NMS, watched by the TOSSI agents" />
@@ -89,6 +132,17 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
         {none ? (
           <Empty icon="servers" title="Nothing deployed yet">Deploy a stack from Build your network above.</Empty>
         ) : (
+          <>
+          {issues.length > 0 && (
+            <div className="t-ov-attention" role="status">
+              <span className="t-ov-attention__title">Needs attention</span>
+              {issues.map((i) => (
+                <Link key={i.key} href={i.href} className={`t-ov-attention__item${i.bad ? " is-bad" : ""}`}>
+                  {i.what} <span className="t-faint">on <span className="t-mono">{i.where}</span></span>
+                </Link>
+              ))}
+            </div>
+          )}
           <div className="t-stack-runs">
             {core && <StackCard icon="core" name="TossiCore" kind="5G core" where={core.server || "this server"} parts={core.parts} href="/deploy" />}
             {rans.map((r) => (
@@ -97,8 +151,9 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
                 parts={(r.parts ?? []).map(helmPart)} href={r.group === "ISAC" ? "/isac" : "/ran/overview"} />
             ))}
             {smos.map((s) => <SmoCard key={s.name} name={s.name} address={s.address ?? ""} />)}
-            {rics.map((s) => <RicCard key={s.name} name={s.name} address={s.address ?? ""} />)}
+            {rics.map((s) => <RicCard key={s.name} name={s.name} address={s.address ?? ""} only={rics.length === 1} />)}
           </div>
+          </>
         )}
       </div>
     </Card>
