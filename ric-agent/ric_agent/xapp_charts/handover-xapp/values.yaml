@@ -92,7 +92,7 @@ containers:
   image:
     name: handover-xapp
     registry: docker.io/adityagairola23
-    tag: 1.0.1
+    tag: 1.0.2
   name: handover-xapp
 controls:
   policy_type_id: 20100
