@@ -5902,7 +5902,7 @@ button.t-orch__row {
 .t-stack-run__foot { font-size: 13px; color: var(--danger, #c53030); font-weight: 600; }
 .t-stack-run--wide { grid-column: 1 / -1; order: 10; }          /* many parts: a full row below the small stacks */
 .t-part-groups { display: flex; flex-direction: column; gap: 10px; }
-.t-part-group { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: start; }
+.t-part-group { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 10px; align-items: start; }
 .t-part-group + .t-part-group { padding-top: 10px; border-top: 1px solid var(--border); }
 .t-part-group__label { padding-top: 4px; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); }
 .t-part-group__n { margin-left: 4px; font-weight: 600; color: var(--text-faint); }
