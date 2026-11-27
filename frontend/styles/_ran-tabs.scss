@@ -50,7 +50,7 @@
   .t-ran-pre { white-space: pre-wrap; word-break: break-word; }
   .t-ran-banner {
     display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 16px;
-    border-radius: var(--radius-md); font-weight: 600; font-size: 15.5px; border: 1px solid var(--border);
+    border-radius: var(--radius-md); font-weight: 600; font-size: 15.5px; border: 1.5px solid var(--border);
     &.is-danger { background: var(--danger-bg); color: var(--danger-fg); border-color: var(--danger-solid); }
     &.is-info { background: var(--surface); color: var(--ink); }
   }
@@ -201,11 +201,11 @@
   .t-ran-pick__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* the TossiRAN picker: the flowchart as a matrix, one full-width row per level split into equal columns, so rows of
      2, 3 or 6 choices line up edge to edge; a pick fills its cell, lights its branch and recedes the rest */
-  .t-ran-tree { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
+  .t-ran-tree { border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
   .t-ran-tree__row { display: grid; grid-template-columns: 140px minmax(0, 1fr); min-height: 52px; }
-  .t-ran-tree__row + .t-ran-tree__row { border-top: 1px solid var(--border); }
+  .t-ran-tree__row + .t-ran-tree__row { border-top: 1.5px solid var(--border); }
   .t-ran-tree__label {
-    display: flex; align-items: center; padding: 0 16px; background: var(--surface-muted); border-right: 1px solid var(--border);
+    display: flex; align-items: center; padding: 0 16px; background: var(--surface-muted); border-right: 1.5px solid var(--border);
     font-size: 12.5px; font-weight: 800; letter-spacing: 0.1em; color: var(--heading);
   }
   .t-ran-tree__cells { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -227,7 +227,7 @@
     dt { font-size: 12.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
     dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   }
-  .t-ran-ref { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-md);
+  .t-ran-ref { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-md);
     background: var(--surface-muted); font-size: 13.5px;
     > span:first-child { color: var(--text-muted); font-weight: 600; }
   }
@@ -235,11 +235,11 @@
     > span:first-child { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
   }
   .t-ran-viz { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
-  .t-ran-vizframe { width: 100%; height: 720px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: #fff; }
-  .t-ran-node + .t-ran-node { border-left: 1px solid var(--border); }
+  .t-ran-vizframe { width: 100%; height: 720px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-lg); background: #fff; }
+  .t-ran-node + .t-ran-node { border-left: 1.5px solid var(--border); }
   @media (max-width: 700px) {
     .t-ran-tree__row { grid-template-columns: minmax(0, 1fr); }
-    .t-ran-tree__label { padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--border); }
+    .t-ran-tree__label { padding: 8px 12px; border-right: 0; border-bottom: 1.5px solid var(--border); }
     .t-ran-tree__cells { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
     .t-ran-node { min-height: 42px; }
   }
@@ -284,7 +284,7 @@
   .t-ran-comp {
     display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--radius-md); cursor: pointer;
     font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ink);
-    background: var(--surface-muted); border: 1px solid var(--border);
+    background: var(--surface-muted); border: 1.5px solid var(--border);
     &.is-picked { background: var(--selected-tint); border-color: var(--selected); }
     &:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   }

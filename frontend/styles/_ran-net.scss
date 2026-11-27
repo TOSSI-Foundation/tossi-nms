@@ -32,7 +32,7 @@
   @media (min-width: 1900px) { .t-ran-charts--wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .t-ran-chart {
     margin: 0; min-width: 0; padding: 10px 12px 8px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg);
   }
   .t-ran-chart__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; }
   .t-ran-chart__title { flex: 1 1 auto; font-size: 14.5px; line-height: 20px; font-weight: 700; color: var(--heading); }
@@ -57,7 +57,7 @@
     display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none;
     > li {
       margin: 0; padding: 8px 12px 9px; min-width: 0;
-      background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--border-strong); border-radius: var(--radius-md);
+      background: var(--surface); border: 1.5px solid var(--border); border-top: 3px solid var(--border-strong); border-radius: var(--radius-md);
     }
     > li.is-bad { border-top-color: var(--danger-solid); }
   }
@@ -135,7 +135,7 @@
   .t-ran-ues__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
   .t-ran-uebox {
     all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0;
-    padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg);
     transition: border-color 0.12s ease, background-color 0.12s ease;
     &:hover { border-color: var(--border-strong); }
     &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -174,7 +174,7 @@
   .t-ran-flow__count { flex: 1 1 auto; font-size: 13.5px; color: var(--text-faint); }
   .t-ran-flow__none { padding: 20px 8px; text-align: center; font-size: 14.5px; color: var(--text-muted); }
   .t-ran-flow__frame {
-    max-height: 560px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+    max-height: 560px; overflow: auto; border: 1.5px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
     svg { display: block; width: 100%; }
     &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   }

@@ -16,7 +16,7 @@
 .t-ranchart__dot { stroke: var(--surface); stroke-width: 2; }
 .t-ranchart__tip {
   position: absolute; top: 6px; pointer-events: none; z-index: 2; margin: 0 8px;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--ink); border: 1.5px solid var(--border); border-radius: var(--radius-md);
   padding: 8px 11px; box-shadow: var(--shadow-overlay); font-size: 13.5px; line-height: 1.6; white-space: nowrap;
   i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 2px; }
   b { font-variant-numeric: tabular-nums; }

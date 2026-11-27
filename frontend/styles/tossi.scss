@@ -698,7 +698,7 @@ button.t-topbtn:hover,
   width: 340px;
   padding: 4px 0;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
@@ -801,7 +801,7 @@ button.t-topbtn:hover,
 /* Panel: one flat definition; the bar= variants all look the same. */
 .t-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   min-width: 0;
   overflow: hidden;
@@ -838,7 +838,7 @@ button.t-topbtn:hover,
 
 .t-box {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
   padding: 12px 16px;
 }
@@ -859,7 +859,7 @@ a.t-box {
 }
 .t-drawer :has(> .t-box + .t-box):not(:has(> :not(.t-box))) {
   gap: 0 !important;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   > .t-box {
@@ -973,7 +973,7 @@ a.t-box {
 
 .t-kpi {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 12px 16px;
   display: grid;
@@ -1085,7 +1085,7 @@ a.t-box {
   font-weight: 500;
   line-height: 18px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   color: var(--ink);
   white-space: nowrap;
 }
@@ -1098,7 +1098,7 @@ a.t-box {
   min-height: 32px;
   padding: 0 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   font-size: 15.5px;
@@ -1171,7 +1171,7 @@ a.t-box {
 .t-seg {
   display: inline-flex;
   padding: 2px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface-muted);
@@ -1216,7 +1216,7 @@ a.t-box {
   height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
   font-size: 13px;
@@ -1242,7 +1242,7 @@ a.t-box {
     color: var(--text-muted) !important;
     padding: 0 12px !important;
     background: var(--surface-muted);
-    border-bottom: 1px solid var(--border) !important;
+    border-bottom: 1.5px solid var(--border) !important;
     border-top: none !important;
     white-space: nowrap;
     vertical-align: middle;
@@ -1405,7 +1405,7 @@ a.t-box {
   font-size: 14.5px;
   line-height: 18px;
   background: var(--surface-muted);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
   padding: 8px 12px;
   color: var(--ink);
@@ -1464,7 +1464,7 @@ a.t-box {
   height: 28px;
   margin: 0 auto 7px;
   border-radius: 50%;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--surface);
   display: flex;
   align-items: center;
@@ -1585,7 +1585,7 @@ a.t-box {
   bottom: 0;
   width: min(720px, 94vw);
   background: var(--surface);
-  border-left: 1px solid var(--border);
+  border-left: 1.5px solid var(--border);
   box-shadow: var(--shadow-overlay);
   z-index: 61;
   display: flex;
@@ -1615,7 +1615,7 @@ a.t-box {
 }
 .t-drawer__foot {
   padding: 16px 24px;
-  border-top: 1px solid var(--border);
+  border-top: 1.5px solid var(--border);
   display: flex;
   gap: 10px;
   justify-content: flex-end;
@@ -1700,7 +1700,7 @@ a.t-box {
   min-height: 24px;
   padding: 2px 10px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background-color: var(--surface);
   color: var(--ink);
   font-size: 14.5px;
@@ -1865,7 +1865,7 @@ a.t-box {
   width: 100%;
   max-width: 400px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-raised);
   overflow: hidden;
@@ -1969,7 +1969,7 @@ body > div:has(> .p-modal) {
     gap: 6px;
     min-height: 32px;
     padding: 0 12px;
-    border: 1px solid var(--border-strong);
+    border: 1.5px solid var(--border-strong);
     border-radius: var(--radius-md);
     background-color: var(--surface);
     color: var(--ink);
@@ -2113,7 +2113,7 @@ body > div:has(> .p-modal) {
   .p-main-table,
   table:not(.t-table) {
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1.5px solid var(--border);
     border-radius: var(--radius-lg);
     border-collapse: separate;
     border-spacing: 0;
@@ -2128,7 +2128,7 @@ body > div:has(> .p-modal) {
     color: var(--text-muted);
     background: var(--surface-muted);
     padding: 10px 12px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1.5px solid var(--border);
     text-transform: none;
     letter-spacing: 0;
   }
@@ -2307,7 +2307,7 @@ body > div:has(> .p-modal) {
   .p-modal__dialog {
     background: var(--surface) !important;
     color: var(--ink);
-    border: 1px solid var(--border);
+    border: 1.5px solid var(--border);
     border-radius: var(--radius-lg) !important;
     box-shadow: var(--shadow-overlay) !important;
     padding: 0 !important;
@@ -2321,7 +2321,7 @@ body > div:has(> .p-modal) {
     // sections (fieldsets) in the theme's colours: the base theme paints them white, unreadable in dark
     fieldset {
       background: var(--surface) !important;
-      border: 1px solid var(--border) !important;
+      border: 1.5px solid var(--border) !important;
       border-radius: var(--radius-lg);
       padding: 6px 14px 10px !important;
       margin-bottom: 14px;
@@ -2475,7 +2475,7 @@ body > div:has(> .p-modal) {
   .p-tabs__list {
     display: inline-flex;
     border: 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1.5px solid var(--border);
     border-radius: 0;
     overflow: hidden;
     box-shadow: none;
@@ -2514,7 +2514,7 @@ body > div:has(> .p-modal) {
 
   .p-contextual-menu__dropdown {
     background: var(--surface) !important;
-    border: 1px solid var(--border);
+    border: 1.5px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-overlay);
     overflow: hidden;
@@ -2531,7 +2531,7 @@ body > div:has(> .p-modal) {
   .p-code-snippet__block,
   pre {
     background: var(--surface-muted) !important;
-    border: 1px solid var(--border);
+    border: 1.5px solid var(--border);
     border-radius: var(--radius-md);
     color: var(--ink);
   }
@@ -2602,7 +2602,7 @@ body > div:has(> .p-modal) {
   gap: 7px;
   padding: 2px 10px 2px 3px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface);
   color: var(--ink);
   font-size: 14.5px;
@@ -2667,7 +2667,7 @@ body > div:has(> .p-modal) {
   gap: 10px;
   padding: 9px 12px;
   margin-bottom: 12px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-muted);
 }
@@ -2696,7 +2696,7 @@ body > div:has(> .p-modal) {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
 }
 .t-agentcol__list {
   display: grid;
@@ -2722,7 +2722,7 @@ body > div:has(> .p-modal) {
   padding: 0;
   cursor: pointer;
   color: var(--ink);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--surface);
@@ -2974,7 +2974,7 @@ body > div:has(> .p-modal) {
   gap: 6px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface);
   font-family: var(--font-mono);
   font-size: 13px;
@@ -3044,7 +3044,7 @@ body > div:has(> .p-modal) {
   padding: 0;
   cursor: pointer;
   color: var(--ink);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--surface);
@@ -3100,7 +3100,7 @@ body > div:has(> .p-modal) {
   gap: 6px;
   padding: 3px 10px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--surface-muted);
   color: var(--ink);
   font-size: 14.5px;
@@ -3160,7 +3160,7 @@ body > div:has(> .p-modal) {
 }
 /* a problem's cause: the edge carries its health colour (--link, set by the page) */
 .t-cause {
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-left: 3px solid var(--link);
   border-radius: var(--radius-md);
   padding: 9px 11px;
@@ -3216,7 +3216,7 @@ body > div:has(> .p-modal) {
   height: 24px;
   padding: 0 10px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface);
   color: var(--ink);
   font-size: 14.5px;
@@ -3297,7 +3297,7 @@ body > div:has(> .p-modal) {
   gap: 12px;
   padding: 10px 12px;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface);
   cursor: pointer;
   transition: border-color 0.12s ease, background-color 0.12s ease;
@@ -3422,7 +3422,7 @@ body > div:has(> .p-modal) {
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   color: var(--text-muted);
   background: var(--surface);
 }
@@ -3501,7 +3501,7 @@ body > div:has(> .p-modal) {
   text-align: left;
   padding: 12px 14px;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
@@ -3623,7 +3623,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
     cursor: pointer;
     padding: 12px 14px;
     border-radius: var(--radius-md);
-    border: 1px solid var(--border-strong);
+    border: 1.5px solid var(--border-strong);
     background: var(--surface);
     transition: border-color 0.12s ease, background-color 0.12s ease;
     input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); cursor: pointer; }
@@ -3655,7 +3655,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   color: var(--text-muted);
   &.is-done, &.is-skipped, &.is-running { border-color: var(--selected); color: var(--selected); }
   &.is-failed { border-color: var(--danger-solid); color: var(--danger-fg); }
@@ -3764,8 +3764,8 @@ button.t-choice:not(.is-on):not(:disabled):hover {
     height: 32px;
     margin: 0;
     border: 0;
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
+    border-left: 1.5px solid var(--border);
+    border-right: 1.5px solid var(--border);
     text-align: center;
     font-weight: 600;
     font-size: 15.5px;
@@ -3988,7 +3988,7 @@ a.t-sidebar__sign {
   text-align: left;
   cursor: pointer;
   color: var(--ink);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-left: 3px solid var(--link);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -4078,7 +4078,7 @@ a.t-sidebar__sign {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1.5px solid var(--border);
 }
 .t-wintab {
   display: flex;
@@ -4169,7 +4169,7 @@ a.t-sidebar__sign {
   gap: 10px;
 }
 .t-nf {
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-left: 3px solid var(--ok-solid);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -4241,7 +4241,7 @@ a.t-sidebar__sign {
   display: grid;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -4271,7 +4271,7 @@ a.t-sidebar__sign {
   padding: 0 12px;
   border-radius: var(--radius-md);
   background: var(--surface-muted);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   color: var(--text-muted);
   font-size: 15.5px;
   white-space: nowrap;
@@ -4313,12 +4313,12 @@ select.t-input {
 .t-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .t-progress__step {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+  border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
   font-size: 14.5px; font-weight: 500; color: var(--text-muted);
 }
 .t-progress__dot {
   flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-  border: 1px solid var(--border-strong); background: var(--surface);
+  border: 1.5px solid var(--border-strong); background: var(--surface);
   font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .t-progress__step.is-done { color: var(--ink); }
@@ -4430,7 +4430,7 @@ select.t-input {
 .t-incprog__seg {
   height: 6px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--border);
   &.is-done {
     border-color: var(--selected);
@@ -4452,7 +4452,7 @@ select.t-input {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4485,7 +4485,7 @@ select.t-input {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   &.is-current {
@@ -4498,7 +4498,7 @@ select.t-input {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--surface);
   display: inline-flex;
   align-items: center;
@@ -4590,7 +4590,7 @@ select.t-input {
   gap: 10px;
   padding: 12px 16px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-left: 3px solid var(--info-solid);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
@@ -5185,7 +5185,7 @@ select.t-input {
 /* ---------------------------------------------------------------- change details: sections that read at a glance */
 .t-drawer .t-chg-sec {
   padding: 14px 0;
-  border-top: 1px solid var(--border-strong);
+  border-top: 1.5px solid var(--border-strong);
   &:first-child { border-top: 0; padding-top: 0; }
   > .t-section-title {
     margin-bottom: 10px;
@@ -5406,7 +5406,7 @@ select.t-input {
   align-content: center;
   gap: 2px;
   padding: 6px 6px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--ink);
@@ -5478,7 +5478,7 @@ select.t-input {
 .t-ranserver__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .t-ranserver__part { min-width: 90px; font-weight: 600; color: var(--heading); }
 .t-ranserver__pills { display: inline-flex; flex-wrap: wrap; gap: 8px; }
-.t-ranserver__pill { margin: 0; height: 34px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
+.t-ranserver__pill { margin: 0; height: 34px; padding: 0 14px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
 .t-ranserver__pill:hover:not(:disabled):not(.is-on) { border-color: var(--input-border); background: var(--surface-hover); }
 .t-ranserver__pill.is-on { border-color: var(--selected); box-shadow: inset 0 0 0 1px var(--selected); background: var(--selected-tint); color: var(--heading); font-weight: 600; }
 .t-ranserver__pill:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -5579,7 +5579,7 @@ select.t-input {
     gap: 12px;
     padding: 10px 14px;
     background: var(--surface-muted);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1.5px solid var(--border);
     border-left: 4px solid var(--primary);
     b {
       font-size: 16px;
@@ -5602,7 +5602,7 @@ select.t-input {
   padding: 12px;
 }
 .t-orch__part {
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: 8px;
   padding: 9px 11px;
   display: grid;
@@ -5637,10 +5637,10 @@ select.t-input {
     border-radius: 0;
   }
   > .t-orch__box + .t-orch__box {
-    border-left: 1px solid var(--border);
+    border-left: 1.5px solid var(--border);
     @media (max-width: 1100px) {
       border-left: 0;
-      border-top: 1px solid var(--border);
+      border-top: 1.5px solid var(--border);
     }
   }
   @media (max-width: 1100px) {
@@ -5692,7 +5692,7 @@ button.t-orch__part {
   width: 100%;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
@@ -5817,7 +5817,7 @@ button.t-orch__row {
 
 /* Running: one slim line per running thing, at the top of every Deploy page */
 .t-running .t-running__body { display: grid; gap: 6px; padding-block: 10px; }
-.t-running__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; color: inherit; text-align: left; width: 100%; }
+.t-running__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; color: inherit; text-align: left; width: 100%; }
 .t-running__row.is-link { cursor: pointer; }
 .t-running__row.is-link:hover { border-color: var(--primary); }
 .t-running__what { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; }
@@ -5866,12 +5866,12 @@ button.t-orch__row {
 @media (prefers-reduced-motion: reduce) { .t-ranjob__bar::after { animation: none; left: 0; width: 100%; opacity: .5; } }
 .t-ranrun {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px;
-  border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13.5px;
+  border: 1.5px solid var(--border); border-radius: var(--radius-md); font-size: 13.5px;
 }
 .t-ranrun__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-solid); }
 
 /* A1: one RIC per row */
-.t-a1-row { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.t-a1-row { padding: 6px 0; border-bottom: 1.5px solid var(--border); }
 .t-a1-row:last-of-type { border-bottom: 0; }
 
 /* Overview (operator 2026-11-26): Build your network with bolder lines, four products, four setup tiles */
@@ -5909,7 +5909,7 @@ button.t-orch__row {
 .t-stack-run--wide { grid-column: 1 / -1; order: 10; }          /* many parts: a full row below the small stacks */
 .t-part-groups { display: flex; flex-direction: column; gap: 10px; }
 .t-part-group { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 10px; align-items: start; }
-.t-part-group + .t-part-group { padding-top: 10px; border-top: 1px solid var(--border); }
+.t-part-group + .t-part-group { padding-top: 10px; border-top: 1.5px solid var(--border); }
 .t-part-group__label { padding-top: 4px; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); }
 .t-part-group__n { margin-left: 4px; font-weight: 600; color: var(--text-faint); }
 @media (max-width: 640px) { .t-part-group { grid-template-columns: minmax(0, 1fr); gap: 6px; } }

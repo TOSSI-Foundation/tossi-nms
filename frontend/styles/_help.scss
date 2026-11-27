@@ -71,7 +71,7 @@ abbr.t-abbr {
   white-space: nowrap;
   flex-shrink: 0;
   padding: 0 5px;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -90,7 +90,7 @@ abbr.t-abbr {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
@@ -169,7 +169,7 @@ abbr.t-abbr {
 .t-tzpick__opt {
   margin: 0;
   padding: 3px 10px;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   border-radius: 999px;
   background: transparent;
   color: var(--ink);
@@ -287,7 +287,7 @@ abbr.t-abbr {
    its badges. */
 .t-topbar .t-topbtn {
   /* a little bolder than the old faint edge: 1.5px, a shade darker than the card borders */
-  border: 1.5px solid color-mix(in srgb, var(--border-strong) 65%, var(--ink));
+  border: 1.5px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
 }
@@ -312,7 +312,7 @@ abbr.t-abbr {
     font-weight: 500;
     b { color: var(--ink); font-size: 14px; }
     &::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--idle-solid); }
-    & + .t-sev { border-left: 1px solid var(--border-strong); }
+    & + .t-sev { border-left: 1.5px solid var(--border-strong); }
     &.is-critical::before { background: var(--danger-solid); }
     &.is-critical b { color: var(--danger-fg); }
     &.is-major::before { background: var(--warn-solid); }
