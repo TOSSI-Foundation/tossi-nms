@@ -162,33 +162,127 @@ const VERDICT: Record<string, { cls: string; word: string }> = {
   incompatible: { cls: "t-banner--down", word: "Not compatible." },
 };
 
-// the deploy agent's log as a terminal: the time muted, a running step in TOSSI teal, a finished one green, a stop pink
-// `stale`: the deploy agent's status stopped answering, so the lines are the last it sent, not the run now
+// The deploy agent's log, as a clean step-by-step record (operator 2026-11-27: "make it clear, clean, formatted,
+// professional, and end with a clear DONE"). The agent writes "HH:MM:SS  <step> …" when a step starts, its own lines
+// indented below it, and "<step>: done" / "<step>: already in place" when it ends; a whole run ends with "done".
+// Ansible's own noise (gathering facts, a loop's title repeated before each item) is left out.
+type TermLine = { t: string; text: string; indent: number };
+type TermStep = { n: number; title: string; at: string; end?: string; lines: TermLine[]; result?: "ok" | "kept" | "bad"; words?: string };
+
+const NOISE = /^(Gathering Facts|show it|show .* registration|remove the script copy)$/i;
+const secs = (t: string) => {
+  const [h, m, x] = t.split(":").map(Number);
+  return h * 3600 + m * 60 + x;
+};
+const took = (a: string, b?: string) => {
+  if (!b) return "";
+  const d = (secs(b) - secs(a) + 86400) % 86400;
+  return d < 60 ? `${d} s` : `${Math.floor(d / 60)} min ${d % 60} s`;
+};
+
+function parseRun(lines: string[]) {
+  const steps: TermStep[] = [];
+  const loose: TermLine[] = [];
+  let cur: TermStep | null = null;
+  let first = "";
+  let last = "";
+  let end: "done" | "stopped" | null = null;
+  const parsed = lines.map((l) => {
+    const m = l.match(/^(\d\d:\d\d:\d\d)\s?(.*)$/);
+    const body = m ? m[2] : l;
+    return { t: m ? m[1] : "", text: body.trim(), indent: body.length - body.trimStart().length };
+  });
+  parsed.forEach((l, i) => {
+    if (!l.text) return;
+    if (l.t) {
+      first = first || l.t;
+      last = l.t;
+    }
+    if (/^(done|finished)$/i.test(l.text) && l.indent < 2) return void (end = "done");
+    if (/^(stopped|failed)\b/i.test(l.text) && l.indent < 2) return void (end = "stopped");
+    if (l.indent <= 3 && /…\s*$/.test(l.text)) {
+      cur = { n: steps.length + 1, title: l.text.replace(/\s*…\s*$/, ""), at: l.t, lines: [] };
+      steps.push(cur);
+      return;
+    }
+    if (l.indent <= 3) {
+      // a step's own end, or a one-line step ("<name>: already in place", "network-config   already as …")
+      const close = cur && l.text.startsWith(cur.title);
+      const words = close ? l.text.slice(cur!.title.length).replace(/^[:\s]+/, "") : l.text;
+      const result: TermStep["result"] = /fail|error|stopp|cannot|not ready/i.test(words) ? "bad" : /already/i.test(words) ? "kept" : "ok";
+      if (close && cur) {
+        Object.assign(cur, { end: l.t, result, words });
+        cur = null;
+      } else {
+        const one = l.text.match(/^(.*?)(?::\s+|\s{2,})(already.*|done.*)$/i);
+        steps.push({ n: steps.length + 1, title: one ? one[1] : l.text, at: l.t, end: l.t, lines: [], result, words: one ? one[2] : "" });
+      }
+      return;
+    }
+    if (NOISE.test(l.text)) return;
+    // a loop's title before its items ("its data folder", then "its data folder: /var/lib/…"): only the items
+    const next = parsed[i + 1];
+    if (next && next.text.startsWith(`${l.text}: `)) return;
+    (cur ? cur.lines : loose).push(l);
+  });
+  return { steps, loose, first, last, end };
+}
+
 function DeployTerminal({ lines, title, live, stopped = false, stale = false }: { lines: string[]; title: string; live: boolean; stopped?: boolean; stale?: boolean }) {
-  const ref = useRef<HTMLPreElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [lines.length]);
+  const run = parseRun(lines);
+  const changed = run.steps.filter((x) => x.result === "ok").length;
+  const kept = run.steps.filter((x) => x.result === "kept").length;
+  const bad = run.steps.filter((x) => x.result === "bad");
+  const finished = !live && (run.end === "done" || run.end === "stopped" || stopped);
+  const failed = stopped || run.end === "stopped" || bad.length > 0;
   return (
-    <div className="t-term">
+    <div className="t-term t-term--run">
       <div className="t-term__head">
         <span>{title}</span>
         {/* the lines' times come from the deploy agent's clock, which need not be in this browser's zone */}
         <span className="t-term__state">{stale ? "last known" : live ? "running" : stopped ? "stopped" : "finished"} · times on the agent&apos;s clock</span>
       </div>
-      <pre ref={ref} className="t-term__body">
-        {lines.map((l, i) => {
-          const m = l.match(/^(\d\d:\d\d:\d\d)\s?(.*)$/);
-          const text = m ? m[2] : l;
-          const kind = /stopped|failed|error|not ready|cannot/i.test(text) ? "bad" : /: done|already in place|ready|deployed/i.test(text) ? "ok" : /…\s*$/.test(text) ? "run" : "";
-          return (
-            <div key={i} className={`t-term__line${kind ? ` is-${kind}` : ""}`}>
-              {m && <span className="t-term__time">{m[1]}</span>}
-              {text}
+      <div ref={ref} className="t-term__body">
+        {run.loose.map((l, i) => (
+          <div key={`l${i}`} className="t-run__line">
+            <span className="t-term__time">{l.t}</span>
+            {l.text}
+          </div>
+        ))}
+        {run.steps.map((st) => (
+          <div key={st.n} className={`t-run__step${st.result ? ` is-${st.result}` : " is-run"}`}>
+            <div className="t-run__head">
+              <span className="t-term__time">{st.at}</span>
+              <span className="t-run__n">{String(st.n).padStart(2, "0")}</span>
+              <span className="t-run__title">{st.title}</span>
+              <span className="t-run__res">
+                {!st.result ? (live ? "running…" : "") : st.result === "kept" ? "already in place" : st.result === "bad" ? `FAILED${st.words ? `: ${st.words}` : ""}` : `done${took(st.at, st.end) ? ` · ${took(st.at, st.end)}` : ""}`}
+              </span>
             </div>
-          );
-        })}
-      </pre>
+            {st.lines.map((l, i) => (
+              <div key={i} className={`t-run__line${/fail|error|cannot/i.test(l.text) ? " is-bad" : ""}`}>
+                <span className="t-term__time">{l.t}</span>
+                {l.text}
+              </div>
+            ))}
+          </div>
+        ))}
+        {finished && (
+          <div className={`t-run__end${failed ? " is-bad" : ""}`}>
+            <b>{failed ? "STOPPED" : "DONE"}</b>
+            <span>
+              {failed
+                ? `${bad.length ? `${bad[0].title} failed` : "the run stopped"} · ${changed} step${changed === 1 ? "" : "s"} done before it`
+                : `${run.steps.length} steps: ${changed} changed, ${kept} already in place`}
+              {run.first && run.last ? ` · ${took(run.first, run.last)} (${run.first} to ${run.last})` : ""}
+            </span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

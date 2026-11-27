@@ -5999,3 +5999,23 @@ button.t-orch__row {
   b { font-size: 14.5px; }
   &:hover { background: var(--surface-muted); }
 }
+
+/* Deploy page: the deploy agent's run as clean numbered steps and a clear DONE (operator 2026-11-27) */
+.t-term--run .t-term__body { font-weight: 400; display: block; overflow: auto; }
+.t-run__step { padding: 6px 0 8px; border-top: 1px solid var(--term-border); }
+.t-run__step:first-child { border-top: 0; }
+.t-run__head { display: flex; gap: 10px; align-items: baseline; font-weight: 600; color: var(--term-fg); }
+.t-run__n { color: var(--term-dim); min-width: 2ch; }
+.t-run__title { flex: 1; min-width: 0; }
+.t-run__res { white-space: nowrap; font-weight: 500; color: var(--term-dim); }
+.t-run__step.is-ok .t-run__res { color: var(--term-ok); }
+.t-run__step.is-kept .t-run__res { color: var(--term-dim); }
+.t-run__step.is-run .t-run__res { color: var(--term-run); }
+.t-run__step.is-bad .t-run__res, .t-run__line.is-bad { color: var(--term-bad); }
+.t-run__line { padding-left: calc(8ch + 3ch + 20px); text-indent: calc(-8ch - 10px); color: color-mix(in srgb, var(--term-fg) 78%, var(--term-bg)); font-weight: 400; }
+.t-run__line .t-term__time { margin-right: 10px; }
+.t-run__end { display: flex; gap: 12px; align-items: baseline; margin-top: 10px; padding: 10px 12px; border-radius: 6px;
+  background: color-mix(in srgb, var(--term-ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--term-ok) 45%, transparent); color: var(--term-fg); }
+.t-run__end b { color: var(--term-ok); letter-spacing: 0.08em; }
+.t-run__end.is-bad { background: color-mix(in srgb, var(--term-bad) 12%, transparent); border-color: color-mix(in srgb, var(--term-bad) 45%, transparent); }
+.t-run__end.is-bad b { color: var(--term-bad); }
