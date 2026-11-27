@@ -286,17 +286,21 @@ abbr.t-abbr {
    a severity mark, the number in bold and the word — not pastel pills. Scoped to the top bar: the Alarms page keeps
    its badges. */
 .t-topbar .t-topbtn {
-  border: 1.5px solid var(--border-strong);
+  /* a little bolder than the old faint edge: 1.5px, a shade darker than the card borders */
+  border: 1.5px solid color-mix(in srgb, var(--border-strong) 65%, var(--ink));
   background: var(--surface);
   color: var(--ink);
 }
 .t-topbar button.t-topbtn:hover,
 .t-topbar .t-topbtn.is-open,
-.t-topbar .t-topbtn.t-almbar:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.t-topbar .t-topbtn.t-almbar:hover { background: var(--surface-hover); }
 .t-topbar .t-topbtn.t-almbar {
   gap: 0;
   padding: 0 4px 0 10px;
-  > svg { margin-right: 8px; }
+  > svg { flex: 0 0 16px; width: 16px; height: 16px; margin-right: 8px; }
+  /* with counts shown the severity marks say it all: no icon (it was squeezed into a stray tick) */
+  &:has(.t-sev) > svg { display: none; }
+  &:has(.t-sev) { padding-left: 2px; }
   .t-sev {
     height: 100%;
     padding: 0 10px;

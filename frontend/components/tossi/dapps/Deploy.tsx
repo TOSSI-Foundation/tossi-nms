@@ -37,7 +37,9 @@ export function Deploy() {
   const [err, setErr] = useState("");
   const [ver, setVer] = useState(0);   // bumped when either editor saves: the other reads the settings again
   const shown = mine.filter((s) => radioOf(s) === radio);
-  const stack = shown.find((s) => s.name === pick) ?? shown[0];
+  // nothing picked: the stack that is deployed, not merely the first (live 2026-11-27: the page opened on rfsim-gnb-dapp,
+  // and Stop removed it instead of the split72-gnb-dapp just deployed)
+  const stack = shown.find((s) => s.name === pick) ?? shown.find((s) => s.deployed) ?? shown[0];
   const job = (jobs.data ?? []).find((j) => j.stack === stack?.name);
 
   if (!cat.data?.supported) return <Card><CatalogGate q={cat} /></Card>;
@@ -261,8 +263,8 @@ function Settings({ stack, others, pkgs, containers, admin, why, onJob, onSaved,
             onClick={() => { setErr(""); setBusy(true); save().then(() => setNote("Saved: it applies at the next deploy.")).catch((e: Error) => setErr(`Save: ${e.message}`)).finally(() => setBusy(false)); }}>
             Save
           </button>
-          <ConfirmAction label="Stop" className="t-btn t-btn--stop" disabled={!admin || busy || running} title={running ? "A job is running: wait for it (live log below)" : why || undefined}
-            question={`Stop ${stack.name}?`} detail="Its cells go off the air and every UE on them drops." yes="Yes, stop it" onConfirm={() => run("stop")} />
+          <ConfirmAction label={`Stop ${stack.name}`} className="t-btn t-btn--stop" disabled={!admin || busy || running} title={running ? "A job is running: wait for it (live log below)" : why || undefined}
+            question={`Stop ${stack.name}?`} detail={`This removes ${stack.name} (its gNB and dApps) from its server: its cells go off the air and every UE on them drops. Other stacks keep running.`} yes="Yes, stop it" onConfirm={() => run("stop")} />
           {!ask && (
             <button type="button" className="t-btn t-btn--primary" disabled={!admin || busy || running || !saved || !dapps.size || !!stack.error}
               title={running ? "A job is running: wait for it (live log below)" : why} onClick={() => setAsk(true)}>
