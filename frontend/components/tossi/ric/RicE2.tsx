@@ -8,8 +8,8 @@ import { ricApi, useE2Nodes, useRicAdmin, useXapps } from "@/utils/ric/api";
 
 // The RAN side of E2, on the Near-RT RIC's Deploy page (operator 2026-11-25: "if any RAN is running we give a button,
 // this RAN is running, do you want to connect"): every RAN stack the RAN deploy agent runs or set up for E2, what it
-// connects to, and Connect over E2 for one that runs without it. A stack set to any RIC (auto) connects by itself once a
-// RIC runs (the RAN deploy agent redeploys it once).
+// connects to, and Connect over E2 for one that runs without it: to THIS page's RIC, by name (operator 2026-11-27: a RAN
+// connected by itself to a RIC never chosen; nothing connects to "any" RIC any more).
 type E2Ric = { name: string; context: string; addr: string; port: number; reach: string };
 type E2Stack = { stack: string; want: string; deployed: boolean; ric: { name: string; addr: string; port: number } | null; connected_to: string | null; step: string };
 
@@ -20,7 +20,7 @@ function stateOf(s: E2Stack): [string, "ok" | "info" | "warn" | "idle"] {
   return [s.deployed ? "connecting (one redeploy)" : "connects on deploy", "info"];
 }
 
-export function RicRans() {
+export function RicRans({ ricAddr }: { ricAddr?: string }) {
   const { admin, why } = useRanAdmin();
   const q = useRanPoll<{ rics: E2Ric[]; stacks: E2Stack[] }>("/api/deploy/e2", 10000);
   const [busy, setBusy] = useState("");
@@ -28,13 +28,16 @@ export function RicRans() {
   const connect = (stack: string) => {
     setErr("");
     setBusy(stack);
-    ranApi("/api/deploy/e2", { method: "POST", json: { stack, e2: "auto", apply: true } })
+    if (!mine) return;
+    ranApi("/api/deploy/e2", { method: "POST", json: { stack, e2: mine.name, apply: true } })
       .then(() => q.refetch())
       .catch((e: Error) => setErr(e.message))
       .finally(() => setBusy(""));
   };
   const stacks = q.data?.stacks ?? [];
   const rics = q.data?.rics ?? [];
+  // this page's RIC among those the RAN deploy agent can reach (by its server's address)
+  const mine = ricAddr ? rics.find((r) => r.addr === ricAddr) : undefined;
   return (
     <Card className="t-boxcard">
       <CardHead title="RAN over E2" meta={rics.length ? `${rics.length} Near-RT RIC${rics.length > 1 ? "s" : ""} found` : "No Near-RT RIC found yet"} />
@@ -43,7 +46,7 @@ export function RicRans() {
         {!q.data ? (
           <div className="t-faint">Asking the RAN deploy agent…</div>
         ) : stacks.length === 0 ? (
-          <Empty icon="servers" title="No RAN stack runs">A RAN stack deployed with E2 on (Deploy › TossiRAN) connects to this RIC by itself.</Empty>
+          <Empty icon="servers" title="No RAN stack runs">Deploy one (Deploy › TossiRAN), then connect it here, or tick E2 on its Deploy page and choose this RIC.</Empty>
         ) : (
           stacks.map((s) => {
             const [text, tone] = stateOf(s);
@@ -52,15 +55,15 @@ export function RicRans() {
                 <span>
                   <b>{s.stack}</b> <Pill tone={tone} dot={false}>{text}</Pill>
                 </span>
-                {s.deployed && s.want === "off" && rics.length > 0 && (
+                {s.deployed && s.want === "off" && !!mine && (
                   <button
                     type="button"
                     className="t-btn t-btn--primary t-btn--sm"
                     disabled={!admin || !!busy}
-                    title={!admin ? why : `Turn E2 on for ${s.stack}: it is redeployed once (its gNB restarts) and connects`}
+                    title={!admin ? why : `Connect ${s.stack} to this RIC (${mine.addr}:${mine.port}): it is redeployed once (its gNB restarts)`}
                     onClick={() => connect(s.stack)}
                   >
-                    {busy === s.stack ? "Connecting…" : "Connect over E2"}
+                    {busy === s.stack ? "Connecting…" : "Connect to this RIC"}
                   </button>
                 )}
               </div>
