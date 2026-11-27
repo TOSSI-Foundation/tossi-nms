@@ -2,7 +2,9 @@
 
 import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Seg } from "@/components/tossi/ui";
+import { useRanPoll } from "@/utils/ran/api";
 import { useAgents } from "@/utils/agents/hooks";
 import type { Agent, KpiGroup, KpiReading } from "@/utils/agents/types";
 import { AgentsOffline, Card, Empty, PageHead, Term, ago, stampZ, useNow } from "@/components/tossi/ui";
@@ -172,7 +174,7 @@ const HEAD: Record<KpiScope, { title: string; sub: ReactNode; none: string; sile
   },
 };
 
-type Shown = { key: string; title: string; meta: ReactNode; readings: KpiReading[]; agent?: Agent; stale: boolean };
+type Shown = { key: string; title: string; meta: ReactNode; readings: KpiReading[]; agent?: Agent; stale: boolean; where?: string };
 
 function Reading({ r, stale, asOf }: { r: KpiReading; stale: boolean; asOf: string }) {
   const f = formatReading(r);
@@ -398,13 +400,26 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
   const head = HEAD[scope];
   const kpiGroups: KpiGroup[] = data?.kpiGroups ?? [];
 
+  // every stack has its own agents (operator 2026-11-27: "two stacks, a third, a fourth ... I want all"): each group says
+  // its stack, and the page shows All of them or the one picked
+  const ranRun = useRanPoll<{ running: { stack: string; server: string; address: string }[] }>("/api/deploy/running", 30000);
+  const [pick, setPick] = useState("all");
+  const where = (a?: Agent) => norm(a?.server) || "";
+  const stackName = (w: string) => {
+    const names = (ranRun.data?.running ?? []).filter((r) => (r.address || norm(r.server)) === w).map((r) => r.stack);
+    return [names.join(", "), w].filter(Boolean).join(" · ") || "this TOSSI host";
+  };
   // live readings: every agent's group on /kpis, else only the agents of this page's domain
-  const shown: Shown[] = kpiGroups
+  const all: Shown[] = kpiGroups
     .filter((g) => scope === "all" || g.domain === scope)
     .map((g) => {
       const agent = agentOf(g.agent);
-      return { key: g.agent, title: g.title, meta: "", readings: g.readings, agent, stale: isStale(agent) };
+      return { key: g.agent, title: g.title, meta: "", readings: g.readings, agent, stale: isStale(agent), where: where(agent) };
     });
+  const stacks = Array.from(new Set(all.map((g) => g.where ?? ""))).sort();
+  const many = stacks.length > 1;
+  const shown: Shown[] = (many && pick !== "all" ? all.filter((g) => g.where === pick) : all).map((g) =>
+    many ? { ...g, meta: <>· {stackName(g.where ?? "")}</> } : g);
 
   // /core-kpis: the NWDAF's analytics and what it collects in a section of their own (the control-plane agent reads
   // them, so they come in its group)
@@ -465,6 +480,13 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
     <>
       <PageHead title={head.title} sub={head.sub} />
       {scope === "ran" && <RanNetTabs />}
+      {many && (
+        <div className="t-kpi-stacks">
+          <span className="t-faint">Stack</span>
+          <Seg options={[{ value: "all", label: `All (${stacks.length})` }, ...stacks.map((w) => ({ value: w, label: stackName(w) }))]}
+            value={stacks.includes(pick) ? pick : "all"} onChange={setPick} />
+        </div>
+      )}
       {shown.length > 0 && <KpiConsole scope={scope} shown={shown} live={live} now={now} lastSeen={lastSeen} />}
       {shown.length ? (
         <>

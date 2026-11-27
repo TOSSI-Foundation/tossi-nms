@@ -5930,3 +5930,6 @@ button.t-orch__row {
 .t-btn.t-btn--stop { border: 2px solid var(--danger-solid); color: var(--danger-fg); font-weight: 700; background: var(--surface); }
 .t-btn.t-btn--stop:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger-strong); }
 .t-btn.t-btn--stop:disabled { opacity: .55; }
+
+/* KPI pages: the stack picker (one stack, or all), when more than one stack reports */
+.t-kpi-stacks { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
