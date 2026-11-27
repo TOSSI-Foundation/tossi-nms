@@ -1421,7 +1421,8 @@ function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: str
         : st?.ric
           ? st.deployed ? "Connecting…" : "Connects on deploy"
           : "Its Near-RT RIC is not running";
-  const ricLabel = (r: E2Ric) => `Near-RT RIC on ${r.context} (${r.addr}:${r.port})`;
+  // by its address (never "host": operator 2026-11-26), the cluster's name only when it says more
+  const ricLabel = (r: E2Ric) => `Near-RT RIC on ${r.addr}:${r.port}${r.context && r.context !== "host" && r.context.replace(/-/g, ".") !== r.addr ? ` (${r.context})` : ""}`;
   return (
     <section className={`t-corelink${st?.connected_to ? " is-on" : ""}`} aria-label={`E2 for ${name}`}>
       <div className="t-corelink__head">
