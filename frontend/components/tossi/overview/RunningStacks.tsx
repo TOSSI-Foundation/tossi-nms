@@ -57,8 +57,8 @@ function Groups({ parts }: { parts: Part[] }) {
     if (!was || rank[p.state] > rank[was.state]) by.set(k, p);
   }
   const groups = new Map<string, Part[]>();
-  for (const p of by.values()) groups.set(p.group ?? "", [...(groups.get(p.group ?? "") ?? []), p]);
-  const order = [...groups.keys()].sort((a, b) => (GROUP_ORDER.indexOf(a) + 100) % 100 - (GROUP_ORDER.indexOf(b) + 100) % 100 || a.localeCompare(b));
+  for (const p of Array.from(by.values())) groups.set(p.group ?? "", [...(groups.get(p.group ?? "") ?? []), p]);
+  const order = Array.from(groups.keys()).sort((a, b) => (GROUP_ORDER.indexOf(a) + 100) % 100 - (GROUP_ORDER.indexOf(b) + 100) % 100 || a.localeCompare(b));
   const chips = (list: Part[]) => list.sort((a, b) => a.name.localeCompare(b.name)).map((p) => (
     <span key={p.name} className={`t-part t-part--${p.state}`} title={p.state === "ok" ? "running" : p.state === "warn" ? "starting" : "not running"}>
       {p.name}{p.note && <span className="t-part__n">{p.note}</span>}
