@@ -379,7 +379,7 @@ export default function Sidebar() {
               <Icon.docs size={16} />
               {!collapsed && "Docs"}
             </a>
-            <a href="https://github.com/TOSSI-Foundation/tossi-core/issues" target="_blank" rel="noreferrer" title="Report a bug">
+            <a href="https://github.com/TOSSI-Foundation/TOSSI-CORE/issues" target="_blank" rel="noreferrer" title="Report a bug">
               <Icon.bug size={16} />
               {!collapsed && "Report a bug"}
             </a>

@@ -31,7 +31,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
         {error.message ? `It hit an error: ${error.message.replace(/\.$/, "")}.` : "It hit an error."} Try again, or open another page from the menu.
         <span className="t-faint" style={{ display: "block", marginTop: 8, fontSize: 14.5 }}>
           {`At ${stampZ(at)}${error.digest ? `, reference ${error.digest}` : ""}. If it keeps happening, `}
-          <a href="https://github.com/TOSSI-Foundation/tossi-core/issues" target="_blank" rel="noreferrer">
+          <a href="https://github.com/TOSSI-Foundation/TOSSI-CORE/issues" target="_blank" rel="noreferrer">
             report it
           </a>{" "}
           with this time.
