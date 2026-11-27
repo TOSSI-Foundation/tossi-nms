@@ -4,7 +4,7 @@
 // (DeployAgentCard), which changes nothing (settings, deploys, stops, a core pod recreated) until an admin approves it
 // here; and, on the picked stack's Readiness tab, whether it can deploy on the agent's cluster now (Readiness).
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Card, CardHead, Empty, Pill, type Tone } from "@/components/tossi/ui";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 
@@ -50,17 +50,71 @@ const CHANGE: Record<string, string> = {
   run_ai_action: "Run this job",
 };
 
-// the agent writes light markdown: **bold** and `code` inline, "## heading" lines as bold; the rest stays text (line
-// breaks kept by the CSS)
+// The agent's answers are markdown: paragraphs, "-"/"*" and "1." lists, ``` code blocks (a model also fences with a
+// lone ` line), "##" headings, **bold** and `code` inline. Rendered as such (operator 2026-11-27: "not in format").
 const inline = (t: string) =>
   t.split(/(\*\*[^*]+\*\*|`[^`\n]+`)/g).map((x, i) =>
     x.startsWith("**") && x.endsWith("**") && x.length > 4 ? <b key={i}>{x.slice(2, -2)}</b> : x.startsWith("`") && x.endsWith("`") && x.length > 2 ? <code key={i}>{x.slice(1, -1)}</code> : x,
   );
-const md = (t: string) =>
-  t.split("\n").map((l, i) => {
+export function md(t: string) {
+  const out: ReactElement[] = [];
+  const lines = t.replace(/\r/g, "").split("\n");
+  let i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*`{1,3}[\w-]*\s*$/.test(l)) {                       // a fenced block, to the next fence line
+      const code: string[] = [];
+      i++;
+      while (i < lines.length && !/^\s*`{1,3}\s*$/.test(lines[i])) code.push(lines[i++]);
+      i++;
+      if (code.some((c) => c.trim())) out.push(<pre key={out.length} className="t-ran-agent__code">{code.join("\n")}</pre>);
+      continue;
+    }
+    const li = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/;
+    if (li.test(l)) {                                              // a list: its lines in one list
+      const ordered = /^\s*\d+[.)]/.test(l);
+      const items: string[] = [];
+      while (i < lines.length && li.test(lines[i])) items.push(li.exec(lines[i++])![1]);
+      const L = ordered ? "ol" : "ul";
+      out.push(<L key={out.length}>{items.map((x, j) => <li key={j}>{inline(x)}</li>)}</L>);
+      continue;
+    }
+    if (!l.trim()) { i++; continue; }
     const h = /^#{1,4}\s+(.*)$/.exec(l);
-    return <Fragment key={i}>{h ? <b>{inline(h[1])}</b> : inline(l)}{"\n"}</Fragment>;
-  });
+    if (h) { out.push(<p key={out.length} className="t-ran-agent__h">{inline(h[1])}</p>); i++; continue; }
+    const para: string[] = [];                                     // a paragraph: lines up to a blank, a list or a fence
+    while (i < lines.length && lines[i].trim() && !li.test(lines[i]) && !/^\s*`{1,3}[\w-]*\s*$/.test(lines[i]) && !/^#{1,4}\s/.test(lines[i])) para.push(lines[i++]);
+    out.push(<p key={out.length}>{inline(para.join(" "))}</p>);
+  }
+  return out;
+}
+
+// the conversation as blocks: the operator's messages, the agent's answers, and between them the agent's work (its tool
+// calls and their results) folded into ONE line that opens on a click
+type Step = { name: string; input?: Record<string, unknown>; result?: string; error?: boolean };
+type Block = { kind: "user"; text: string } | { kind: "text"; text: string } | { kind: "work"; steps: Step[] };
+function blocks(items: Item[]): Block[] {
+  const out: Block[] = [];
+  const work = (): Step[] => {
+    const last = out[out.length - 1];
+    if (last?.kind === "work") return last.steps;
+    const w: Block = { kind: "work", steps: [] };
+    out.push(w);
+    return w.steps;
+  };
+  for (const it of items) {
+    if (it.role === "user") out.push({ kind: "user", text: it.text.replace(/^\[the operator is looking at stack [^\]]+\]\n/, "") });
+    else if (it.role === "assistant") {
+      if (it.text.trim()) out.push({ kind: "text", text: it.text });
+      for (const c of it.calls) work().push({ name: c.name, input: c.input });
+    } else {
+      const steps = work();
+      const open = [...steps].reverse().find((x) => x.name === it.name && x.result === undefined);
+      if (open) { open.result = it.result; open.error = it.error; } else steps.push({ name: it.name, result: it.result, error: it.error });
+    }
+  }
+  return out;
+}
 
 export function Readiness({ stack }: { stack: string }) {
   const [rep, setRep] = useState<Report | null>(null);
@@ -160,26 +214,23 @@ export function AgentChat({ stack, admin, why, base = "/api/deploy/agent", hint,
             ))}
           </div>
         )}
-        {v.items.map((it, i) =>
-          it.role === "user" ? (
-            <div key={i} className="t-ran-agent__msg is-user">
-              {it.text.replace(/^\[the operator is looking at stack [^\]]+\]\n/, "")}
-            </div>
-          ) : it.role === "assistant" ? (
-            <div key={i} className="t-ran-agent__msg">
-              {it.text && <div className="t-ran-agent__text">{md(it.text)}</div>}
-              {it.calls.map((c, j) => (
-                <div key={j} className="t-ran-agent__call t-mono">
-                  → {c.name}({Object.entries(c.input).map(([a, b]) => `${a}=${JSON.stringify(b)}`).join(", ")})
+        {blocks(v.items).map((b, i) =>
+          b.kind === "user" ? (
+            <div key={i} className="t-ran-agent__msg is-user">{b.text}</div>
+          ) : b.kind === "text" ? (
+            <div key={i} className="t-ran-agent__msg t-ran-agent__text">{md(b.text)}</div>
+          ) : (
+            <div key={i} className="t-ran-agent__work">
+              <button type="button" className="t-ran-agent__toggle" aria-expanded={open.has(i)} onClick={() => flip(i)}>
+                {open.has(i) ? "▾" : "▸"} {b.steps.length} step{b.steps.length > 1 ? "s" : ""}: {b.steps.map((x) => x.name).join(" · ")}
+                {b.steps.some((x) => x.error) && <span className="is-err"> · {b.steps.filter((x) => x.error).length} failed</span>}
+              </button>
+              {open.has(i) && b.steps.map((x, j) => (
+                <div key={j} className={`t-ran-agent__step${x.error ? " is-err" : ""}`}>
+                  <span className="t-mono">{x.name}({Object.entries(x.input ?? {}).map(([a, v]) => `${a}=${JSON.stringify(v)}`).join(", ")})</span>
+                  {x.result !== undefined && <pre>{x.result}</pre>}
                 </div>
               ))}
-            </div>
-          ) : (
-            <div key={i} className={`t-ran-agent__tool${it.error ? " is-err" : ""}`}>
-              <button type="button" className="t-ran-agent__toggle t-mono" aria-expanded={open.has(i)} onClick={() => flip(i)}>
-                {open.has(i) ? "▾" : "▸"} {it.name} {it.error ? "failed" : "answered"}
-              </button>
-              {open.has(i) && <pre>{it.result}</pre>}
             </div>
           ),
         )}
