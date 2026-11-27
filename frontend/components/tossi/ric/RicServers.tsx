@@ -2,22 +2,12 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardHead, Pill } from "@/components/tossi/ui";
+import { Card, CardHead } from "@/components/tossi/ui";
+import { ServerCard } from "@/components/tossi/smo/ServerCard";
 import { Icon } from "@/components/tossi/Icon";
-import { RAN_RULE, orderServers, ricApi, serverBadge, serverLabel, sharedNotice, useRicAdmin, useRicRefresh, useServers, useTargets, isRanServer, type ServerLook, type Servers } from "@/utils/ric/api";
+import { RAN_RULE, orderServers, ricApi, serverBadge, sharedNotice, useRicAdmin, useRicRefresh, useServers, useTargets, isRanServer, type ServerLook, type Servers } from "@/utils/ric/api";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-function Facts({ s }: { s: ServerLook }) {
-  const f = s.facts;
-  const c = f?.cluster;
-  const bits = [
-    f?.kubernetes && f.kubernetes !== "no cluster reached" ? `Kubernetes ${f.kubernetes}` : "",
-    c?.exists ? `${c.ready}/${c.nodes} node${c.nodes === 1 ? "" : "s"} ready` : "",
-    c?.exists ? `${c.free_cpu} of ${c.cpu} CPUs and ${c.free_mem_gb} of ${c.mem_gb} GB free` : f?.cpu && f?.memory ? `${f.cpu} CPUs, ${f.memory}` : "",
-  ].filter(Boolean);
-  return bits.length ? <span className="t-faint">{bits.join(" · ")}</span> : null;
-}
 
 /** TOSSI NRT RIC, Deploy, step 1: the servers the RIC can go on, each looked at before it is chosen (read-only). A RAN server is shown
  *  and cannot be chosen: the RIC and the SMO never share a server with the RAN. */
@@ -74,43 +64,12 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
         ) : (
           <div className="t-smo-servers" role="radiogroup" aria-label="The server the RIC goes on">
             {list.map((s) => {
-              const b = serverBadge(s);
-              const on = s.name === selected;
               const never = isRanServer(s);
-              const blocked = !admin || !!disabled || never;
               return (
-                <button
-                  key={s.name}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  aria-disabled={never || undefined}
-                  className={`t-smo-server${on ? " is-selected" : ""}${s.fits || s.kind === "ours" ? "" : " is-bad"}`}
-                  disabled={blocked}
-                  title={never ? RAN_RULE : disabled ? "A job is running: the server cannot be changed now" : admin ? undefined : why}
-                  onClick={() => !on && choose(s.name)}
-                >
-                  <span className="t-smo-server__head">
-                    <span className="t-mono t-smo-server__name">{serverLabel(s.name)}</span>
-                    {s.address && <span className="t-faint t-mono">{s.address}</span>}
-                    {on && <Pill tone="info">Selected</Pill>}
-                  </span>
-                  <span>
-                    <Pill tone={b.tone}>{b.text}</Pill>
-                  </span>
-                  <span className="t-smo-server__text">{s.summary}</span>
-                  {never && <b className="t-smo-server__text">{RAN_RULE}</b>}
-                  <Facts s={s} />
-                  {s.blocks.length > 0 && (
-                    <ul className="t-smo-server__blocks">
-                      {s.blocks.slice(0, 4).map((x) => (
-                        <li key={x}>{x}</li>
-                      ))}
-                      {s.blocks.length > 4 && <li>{`… and ${s.blocks.length - 4} more (run the check)`}</li>}
-                    </ul>
-                  )}
-                  {s.fix && <span className="t-faint">{s.fix}</span>}
-                </button>
+                <ServerCard key={s.name} s={s} badge={serverBadge(s)} on={s.name === selected} never={never} rule={RAN_RULE}
+                  disabled={!admin || !!disabled || never}
+                  why={never ? RAN_RULE : disabled ? "A job is running: the server cannot be changed now" : admin ? undefined : why}
+                  onChoose={() => choose(s.name)} />
               );
             })}
           </div>
@@ -132,7 +91,7 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
           </div>
         )}
         {!servers.isPending && list.length === 1 && (
-          <span className="t-faint">Only this server is listed. Another server shows up here once it is added on the Servers page.</span>
+          <span className="t-faint">Only one server is listed. Another server shows up here once it is added on the Servers page.</span>
         )}
       </div>
     </Card>
