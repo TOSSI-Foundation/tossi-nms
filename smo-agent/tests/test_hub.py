@@ -100,14 +100,17 @@ class Required(unittest.TestCase):
             self.assertEqual(len({r["target"] for r in req}), len(req))
             for r in req:
                 self.assertRegex(r["target"], rf"^{HUB}/[^/:]+:[^/:]+$")
-                self.assertEqual(r["target"].rsplit(":", 1)[1], images.split(r["source"])[1])
+                if not images.replaced(r["source"]):                       # MinIO: another build of the same release
+                    self.assertEqual(r["target"].rsplit(":", 1)[1], images.split(r["source"])[1])
 
     def test_the_full_smo_needs_more_and_a_choice_only_its_own_images(self):
         rec = {r["target"] for r in images.required(REC, HUB)}
         full = {r["target"] for r in images.required(FULL, HUB)}
         self.assertTrue(rec < full)
         self.assertIn(f"{HUB}/keycloak:26.3", full - rec)
-        self.assertIn(f"{HUB}/minio:RELEASE.2025-06-13T11-33-47Z", full - rec)
+        self.assertIn(f"{HUB}/minio:2025.6.13-debian-12-r2", full - rec)                # the removed community image, replaced
+        self.assertIn(f"{HUB}/minio-client:2025.7.21-debian-12-r3", full - rec)
+        self.assertFalse([t for t in full if "RELEASE.2025" in t])
         no_onap = {r["target"] for r in images.required(components.selection({"onap": False, "dme": False, "ranpm": False, "topology": False, "common": False, "teiv": False}), HUB)}
         self.assertNotIn(f"{HUB}/sdnc-image:2.6.1", no_onap)
         self.assertNotIn(f"{HUB}/operator:0.45.0", no_onap)                         # Strimzi is part of ONAP's Kafka
@@ -141,6 +144,9 @@ class Flavour(unittest.TestCase):
         oran, _, _ = self.files(FULL)
         self.assertEqual(oran["common"]["keycloak"]["image"]["name"], f"docker.io/{HUB}/keycloak")  # this chart's name carries its registry
         self.assertEqual(oran["global"]["image"]["kubectl"]["name"], "kubectl")
+        # MinIO: the replacement's own name AND tag (the chart's RELEASE tag does not exist on the hub)
+        self.assertEqual(oran["common"]["minio"]["image"]["minio"], {"name": "minio", "tag": "2025.6.13-debian-12-r2"})
+        self.assertEqual(oran["common"]["minio"]["image"]["minioclient"], {"name": "minio-client", "tag": "2025.7.21-debian-12-r3"})
 
     def test_no_source_registry_and_no_placeholder_is_left_in_the_values(self):
         for sel in (REC, FULL):

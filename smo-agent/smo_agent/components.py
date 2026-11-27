@@ -44,9 +44,10 @@ COMPONENTS = [
 ]
 BY_KEY = {c["key"]: c for c in COMPONENTS}
 FULL = {c["key"]: c["default"] for c in COMPONENTS}                # the Full SMO = smo-install's default flavour
-# What the operator is offered first. The common services include MinIO, whose images were removed from Docker Hub (live
-# 2026-11-18: minio-0 and minio-client never start), and RANPM's components all use MinIO (oran_oom/smo/ranpm/charts/dfc,
-# pm-producer-json2kafka, kafka-producer-pm-*): without the common services RANPM goes too. Everything else of the Full SMO stays.
+# What the operator is offered first. The common services include MinIO, whose community images were removed from Docker Hub (live
+# 2026-11-18: minio-0 and minio-client never started); since 2026-11-27 a build of the same MinIO release replaces them (images.REPLACED).
+# They stay off here until a full SMO with them has run (Keycloak/OPA settings of MinIO untested); RANPM's components all use MinIO
+# (oran_oom/smo/ranpm/charts/dfc, pm-producer-json2kafka, kafka-producer-pm-*), so it goes with them. The operator may choose both.
 RECOMMENDED = {"common": False, "ranpm": False}
 PRESELECTED = {**FULL, **RECOMMENDED}
 

@@ -281,7 +281,7 @@ class Deployer:
     # ---- read: check, status ----------------------------------------------------------------------------------
     def flavours(self) -> dict:
         return {"flavours": [{"name": "recommended", "title": "Recommended SMO", "heavy": True,
-                              "desc": "The O-RAN SC SMO without its common services (MinIO's images no longer exist) and without RANPM, which "
+                              "desc": "The O-RAN SC SMO without its common services (MinIO, Keycloak, OPA ...) and without RANPM, which "
                                       "needs them; or the components you choose.",
                               "includes": [c["name"] for c in components.COMPONENTS if components.PRESELECTED[c["key"]]],
                               "leaves_out": [c["name"] for c in components.COMPONENTS if not components.PRESELECTED[c["key"]]]}],

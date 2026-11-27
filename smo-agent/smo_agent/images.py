@@ -46,6 +46,23 @@ OPERATOR_IMAGES = (
 )
 
 
+# Images whose source no longer exists: MinIO's community images were removed from Docker Hub (2025; live 2026-11-18 minio-0 and
+# minio-client never started). Bitnami's build of the SAME MinIO release (2025-06-13, the one the chart pins) replaces the server; its
+# client build replaces mc (the chart's client pod only sleeps). On our hub they keep Bitnami's names and tags: the one exception to
+# `<name>:<same tag>`. Proven 2026-11-27: the chart's own args, a root-owned world-writable /data (an emptyDir) with the image's user
+# 1001, and an S3 round trip (bucket, put, get).
+# source (path after the registry) -> (name, tag) on our hub; `value` = the chart values that make the image
+REPLACED = {"minio/minio:RELEASE.2025-06-13T11-33-47Z": ("minio", "2025.6.13-debian-12-r2"),
+            "minio/mc:RELEASE.2025-08-13T08-35-41Z": ("minio-client", "2025.7.21-debian-12-r3")}
+REPLACED_VALUES = ((("common", "minio", "image", "minio"), REPLACED["minio/minio:RELEASE.2025-06-13T11-33-47Z"]),
+                   (("common", "minio", "image", "minioclient"), REPLACED["minio/mc:RELEASE.2025-08-13T08-35-41Z"]))
+
+
+def replaced(ref: str) -> tuple[str, str] | None:
+    """(name, tag) on our hub for an image whose source is gone, else None."""
+    return next((nt for src, nt in REPLACED.items() if ref == src or ref.endswith("/" + src)), None)
+
+
 def hub_of(value) -> str:
     """The account the images come from: what is set, else ours. An empty setting is the default, never 'off'. A name Docker Hub could not
     have is an error (it would end up in a path and in shell lines)."""
@@ -62,7 +79,7 @@ def split(ref: str) -> tuple[str, str]:
 
 
 def target(ref: str, hub: str) -> str:
-    name, tag = split(ref)
+    name, tag = replaced(ref) or split(ref)
     return f"{hub}/{name}:{tag}"
 
 
@@ -82,7 +99,13 @@ def subst(o, hub: str):
 def overrides(hub: str) -> tuple[dict, dict]:
     """(onap, oran): the values that point every image of the three charts at the hub, to merge over the flavour's own."""
     d = _data()
-    return subst(d["onap"], hub), subst(d["oran"], hub)
+    oran = subst(d["oran"], hub)
+    for path, (name, tag) in REPLACED_VALUES:      # a replaced image: its own name AND tag (the chart's tag does not exist on the hub)
+        node = oran
+        for k in path:
+            node = node.setdefault(k, {})
+        node.update(name=name, tag=tag)
+    return subst(d["onap"], hub), oran
 
 
 def required(sel: dict, hub: str) -> list[dict]:

@@ -67,12 +67,6 @@ function Picker({ choices, sel, onChange, disabled }: { choices: Choice[]; sel: 
           </div>
         ))}
       </div>
-      {sel.common && (
-        <div className="t-faint t-smo-note">
-          Heads up: the common services include MinIO, whose images were removed from Docker Hub, so its two pods cannot start. The rest of the SMO still comes up (as
-          &quot;Up with problems&quot;). The recommended choice leaves the common services out, and RANPM with them, because RANPM uses MinIO.
-        </div>
-      )}
       {bad.length > 0 && (
         <div className="t-smo-list is-bad" role="alert">
           <div className="t-section-title">This choice cannot be installed</div>
