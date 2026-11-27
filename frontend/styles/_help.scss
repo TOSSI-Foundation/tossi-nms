@@ -281,3 +281,38 @@ abbr.t-abbr {
   dt span { font-size: 14.5px; color: var(--text-muted); }
   dd { margin: 2px 0 0; font-size: 15.5px; line-height: 20px; color: var(--ink); }
 }
+
+/* Top bar (operator 2026-11-27): every control outlined with a visible border; the alarm summary a plain NOC counter —
+   a severity mark, the number in bold and the word — not pastel pills. Scoped to the top bar: the Alarms page keeps
+   its badges. */
+.t-topbar .t-topbtn {
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+}
+.t-topbar button.t-topbtn:hover,
+.t-topbar .t-topbtn.is-open,
+.t-topbar .t-topbtn.t-almbar:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+.t-topbar .t-topbtn.t-almbar {
+  gap: 0;
+  padding: 0 4px 0 10px;
+  > svg { margin-right: 8px; }
+  .t-sev {
+    height: 100%;
+    padding: 0 10px;
+    gap: 6px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-weight: 500;
+    b { color: var(--ink); font-size: 14px; }
+    &::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--idle-solid); }
+    & + .t-sev { border-left: 1px solid var(--border-strong); }
+    &.is-critical::before { background: var(--danger-solid); }
+    &.is-critical b { color: var(--danger-fg); }
+    &.is-major::before { background: var(--warn-solid); }
+    &.is-minor::before { background: color-mix(in srgb, var(--warn-solid) 50%, var(--surface)); }
+    &.is-warning::before { background: var(--info-solid, var(--info-fg)); }
+  }
+}
