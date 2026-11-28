@@ -34,6 +34,8 @@ var (
 	rateRe = regexp.MustCompile(`(?i)^\s*(raise|increase|set|lower|reduce|decrease|change|make)\s+(?:the\s+)?(downlink|uplink|dl|ul)\s+` +
 		`(?:bit\s?rate|rate|mbr|ambr|speed|bandwidth)\s+(?:of|for|on)\s+(?:the\s+)?slice\s+([A-Za-z0-9._-]+)` +
 		`(?:\s+to\s+([0-9]+(?:\.[0-9]+)?)\s*(bps|kbps|mbps|gbps|kbit/s|mbit/s|gbit/s|k|m|g)?)?\s*[.!]?\s*$`)
+	imageRe = regexp.MustCompile(`(?i)^\s*(?:set|change|update|switch|pin)\s+(?:the\s+)?image\s+(?:of|for)\s+(?:the\s+)?([a-z0-9_-]+)\s+to\s+(\S+?)\s*[.!]?\s*$`)
+	undoRe  = regexp.MustCompile(`(?i)^\s*undo\s+(?:the\s+)?(?:last\s+)?image\s+change\s*[.!]?\s*$`)
 	healthRe = regexp.MustCompile(`(?i)\b(is|are)\b.*\b(network|core|ran|everything|stack|stacks)\b.*\b(healthy|ok|okay|up|working|fine)\b`)
 )
 
@@ -259,6 +261,14 @@ func AddQuickIntent(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 			c.JSON(http.StatusOK, bitrateIntent(ctx, auth, m, in.Apply))
 			return
 		}
+		if m := imageRe.FindStringSubmatch(in.Text); m != nil {
+			c.JSON(http.StatusOK, imageIntent(ctx, auth, gin.H{"kind": "set-image", "nf": m[1], "image": m[2], "apply": in.Apply}, "Set the image of "+strings.ToUpper(m[1])))
+			return
+		}
+		if undoRe.MatchString(in.Text) {
+			c.JSON(http.StatusOK, imageIntent(ctx, auth, gin.H{"kind": "undo"}, "Undo the last image change"))
+			return
+		}
 		if healthRe.MatchString(in.Text) {
 			c.JSON(http.StatusOK, healthIntent(ctx))
 			return
@@ -266,4 +276,29 @@ func AddQuickIntent(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 		c.JSON(http.StatusOK, gin.H{"matched": false})
 	})
 	engine.POST("/api/intent/quick", h...)
+}
+
+// imageIntent: a set-image / undo change through the core deploy agent (POST /api/deploy/change via the NMS's own proxy,
+// so only an admin's request is let through).
+func imageIntent(ctx context.Context, auth string, body gin.H, reading string) gin.H {
+	out := gin.H{"matched": true, "rule": "image", "reading": reading}
+	v, _, err := self(ctx, auth, http.MethodPost, "/api/deploy/change", body)
+	m := asMap(v)
+	if why, _ := m["why"].(string); why != "" {
+		out["error"] = why
+		return out
+	}
+	if err != nil {
+		out["error"] = err.Error()
+		return out
+	}
+	if p := asMap(m["plan"]); p != nil {
+		out["plan_image"] = p
+	}
+	for _, k := range []string{"confirm", "done"} {
+		if s, _ := m[k].(string); s != "" {
+			out[k] = s
+		}
+	}
+	return out
 }

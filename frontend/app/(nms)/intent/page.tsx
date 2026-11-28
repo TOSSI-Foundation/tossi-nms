@@ -407,6 +407,12 @@ export default function IntentPage() {
                     </tbody>
                   </table>
                 )}
+                {quick.plan_image && (
+                  <div className="t-mono" style={{ fontSize: 13.5 }}>
+                    {quick.plan_image.nf.toUpperCase()}: {quick.plan_image.from} → {quick.plan_image.to}
+                    {quick.plan_image.checked ? " (on Docker Hub)" : quick.plan_image.note ? ` (${quick.plan_image.note})` : ""}
+                  </div>
+                )}
                 {quick.error && <div className="t-banner t-banner--warn">{quick.error}</div>}
                 {quick.answer && <div>{quick.answer}</div>}
                 {quick.done && <div className="t-banner t-banner--ok">{quick.done}</div>}

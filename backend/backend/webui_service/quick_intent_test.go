@@ -73,3 +73,13 @@ func TestNoRuleIsNotMatched(t *testing.T) {
 		t.Fatal("rules")
 	}
 }
+
+func TestImageRules(t *testing.T) {
+	m := imageRe.FindStringSubmatch("set the image of AMF to adityagairola23/amf:2.0-c")
+	if m == nil || m[1] != "AMF" || m[2] != "adityagairola23/amf:2.0-c" {
+		t.Fatalf("%v", m)
+	}
+	if !undoRe.MatchString("undo the last image change") || rateRe.MatchString("set the image of amf to x:y") {
+		t.Fatal("rules")
+	}
+}

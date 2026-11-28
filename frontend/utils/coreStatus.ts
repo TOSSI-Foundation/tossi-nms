@@ -36,7 +36,7 @@ export const useDomainsStatus = () =>
 
 // an intent the NMS reads by its own rules (POST /api/intent/quick): matched or not, and its question / plan / result
 export type Quick = { matched: boolean; rule?: string; reading?: string; question?: string; confirm?: string; done?: string; answer?: string;
-  error?: string; plan?: { group: string; dnn: string; from: string; to: string }[] };
+  error?: string; plan?: { group: string; dnn: string; from: string; to: string }[]; plan_image?: { nf: string; from: string; to: string; checked?: boolean; note?: string } };
 export async function quickIntent(text: string, apply: boolean): Promise<Quick | null> {
   try {
     const res = await fetch("/api/intent/quick", { method: "POST", headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
