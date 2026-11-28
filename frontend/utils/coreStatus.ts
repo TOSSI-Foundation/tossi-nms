@@ -1,19 +1,16 @@
-// The NMS's own view of the core and the framework (GET /api/core/status, /api/framework/status): read by the NMS
-// backend from Kubernetes, the core's NRF records and each service's address — it never needs TOSSI Agents.
+// The NMS's own view of the core and the framework (GET /api/core/status, /api/framework/status): the NMS backend reads
+// each core NF's KPI endpoint (/metrics) or service port, and asks each service whether it answers — no TOSSI Agents.
 import { useQuery } from "@tanstack/react-query";
 
-export type PodView = { name: string; ready: boolean; phase: string; restarts: number; image: string; node: string; since?: string; why?: string };
-export type NfView = { nf: string; core: boolean; ready: number; total: number; restarts: number; pods: PodView[]; registered?: boolean };
+export type NfView = { nf: string; kind: "metrics" | "port"; answers: boolean; why?: string; kpis?: Record<string, unknown> };
 export type CoreStatus = {
   namespace: string;
   at: string;
-  nfs?: NfView[];
-  summary?: { nfs: number; ready: number; registered: number };
-  pods_error?: string;
-  nrf_error?: string;
+  nfs: NfView[];
+  summary: { nfs: number; answering: number; gnbs_connected?: number | null; pdu_sessions?: number | null };
 };
 export type ServiceView = { name: string; env: string; set: boolean; answers: boolean; code?: number; why?: string };
-export type FrameworkStatus = { at: string; services: ServiceView[]; agents: { agent: string; pod: PodView }[]; agents_namespace: string; agents_error?: string };
+export type FrameworkStatus = { at: string; services: ServiceView[] };
 
 function token(): string {
   const m = typeof document !== "undefined" ? document.cookie.match(/(?:^|;\s*)user_token=([^;]+)/) : null;
