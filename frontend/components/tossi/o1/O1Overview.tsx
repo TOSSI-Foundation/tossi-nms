@@ -1,5 +1,6 @@
 "use client";
 
+import { AssistBox } from "@/components/tossi/AssistBox";
 import Link from "next/link";
 import { useState } from "react";
 import { Card, CardHead, Field, Kv, PageHead, Pill, Stat } from "@/components/tossi/ui";
@@ -42,6 +43,7 @@ export function O1Overview() {
           ) : undefined
         }
       />
+      <AssistBox domain="o1" label="O1" />
       {!list.length ? (
         <NoRans />
       ) : (

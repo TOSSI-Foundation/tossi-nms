@@ -1,5 +1,6 @@
 "use client";
 
+import { AssistBox } from "@/components/tossi/AssistBox";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { parseRun, took } from "@/utils/deployLog";
 import Link from "next/link";
@@ -1282,6 +1283,7 @@ function DeployView() {
           </button>
         }
       />
+      <AssistBox domain="core" label="TossiCore" />
 
       {tabs}
       {/* no navy box here (operator 2026-11-14): a core found on a server is said where the server is picked and in the

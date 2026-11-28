@@ -1,5 +1,6 @@
 "use client";
 
+import { AssistBox } from "@/components/tossi/AssistBox";
 import Link from "next/link";
 import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
 import { HealthPill, SmoProblem, TargetPick } from "./common";
@@ -24,6 +25,7 @@ export function SmoOverview() {
   return (
     <>
       <PageHead title="SMO" sub={SUB} actions={<TargetPick />} />
+      <AssistBox domain="smo" label="the SMO" />
       <div className="t-grid t-ov-metrics">
         <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here && st?.flavour ? `Flavour ${st.flavour}` : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
         <Stat icon="servers" label="Components" value={here ? upText(comps).replace(" components up", "") : "—"} sub={here ? "up" : undefined} />

@@ -6058,3 +6058,9 @@ button.t-orch__row {
   b { font-size: 14.5px; color: var(--term-fg, #e6edf3); }
   span { font-size: 12.5px; color: var(--term-dim, #8b949e); }
   &.is-bad { border-color: color-mix(in srgb, var(--term-warn, #d29922) 70%, transparent); background: color-mix(in srgb, var(--term-warn, #d29922) 12%, transparent); } }
+
+/* a small "ask about this domain" box on the core, SMO, RIC and O1 pages */
+.t-assist { margin: 8px 0 14px; }
+.t-assist__toggle { all: unset; cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14.5px; }
+.t-assist__body { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.t-assist__ans { white-space: pre-wrap; font-size: 14.5px; line-height: 1.5; }
