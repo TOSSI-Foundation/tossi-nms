@@ -4,6 +4,7 @@
 package webui_service
 
 import (
+	"regexp"
 	"bytes"
 	"io"
 	"net/http"
@@ -23,6 +24,8 @@ import (
 // Any signed-in user may read the questions, the status and where TossiCore
 // can go (targets), and ask for a check (it changes nothing). Starting a deploy and removing one are for
 // admins only (`admin`, the NMS admin check).
+var agentAction = regexp.MustCompile(`^/agents/[a-z0-9.-]+/(start|stop|restart)$`)
+
 func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
 	target := strings.TrimRight(os.Getenv("TOSSI_DEPLOY_URL"), "/")
 	handlers := append([]gin.HandlerFunc{}, middlewares...)
@@ -72,13 +75,16 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb"):
+		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb" || path == "/agents"):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
 		// TossiKB on this server (kb_local): reading it is open, running it is an admin's
 		// a RAN stack set up for a TossiCore before its deploy (ranlink prepare): an admin's, like connecting them
 		// Kubernetes on a server TossiRAN deploys on that has none (the RAN deploy installs it first): it changes the server
+		// an agent or TOSSI service started / stopped / restarted (agent_control): an admin's
+		case method == http.MethodPost && agentAction.MatchString(path):
+			adminForward(c)
 		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run" || path == "/kubernetes"):
 			adminForward(c)
 		default:
