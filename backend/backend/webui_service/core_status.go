@@ -337,10 +337,6 @@ func AddCoreStatus(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 	engine.GET("/api/core/status", core...)
 	engine.GET("/api/framework/status", fw...)
 	engine.GET("/api/sensing/gnbs", sensing...)
-	rounds := append(append([]gin.HandlerFunc{}, middlewares...), func(c *gin.Context) {
-		c.JSON(http.StatusOK, sensingGet(c.Request.Context(), "/rounds", "rounds"))
-	})
-	engine.GET("/api/sensing/rounds", rounds...)
 }
 
 // sensingGnbs: the gNBs sensing for the SenF and the areas they cover, from the SenF's own GET /gnbs (beside its

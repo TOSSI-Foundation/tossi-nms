@@ -83,7 +83,7 @@ const NAV: Section[] = [
     label: "Intelligent RAN Apps",
     items: [],
     groups: [
-      { id: "apps-xapps", label: "xApps", items: [] },
+      { id: "apps-xapps", label: "xApps", items: [{ href: "/ric/deploy", label: "On the Near-RT RIC", icon: "bolt" }] },   // install, remove, settings, A1 policies
       {
         id: "apps-rapps",
         label: "rApps",
@@ -92,7 +92,7 @@ const NAV: Section[] = [
           { href: "/smo/unms/console", label: "UNMS console", icon: "shield" },
         ],
       },
-      { id: "apps-dapps", label: "dApps", items: [] },
+      { id: "apps-dapps", label: "dApps", items: [{ href: "/dapps", label: "dApps on the gNB", icon: "bolt" }] },
     ],
   },
   {
