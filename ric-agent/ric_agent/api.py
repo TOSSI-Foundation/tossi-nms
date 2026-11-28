@@ -176,5 +176,13 @@ def main() -> None:
     ThreadingHTTPServer((host or "127.0.0.1", int(port)), handler(d, token)).serve_forever()
 
 
+def main_ops() -> None:
+    """The RIC ops agent: the repairs of every RIC the deploy agent deployed (A1 policy types, RMR routes), no API."""
+    cfg = Config.from_env()
+    d = Deployer(cfg)
+    print(f"TOSSI Near-RT RIC ops agent: repairs every RIC in {cfg.state_dir} every {cfg.monitor_s} s", flush=True)
+    d.ops_forever()
+
+
 if __name__ == "__main__":
     main()

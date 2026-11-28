@@ -40,7 +40,7 @@ import uuid
 from pathlib import Path
 import yaml
 
-from . import a1, diagnose, e2, health, master, preflight, recipe, xapps
+from . import a1, diagnose, e2, health, master, ops_unit, preflight, recipe, xapps
 from .config import RELEASES, Config
 from .fs import CommandFs
 from .runner import Runner
@@ -1063,6 +1063,12 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         deploy's context for its activity feed (master.py). Never stops anything; said in the job's log when it cannot."""
         name = self.target()
         self._announced[name] = self.clock()
+        try:
+            said = self._ops_follow()
+        except Exception as e:  # noqa: BLE001 - said, never a stop
+            said = f"the RIC ops agent was not started or stopped: {type(e).__name__}"
+        if said and job:
+            job.log(said)
         if not self.cfg.master_url:
             return                               # no master (a lab, a test): nothing to tell
         why = master.announce(self.cfg, name, on)
@@ -1160,8 +1166,9 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             try:
                 with self.use(name):
                     self.watch_once()
-                    self._a1_repair()
-                    self._route_repair()
+                    if not self.cfg.ops_unit:          # no RIC ops agent installed: the repairs run here, as before
+                        self._a1_repair()
+                        self._route_repair()
                     if self.clock() - self._announced.get(name, 0) >= master.ANNOUNCE_S:
                         st = self.state()          # said again: a master that was down or restarted still learns it
                         self._tell_master(bool(st.get("installed")) and st.get("phase") != "idle")
@@ -1363,6 +1370,38 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         for x in self.xapps().get("xapps", []):
             if x["installed"]:
                 self._a1_types(lambda _m: None, xapps.BY_NAME[x["name"]])
+
+    def repair_all(self) -> None:
+        """One round of the RIC ops agent (python -m ric_agent ops): the repairs of every RIC of this agent's that is up
+        (A1 policy types put back, RMR routes pushed again). Never during a deploy (its phase says so)."""
+        for name in self._servers_with_state():
+            try:
+                with self.use(name):
+                    if self.state().get("phase") in ("healthy", "degraded"):
+                        self._a1_repair()
+                        self._route_repair()
+            except Exception:  # noqa: BLE001 - one server's trouble never stops the others
+                pass
+
+    def ops_forever(self) -> None:
+        while True:
+            try:
+                self.repair_all()
+            except Exception:  # noqa: BLE001 - repairing never stops
+                pass
+            self.sleep(self.cfg.monitor_s)
+
+    def _ops_follow(self) -> str:
+        """The RIC ops agent runs while any RIC of this agent's is up, and stops when none is (operator 2026-11-28: each
+        stack its own agents)."""
+        if not self.cfg.ops_unit:
+            return ""
+        up = False
+        for name in self._servers_with_state():
+            with self.use(name):
+                st = self.state()
+                up = up or (bool(st.get("installed")) and st.get("phase") not in ("idle", None))
+        return ops_unit.follow(self.cfg.ops_unit, up, what="RIC")
 
     def watch_forever(self) -> None:
         while True:

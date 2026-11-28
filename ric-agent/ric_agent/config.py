@@ -103,6 +103,7 @@ class Config:
     external_ip: str = ""           # this server's RIC is reached by this address from outside; empty: the first node's InternalIP
     # the servers (targets.py): the TossiANAF master's list, else servers.json; reached with the agents' SSH key
     master_url: str = ""
+    ops_unit: str = ""             # the RIC ops agent unit that runs the repairs while a RIC is up (TOSSI_RIC_OPS_UNIT)
     master_token: str = ""
     ssh_dir: str = "/var/lib/tossi-anaf/ssh"
 
@@ -157,6 +158,7 @@ class Config:
         c.kubeconfig = e.get("TOSSI_RIC_KUBECONFIG", c.kubeconfig)
         c.external_ip = e.get("TOSSI_RIC_EXTERNAL_IP", c.external_ip)
         c.master_url = e.get("TOSSI_RIC_MASTER_URL", c.master_url).rstrip("/")
+        c.ops_unit = e.get("TOSSI_RIC_OPS_UNIT", c.ops_unit).strip()
         c.master_token = e.get("TOSSI_RIC_MASTER_TOKEN", c.master_token)
         c.ssh_dir = e.get("TOSSI_RIC_SSH_DIR", c.ssh_dir)
         c.image_hub = e.get("TOSSI_RIC_IMAGE_HUB", "").strip() or DEFAULT_HUB

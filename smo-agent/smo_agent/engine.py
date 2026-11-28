@@ -33,7 +33,7 @@ import time
 import uuid
 from pathlib import Path
 
-from . import unms_ops, components, pull, diagnose, health, images, master, pms, preflight
+from . import components, diagnose, health, images, master, ops_unit, pms, preflight, pull, unms_ops
 from .config import Config
 from .runner import Runner
 from .targets import Targets
@@ -1099,6 +1099,9 @@ class Deployer:
         deploy's context for its activity feed (master.py). Never stops anything; said in the job's log when it cannot."""
         name = self.cur.name
         self._announced[name] = self.clock()
+        said = self._ops_follow(on)
+        if said and job:
+            job.log(said)
         if not self.cfg.master_url:
             return                               # no master (a lab, a test): nothing to tell
         why = master.announce(self.cfg, name, on)
@@ -1108,6 +1111,19 @@ class Deployer:
                                                           "sha": str(self.cfg.sha)[:8], "phase": st.get("phase")})
         if why and job:
             job.log(f"(the TossiANAF master was not told: {why}. The agent tells it again within {master.ANNOUNCE_S // 60} min.)")
+
+    def _ops_follow(self, on: bool) -> str:
+        """The SMO ops agent runs while this host's SMO does (ops_unit). An SMO on another server is not watched by it:
+        it reaches this host's cluster only, which is said in the state, never a guess at another cluster."""
+        if not self.cfg.ops_unit:
+            return ""
+        if not self.cur.info.get("host"):
+            if on:
+                self._set(ops_agent=f"the SMO ops agent watches this host's cluster only: the SMO on {self.cur.name} is not watched by it")
+            return ""
+        said = ops_unit.follow(self.cfg.ops_unit, on, self.kubeconfig or "")
+        self._set(ops_agent=said if "did not" in said else ("running" if on else "stopped"))
+        return said
 
     # ---- the PMS configuration (pms.py) ------------------------------------------------------------------------
     def _configure_pms(self, job: Job) -> None:

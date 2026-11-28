@@ -70,6 +70,7 @@ class Config:
     # where the SMO can go: this server, or the servers the TOSSI agents reach over SSH (targets.py). The list comes from the TossiANAF
     # master (the one the core's deploy agent reads) and the key is the agents' own; without a master, from servers.json in state_dir
     master_url: str = ""
+    ops_unit: str = ""            # the SMO ops agent unit that follows this host's SMO (TOSSI_SMO_OPS_UNIT; "" = none)
     master_token: str = ""
     ssh_dir: str = "/var/lib/tossi-anaf/ssh"
     # the SMO's fixed NodePorts (the ones both real installs of the pinned release had: the others are Kubernetes's to assign): another
@@ -111,6 +112,7 @@ class Config:
         c.k8s_version = e.get("TOSSI_SMO_K8S_VERSION", c.k8s_version)
         c.kubeconfig = e.get("TOSSI_SMO_KUBECONFIG", c.kubeconfig)
         c.master_url = e.get("TOSSI_SMO_MASTER_URL", c.master_url).rstrip("/")
+        c.ops_unit = e.get("TOSSI_SMO_OPS_UNIT", c.ops_unit).strip()
         c.master_token = e.get("TOSSI_SMO_MASTER_TOKEN", c.master_token)
         c.ssh_dir = e.get("TOSSI_SMO_SSH_DIR", c.ssh_dir)
         c.image_hub = hub_of(e.get("TOSSI_SMO_IMAGE_HUB", ""))
