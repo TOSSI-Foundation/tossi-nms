@@ -208,9 +208,12 @@ def look(sh, address: str) -> dict:
     ready = (d.get("status") or {}).get("readyReplicas", 0) or 0
     env = {e.get("name"): e.get("value") for c in ((d.get("spec") or {}).get("template", {}).get("spec", {}).get("containers") or [])
            for e in c.get("env") or []}
-    rc, ps = sh("docker ps --format '{{.Names}}' 2>/dev/null | grep -cE 'keycloak|gateway|identity-service|peer|orderer'", 30)
+    rc, ps = sh(unms_view.DOCKER_PS, 30)
+    boxes = unms_view.aif_info(unms_view.containers(ps) if rc == 0 else [], "")["containers"]
+    rc, ips = sh("hostname -I", 10)
     return {"installed": bool(d), "ready": bool(d) and ready >= max(want, 1), "url": f"http://{address}:{unms.PORT}" if d else "",
-            "aif": env.get("AIF_ENABLED") == "true", "aif_containers": int(ps.strip() or 0) if rc == 0 and ps.strip().isdigit() else 0,
+            "aif": env.get("AIF_ENABLED") == "true", "aif_containers": sum(1 for b in boxes if b["state"] == "running"), "aif_total": len(boxes),
+            "host_ips": [x for x in ips.split() if "." in x] if rc == 0 else [],
             "image": ((d.get("spec") or {}).get("template", {}).get("spec", {}).get("containers") or [{}])[0].get("image", ""),
             **look_more(sh, bool(d))}
 

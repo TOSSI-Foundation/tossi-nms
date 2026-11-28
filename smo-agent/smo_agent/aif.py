@@ -30,6 +30,7 @@ SOURCE = os.environ.get("TOSSI_AIF_SOURCE", "")
 APP = ("identity-service", "gateway", "mcp-demo")      # AIF's own images (the rest are the upstream Fabric, Keycloak)
 OVERRIDE = "docker-compose.tossi.yml"
 GO = 'PATH="/usr/local/go/bin:$PATH"'
+TO_UNMS = " && chown -R 1000:1000 agents/provisioned"
 WAIT_ID = "timeout 180 bash -c 'until (exec 3<>/dev/tcp/127.0.0.1/8082) 2>/dev/null; do sleep 2; done' && sleep 5 && "
 PROJECTS = ("agent-identity-fabric", "network")
 
@@ -93,7 +94,7 @@ def steps(home: str = HOME, tool_port: int = 8181) -> list[tuple[str, str]]:
                      "bash scripts/gen-gateway-secret.sh </dev/null"),
         ("identity service, gateway (images from Docker Hub)", f"cd {h} && {compose} pull {' '.join(APP)} && "
                                                               f"{compose} up -d --no-build {' '.join(APP)}"),
-        ("the UNMS agents' identities", f"cd {h} && {WAIT_ID}{GO} make provision ARGS=--yes </dev/null"),
+        ("the UNMS agents' identities", f"cd {h} && {WAIT_ID}{GO} make provision ARGS=--yes </dev/null{TO_UNMS}"),
     ]
 
 

@@ -1,0 +1,15 @@
+[Unit]
+Description=TOSSI agent control
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/home/four/rudraksh/tossi-nms/agent-control
+EnvironmentFile=/etc/tossi/agent-control.env
+Environment="PYTHONUNBUFFERED=1"
+ExecStart=/usr/bin/python3 agent_control.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

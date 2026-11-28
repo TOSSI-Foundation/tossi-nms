@@ -9,7 +9,7 @@ import time
 import unittest
 from pathlib import Path
 
-from smo_agent import unms_ops, unms_view
+from smo_agent import aif, unms_ops, unms_view
 
 
 def local_sh(cmd, timeout=60):
@@ -42,9 +42,12 @@ class UnmsOps(unittest.TestCase):
     def test_look_reads_the_deployment_and_says_when_nothing_runs(self):
         dep = {"spec": {"replicas": 1, "template": {"spec": {"containers": [{"image": "docker.io/adityagairola23/unms:3349254", "env": [{"name": "AIF_ENABLED", "value": "true"}]}]}}},
                "status": {"readyReplicas": 1}}
-        sh = lambda cmd, t=60: (0, json.dumps(dep)) if "get deploy" in cmd else (0, "7\n")  # noqa: E731
+        ps = "\n".join(f"{n}|{st}|Up|{p}|{d}" for n, st, p, d in [("keycloak", "running", "agent-identity-fabric", aif.HOME), ("peer0.a", "exited", "network", aif.HOME + "/network"),
+                                                                  ("dev-peer0.a-cc", "running", "", ""), ("other", "running", "x", "/x")])
+        sh = lambda cmd, t=60: (0, json.dumps(dep)) if "get deploy" in cmd else (0, "192.0.2.2 100.64.0.9 fd00::1\n") if "hostname" in cmd else (0, ps)  # noqa: E731
         got = unms_ops.look(sh, "192.0.2.2")
-        self.assertEqual((got["installed"], got["ready"], got["aif"], got["aif_containers"], got["url"]), (True, True, True, 7, "http://192.0.2.2:3000"))
+        self.assertEqual((got["installed"], got["ready"], got["aif"], got["aif_containers"], got["aif_total"], got["url"]), (True, True, True, 2, 3, "http://192.0.2.2:3000"))
+        self.assertEqual(got["host_ips"], ["192.0.2.2", "100.64.0.9"])
         none = unms_ops.look(lambda cmd, t=60: (1, ""), "192.0.2.2")
         self.assertEqual((none["installed"], none["url"]), (False, ""))
 
@@ -290,6 +293,11 @@ class Issues(unittest.TestCase):
         self.assertEqual(len(unms_issues.fix_steps("aif-delegations", status())), 3)
         self.assertEqual(len(unms_issues.fix_steps("aif-delegations", status(installed=False))), 1)
         self.assertIn("rm -f", unms_issues.fix_steps("aif-tool-cert", status())[0][1])
+
+    def test_new_agent_credentials_are_handed_to_the_unms_user(self):
+        from smo_agent import aif, unms_issues
+        self.assertTrue(unms_issues.fix_steps("aif-delegations", status())[0][1].endswith("chown -R 1000:1000 agents/provisioned"))
+        self.assertTrue(aif.steps()[-1][1].endswith("chown -R 1000:1000 agents/provisioned"))
 
 
 class Replace(unittest.TestCase):

@@ -102,7 +102,7 @@ def restart_if(st: dict) -> list:
 
 def delegation_steps(st: dict) -> list[tuple[str, str]]:
     h = shlex.quote(aif.HOME)
-    return [("AIF: the agents' delegations issued again", f"cd {h} && {aif.GO} make provision-reprovision ARGS=--yes </dev/null")] + restart_if(st)
+    return [("AIF: the agents' delegations issued again", f"cd {h} && {aif.GO} make provision-reprovision ARGS=--yes </dev/null{aif.TO_UNMS}")] + restart_if(st)
 
 
 def lifetime_step(days: int) -> tuple[str, str]:
