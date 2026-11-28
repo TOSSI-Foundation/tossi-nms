@@ -50,7 +50,7 @@ export function UnmsPage() {
   const id = pickJob(jobs, picked);
   return (
     <>
-      <PageHead title="UNMS" sub={SUB} actions={<SourceActions agentDown={false} fromCluster={false} agent="SMO" missing={MISSING} pick={<TargetPick disabled={!!running} />} />} />
+      <PageHead title="UNMS overview" sub={SUB} actions={<SourceActions agentDown={false} fromCluster={false} agent="SMO" missing={MISSING} pick={<TargetPick disabled={!!running} />} />} />
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <IssueChip n={issues.length} onClick={() => setOpen(true)} />
       </div>
