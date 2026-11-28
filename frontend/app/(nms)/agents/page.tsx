@@ -13,6 +13,8 @@ import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
 import { ViewSwitch, useView } from "@/components/tossi/ran/tabs/RanTab";
 import { SmoAgents } from "@/components/tossi/smo/SmoAgents";
+import { AgentControl } from "@/components/tossi/agents/AgentControl";
+import { useAuth } from "@/utils/auth";
 import { DOMAIN_KEY, MdoTop, OrchDrawer, SharedStrip, tierOf, useOrchPanel, useOrchestrators } from "@/components/tossi/Orchestrators";
 
 const SUB = (
@@ -434,16 +436,25 @@ function AgentsView() {
   // TOSSI's own agents, then each other team's agents as their own network: the RAN's and the SMO's
   const tabs = (
     <ViewSwitch value={view} onChange={setView}
-      options={[{ value: "main", label: "TOSSI Agents" }, { value: "ran", label: "RAN agents" }, { value: "smo", label: "SMO agents" }]} />
+      options={[{ value: "main", label: "TOSSI Agents" }, { value: "ran", label: "RAN agents" }, { value: "smo", label: "SMO agents" }, { value: "control", label: "Control" }]} />
   );
   const q = useAgents();
   const { data } = q;
   const { site } = useSite();
   const [open, setOpen] = useState<Agent | null>(null);
+  const isAdmin = useAuth().user?.role === 1;
   const orch = useOrchestrators();
   const [panel, setPanel] = useOrchPanel();
   if (ran) return <RanAgents tabs={tabs} />;
   if (view === "smo") return <SmoAgents tabs={tabs} />;
+  if (view === "control")
+    return (
+      <>
+        <PageHead title="Agents" sub={SUB} />
+        {tabs}
+        <AgentControl admin={isAdmin} />
+      </>
+    );
   if (!data)
     return (
       <>
