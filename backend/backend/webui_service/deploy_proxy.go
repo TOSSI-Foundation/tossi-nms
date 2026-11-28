@@ -75,7 +75,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb" || path == "/agents"):
+		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb" || path == "/agents" || path == "/senf"):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
@@ -83,7 +83,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		// a RAN stack set up for a TossiCore before its deploy (ranlink prepare): an admin's, like connecting them
 		// Kubernetes on a server TossiRAN deploys on that has none (the RAN deploy installs it first): it changes the server
 		// an agent or TOSSI service started / stopped / restarted (agent_control): an admin's
-		case method == http.MethodPost && (agentAction.MatchString(path) || path == "/change"):
+		case method == http.MethodPost && (agentAction.MatchString(path) || path == "/change" || path == "/senf"):
 			adminForward(c)
 		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run" || path == "/kubernetes"):
 			adminForward(c)

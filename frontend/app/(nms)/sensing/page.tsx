@@ -4,6 +4,7 @@
 // GET /api/core/status) — gNBs sensing over Ns, measurements, AF subscriptions. No TOSSI Agents needed.
 import { Card, CardHead, PageHead, Pill } from "@/components/tossi/ui";
 import { useCoreStatus } from "@/utils/coreStatus";
+import { SenfSettings } from "@/components/tossi/SenfSettings";
 
 const n = (v: unknown) => (typeof v === "number" ? String(v) : "—");
 
@@ -30,6 +31,8 @@ export default function SensingPage() {
           )}
         </div>
       </Card>
+
+      <SenfSettings />
 
       <Card bar="steel" style={{ marginTop: 16 }}>
         <CardHead title="How sensing starts" />
