@@ -80,15 +80,18 @@ export function SenfTest() {
     retry: false,
     refetchInterval: 30_000,
   });
-  const sq = useQuery<{ afs: { afId: string; sensingTypes: string[] }[] }>({
+  const sq = useQuery<{ afs: { afId: string; sensingTypes: string[] }[]; roll?: { state: string } }>({
     queryKey: ["deploy", "senf"],
     queryFn: async () => (await fetch("/api/deploy/senf", { headers: { Authorization: "Bearer " + token() } })).json(),
     retry: false,
+    refetchInterval: (qq) => (qq.state.data?.roll?.state === "running" ? 3000 : 30_000),
   });
   const gnbs = Number((senf?.kpis ?? {}).gnbs ?? 0);
   const tracker = (sq.data?.afs ?? []).find((a) => a.sensingTypes.includes("OBJECT_TRACKING"));
   const checks: { ok: boolean | null; text: string; todo: string }[] = [
     { ok: senf ? senf.answers : null, text: "the SenF runs", todo: "Deploy › TossiCore (the SenF comes with it)" },
+    { ok: sq.data ? sq.data.roll?.state !== "running" : null, text: "the SenF is not restarting",
+      todo: "it restarts with the settings just saved: a test started now would go with the old pod (about 15 s)" },
     { ok: gq.data ? gq.data.ok : null, text: "the SenF is this release's build", todo: "press Save above once: it updates the SenF (about 15 s)" },
     { ok: senf ? (senf.answers && !senf.why ? gnbs > 0 : gq.data?.ok ? (gq.data.gnbs ?? []).length > 0 : null) : null,
       text: `a sensing gNB is connected${gnbs ? ` (${gnbs})` : ""}`, todo: "start a sensing stack: TOSSI RAN › senf-sensing-sim (the SenF measures only through sensing gNBs)" },
