@@ -3,40 +3,29 @@
 
 package webui_service
 
-// The NMS's own view of the core and of the framework, read with plain APIs (Kubernetes, the core's NRF records,
-// each service's HTTP endpoint) — never through TOSSI Agents, so the pages keep showing the network when the agents
-// are down (operator 2026-11-27: "it should show that this agent is not running, but not destroy our simple stack live
-// health"). Read-only; every source has its own short timeout and a failed source says why instead of failing the call.
+// The NMS's own view of the core, from the core's own interfaces — each NF's KPI endpoint (/metrics, Prometheus text,
+// as the NFs publish them) or, for an NF without one, its service port — and of the framework (does each service the
+// NMS uses answer). Never through TOSSI Agents and never through Kubernetes: when the agents are down the pages still
+// show the core (operator 2026-11-27: "from core KPIs or the core's API, not dependent on my agents").
 //
-//	GET /api/core/status       every core NF: its pods (ready, restarts, image, why not ready) and its NRF registration
-//	GET /api/framework/status  the agents' pods (running or why not) and whether each service the NMS uses answers
+//	GET /api/core/status       every NF: answers or not, and its KPIs (gNBs, PDU sessions, sensing ...)
+//	GET /api/framework/status  each service the NMS uses: answers or not
 
 import (
+	"bufio"
 	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
-	"sort"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 )
-
-const saDir = "/var/run/secrets/kubernetes.io/serviceaccount"
-
-// the core's network functions (3GPP TS 23.501, the LMF of TS 23.273, the SenF of TS 23.137, TossiCore MCX); any other
-// workload of the core's namespace (its database, message bus, helpers) is listed as supporting
-var coreNFs = map[string]bool{"amf": true, "smf": true, "upf": true, "eupf": true, "nrf": true, "ausf": true, "udm": true,
-	"udr": true, "pcf": true, "nssf": true, "nef": true, "nwdaf": true, "lmf": true, "senf": true, "mcx": true, "bsf": true,
-	"chf": true, "scp": true, "sepp": true, "smsf": true}
 
 func envOr(k, def string) string {
 	if v := strings.TrimSpace(os.Getenv(k)); v != "" {
@@ -45,266 +34,186 @@ func envOr(k, def string) string {
 	return def
 }
 
-// ---- Kubernetes (in-cluster, the NMS's ServiceAccount, read-only) ----------------------------------------------------
-
-type podView struct {
-	Name     string `json:"name"`
-	Ready    bool   `json:"ready"`
-	Phase    string `json:"phase"`
-	Restarts int    `json:"restarts"`
-	Image    string `json:"image"`
-	Node     string `json:"node"`
-	Since    string `json:"since,omitempty"`
-	Why      string `json:"why,omitempty"` // CrashLoopBackOff, ImagePullBackOff, Pending: Unschedulable, OOMKilled...
+// the core's NFs and where each publishes: "metrics" = its KPI endpoint (port/metrics); "port" = only its service port
+var coreNFs = []struct {
+	nf, kind string
+	port     int
+}{
+	{"amf", "metrics", 9089}, {"smf", "metrics", 9089}, {"nrf", "metrics", 8080}, {"ausf", "metrics", 8080},
+	{"udm", "metrics", 8080}, {"udr", "metrics", 8080}, {"pcf", "metrics", 8080}, {"nssf", "metrics", 8080},
+	{"nwdaf", "metrics", 9089}, {"senf", "metrics", 9089}, {"nef", "port", 29505}, {"lmf", "port", 29572},
 }
 
-type k8sPod struct {
-	Metadata struct {
-		Name   string            `json:"name"`
-		Labels map[string]string `json:"labels"`
-	} `json:"metadata"`
-	Spec struct {
-		NodeName   string `json:"nodeName"`
-		Containers []struct {
-			Image string `json:"image"`
-		} `json:"containers"`
-	} `json:"spec"`
-	Status struct {
-		Phase      string `json:"phase"`
-		StartTime  string `json:"startTime"`
-		Conditions []struct {
-			Type    string `json:"type"`
-			Status  string `json:"status"`
-			Reason  string `json:"reason"`
-			Message string `json:"message"`
-		} `json:"conditions"`
-		ContainerStatuses []struct {
-			Ready        bool `json:"ready"`
-			RestartCount int  `json:"restartCount"`
-			State        struct {
-				Waiting *struct {
-					Reason string `json:"reason"`
-				} `json:"waiting"`
-			} `json:"state"`
-			LastState struct {
-				Terminated *struct {
-					Reason string `json:"reason"`
-				} `json:"terminated"`
-			} `json:"lastState"`
-		} `json:"containerStatuses"`
-	} `json:"status"`
+// ---- Prometheus text -------------------------------------------------------------------------------------------------
+
+type sample struct {
+	labels map[string]string
+	value  float64
 }
 
-var k8sClient = func() *http.Client {
-	pool := x509.NewCertPool()
-	if ca, err := os.ReadFile(saDir + "/ca.crt"); err == nil {
-		pool.AppendCertsFromPEM(ca)
-	}
-	return &http.Client{Timeout: 4 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}}
-}()
+var labelRe = regexp.MustCompile(`(\w+)="((?:[^"\\]|\\.)*)"`)
 
-// listPods reads one namespace's pods from the API server, as the NMS's ServiceAccount (get/list pods only).
-func listPods(ctx context.Context, ns string) ([]k8sPod, error) {
-	host, port := os.Getenv("KUBERNETES_SERVICE_HOST"), os.Getenv("KUBERNETES_SERVICE_PORT")
-	if host == "" {
-		return nil, fmt.Errorf("not running in Kubernetes")
-	}
-	token, err := os.ReadFile(saDir + "/token")
-	if err != nil {
-		return nil, fmt.Errorf("no ServiceAccount token: %w", err)
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("https://%s:%s/api/v1/namespaces/%s/pods", host, port, ns), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
-	resp, err := k8sClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("Kubernetes API not answering: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("the NMS may not read pods in %s (its ServiceAccount needs get/list pods there)", ns)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Kubernetes API answered %d for namespace %s", resp.StatusCode, ns)
-	}
-	var out struct {
-		Items []k8sPod `json:"items"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, err
-	}
-	return out.Items, nil
-}
-
-// view is a pod as the pages show it, with the one reason it is not ready when it is not.
-func view(p k8sPod) podView {
-	v := podView{Name: p.Metadata.Name, Phase: p.Status.Phase, Node: p.Spec.NodeName, Since: p.Status.StartTime, Ready: len(p.Status.ContainerStatuses) > 0}
-	if len(p.Spec.Containers) > 0 {
-		v.Image = p.Spec.Containers[0].Image
-	}
-	for _, c := range p.Status.ContainerStatuses {
-		v.Ready = v.Ready && c.Ready
-		v.Restarts += c.RestartCount
-		if c.State.Waiting != nil && c.State.Waiting.Reason != "" && v.Why == "" {
-			v.Why = c.State.Waiting.Reason
+// parseMetrics reads Prometheus text: name{labels} value (comments and timestamps ignored).
+func parseMetrics(text string) map[string][]sample {
+	out := map[string][]sample{}
+	sc := bufio.NewScanner(strings.NewReader(text))
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		l := strings.TrimSpace(sc.Text())
+		if l == "" || strings.HasPrefix(l, "#") {
+			continue
 		}
-		if c.LastState.Terminated != nil && c.LastState.Terminated.Reason == "OOMKilled" && v.Why == "" && !c.Ready {
-			v.Why = "OOMKilled"
+		name, rest, labels := l, "", map[string]string{}
+		if i := strings.IndexByte(l, '{'); i >= 0 {
+			j := strings.LastIndexByte(l, '}')
+			if j < i {
+				continue
+			}
+			name, rest = l[:i], strings.TrimSpace(l[j+1:])
+			for _, m := range labelRe.FindAllStringSubmatch(l[i+1:j], -1) {
+				labels[m[1]] = m[2]
+			}
+		} else if f := strings.Fields(l); len(f) >= 2 {
+			name, rest = f[0], f[1]
+		}
+		v, err := strconv.ParseFloat(strings.Fields(rest + " 0")[0], 64)
+		if err != nil {
+			continue
+		}
+		out[name] = append(out[name], sample{labels, v})
+	}
+	return out
+}
+
+func sum(m map[string][]sample, name string) (float64, bool) {
+	s, ok := m[name]
+	t := 0.0
+	for _, x := range s {
+		t += x.value
+	}
+	return t, ok
+}
+
+// kpisOf picks each NF's operator-facing numbers from its own metrics.
+func kpisOf(nf string, m map[string][]sample) gin.H {
+	k := gin.H{}
+	set := func(key, metric string) {
+		if v, ok := sum(m, metric); ok {
+			k[key] = v
 		}
 	}
-	if v.Why == "" && p.Status.Phase == "Pending" {
-		for _, cd := range p.Status.Conditions {
-			if cd.Type == "PodScheduled" && cd.Status == "False" {
-				v.Why = "Pending: " + firstNonEmpty(cd.Reason, cd.Message)
+	switch nf {
+	case "amf":
+		set("gnbs_connected", "amf_ngap_associations")
+		gnbs := []gin.H{}
+		for _, s := range m["gnb_session_profile"] {
+			if s.value == 1 && s.labels["state"] == "Connected" {
+				gnbs = append(gnbs, gin.H{"id": s.labels["id"], "address": s.labels["ip"], "tac": s.labels["tac"]})
 			}
 		}
-		if v.Why == "" {
-			v.Why = "Pending"
-		}
+		k["gnbs"] = gnbs
+	case "smf":
+		set("pdu_sessions", "smf_pdu_sessions")
+		set("upf_unrestored_sessions", "smf_upf_unrestored_sessions")
+	case "nwdaf":
+		set("nrf_registered", "nwdaf_nrf_registered")
+		set("analytics_subscriptions", "nwdaf_analytics_subscriptions")
+	case "senf":
+		set("gnbs", "senf_gnbs")
+		set("measurements", "senf_measurements")
+		set("subscriptions", "senf_subscriptions")
 	}
-	if p.Status.Phase == "Succeeded" {
-		v.Ready, v.Why = true, "" // a finished job (an init pod): not a fault
-	}
-	return v
+	return k
 }
 
-func firstNonEmpty(a ...string) string {
-	for _, s := range a {
-		if s != "" {
-			return s
-		}
-	}
-	return ""
-}
-
-// workload is the name a pod's workload goes by: its app label, else its name without the ReplicaSet / pod hashes.
-func workload(p k8sPod) string {
-	if a := p.Metadata.Labels["app"]; a != "" {
-		return a
-	}
-	if a := p.Metadata.Labels["app.kubernetes.io/name"]; a != "" {
-		return a
-	}
-	parts := strings.Split(p.Metadata.Name, "-")
-	if len(parts) > 2 {
-		return strings.Join(parts[:len(parts)-2], "-")
-	}
-	return p.Metadata.Name
-}
-
-// ---- the core's NRF records (the core's MongoDB, read-only) ------------------------------------------------------------
-
-type nrfView struct {
-	Type       string `json:"type"`
-	Status     string `json:"status"`
-	InstanceID string `json:"instance_id"`
-}
-
-func nrfRecords(ctx context.Context) ([]nrfView, error) {
-	url := envOr("TOSSI_CORE_DB_URL", "mongodb://mongodb-headless."+envOr("TOSSI_CORE_NAMESPACE", "tossi-core")+".svc.cluster.local:27017/?replicaSet=rs0&readPreference=secondaryPreferred")
-	cl, err := mongo.Connect(ctx, options.Client().ApplyURI(url).SetServerSelectionTimeout(3*time.Second).SetConnectTimeout(3*time.Second))
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = cl.Disconnect(context.Background()) }()
-	cur, err := cl.Database(envOr("TOSSI_CORE_DB_NAME", "tossi")).Collection("NfProfile").Find(ctx, bson.M{},
-		options.Find().SetProjection(bson.M{"nftype": 1, "nfstatus": 1, "nfinstanceid": 1, "_id": 0}))
-	if err != nil {
-		return nil, fmt.Errorf("the core's NRF records cannot be read: %w", err)
-	}
-	defer cur.Close(ctx)
-	var out []nrfView
-	for cur.Next(ctx) {
-		var d struct {
-			Type     string `bson:"nftype"`
-			Status   string `bson:"nfstatus"`
-			Instance string `bson:"nfinstanceid"`
-		}
-		if cur.Decode(&d) == nil && d.Type != "" {
-			out = append(out, nrfView{Type: d.Type, Status: d.Status, InstanceID: d.Instance})
-		}
-	}
-	return out, nil
-}
-
-// ---- /api/core/status -------------------------------------------------------------------------------------------------
+// ---- reading the NFs ---------------------------------------------------------------------------------------------------
 
 type nfView struct {
-	NF         string    `json:"nf"`
-	Core       bool      `json:"core"` // a network function (else a supporting workload: database, message bus...)
-	Ready      int       `json:"ready"`
-	Total      int       `json:"total"`
-	Restarts   int       `json:"restarts"`
-	Pods       []podView `json:"pods"`
-	Registered *bool     `json:"registered,omitempty"` // in the NRF (nil: the NRF's records were not read)
+	NF      string `json:"nf"`
+	Kind    string `json:"kind"` // metrics | port
+	Answers bool   `json:"answers"`
+	Why     string `json:"why,omitempty"`
+	KPIs    gin.H  `json:"kpis,omitempty"`
+}
+
+var nfClient = &http.Client{Timeout: 3 * time.Second}
+
+func readNF(ctx context.Context, ns, nf, kind string, port int) nfView {
+	v := nfView{NF: nf, Kind: kind}
+	host := fmt.Sprintf("%s.%s.svc.cluster.local", nf, ns)
+	if kind == "port" {
+		d := net.Dialer{Timeout: 3 * time.Second}
+		c, err := d.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", host, port))
+		if err != nil {
+			v.Why = "its service port does not answer"
+			return v
+		}
+		c.Close()
+		v.Answers = true
+		return v
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s:%d/metrics", host, port), nil)
+	if err != nil {
+		v.Why = err.Error()
+		return v
+	}
+	resp, err := nfClient.Do(req)
+	if err != nil {
+		if strings.Contains(err.Error(), "no such host") {
+			v.Why = "not deployed"
+		} else {
+			v.Why = "its KPI endpoint does not answer"
+		}
+		return v
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		v.Why = fmt.Sprintf("its KPI endpoint answered %d", resp.StatusCode)
+		return v
+	}
+	var b strings.Builder
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		b.WriteString(sc.Text())
+		b.WriteByte('\n')
+	}
+	v.Answers = true
+	v.KPIs = kpisOf(nf, parseMetrics(b.String()))
+	return v
 }
 
 func coreStatus(ctx context.Context) gin.H {
 	ns := envOr("TOSSI_CORE_NAMESPACE", "tossi-core")
-	out := gin.H{"namespace": ns, "at": time.Now().UTC().Format(time.RFC3339)}
-	pods, perr := listPods(ctx, ns)
-	nrf, nerr := nrfRecords(ctx)
-	reg := map[string]bool{}
-	for _, r := range nrf {
-		if r.Status == "REGISTERED" {
-			reg[strings.ToLower(r.Type)] = true
-		}
+	nfs := make([]nfView, len(coreNFs))
+	var wg sync.WaitGroup
+	for i, n := range coreNFs {
+		wg.Add(1)
+		go func(i int, nf, kind string, port int) {
+			defer wg.Done()
+			nfs[i] = readNF(ctx, ns, nf, kind, port)
+		}(i, n.nf, n.kind, n.port)
 	}
-	by := map[string]*nfView{}
-	for _, p := range pods {
-		w := workload(p)
-		if w == "" {
+	wg.Wait()
+	deployed, up := 0, 0
+	var gnbs, sessions any
+	for _, n := range nfs {
+		if n.Why == "not deployed" {
 			continue
 		}
-		n := by[w]
-		if n == nil {
-			n = &nfView{NF: w, Core: coreNFs[w]}
-			by[w] = n
+		deployed++
+		if n.Answers {
+			up++
 		}
-		v := view(p)
-		n.Pods = append(n.Pods, v)
-		n.Total++
-		n.Restarts += v.Restarts
-		if v.Ready {
-			n.Ready++
+		if n.NF == "amf" && n.KPIs != nil {
+			gnbs = n.KPIs["gnbs_connected"]
+		}
+		if n.NF == "smf" && n.KPIs != nil {
+			sessions = n.KPIs["pdu_sessions"]
 		}
 	}
-	list := make([]nfView, 0, len(by))
-	for _, n := range by {
-		if n.Core && nerr == nil && n.NF != "upf" && n.NF != "eupf" && n.NF != "mcx" { // the UPF and MCX register elsewhere / optionally
-			r := reg[n.NF]
-			n.Registered = &r
-		}
-		list = append(list, *n)
-	}
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].Core != list[j].Core {
-			return list[i].Core
-		}
-		return list[i].NF < list[j].NF
-	})
-	nfs, ready := 0, 0
-	for _, n := range list {
-		if n.Core {
-			nfs++
-			if n.Ready == n.Total && n.Total > 0 {
-				ready++
-			}
-		}
-	}
-	out["nfs"] = list
-	out["summary"] = gin.H{"nfs": nfs, "ready": ready, "registered": len(reg)}
-	if perr != nil {
-		out["pods_error"] = perr.Error()
-	}
-	if nerr != nil {
-		out["nrf_error"] = nerr.Error()
-	} else {
-		out["nrf"] = nrf
-	}
-	return out
+	return gin.H{"namespace": ns, "at": time.Now().UTC().Format(time.RFC3339), "nfs": nfs,
+		"summary": gin.H{"nfs": deployed, "answering": up, "gnbs_connected": gnbs, "pdu_sessions": sessions}}
 }
 
 // ---- /api/framework/status --------------------------------------------------------------------------------------------
@@ -328,7 +237,7 @@ var services = []struct{ name, env string }{
 
 var probeClient = &http.Client{Timeout: 2 * time.Second}
 
-// answers: any HTTP answer at the service's address (even 401/404) means it is up; no answer is the fault.
+// probe: any HTTP answer at the service's address (even 401/404) means it is up; no answer is the fault.
 func probe(ctx context.Context, name, env string) serviceView {
 	v := serviceView{Name: name, Env: env}
 	url := strings.TrimRight(os.Getenv(env), "/")
@@ -353,7 +262,6 @@ func probe(ctx context.Context, name, env string) serviceView {
 }
 
 func frameworkStatus(ctx context.Context) gin.H {
-	out := gin.H{"at": time.Now().UTC().Format(time.RFC3339)}
 	svc := make([]serviceView, len(services))
 	var wg sync.WaitGroup
 	for i, s := range services {
@@ -363,31 +271,8 @@ func frameworkStatus(ctx context.Context) gin.H {
 			svc[i] = probe(ctx, name, env)
 		}(i, s.name, s.env)
 	}
-	ans := envOr("TOSSI_ANAF_NAMESPACE", "tossi-anaf")
-	agents := []gin.H{}
-	pods, err := listPods(ctx, ans)
-	if err != nil {
-		out["agents_error"] = err.Error()
-	}
-	for _, p := range pods {
-		v := view(p)
-		agents = append(agents, gin.H{"agent": workloadOfDeploy(p), "pod": v})
-	}
-	sort.Slice(agents, func(i, j int) bool { return agents[i]["agent"].(string) < agents[j]["agent"].(string) })
 	wg.Wait()
-	out["services"] = svc
-	out["agents"] = agents
-	out["agents_namespace"] = ans
-	return out
-}
-
-// workloadOfDeploy: an agent's Deployment name (cu-agent-192-168-1-113-6bd588bc76-dcnjf -> cu-agent-192-168-1-113).
-func workloadOfDeploy(p k8sPod) string {
-	parts := strings.Split(p.Metadata.Name, "-")
-	if len(parts) > 2 {
-		return strings.Join(parts[:len(parts)-2], "-")
-	}
-	return p.Metadata.Name
+	return gin.H{"at": time.Now().UTC().Format(time.RFC3339), "services": svc}
 }
 
 // ---- routes -----------------------------------------------------------------------------------------------------------
