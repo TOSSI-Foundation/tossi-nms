@@ -6102,3 +6102,15 @@ button.t-orch__row {
   b { display: inline-block; width: 16px; color: var(--text-faint); }
   .is-ok b { color: var(--ok-fg); }
   .is-bad { color: var(--ink); b { color: var(--danger-fg); } span { color: var(--text-muted); } } }
+
+// the sensing test's map: the area, the gNB, each tracked object's trail and latest position
+.t-sensmap { margin: 6px 0 0; max-width: 360px;
+  svg { display: block; width: 100%; height: auto; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+  figcaption { margin-top: 4px; font-size: 12.5px; } }
+.t-sensmap__area { fill: color-mix(in srgb, var(--primary) 8%, transparent); stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.t-sensmap__axis { stroke: var(--divider); stroke-width: 1; }
+.t-sensmap__n { fill: var(--text-faint); font-size: 11px; }
+.t-sensmap__gnb { fill: var(--heading); }
+.t-sensmap__trail { fill: none; stroke: var(--warn-fg); stroke-width: 1.5; stroke-opacity: 0.6; }
+.t-sensmap__obj { fill: var(--warn-fg); }
+.t-sensmap__label { fill: var(--ink); font-size: 11px; font-family: var(--font-mono); }

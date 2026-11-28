@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead, Pill } from "@/components/tossi/ui";
 import { useAuth } from "@/utils/auth";
 import { useCoreStatus } from "@/utils/coreStatus";
+import { SensingMap } from "./SensingMap";
 
 type Pos = { obj: string; lat: number; lon: number; alt: number };
 type Note = { at: string; objects: number; report: string; terminated: string | null; positions: Pos[] };
@@ -74,7 +75,7 @@ export function SenfTest() {
   // what a test needs, each from live data (operator 2026-11-28: "it should check that condition ... or give a disclaimer")
   const core = useCoreStatus();
   const senf = core.data?.nfs.find((x) => x.nf === "senf");
-  const gq = useQuery<{ ok: boolean; why?: string; gnbs: unknown[] }>({
+  const gq = useQuery<{ ok: boolean; why?: string; gnbs: { areas: { lat: number; lon: number; radius_m?: number }[] }[] }>({
     queryKey: ["sensing", "gnbs"],
     queryFn: async () => (await fetch("/api/sensing/gnbs", { headers: { Authorization: "Bearer " + token() } })).json(),
     retry: false,
@@ -145,6 +146,10 @@ export function SenfTest() {
             {last?.positions.map((p) => (
               <div key={p.obj} className="t-faint t-mono">{p.obj} · lat {p.lat.toFixed(5)} lon {p.lon.toFixed(5)} · alt {p.alt} m</div>
             ))}
+            {(() => {
+              const a = (gq.data?.gnbs ?? []).flatMap((g) => g.areas)[0];
+              return a && notes.length > 0 ? <SensingMap center={{ lat: a.lat, lon: a.lon, radius_m: a.radius_m || 1000 }} notes={notes} /> : null;
+            })()}
             {(v.errors ?? []).map((e) => <div key={e} className="t-banner t-banner--warn t-mono">{e}</div>)}
             {v.ended && <div className="t-faint">{v.ended}</div>}
           </div>
