@@ -33,3 +33,16 @@ export type DomainView = { answers: boolean; why?: string; data?: Record<string,
 export type DomainsStatus = { at: string; ran?: DomainView; smo?: DomainView; ric?: DomainView; o1?: DomainView };
 export const useDomainsStatus = () =>
   useQuery<DomainsStatus>({ queryKey: ["nms", "domains-status"], queryFn: () => get("/api/domains/status"), refetchInterval: 15000, retry: false });
+
+// an intent the NMS reads by its own rules (POST /api/intent/quick): matched or not, and its question / plan / result
+export type Quick = { matched: boolean; rule?: string; reading?: string; question?: string; confirm?: string; done?: string; answer?: string;
+  error?: string; plan?: { group: string; dnn: string; from: string; to: string }[] };
+export async function quickIntent(text: string, apply: boolean): Promise<Quick | null> {
+  try {
+    const res = await fetch("/api/intent/quick", { method: "POST", headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
+      body: JSON.stringify({ text, apply }), signal: AbortSignal.timeout(30000) });
+    return res.ok ? ((await res.json()) as Quick) : null;
+  } catch {
+    return null;
+  }
+}

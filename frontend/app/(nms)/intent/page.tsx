@@ -1,5 +1,6 @@
 "use client";
 
+import { quickIntent, type Quick } from "@/utils/coreStatus";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -304,6 +305,15 @@ export default function IntentPage() {
     setBusy("send");
     setEid("");
     setAnswers({});
+    setQuick(null);
+    // the NMS's own rules first (no model, no agents): a common intent is read and done at once (operator 2026-11-28)
+    const q = await quickIntent(text.trim(), false);
+    if (q?.matched) {
+      setBusy("");
+      setRid("");
+      setQuick({ ...q, text: text.trim() });
+      return;
+    }
     const r = await agentsPost("intent", { intent: text.trim() });
     setBusy("");
     if (r.ok === false || !r.reading_id) {
@@ -321,6 +331,25 @@ export default function IntentPage() {
     qc.invalidateQueries({ queryKey: ["agents", "intents"] });
   };
   const unknowns = rd?.reading?.unknowns ?? [];
+  const [quick, setQuick] = useState<(Quick & { text: string }) | null>(null);
+  const [value, setValue] = useState("");
+  const applyQuick = async () => {
+    if (!quick) return;
+    setBusy("send");
+    const q = await quickIntent(quick.text, true);
+    setBusy("");
+    if (q) setQuick({ ...q, text: quick.text });
+  };
+  const answerQuick = async () => {
+    if (!quick || !value.trim()) return;
+    const t = `${quick.text.replace(/\s+to\s+\S+.*$/i, "")} to ${value.trim()}`;
+    setText(t);
+    setValue("");
+    setBusy("send");
+    const q = await quickIntent(t, false);
+    setBusy("");
+    if (q) setQuick({ ...q, text: t });
+  };
 
   return (
     <>
@@ -362,6 +391,42 @@ export default function IntentPage() {
               </div>
             </div>
           </Card>
+
+          {quick && (
+            <Card bar="navy">
+              <CardHead title="This intent" meta={<span className="t-faint">read by the NMS · {quick.rule}</span>} />
+              <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
+                <b>{quick.reading}</b>
+                {quick.plan && quick.plan.length > 0 && (
+                  <table className="t-table">
+                    <thead><tr><th>Device group</th><th>DNN</th><th>Now</th><th>New</th></tr></thead>
+                    <tbody>
+                      {quick.plan.map((p) => (
+                        <tr key={p.group}><td className="t-mono">{p.group}</td><td>{p.dnn}</td><td>{p.from}</td><td>{p.to || "—"}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {quick.error && <div className="t-banner t-banner--warn">{quick.error}</div>}
+                {quick.answer && <div>{quick.answer}</div>}
+                {quick.done && <div className="t-banner t-banner--ok">{quick.done}</div>}
+                {quick.question && (
+                  <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <span>{quick.question}</span>
+                    <input className="t-input" style={{ width: 160 }} placeholder="e.g. 500 Mbps" value={value} onChange={(e) => setValue(e.target.value)} />
+                    <button type="button" className="t-btn t-btn--primary" disabled={busy !== "" || !value.trim()} onClick={answerQuick}>Continue</button>
+                  </div>
+                )}
+                {quick.confirm && !quick.done && (
+                  <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <span>{quick.confirm}</span>
+                    <button type="button" className="t-btn t-btn--primary" disabled={busy !== ""} onClick={applyQuick}>{busy === "send" ? "Applying…" : "Yes, apply"}</button>
+                    <button type="button" className="t-btn" onClick={() => setQuick(null)}>Cancel</button>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
 
           {(rid || eid) && (
             <Card bar="navy">
