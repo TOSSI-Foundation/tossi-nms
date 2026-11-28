@@ -3,7 +3,7 @@ configuration:
     enabled: true
     syncUrl: ""
   mongodb:
-    name: free5gc
+    name: tossi
     url: mongodb://localhost:27017
     authKeysDbName: authentication
     authUrl: mongodb://localhost:27017

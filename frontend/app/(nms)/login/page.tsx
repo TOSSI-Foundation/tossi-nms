@@ -1,7 +1,7 @@
 "use client"
 
 import { FormEvent, useEffect, useState } from "react"
-import { Input, PasswordToggle, Button, Form, Notification } from "@canonical/react-components";
+import { Input, PasswordToggle, Button, Form, Notification } from "@/components/tossi/vanilla";
 import { is401UnauthorizedError } from "@/utils/errors"
 import { accountProblem, getStatus, login, statusProblem } from "@/utils/accountQueries"
 import { queryKeys } from "@/utils/queryKeys";

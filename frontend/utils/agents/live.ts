@@ -40,7 +40,7 @@ const TITLES = new Map<string, string>();
 
 // every watched stack has its own agents (TOSSI Agents 2026-11-27): the first stack's are cu-agent, du-agent ..., each
 // further one's <role>-<server> ("cu-agent-192-168-1-113"). The role decides where an agent stands and what it does.
-const ROLES = ["tossicore-cp-agent", "tossicore-upf-agent", "sdcore-cp-agent", "sdcore-upf-agent", "cu-agent", "du-agent"];
+const ROLES = ["tossicore-cp-agent", "tossicore-upf-agent", "cu-agent", "du-agent"];
 export function roleOf(id: string): string {
   return ROLES.find((r) => id === r || id.startsWith(`${r}-`)) ?? id;
 }
@@ -60,8 +60,8 @@ export function agentName(id: string): string {
   const layer = id.match(/^ran-([a-z0-9]+)-agent$/);
   if (layer) return `${layer[1].toUpperCase()} agent`;
   if (id.startsWith("infra-agent@")) return `Infra agent · ${id.slice(12)}`;
-  if (id === "tossicore-cp-agent" || id === "sdcore-cp-agent") return "Core control-plane agent";   // sdcore-*: agents older than the rename
-  if (id === "tossicore-upf-agent" || id === "sdcore-upf-agent") return "Core user-plane agent";
+  if (id === "tossicore-cp-agent") return "Core control-plane agent";
+  if (id === "tossicore-upf-agent") return "Core user-plane agent";
   if (id === "cu-agent") return "CU agent";
   if (id === "du-agent") return "DU agent";
   if (id === "infra-agent") return "Infra agent · TOSSI host";
@@ -70,19 +70,19 @@ export function agentName(id: string): string {
 }
 
 export function domainOf(id: string): Domain {
-  if (id.startsWith("tossicore") || id.startsWith("sdcore")) return "core";
+  if (id.startsWith("tossicore")) return "core";
   if (["cu-agent", "du-agent"].includes(roleOf(id)) || id.startsWith("ran-")) return "ran";
   if (id.startsWith("infra")) return "infra";
   if (id.startsWith("smo-")) return "smo";
   return "master";
 }
 
-// the agents' own words, with the name the NMS gives them (Tossi ANAF, OpenAN before the rename, is TOSSI Agents); a verb
+// the agents' own words, with the name the NMS gives them (Tossi ANAF is TOSSI Agents); a verb
 // written for the one name agrees with the new one ("Tossi ANAF sets them first": "TOSSI Agents set them first")
 const PLURAL: Record<string, string> = { sets: "set", has: "have", is: "are", does: "do", reaches: "reach", keeps: "keep", makes: "make", runs: "run", needs: "need", finds: "find", uses: "use" };
 const say = (s: unknown) =>
   String(s ?? "")
-    .replace(/\b(TossiANAF|TossiAN|OpenAN)\b/g, "TOSSI Agents")
+    .replace(/\b(TossiANAF|TossiAN)\b/g, "TOSSI Agents")
     .replace(/\bTOSSI Agents (sets|has|is|does|reaches|keeps|makes|runs|needs|finds|uses)\b/g, (_, v: string) => `TOSSI Agents ${PLURAL[v]}`);
 
 const humanize = (k: string) =>
@@ -492,20 +492,19 @@ export function changeDetail(r: Json | null | undefined): ChangeDetail {
 }
 
 const SILENT_S = 180;
-// the agents' own stack: "tossi-anaf" ("openan" from agents older than the rename)
-export const isAgentsStack = (id?: string): boolean => id === "tossi-anaf" || id === "openan";
-const STACK_LABEL: Record<string, string> = { tossicore: "TossiCore", tossiran: "TossiRAN", sdcore: "SD-Core", "tossi-anaf": "TOSSI Agents", openan: "TOSSI Agents", ocudu: "OCUDU" };
+// the agents' own stack
+export const isAgentsStack = (id?: string): boolean => id === "tossi-anaf";
+const STACK_LABEL: Record<string, string> = { tossicore: "TossiCore", tossiran: "TossiRAN", "tossi-anaf": "TOSSI Agents", ocudu: "OCUDU" };
 // What the UI calls a stack: TossiCore and TossiRAN only for what is named so (ours); any other core or RAN keeps the
-// name of the stack the agents found (operator 2026-11-13: SD-Core in aether-5gc showed as "TossiCore running").
+// name of the stack the agents found (operator 2026-11-13: a core in aether-5gc showed as "TossiCore running").
 export const stackName = (s?: string): string => {
   if (!s) return "";
   if (STACK_LABEL[s]) return STACK_LABEL[s];
   if (/^tossi-?core$/i.test(s)) return "TossiCore";
   if (/^tossi-?ran$/i.test(s)) return "TossiRAN";
-  if (/^sd-?core$/i.test(s)) return "SD-Core";
   return s;
 };
-const STACK_DOMAIN: Record<string, Domain> = { tossicore: "core", sdcore: "core", tossiran: "ran", ocudu: "ran", "tossi-anaf": "master", openan: "master" };
+const STACK_DOMAIN: Record<string, Domain> = { tossicore: "core", tossiran: "ran", ocudu: "ran", "tossi-anaf": "master" };
 const stackDomain = (label: string): Domain | undefined =>
   STACK_DOMAIN[label] ?? (/core/i.test(label) ? "core" : /ocudu|oai|ran|gnb|cu|du/i.test(label) ? "ran" : undefined);
 
@@ -513,8 +512,6 @@ const ROLE: Record<string, string> = {
   master: "Covers every domain: finds the one root cause across Core, RAN and Cloud and decides the repair. Runs the Core and Cloud MAOs and the shared services.",
   "tossicore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",
   "tossicore-upf-agent": "Looks after the core user plane: the UPF datapath, PFCP with the SMF and UE traffic.",
-  "sdcore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",
-  "sdcore-upf-agent": "Looks after the core user plane: the UPF datapath, PFCP with the SMF and UE traffic.",
   "cu-agent": "Looks after the RAN CU: the NG link to the core, the F1 link to the DUs and UE contexts.",
   "du-agent": "Looks after the RAN DU: the cell, the radio and fronthaul, and the scheduler.",
   infra: "Looks after a server: Kubernetes, network interfaces, routes and the host itself.",
@@ -548,7 +545,7 @@ const agentsOn = (agents: Agent[], address: string) =>
 // managed server's SSH reachability (server:<id>), each network port's link
 // (server-nic:<id>/<port>) and the links between servers (site-link:<a>~<b>).
 // a stack's id from its label (the agents' own ids when the operator token is missing)
-const stackId = (label: string) => (label === "TossiCore" ? "sdcore" : label.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+const stackId = (label: string) => label.toLowerCase().replace(/[^a-z0-9-]/g, "");
 const idAddr = (id: string) => id.replace(/-/g, ".");
 
 function sitesFromFacts(facts: Json | null, agents: Agent[], incidents: Incident[], kpiAgents: Json, readingsOf: (id: string) => KpiReading[], now: number): Site[] {
@@ -644,7 +641,7 @@ function stacksOf(rec: Json): SiteStack[] {
     const via = Object.entries((k.via || {}) as Json).map(([v, n]) => `${n} ${v === "k8s" ? "on Kubernetes" : v}`).join(", ");
     return {
       id: k.id,
-      name: stackName(k.id === "tossicore" || k.id === "sdcore" ? k.id : k.label || k.id),
+      name: stackName(k.id === "tossicore" ? k.id : k.label || k.id),
       watched,
       how: [via, (k.where || []).length ? `namespace ${(k.where || []).join(", ")}` : ""].filter(Boolean).join(" · "),
       domain: STACK_DOMAIN[k.id] ?? stackDomain(String(k.label || "")),
@@ -687,7 +684,7 @@ function hostFacts(r: Json): Partial<Site> {
 // with the operator token: the master's own servers listing
 function sitesFromListing(sv: Json, agents: Agent[], incidents: Incident[], readingsOf: (id: string) => KpiReading[], now: number): Site[] {
   const out: Site[] = [];
-  const me: Json | null = sv.tossi_anaf_server ?? sv.openan_server ?? null;
+  const me: Json | null = sv.tossi_anaf_server ?? null;
   if (me) {
     const checks = readingsOf("infra-agent");
     out.push({
@@ -868,7 +865,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
   const day = Date.now() - 86_400_000;
   const now = Date.now() / 1000;
   const fleetInst: Json = fleet?.instances || {};
-  const host: Json | null = servers?.tossi_anaf_server || servers?.openan_server || null;
+  const host: Json | null = servers?.tossi_anaf_server || null;
   const hostAddr: string = host?.address || "";
 
   // where each agent works: the fleet when it is readable, else where its incidents happened
@@ -953,7 +950,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
     a.parent = ups.find((p) => running.has(p)) ?? agents.find((b) => (kpiAgents[b.id]?.adopts || []).includes(a.id))?.id;
   }
 
-  const ORDER = ["tossicore-cp-agent", "sdcore-cp-agent", "tossicore-upf-agent", "sdcore-upf-agent", "cu-agent", "du-agent"];
+  const ORDER = ["tossicore-cp-agent", "tossicore-upf-agent", "cu-agent", "du-agent"];
   const order = (id: string) => (ORDER.indexOf(roleOf(id)) === -1 ? 9 : ORDER.indexOf(roleOf(id)));
   const kpiGroups: KpiGroup[] = Object.entries(kpiAgents).sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b)).map(([id, v]) => ({
     agent: id,

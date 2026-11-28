@@ -43,8 +43,8 @@ type R = KpiReading & { agent: Agent; fresh: boolean };
 /** `href`: where the cause itself is (an incident, a server); without one, a link goes to the element's page */
 type Cause = { text: string; tone: "danger" | "warn"; detail?: string; pod?: boolean; href?: string };
 
-const CP = ["tossicore-cp-agent", "sdcore-cp-agent"];
-const UP = ["tossicore-upf-agent", "sdcore-upf-agent"];
+const CP = ["tossicore-cp-agent"];
+const UP = ["tossicore-upf-agent"];
 const CU = ["cu-agent"];
 const DU = ["du-agent"];
 

@@ -1,4 +1,4 @@
-import { Button, Form, Input, PasswordToggle } from "@canonical/react-components"
+import { Button, Form, Input, PasswordToggle } from "@/components/tossi/vanilla"
 import { BodyModal as Modal } from "@/components/tossi/BodyModal"
 import { FormEvent, KeyboardEvent, useState } from "react"
 import { PASSWORD_RULE, accountProblem, changePassword, deleteUser, passwordProblem, postUser } from "@/utils/accountQueries"

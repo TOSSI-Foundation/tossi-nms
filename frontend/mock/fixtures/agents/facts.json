@@ -101,7 +101,7 @@
      "source": "pmc / journal on the host",
      "scope": "ocudu/ocudu-du on 10-10-1-113",
      "confidence": "high",
-     "evidence": "n/a \u2014 informational: ocudu/ocudu-du is stopped on purpose. ptp4l on enp175s0f1 (ptp5) locked \u2014 SLAVE, offset -2 ns (budget 100 ns; pmc PORT_DATA_SET + TIME_STATUS_NP); config /home/tossi/linuxptp/configs/mod_c1_e810.cfg; run by openan-ptp4l-enp175s0f1.service",
+     "evidence": "n/a \u2014 informational: ocudu/ocudu-du is stopped on purpose. ptp4l on enp175s0f1 (ptp5) locked \u2014 SLAVE, offset -2 ns (budget 100 ns; pmc PORT_DATA_SET + TIME_STATUS_NP); config /home/tossi/linuxptp/configs/mod_c1_e810.cfg; run by tossi-ptp4l-enp175s0f1.service",
      "fix": null,
      "collected_at": 1793341339.5203073,
      "max_age_s": 150
@@ -114,7 +114,7 @@
      "source": "pmc / journal on the host",
      "scope": "ocudu/ocudu-du on 10-10-1-113",
      "confidence": "high",
-     "evidence": "n/a \u2014 informational: ocudu/ocudu-du is stopped on purpose. phc2sys on enp175s0f1 (ptp5) locked \u2014 s2, offset -3 ns (budget 100 ns; journal (phc offset)); config /home/tossi/linuxptp/configs/mod_c1_e810.cfg; run by openan-phc2sys-enp175s0f1.service",
+     "evidence": "n/a \u2014 informational: ocudu/ocudu-du is stopped on purpose. phc2sys on enp175s0f1 (ptp5) locked \u2014 s2, offset -3 ns (budget 100 ns; journal (phc offset)); config /home/tossi/linuxptp/configs/mod_c1_e810.cfg; run by tossi-phc2sys-enp175s0f1.service",
      "fix": null,
      "collected_at": 1793341339.5203254,
      "max_age_s": 150
@@ -127,7 +127,7 @@
      "source": "workload spec + config resolved on the host",
      "scope": "ocudu/ocudu-du on 10-10-1-113",
      "confidence": "high",
-     "evidence": "n/a \u2014 informational: ocudu/ocudu-du is stopped on purpose (scaled to 0); what it needs to start. PCI 0000:af:0a.0 (vfio-pci); PCI 0000:af:0a.1 (vfio-pci); 2 VF(s) on enp175s0f1 (02:00:5e:c2:17:af vlan 564 vfio-pci, 02:00:5e:e0:33:33 vlan 564 vfio-pci); ptp4l on enp175s0f1 (/home/tossi/linuxptp/ptp4l -f /home/tossi/linuxptp/configs/mod_c1_e810.cfg, run by openan-ptp4l-enp175s0f1.service); phc2sys on enp175s0f1 (/home/tossi/linuxptp/phc2sys -f /home/tossi/linuxptp/configs/mod_c1_e810.cfg, run by openan-phc2sys-enp175s0f1.service); 4 x hugepages-1Gi (host had 24)",
+     "evidence": "n/a \u2014 informational: ocudu/ocudu-du is stopped on purpose (scaled to 0); what it needs to start. PCI 0000:af:0a.0 (vfio-pci); PCI 0000:af:0a.1 (vfio-pci); 2 VF(s) on enp175s0f1 (02:00:5e:c2:17:af vlan 564 vfio-pci, 02:00:5e:e0:33:33 vlan 564 vfio-pci); ptp4l on enp175s0f1 (/home/tossi/linuxptp/ptp4l -f /home/tossi/linuxptp/configs/mod_c1_e810.cfg, run by tossi-ptp4l-enp175s0f1.service); phc2sys on enp175s0f1 (/home/tossi/linuxptp/phc2sys -f /home/tossi/linuxptp/configs/mod_c1_e810.cfg, run by tossi-phc2sys-enp175s0f1.service); 4 x hugepages-1Gi (host had 24)",
      "fix": null,
      "collected_at": 1793341339.5203512,
      "max_age_s": 150

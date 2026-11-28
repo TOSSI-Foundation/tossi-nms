@@ -1723,8 +1723,8 @@ const REFS: Record<string, [string, string][]> = {
   "rfsim/mono/vanilla": [
     ["gNB", "gnb_rfsim.yaml"],
     ["gNB · 100 MHz", "gnb_rfsim_100mhz.yaml"],
-    ["HO gNB 1", "gnb1_rfsim_ho_sdcore.yaml"],
-    ["HO gNB 2", "gnb2_rfsim_ho_sdcore.yaml"],
+    ["HO gNB 1", "gnb1_rfsim_ho_tossicore.yaml"],
+    ["HO gNB 2", "gnb2_rfsim_ho_tossicore.yaml"],
   ],
   "rfsim/mono/sionna": [
     ["gNB", "gnb_sionna_rfsim.yaml"],

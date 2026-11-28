@@ -1,6 +1,6 @@
 "use client"
 
-import { Input, PasswordToggle, Button, Form } from "@canonical/react-components";
+import { Input, PasswordToggle, Button, Form } from "@/components/tossi/vanilla";
 import { PASSWORD_RULE, accountProblem, getStatus, login, passwordProblem, postFirstUser, statusProblem } from "@/utils/accountQueries"
 import { passwordIsValid } from "@/utils/utils"
 import { queryKeys } from "@/utils/queryKeys";

@@ -1,5 +1,5 @@
 import React, { FC } from "react";
-import { Spinner } from "@canonical/react-components";
+import { Spinner } from "@/components/tossi/vanilla";
 
 interface Props {
   text?: string;

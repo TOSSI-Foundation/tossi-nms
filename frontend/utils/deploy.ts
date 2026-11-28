@@ -156,7 +156,7 @@ async function call<T>(path: string, body?: Json, answer = false, timeoutMs = 15
 }
 
 // test SIM sets the wizard offers (operator 2026-11-14: "you removed my test sims option"); set 1 starts at the
-// operator's own test SIMs, IMSI 001010100007487 with SD-Core's sample K and OPc (as his core had them, 2026-11-14)
+// operator's own test SIMs, IMSI 001010100007487 with the core's sample K and OPc (as his core had them, 2026-11-14)
 const PRESETS = [
   { id: "set1", label: "Test SIMs · set 1", imsi: "001010100007487", key: "5122250214c33e723a5dd523fc145fc0", opc: "981d464c7c52eb6e5036234984ad0bcf" },
   { id: "set2", label: "Test SIMs · set 2", imsi: "001010000000001", key: "0f0e0d0c0b0a09080706050403020100", opc: "000102030405060708090a0b0c0d0e0f" },

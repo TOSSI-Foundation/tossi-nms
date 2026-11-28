@@ -1,5 +1,5 @@
 import React from "react";
-import { Notification } from "@canonical/react-components"
+import { Notification } from "@/components/tossi/vanilla"
 
 interface ErrorNotificationProps {
   error?: string | null;

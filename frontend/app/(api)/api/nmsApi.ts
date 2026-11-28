@@ -116,7 +116,7 @@ const ADDED: Json = {
           password: { type: "string", format: "password" },
           name: { type: "string", example: "10-10-1-113" },
           self: { type: "boolean" },
-          stacks: { type: "array", items: { type: "string" }, example: ["sdcore"] },
+          stacks: { type: "array", items: { type: "string" }, example: ["tossicore"] },
         },
       }),
       responses: { ...ok("Done; `note` says what happens next"), 403: { description: "Not an admin, or an operation the NMS does not allow" } },

@@ -337,7 +337,7 @@ const deployedHere = (t: DeployTarget) => {
 };
 // a server as TOSSI Agents found it
 const siteOf = (t: DeployTarget | undefined, sites: Site[]) => t && sites.find((x) => (t.host ? x.host : !x.host && ((x.key ?? x.id) === t.name || x.address === t.address)));
-const isCoreStack = (id?: string) => id === "tossicore" || id === "sdcore";
+const isCoreStack = (id?: string) => id === "tossicore";
 // a core TOSSI Agents find on a server the deploy agent has no record of deploying there (put there another way, or its
 // record lost): it may serve UEs, and a deploy there replaces it, though the deploy agent's answers say no core
 type FoundCore = { name: string; text: string };

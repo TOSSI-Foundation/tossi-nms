@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
-import { Modal } from "@canonical/react-components";
+import { Modal } from "@/components/tossi/vanilla";
 
 // A Vanilla modal drawn on <body>, in the TOSSI skin. Inside the page it would live in the content's own layer (.t-main
 // is isolated), where the sidebar and the top bar cover it whatever its z-index. When it closes, focus goes back to

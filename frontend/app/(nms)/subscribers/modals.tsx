@@ -1,5 +1,5 @@
 import { apiGetAllDeviceGroupNames, getDeviceGroups } from "@/utils/deviceGroupOperations";
-import { Button, Form } from "@canonical/react-components";
+import { Button, Form } from "@/components/tossi/vanilla";
 import { BodyModal as Modal } from "@/components/tossi/BodyModal";
 import { apiGetAllSubscribersIds, createSubscriber, editSubscriber, getSubscriberKeys, type SubscriberRow } from "@/utils/subscriberOperations";
 import { generateOpc } from "@/utils/sim_configuration/generateOpc";

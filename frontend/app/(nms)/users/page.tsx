@@ -1,12 +1,12 @@
 "use client"
 
-import { Button, Icon, List, MainTable } from "@canonical/react-components"
+import { Button, Icon, List, MainTable } from "@/components/tossi/vanilla"
 import { ChangePasswordModal, CreateUserModal, DeleteModal } from "@/app/(nms)/users/modals"
 import { type ConPartTone } from "@/components/tossi/console/Console";
 import { Toast } from "@/components/tossi/ui"
 import { is401UnauthorizedError, is403ForbiddenError } from "@/utils/errors"
 import { accountProblem, listUsers } from "@/utils/accountQueries"
-import { MainTableRow } from "@canonical/react-components/dist/components/MainTable/MainTable"
+import type { MainTableRow } from "@/components/tossi/vanilla"
 import { useAuth } from "@/utils/auth"
 import { useQuery } from "@tanstack/react-query"
 import { UserEntry } from "@/components/types"
@@ -145,9 +145,6 @@ export default function Users() {
       </PageHeader>
       <PageContent>
         <MainTable
-          sortable
-          defaultSort="username"
-          defaultSortDirection="ascending"
           headers={[
             { content: "Username", sortKey: "username" },
             { content: "Role", sortKey: "role" },

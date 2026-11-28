@@ -26,7 +26,7 @@ const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]
 function HostFacts({ s }: { s: Site }) {
   const q = useQuery({ queryKey: ["agents", "servers-listing"], queryFn: () => agentsGet("servers"), retry: false, refetchInterval: 30000 });
   const l = q.data as Json | undefined;
-  const rec: Json | undefined = s.host ? l?.tossi_anaf_server ?? l?.openan_server : (l?.servers ?? []).find((r: Json) => (r.address || r.name) === s.address || r.name === s.key);
+  const rec: Json | undefined = s.host ? l?.tossi_anaf_server : (l?.servers ?? []).find((r: Json) => (r.address || r.name) === s.address || r.name === s.key);
   const h: Json = rec?.host ?? {};
   const at = (t: unknown) => (typeof t === "number" && t > 0 ? stampZ(t * 1000) : "");
   const rows: [string, ReactNode][] = [["Address", <span key="a" className="t-mono">{s.address || s.name}</span>]];
@@ -184,7 +184,7 @@ function StackPicker({ s, canSave, why, known, onSaved }: { s: Site; canSave: bo
   // stacks the deploy agent installed here are always watched; the choice is for everything else
   const targets = useQuery({ queryKey: ["deploy", "targets"], queryFn: getTargets, retry: false });
   const here = (targets.data ?? []).find((t) => (s.host ? t.host : t.name === (s.key ?? s.id)));
-  const locked = new Set(here?.deployed ? choosable.filter((k) => k.id === "tossicore" || k.id === "sdcore").map((k) => k.id!) : []);
+  const locked = new Set(here?.deployed ? choosable.filter((k) => k.id === "tossicore").map((k) => k.id!) : []);
   const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(choosable.map((k) => [k.id!, k.watched])));
   const [busy, setBusy] = useState(false);
   const changed = choosable.some((k) => !locked.has(k.id!) && !!on[k.id!] !== k.watched);
