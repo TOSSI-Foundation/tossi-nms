@@ -34,8 +34,8 @@ var (
 	rateRe = regexp.MustCompile(`(?i)^\s*(raise|increase|set|lower|reduce|decrease|change|make)\s+(?:the\s+)?(downlink|uplink|dl|ul)\s+` +
 		`(?:bit\s?rate|rate|mbr|ambr|speed|bandwidth)\s+(?:of|for|on)\s+(?:the\s+)?slice\s+([A-Za-z0-9._-]+)` +
 		`(?:\s+to\s+([0-9]+(?:\.[0-9]+)?)\s*(bps|kbps|mbps|gbps|kbit/s|mbit/s|gbit/s|k|m|g)?)?\s*[.!]?\s*$`)
-	imageRe = regexp.MustCompile(`(?i)^\s*(?:set|change|update|switch|pin)\s+(?:the\s+)?image\s+(?:of|for)\s+(?:the\s+)?([a-z0-9_-]+)\s+to\s+(\S+?)\s*[.!]?\s*$`)
-	undoRe  = regexp.MustCompile(`(?i)^\s*undo\s+(?:the\s+)?(?:last\s+)?image\s+change\s*[.!]?\s*$`)
+	imageRe  = regexp.MustCompile(`(?i)^\s*(?:set|change|update|switch|pin)\s+(?:the\s+)?image\s+(?:of|for)\s+(?:the\s+)?([a-z0-9_-]+)\s+to\s+(\S+?)\s*[.!]?\s*$`)
+	undoRe   = regexp.MustCompile(`(?i)^\s*undo\s+(?:the\s+)?(?:last\s+)?image\s+change\s*[.!]?\s*$`)
 	healthRe = regexp.MustCompile(`(?i)\b(is|are)\b.*\b(network|core|ran|everything|stack|stacks)\b.*\b(healthy|ok|okay|up|working|fine)\b`)
 )
 
