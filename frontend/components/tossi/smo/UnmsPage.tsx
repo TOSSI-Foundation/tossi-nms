@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHead } from "@/components/tossi/ui";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
-import { SmoProblem, TargetPick } from "./common";
+import { SmoProblem, SourceActions, TargetPick } from "./common";
+import { failed, targetIsLocal } from "@/utils/cluster/view";
+import { MISSING, SUB, UnmsCluster } from "./UnmsCluster";
 import { useSmoAdmin, useSmoRefresh, useTargets } from "@/utils/smo/api";
 import { startJob, useIssues, useUJobs, useUStatus } from "./unmsApi";
 import { pickJob, type UStatus } from "./unmsLogic";
@@ -11,8 +13,6 @@ import { DeployForm, ManageCard, StatusCard, type Act } from "./UnmsParts";
 import { AifCard } from "./UnmsAif";
 import { ActivityCard, LogsCard } from "./UnmsActivity";
 import { IssueChip, IssuesDialog } from "./UnmsIssues";
-
-const SUB = "Install, restart and fix UNMS, the SMO operations portal, and AIF, the gateway that signs its agents' tool calls.";
 
 function Body({ st, act }: { st: UStatus; act: Act }) {
   return (
@@ -46,19 +46,25 @@ export function UnmsPage() {
   const act: Act = { gate, run };
   const issues = issuesQ.data?.issues ?? [];
   const onClose = useCallback(() => setOpen(false), []);
-  if (q.error && !q.data) return <SmoProblem error={q.error} what="UNMS" />;
+  if (failed(q)) return targetIsLocal(t) ? <UnmsCluster /> : <SmoProblem error={q.error} what="UNMS" />;
   const id = pickJob(jobs, picked);
   return (
     <>
-      <PageHead title="UNMS" sub={SUB} actions={<TargetPick disabled={!!running} />} />
+      <PageHead title="UNMS" sub={SUB} actions={<SourceActions agentDown={false} fromCluster={false} agent="SMO" missing={MISSING} pick={<TargetPick disabled={!!running} />} />} />
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <IssueChip n={issues.length} onClick={() => setOpen(true)} />
       </div>
       {open && <IssuesDialog issues={issues} act={act} onClose={onClose} onFix={async (fid) => { await run("/unms/fix", { id: fid }); setOpen(false); }} />}
       <ErrLine text={t.error?.message ?? ""} />
-      {q.data ? <Body st={q.data} act={act} /> : <span className="t-faint">Reading UNMS…</span>}
-      <ActivityCard id={id} jobs={jobs} onPick={setPicked} issues={issues.length} />
-      {q.data && <LogsCard st={q.data} />}
+      {q.data ? (
+        <>
+          <Body st={q.data} act={act} />
+          <ActivityCard id={id} jobs={jobs} onPick={setPicked} issues={issues.length} />
+          <LogsCard st={q.data} />
+        </>
+      ) : (
+        <span className="t-faint">Reading UNMS…</span>
+      )}
     </>
   );
 }

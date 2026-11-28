@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tossi-nms
+  namespace: tossi
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tossi-nms-reader
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces", "nodes", "pods", "services", "events"]
+    verbs: ["list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    resourceNames:
+      - policymanagementservice:8081
+      - rappmanager:8080
+      - informationservice:9082
+      - service-ricplt-e2mgr-http:3800
+      - service-ricplt-appmgr-http:8080
+      - service-ricplt-alarmmanager-http:8080
+      - r4-infrastructure-prometheus-server:80
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tossi-nms-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tossi-nms-reader
+subjects:
+  - kind: ServiceAccount
+    name: tossi-nms
+    namespace: tossi

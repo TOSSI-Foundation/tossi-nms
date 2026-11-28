@@ -6,8 +6,8 @@ import { useState } from "react";
 import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
-import { COMPONENT_TEXT, COMPONENT_TONE } from "./common";
-import { healthOf, linkUrl, notUp, smoApi, upText, useSmoAdmin, useSmoRefresh, type Component, type Links, type Status } from "@/utils/smo/api";
+import { COMPONENT_TEXT, COMPONENT_TONE, POD_TEXT, POD_TONE } from "./common";
+import { healthOf, linkUrl, notUp, podCounts, smoApi, upText, useSmoAdmin, useSmoRefresh, type Component, type Links, type Namespace, type Status } from "@/utils/smo/api";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -18,21 +18,20 @@ export function StateBanner({ status }: { status: Status | undefined }) {
   const refresh = useSmoRefresh();
   const router = useRouter();
   const [err, setErr] = useState("");
-  if (!status || h === "none") return null;
+  if (!status || h === "none" || h === "ok") return null;
   const problems = status.problems ?? [];
-  const tone = h === "ok" ? "ok" : h === "failing" ? "down" : h === "starting" ? "" : "warn";
+  const tone = h === "failing" ? "down" : h === "starting" ? "" : "warn";
   const canKeep = !!status.can_accept && (h === "partial" || h === "failing");
   const canReinstall = h === "partial" || h === "degraded" || h === "failing";
 
   const head =
-    h === "ok" ? "Running: every component is up."
-    : h === "starting" ? `Installing${status.cycle ? `: attempt ${status.cycle} of ${status.max_cycles ?? 2}` : ""}. Nothing is judged until the install has ended.`
+    h === "starting" ? `Installing${status.cycle ? `: attempt ${status.cycle} of ${status.max_cycles ?? 2}` : ""}. Nothing is judged until the install has ended.`
     : h === "partial" ? `Up with problems: ${upText(status.components)}. What is up works; you decide what to do about the rest.`
     : h === "degraded" ? (status.accepted ? "Kept as it is. These components are still not up." : "A component that was up is down now.")
     : `Failing: ${status.reason || "the SMO did not come up"}`;
 
   return (
-    <div className={`t-banner ${tone ? `t-banner--${tone}` : ""} t-smo-banner`} role="status">
+    <div className={`t-banner t-banner--slim ${tone ? `t-banner--${tone}` : ""} t-smo-banner`} role="status">
       <div className="t-smo-banner__body">
         <div>{head}</div>
         {problems.length > 0 && (h === "partial" || h === "degraded" || h === "failing") && (
@@ -168,5 +167,44 @@ export function ComponentsTable({ components, only }: { components: Component[] 
         </tbody>
       </table>
     </div>
+  );
+}
+
+export function PodsCard({ groups }: { groups: Namespace[] }) {
+  return (
+    <Card>
+      <CardHead title="Pods" meta="every pod, by namespace" />
+      <div className="t-card__body t-stack" style={{ gap: 12 }}>
+        {groups
+          .filter((n) => n.pods.length)
+          .map((n) => {
+            const k = podCounts(n.pods);
+            return (
+              <details key={n.name}>
+                <summary>
+                  <span className="t-mono">{n.name}</span> <span className="t-faint">{`${k.running} of ${k.total} up`}</span>
+                </summary>
+                <div className="t-ran-scroll">
+                  <table className="t-table">
+                    <thead>
+                      <tr>{["Pod", "Ready", "State", "Restarts"].map((h) => <th key={h}>{h}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {n.pods.map((p) => (
+                        <tr key={p.name}>
+                          <td className="t-mono">{p.name}</td>
+                          <td className="t-mono">{p.ready}</td>
+                          <td><Pill tone={POD_TONE[p.state]}>{POD_TEXT[p.state]}</Pill></td>
+                          <td>{p.restarts}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            );
+          })}
+      </div>
+    </Card>
   );
 }

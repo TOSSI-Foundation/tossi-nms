@@ -7,6 +7,7 @@ import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { DEFAULT_OWNER, UNMS_DEFAULT, UnmsFields, unmsWhy, type UnmsChoice } from "./Unms";
 import { useAttempt } from "./unmsApi";
 import { instState, newPasswordWhy, type InstState, type Outside, type UStatus } from "./unmsLogic";
+import { hereLink } from "@/utils/smo/model";
 
 export type Gate = { off: boolean; why: string };
 export type Act = { gate: Gate; run: (path: string, body: unknown) => Promise<void> };
@@ -74,7 +75,7 @@ export function OutsideUnms({ outside }: { outside: Outside }) {
   );
 }
 
-function Fact({ k, v, mono = false }: { k: string; v: ReactNode; mono?: boolean }) {
+export function Fact({ k, v, mono = false }: { k: string; v: ReactNode; mono?: boolean }) {
   return <div className="t-unms-fact"><dt className="t-faint">{k}</dt><dd className={mono ? "t-mono" : undefined}>{v}</dd></div>;
 }
 
@@ -89,7 +90,7 @@ export function StatusCard({ st }: { st: UStatus }) {
         <OutsideUnms outside={st.outside} />
         <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
           <Pill tone={s.tone} dot={false}>{s.text}</Pill>
-          {st.installed && st.url && <a className="t-link" href={st.url} target="_blank" rel="noreferrer">{st.url}</a>}
+          {st.installed && st.url && <a className="t-link" href={hereLink(st.url, st.host_ips)} target="_blank" rel="noreferrer">{hereLink(st.url, st.host_ips)}</a>}
         </div>
         {st.installed && (
           <dl className="t-unms-facts">

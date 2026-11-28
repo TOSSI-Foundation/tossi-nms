@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Card, CardHead, Field, Kv, PageHead, Pill, Stat } from "@/components/tossi/ui";
 import { O1Problem, PhasePill } from "./common";
 import { HopChain, HopTable, NoRans, ProblemCard, StateBanner, Timeline } from "./O1Parts";
+import { failed } from "@/utils/cluster/view";
 import { firstProblem, hopCounts, since, useO1Config, useRanStatus, useRans } from "@/utils/o1/api";
 
 const SUB = "The RANs connected to the SMO over O1: whether each one works, link by link from the gNB to the performance data, and what to fix first.";
@@ -17,7 +18,7 @@ export function O1Overview() {
   const list = rans.data ?? [];
   const name = pick && list.some((r) => r.name === pick) ? pick : list[0]?.name;
   const s = useRanStatus(name);
-  if (rans.error && !rans.data) return <O1Problem error={rans.error} what="RANs" />;
+  if (failed(rans)) return <O1Problem error={rans.error} what="RANs" />;
   const st = s.data;
   const counts = hopCounts(st?.hops);
   const first = firstProblem(st?.hops);

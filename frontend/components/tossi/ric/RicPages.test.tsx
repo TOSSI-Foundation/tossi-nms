@@ -4,14 +4,22 @@
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
+import { platformView, type KPod, type PlatformView } from "@/utils/cluster/model";
+import type { E2Node } from "@/utils/ric/api";
 import type { Flavours, Job, Registrations, ServerLook, Servers, Status, Targets } from "@/utils/ric/model";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/deploy" }));
 jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
 
+const mockE2: { data: unknown; isError: boolean; error: Error | null; errorUpdatedAt: number; dataUpdatedAt: number } = { data: undefined, isError: false, error: null, errorUpdatedAt: 0, dataUpdatedAt: 1 };
+const mockCluster: { view: PlatformView | undefined; error: Error | null } = { view: undefined, error: null };
+jest.mock("@/utils/cluster/hooks", () => ({ usePlatform: () => mockCluster, useServices: () => ({}), useE2: () => mockE2 }));
+
 import { RicComponents } from "./RicComponents";
 import { RicDeploy } from "./RicDeploy";
+import { RicE2Nodes } from "./RicE2";
 import { RicOverview } from "./RicOverview";
+import { StateBanner } from "./RicParts";
 
 const PORTS = { kong_http: 32180, kong_tls: 32543, o1_netconf: 30830, e2term_sctp: 32222 };
 const FLAVOURS: Flavours = {
@@ -44,13 +52,15 @@ const JOB: Job = {
   steps: [{ label: "Check host", state: "done" }, { label: "Install the RIC (attempt 1 of 2)", state: "done" }], log: "== Check host\n  ok  Kubernetes\nThe RIC is up\n", offset: 40,
 };
 
-function page(el: ReactElement, data: { status?: Status; targets?: Targets; servers?: Servers | null; jobs?: Job[]; reg?: Registrations } = {}): string {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function page(el: ReactElement, data: { status?: Status; targets?: Targets; servers?: Servers | null; jobs?: Job[]; reg?: Registrations; down?: boolean; loading?: boolean; e2?: E2Node[] } = {}): string {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
   qc.setQueryData(["ric", "flavours"], FLAVOURS);
-  qc.setQueryData(["ric", "targets"], data.targets ?? { targets: ["host", "ran-seven", "edge-bare"], selected: "host" });
+  if (data.down) qc.getQueryCache().build(qc, { queryKey: ["ric", "targets"] }).setState({ status: "error", error: new Error("The RIC agent cannot be reached."), fetchStatus: "idle", errorUpdatedAt: 2 });
+  else qc.setQueryData(["ric", "targets"], data.targets ?? { targets: ["host", "ran-seven", "edge-bare"], selected: "host" });
   if (data.servers !== null) qc.setQueryData(["ric", "servers"], data.servers ?? SERVERS);   // null: still being looked at
-  qc.setQueryData(["ric", "status", "host"], data.status ?? STATUS);
-  qc.setQueryData(["ric", "status", "ran-seven"], { ...STATUS, target: "ran-seven", phase: "idle", deployed: false, namespaces: [], components: [], registration: null });
+  if (!data.loading) qc.setQueryData(["ric", "status", "host"], data.status ?? STATUS);
+  if (data.e2) qc.setQueryData(["ric", "e2", "nodes"], { ok: true, nodes: data.e2 });
+  if (!data.loading) qc.setQueryData(["ric", "status", "ran-seven"], { ...STATUS, target: "ran-seven", phase: "idle", deployed: false, namespaces: [], components: [], registration: null });
   qc.setQueryData(["ric", "jobs"], data.jobs ?? [JOB]);
   if (data.jobs?.length !== 0) qc.setQueryData(["ric", "job", JOB.id], JOB);
   qc.setQueryData(["ric", "registration"], data.reg ?? { rics: [REG] });
@@ -76,7 +86,7 @@ describe("Deploy", () => {
   it("offers Deploy, Reinstall and Stop, and the job with its log, once the RIC is running", () => {
     const html = page(<RicDeploy />);
     const t = text(html);
-    expect(t).toContain("Running: every component is up and the RIC answers through Kong.");
+    expect(t).not.toContain("every component is up");
     for (const b of ["Deploy", "Reinstall", "Stop the RIC"]) expect(t).toContain(b);
     expect(t).toContain("A RIC is already here: to install it again, use Reinstall");
     expect(t).toContain("What the SMO reads");
@@ -185,5 +195,96 @@ describe("A RIC this agent did not install", () => {
     const t = text(page(<RicComponents />, { status: { ...HAND_MADE, foreign: false, namespaces: [], components: [] } }));
     expect(t).toContain("No RIC components");
     expect(t).not.toContain("did not install");
+  });
+});
+
+describe("Without the deploy agent", () => {
+  const kpod = (name: string, state: KPod["state"] = "running"): KPod => ({ name, ready: "1/1", state, restarts: 0, namespace: "ricplt", status: "Running" });
+  const view = platformView({ ricplt: [kpod("deployment-ricplt-e2term-alpha-5d7f8c9b6d-x2x4k"), kpod("deployment-ricplt-rtmgr-7c9f6b5d8-abcde")] });
+  beforeEach(() => {
+    mockCluster.view = view;
+    mockCluster.error = null;
+  });
+  afterEach(() => {
+    mockCluster.view = undefined;
+  });
+  it("reads the components from the cluster and says so, with the agent's cards left out", () => {
+    const html = page(<RicOverview />, { down: true });
+    const t = text(html);
+    expect(t).toContain("Live from the cluster");
+    expect(html).toContain('aria-label="Read from the cluster. The Near-RT RIC deploy agent is not answering');
+    expect(html).toContain("t-src t-src--cluster");
+    expect(t).toContain("Running");
+    expect(t).toContain("2 of 2");
+    expect(t).not.toContain("What the SMO reads");
+    expect(html).not.toContain("<select");
+  });
+  it("lists the namespaces present on the Components page", () => {
+    const t = text(page(<RicComponents />, { down: true }));
+    expect(t).toContain("deployment-ricplt-e2term-alpha");
+    expect(t).toContain("2 of 2 up");
+  });
+  it("shows no state banner when everything is up, and a slim one otherwise", () => {
+    const banner = (st: Status) => renderToString(<QueryClientProvider client={new QueryClient()}><StateBanner status={st} /></QueryClientProvider>);
+    expect(banner({ ...STATUS, phase: "healthy" })).toBe("");
+    const html = banner({ ...STATUS, phase: "failing", reason: "boom" });
+    expect(html).toContain("t-banner--slim");
+    expect(html).toContain("Failing: boom");
+  });
+  it("shows the agent's data, not the cluster's, when the agent answers", () => {
+    const t = text(page(<RicOverview />));
+    expect(t).not.toContain("Live from the cluster");
+    expect(t).toContain("What the SMO reads");
+  });
+  it("hides the agent's banners and cards while the agent loads", () => {
+    mockCluster.view = platformView({ ricplt: [kpod("deployment-ricplt-e2term-alpha-5d7f8c9b6d-x2x4k", "failed")] });
+    const t = text(page(<RicOverview />, { loading: true }));
+    expect(t).toContain("deployment-ricplt-e2term-alpha");
+    expect(t).toContain("Read from the cluster");
+    expect(t).not.toContain("Reinstall");
+    expect(t).not.toContain("Not registered");
+    expect(t).not.toContain("What the SMO reads");
+  });
+  it("shows nothing of this cluster for a remote RIC while its agent loads", () => {
+    const targets = { targets: ["host", "ran-seven"], selected: "ran-seven" };
+    const t = text(page(<RicComponents />, { targets, loading: true }));
+    expect(t).toContain("Reading…");
+    expect(t).not.toContain("deployment-ricplt-e2term-alpha");
+  });
+  it("shows the problem card when the agent and the cluster both fail", () => {
+    mockCluster.view = undefined;
+    mockCluster.error = new Error("cluster down");
+    const t = text(page(<RicOverview />, { down: true }));
+    expect(t).toContain("TOSSI NRT RIC not answering");
+  });
+});
+
+describe("E2 nodes", () => {
+  const agent = [{ name: "gnb_001_001_00019b", status: "CONNECTED", part: "CU-CP", gnb: "001-001/00019b" }, { name: "gnbd_001_001_00019b_0", status: "CONNECTED", part: "DU", gnb: "001-001/00019b" }];
+  const local = [{ name: "gnb_002_002_0000aa", part: "CU-CP", gnb: "002-002/0000aa", status: "CONNECTED", connected: true }];
+  afterEach(() => {
+    mockE2.data = undefined;
+    mockE2.isError = false;
+    mockE2.errorUpdatedAt = 0;
+  });
+  it("lists the agent's gNBs for a remote RIC, not the local cluster's", () => {
+    mockE2.data = local;
+    const t = text(page(<RicE2Nodes />, { targets: { targets: ["host", "ran-seven"], selected: "ran-seven" }, e2: agent }));
+    expect(t).toContain("gNB 001-001/00019b");
+    expect(t).toContain("CU-CP : connected");
+    expect(t).not.toContain("002-002/0000aa");
+  });
+  it("uses the agent's answer when the local cluster has no E2 manager or fails", () => {
+    expect(text(page(<RicE2Nodes />, { e2: agent }))).toContain("gNB 001-001/00019b");
+    mockE2.data = local;
+    mockE2.isError = true;
+    mockE2.errorUpdatedAt = 2;
+    expect(text(page(<RicE2Nodes />, { e2: agent }))).toContain("gNB 001-001/00019b");
+  });
+  it("reads the local cluster when it answers", () => {
+    mockE2.data = local;
+    const t = text(page(<RicE2Nodes />, { e2: agent }));
+    expect(t).toContain("gNB 002-002/0000aa");
+    expect(t).not.toContain("001-001/00019b");
   });
 });

@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead, Pill } from "@/components/tossi/ui";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { smoApi } from "@/utils/smo/api";
+import { hereLink } from "@/utils/smo/model";
 
 // UNMS, the SMO operations portal with its agents, in the SMO's Deploy section (operator 2026-11-25: deployed with the SMO,
 // the same server recommended, or on its own; AIF in a box of its own, on by default; a Destroy like the other stacks).
@@ -21,7 +22,7 @@ export const unmsWhy = (c: UnmsChoice) =>
   !c.on ? "" : c.password.length < 8 ? "UNMS needs an admin password of 8 characters or more"
     : c.aif && c.owner && !EMAIL.test(c.owner) ? "The agents' owner must be an email address (or leave it empty)" : "";
 
-type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; image?: string; why?: string };
+type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; aif_total?: number; host_ips?: string[]; image?: string; why?: string };
 
 /** UNMS's own choices: AIF on or off, the agents' owner (optional) and its admin password. */
 export function UnmsFields({ c, set, disabled, off = false, current = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean; current?: boolean }) {
@@ -116,11 +117,11 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
         <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
           <Pill tone={st.ready ? "ok" : "warn"} dot={false}>{st.ready ? "running" : "starting"}</Pill>
           {st.url && (
-            <a className="t-link" href={st.url} target="_blank" rel="noreferrer">
-              {st.url}
+            <a className="t-link" href={hereLink(st.url, st.host_ips)} target="_blank" rel="noreferrer">
+              {hereLink(st.url, st.host_ips)}
             </a>
           )}
-          <span className="t-faint">{st.aif ? `AIF on (${st.aif_containers ?? 0} containers)` : "AIF off"}</span>
+          <span className="t-faint">{!st.aif ? "AIF off" : st.aif_total ? `AIF on (${st.aif_containers ?? 0} of ${st.aif_total} containers running)` : "AIF on"}</span>
           <Link className="t-link" href="/smo/unms">Manage UNMS</Link>
         </div>
         {admin && (

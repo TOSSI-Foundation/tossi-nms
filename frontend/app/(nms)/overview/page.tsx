@@ -23,6 +23,7 @@ import { AgentChip, DOMAIN_LABEL, IncidentPill, SeverityTag, occurrencesText } f
 import { Icon, type IconName } from "@/components/tossi/Icon";
 import { MissionControl, type McCounter } from "@/components/tossi/overview/MissionControl";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
+import { PlatformStatus } from "@/components/tossi/platform/PlatformStatus";
 import { RanUnauthorized, useRanPoll, type Pending } from "@/utils/ran/api";
 import { SEVERITIES, useAlarms } from "@/utils/alarms";
 import { buckets } from "@/components/tossi/console/Console";
@@ -1267,6 +1268,8 @@ export default function OverviewPage() {
           alarms={alarmHours}
         />
       )}
+
+      <PlatformStatus />
 
       <Setup deploying={deploying ? busyOn : null} coreOn={deployed === true ? coreServer || "this server" : ""} servers={servers.length} />
 

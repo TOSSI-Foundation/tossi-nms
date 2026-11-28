@@ -67,6 +67,12 @@ describe("status defaults and job pick", () => {
     expect(pickJob([job("a", "ok")], "a")).toBe("a");
     expect(pickJob(jobs, "new")).toBe("new");
     expect(pickJob(jobs, null)).toBe("b");
+    const done = (id: string, ended: number) => ({ id, action: "unms-deploy", state: "ok", steps: [], started: ended - 60, ended }) as unknown as Parameters<typeof pickJob>[0][number];
+    expect(pickJob([done("old", 1000)], null, 1000 + 601)).toBeNull();
+    expect(pickJob([done("new", 1000)], null, 1000 + 120)).toBe("new");
+    expect(pickJob([done("old", 1000)], "old", 5000)).toBe("old");
+    expect(pickJob([done("new", 1000)], "", 1100)).toBeNull();
+    expect(pickJob(jobs, "")).toBe("b");
   });
 });
 

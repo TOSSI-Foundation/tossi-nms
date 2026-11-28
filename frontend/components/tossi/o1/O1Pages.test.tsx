@@ -44,6 +44,13 @@ function page(el: ReactElement, rans: Ran[] = [SEVEN, LAB]): string {
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&gt;/g, ">").replace(/\s+/g, " ");
 
 describe("Overview", () => {
+  it("keeps the problem card while a failed agent is asked again", () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.getQueryCache().build(qc, { queryKey: ["o1", "rans"] }).setState({ status: "pending", error: null, fetchStatus: "fetching", errorUpdatedAt: 2 });
+    const t = text(renderToString(<QueryClientProvider client={qc}><O1Overview /></QueryClientProvider>));
+    expect(t).toContain("TOSSI O1 not answering");
+  });
+
   it("shows the RAN that works: connected, every link, and the images", () => {
     const t = text(page(<O1Overview />));
     expect(t).toContain("O1 integration");

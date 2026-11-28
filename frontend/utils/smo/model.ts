@@ -173,6 +173,8 @@ export function ruleProblems(choices: Choice[], sel: Record<string, boolean>): s
 
 /** A link to a dashboard of the SMO, on the address the operator reached this page by when that is one of the server's addresses
  *  (a NodePort answers on all of them: a laptop on a VPN cannot reach the cluster's LAN address). */
+export const hereLink = (url: string, hostIps: string[] | undefined): string => linkUrl(url, hostIps, typeof window === "undefined" ? "" : window.location.hostname);
+
 export function linkUrl(url: string, hostIps: string[] | undefined, here: string): string {
   try {
     const u = new URL(url);

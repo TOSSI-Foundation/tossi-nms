@@ -62,3 +62,14 @@ describe("UNMS page", () => {
     expect(h).toMatch(/<button[^>]*t-btn--primary[^>]*disabled/);
   });
 });
+
+describe("UNMS page with a remote server and the agent down", () => {
+  it("shows the problem card, not this cluster's UNMS", () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(["smo", "targets"], { targets: ["far"], selected: "far" });
+    qc.getQueryCache().build(qc, { queryKey: ["smo", "unms-full", "far"] }).setState({ status: "error", error: new Error("down"), fetchStatus: "idle", errorUpdatedAt: 2, dataUpdatedAt: 0 });
+    const h = renderToString(<QueryClientProvider client={qc}><UnmsPage /></QueryClientProvider>);
+    expect(h).toContain("No UNMS");
+    expect(h).not.toContain("Live from the cluster");
+  });
+});

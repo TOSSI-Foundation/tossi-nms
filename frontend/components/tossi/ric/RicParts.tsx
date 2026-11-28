@@ -20,21 +20,20 @@ export function StateBanner({ status }: { status: Status | undefined }) {
   const refresh = useRicRefresh();
   const router = useRouter();
   const [err, setErr] = useState("");
-  if (!status || h === "none") return null;
+  if (!status || h === "none" || h === "ok") return null;
   const problems = status.problems ?? [];
-  const tone = h === "ok" ? "ok" : h === "failing" ? "down" : h === "starting" ? "" : "warn";
+  const tone = h === "failing" ? "down" : h === "starting" ? "" : "warn";
   const canKeep = !!status.can_accept && (h === "partial" || h === "failing");
   const canReinstall = h === "partial" || h === "degraded" || h === "failing";
 
   const head =
-    h === "ok" ? "Running: every component is up and the RIC answers through Kong."
-    : h === "starting" ? `Installing${status.cycle ? `: attempt ${status.cycle} of ${status.max_cycles ?? 2}` : ""}. Nothing is judged until the install has ended.`
+    h === "starting" ? `Installing${status.cycle ? `: attempt ${status.cycle} of ${status.max_cycles ?? 2}` : ""}. Nothing is judged until the install has ended.`
     : h === "partial" ? `Up with problems: ${upText(status.components)}. What is up works; you decide what to do about the rest.`
     : h === "degraded" ? (status.accepted ? "Kept as it is. These components are still not up." : "A component that was up is down now.")
     : `Failing: ${status.reason || "the RIC did not come up"}`;
 
   return (
-    <div className={`t-banner ${tone ? `t-banner--${tone}` : ""} t-smo-banner`} role="status">
+    <div className={`t-banner t-banner--slim ${tone ? `t-banner--${tone}` : ""} t-smo-banner`} role="status">
       <div className="t-smo-banner__body">
         <div>{head}</div>
         {problems.length > 0 && (h === "partial" || h === "degraded" || h === "failing") && (
@@ -105,7 +104,7 @@ export function StateBanner({ status }: { status: Status | undefined }) {
 export function ForeignBanner({ status }: { status: Status | undefined }) {
   if (!status?.foreign) return null;
   return (
-    <div className="t-banner t-banner--warn" role="status">
+    <div className="t-banner t-banner--slim t-banner--warn" role="status">
       A Near-RT RIC runs here that this agent did not install. It is shown read only: the agent never takes it over, changes it or removes it. To
       have it managed here, remove it first and deploy it from the Deploy page.
     </div>

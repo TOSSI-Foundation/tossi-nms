@@ -6,7 +6,7 @@ export type AifBox = { name: string; state: string; status: string; group: "serv
 export type AifInfo = { home: string; installed: boolean; expires: number | null; hours: number | null; containers: AifBox[] };
 export type Outside = { unms_units: { name: string; active: boolean; enabled: boolean }[]; aif: null | { home: string; running: number; total: number } };
 export type UStatus = {
-  target: string; installed: boolean; ready: boolean; url: string; image: string; aif: boolean; aif_containers: number;
+  target: string; installed: boolean; ready: boolean; url: string; host_ips?: string[]; image: string; aif: boolean; aif_containers: number;
   pod: Pod | null; aif_info: AifInfo; outside: Outside; why?: string;
 };
 export type Issue = { id: string; title: string; detail: string; solution: string; fixable: boolean; confirm: string };
@@ -29,12 +29,17 @@ export const actionText = (j: { action: string; flavour?: string }) =>
 
 export const isUnmsJob = (j: { action: string }) => j.action.startsWith("unms-") || j.action.startsWith("aif-");
 
-export function pickJob(jobs: UJob[], picked: string | null): string | null {
+export const RECENT_S = 600;
+
+export function pickJob(jobs: UJob[], picked: string | null, now = Date.now() / 1000): string | null {
   const mine = jobs.filter(isUnmsJob);
   const running = mine.find((j) => j.state === "running");
+  if (picked === "") return running?.id ?? null;
   const chosen = picked ? jobs.find((j) => j.id === picked) : undefined;
   if (picked && (!chosen || chosen.state === "running" || !running)) return picked;
-  return (running ?? mine[0])?.id ?? null;
+  const last = mine[0];
+  const fresh = last && now - (last.ended ?? now) < RECENT_S ? last : undefined;
+  return (running ?? fresh)?.id ?? null;
 }
 
 export const EMPTY_AIF: AifInfo = { home: "", installed: false, expires: null, hours: null, containers: [] };

@@ -2,35 +2,35 @@
 
 import Link from "next/link";
 import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
-import { HealthPill, SmoProblem, TargetPick } from "./common";
+import { SourceActions, HealthPill, SmoProblem, TargetPick } from "./common";
+import { AgentSwitch } from "./AgentSwitch";
 import { OpsNoticeBanner } from "./SmoOps";
 import { ComponentsTable, LinksCard, StateBanner } from "./SmoParts";
-import { healthOf, since, upText, useSmoStatus, useTargets } from "@/utils/smo/api";
+import { healthOf, since, upText } from "@/utils/smo/api";
+import { useSmoView } from "@/utils/smo/view";
 
 const SUB = "The O-RAN SC SMO on the selected cluster: what is installed, whether it runs, and where to open it.";
 
 /** TOSSI SMO, Overview: the state of the SMO on the selected cluster, its choices, its links, and what is not up. */
 export function SmoOverview() {
-  const t = useTargets();
-  const target = t.data?.selected;
-  const s = useSmoStatus(target);
-  if (t.error && !t.data) return <SmoProblem error={t.error} what="clusters" />;
-  if (s.error && !s.data) return <SmoProblem error={s.error} what="status" />;
-  const st = s.data;
+  const { target, status: st, error, agentDown, fromCluster, pending } = useSmoView();
+  if (error) return <SmoProblem error={error} what="status" />;
+  if (pending) return <div className="t-faint">Reading…</div>;
   const h = healthOf(st);
   const comps = st?.components ?? [];
   const here = h !== "none";
 
   return (
     <>
-      <PageHead title="SMO" sub={SUB} actions={<TargetPick />} />
+      <PageHead title="SMO" sub={SUB} actions={<SourceActions agentDown={agentDown} fromCluster={fromCluster} agent="SMO" missing="deploying, the server list and the install history" pick={<TargetPick />} />} />
       <div className="t-grid t-ov-metrics">
-        <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here && st?.flavour ? `Flavour ${st.flavour}` : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
+        <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here ? (st?.flavour ? `Flavour ${st.flavour}` : "Read from the cluster") : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
         <Stat icon="servers" label="Components" value={here ? upText(comps).replace(" components up", "") : "—"} sub={here ? "up" : undefined} />
         <Stat icon="clock" label={h === "starting" ? "Installing for" : "Up for"} value={here ? since(st?.since) : "—"} sub={st?.accepted ? "kept as it is by the operator" : undefined} />
+        <AgentSwitch />
       </div>
 
-      <StateBanner status={st} />
+      {!fromCluster && <StateBanner status={st} />}
       <OpsNoticeBanner />
 
       {!here ? (

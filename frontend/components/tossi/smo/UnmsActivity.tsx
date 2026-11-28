@@ -50,9 +50,9 @@ function JobHead({ j, issues }: { j: UJob; issues: number }) {
   );
 }
 
-function PastList({ jobs, current, onPick }: { jobs: UJob[]; current: string; onPick: (id: string) => void }) {
+function PastList({ jobs, current, onPick }: { jobs: UJob[]; current: string | null; onPick: (id: string) => void }) {
   const mine = jobs.filter(isUnmsJob);
-  if (mine.length < 2) return null;
+  if (!mine.length || (current && mine.length < 2)) return null;
   return (
     <div className="t-ran-scroll">
       <table className="t-table">
@@ -89,12 +89,14 @@ function JobBody({ id, issues }: { id: string; issues: number }) {
 }
 
 export function ActivityCard({ id, jobs, onPick, issues }: { id: string | null; jobs: UJob[]; onPick: (id: string) => void; issues: number }) {
+  const shown = jobs.find((j) => j.id === id);
+  const close = id && shown?.state !== "running" ? <button type="button" className="t-btn t-btn--sm" onClick={() => onPick("")}>Close</button> : undefined;
   return (
     <Card>
-      <CardHead title="Activity" meta="the UNMS and AIF jobs, as the agent runs them" />
+      <CardHead title="Activity" meta="the UNMS and AIF jobs, as the agent runs them" actions={close} />
       <div className="t-card__body t-stack" style={{ gap: 14 }}>
-        {id ? <JobBody id={id} issues={issues} /> : <Empty icon="play" title="No job yet">A deploy, a restart or a fix shows here: its steps and its log.</Empty>}
-        {id && <PastList jobs={jobs} current={id} onPick={onPick} />}
+        {id && <JobBody id={id} issues={issues} />}
+        {jobs.some(isUnmsJob) ? <PastList jobs={jobs} current={id} onPick={onPick} /> : <Empty icon="play" title="No job yet">A deploy, a restart or a fix shows here: its steps and its log.</Empty>}
       </div>
     </Card>
   );

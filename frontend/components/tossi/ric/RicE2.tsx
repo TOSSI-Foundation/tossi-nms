@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { ErrLine, useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
-import { ricApi, useE2Nodes, useRicAdmin, useXapps } from "@/utils/ric/api";
+import { ricApi, useE2Nodes, useRicAdmin, useTargets, useXapps } from "@/utils/ric/api";
+import { useE2 } from "@/utils/cluster/hooks";
+import { targetIsLocal, failed } from "@/utils/cluster/view";
 
 // The RAN side of E2, on the Near-RT RIC's Deploy page (operator 2026-11-25: "if any RAN is running we give a button,
 // this RAN is running, do you want to connect"): every RAN stack the RAN deploy agent runs or set up for E2, what it
@@ -75,16 +77,21 @@ export function RicRans() {
 // The E2 nodes on the RIC Overview: one row per gNB, its parts (CU-CP, DU, CU-UP) and whether each is connected, as the
 // RIC's E2 Manager says. A node that is not CONNECTED is the exception the page shows.
 export function RicE2Nodes() {
-  const q = useE2Nodes();
-  const nodes = q.data?.nodes ?? [];
+  const local = targetIsLocal(useTargets());
+  const c = useE2(local);
+  const fromCluster = local && !failed(c) && !!c.data;
+  const a = useE2Nodes(10_000, !fromCluster);
+  const nodes = (fromCluster ? c.data : a.data?.nodes) ?? [];
+  const ok = fromCluster || !!a.data?.ok;
+  const problem = fromCluster ? "" : a.isError ? (a.error as Error).message : a.data && !a.data.ok ? a.data.why ?? "" : "";
   const gnbs = Array.from(new Set(nodes.map((n) => n.gnb)));
   const down = nodes.filter((n) => n.status !== "CONNECTED").length;
   return (
     <Card className="t-boxcard">
-      <CardHead title="E2 nodes" meta={q.data?.ok ? `${nodes.length - down} of ${nodes.length} connected` : undefined} />
+      <CardHead title="E2 nodes" meta={ok ? `${nodes.length - down} of ${nodes.length} connected` : undefined} />
       <div className="t-card__body t-stack" style={{ gap: 10 }}>
-        <ErrLine text={q.isError ? (q.error as Error).message : q.data && !q.data.ok ? q.data.why ?? "" : ""} />
-        {q.data?.ok && nodes.length === 0 ? (
+        <ErrLine text={problem} />
+        {ok && nodes.length === 0 ? (
           <Empty icon="servers" title="No gNB has set up E2">A RAN deployed with E2 on (Deploy › TossiRAN) appears here after its E2 Setup.</Empty>
         ) : (
           gnbs.map((g) => (

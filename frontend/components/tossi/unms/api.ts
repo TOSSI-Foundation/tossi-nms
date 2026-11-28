@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { token as nmsToken } from "@/utils/smo/api";
+import { behindNms } from "@/utils/cluster/api";
 
 export type Session = { token: string; user: string; role: "admin" | "viewer"; exp: number };
 
@@ -76,7 +77,7 @@ async function call<T>(method: string, path: string, body: unknown, token: strin
   try {
     res = await fetch(`/api/unms${path}`, {
       method,
-      headers: { ...(process.env.NODE_ENV === "production" && nmsToken() ? { Authorization: `Bearer ${nmsToken()}` } : {}), ...(token ? { "X-Operator-Session": token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
+      headers: { ...(behindNms() && nmsToken() ? { Authorization: `Bearer ${nmsToken()}` } : {}), ...(token ? { "X-Operator-Session": token } : {}), ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
       signal: method === "GET" ? AbortSignal.timeout(READ_TIMEOUT_MS) : undefined,

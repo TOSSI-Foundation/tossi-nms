@@ -1,16 +1,35 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { clock } from "@/components/tossi/ui";
 import { smoApi } from "@/utils/smo/api";
 import { hostOf } from "./logic";
+import { failed } from "@/utils/cluster/view";
+import { hereLink } from "@/utils/smo/model";
+
+const remembered = () => {
+  try {
+    return localStorage.getItem("tossi.aif") === "1";
+  } catch {
+    return false;
+  }
+};
+const remember = (aif: boolean) => {
+  try {
+    localStorage.setItem("tossi.aif", aif ? "1" : "0");
+  } catch {}
+};
 
 export function useUnmsSite() {
-  const q = useQuery({ queryKey: ["smo", "unms-site"], queryFn: () => smoApi<{ url?: string; aif?: boolean }>("/unms"), retry: false, staleTime: 60_000, refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ["smo", "unms-site"], queryFn: () => smoApi<{ url?: string; aif?: boolean; host_ips?: string[] }>("/unms"), retry: false, staleTime: 60_000, refetchInterval: 60_000 });
   const here = typeof window === "undefined" ? "" : `${window.location.protocol}//${window.location.hostname}:3000`;
-  const url = typeof q.data?.url === "string" && q.data.url ? q.data.url : here;
-  return { url, aif: !q.isError && q.data?.aif === true, host: hostOf(url, typeof window === "undefined" ? "" : window.location.hostname) };
+  const url = typeof q.data?.url === "string" && q.data.url ? hereLink(q.data.url, q.data.host_ips) : here;
+  const aif = q.data ? q.data.aif === true : failed(q) && remembered();
+  useEffect(() => {
+    if (q.data) remember(aif);
+  }, [q.data, aif]);
+  return { url, aif, host: hostOf(url, typeof window === "undefined" ? "" : window.location.hostname) };
 }
 
 export function Err({ text }: { text: string }) {
