@@ -54,6 +54,7 @@ const NAV: Section[] = [
     items: [
       { href: "/subscribers", label: "Subscribers", icon: "subscribers" },
       { href: "/inventory", label: "gNB inventory", icon: "inventory" },
+      { href: "/core-components", label: "Components", icon: "servers" },
       { href: "/core-kpis", label: "Core KPIs", icon: "kpis" },
       { href: "/sensing", label: "Sensing (SenF)", icon: "radio" },
     ],

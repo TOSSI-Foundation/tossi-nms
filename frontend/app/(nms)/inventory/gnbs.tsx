@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useAgents } from "@/utils/agents/hooks";
+import { useCoreStatus, useDomainsStatus } from "@/utils/coreStatus";
 import { useAuth } from "@/utils/auth";
-import { getNetworkSlices } from "@/utils/networkSliceOperations";
+import { apiPostNetworkSlice, getNetworkSlice, getNetworkSlices } from "@/utils/networkSliceOperations";
+import { useState } from "react";
 import { queryKeys } from "@/utils/queryKeys";
 import type { KpiReading } from "@/utils/agents/types";
 import type { NetworkSlice } from "@/components/types";
@@ -13,16 +15,35 @@ import { Icon } from "@/components/tossi/Icon";
 import { ConCells, ConMeters, Console, type ConCounter, type ConPart } from "@/components/tossi/console/Console";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 
+type Gnb = { name: string; addr?: string; tac?: string; since?: number };
+
+/** the gNBs with NG Setup on the AMF now, from the AMF's own KPIs (the NMS reads its /metrics: no TOSSI Agents needed,
+ * operator 2026-11-28); the agents add only when each link came up, when they report it */
+function useAmfGnbs(): { list: Gnb[]; count: number } | null {
+  const cs = useCoreStatus();
+  const ag = useAgents();
+  const amf = cs.data?.nfs.find((x) => x.nf === "amf");
+  if (!amf?.answers) return null;
+  const k = (amf.kpis ?? {}) as Record<string, unknown>;
+  const since = new Map((ag.data?.gnb?.list ?? []).map((x) => [x.name, x.since]));
+  const list = (Array.isArray(k.gnbs) ? (k.gnbs as Record<string, string>[]) : []).map((x) => ({
+    name: String(x.id ?? "?"), addr: x.address, tac: x.tac, since: since.get(String(x.id)) ?? undefined,
+  }));
+  return { list, count: typeof k.gnbs_connected === "number" ? (k.gnbs_connected as number) : list.length };
+}
+
 // the radios at a glance: the gNBs on the AMF, and what the RAN agents read on their CUs and DUs
 function GnbConsole() {
   const q = useAgents();
   const now = useNow(5000);
-  const { data } = q;
-  if (!data) return null;
+  const amfG = useAmfGnbs();
+  const dq = useDomainsStatus();
+  const data = q.data ?? { agents: [], kpiGroups: [], gnb: null };
   const live = q.status === "success";
-  const g = data.gnb?.source === "amf-kernel-sctp" ? data.gnb : null;
-  // the AMF's connections are read by a core agent, so they are as current as the core agents (the Overview's rule)
-  const gnbStale = !live || !data.agents.some((a) => a.domain === "core" && a.state !== "unreachable");
+  // the AMF's own connections, read by the NMS itself: current whether the agents run or not
+  const g = amfG ? { count: amfG.count, list: amfG.list } : null;
+  const gnbStale = false;
+  const ranLive = (dq.data?.ran?.data ?? {}) as Record<string, unknown>;
   const ranAgents = data.agents.filter((a) => a.domain === "ran");
   // with TOSSI Agents not answering, no agent's report reaches the NMS: none counts as reporting (the KPI pages' rule)
   const ranUp = live ? ranAgents.filter((a) => a.state !== "unreachable").length : 0;
@@ -37,14 +58,17 @@ function GnbConsole() {
   const amfX = find("AMF connected");
   const cells: KpiReading | undefined = cellsX?.r;
   const ues: KpiReading | undefined = uesX?.r;
+  // cells and UEs: the RAN live backend's count (no agents needed) when no agent reports them now
+  const cellsNow = cells && !cellsX?.old ? cells.value : typeof ranLive.cells === "number" ? (ranLive.cells as number) : cells?.value ?? null;
+  const uesNow = ues && !uesX?.old ? ues.value : typeof ranLive.ues === "number" ? (ranLive.ues as number) : ues?.value ?? null;
   const amf: KpiReading | undefined = amfX?.r;
   const amfText = amf ? formatReading(amf) : null;
-  const longest = g?.list.map((x) => x.since).filter((x): x is number => typeof x === "number").sort((a, b) => a - b)[0];
+  const longest = g?.list.map((x: Gnb) => x.since).filter((x): x is number => typeof x === "number").sort((a, b) => a - b)[0];
 
   const counters: ConCounter[] = [
-    { key: "gnb", label: g?.count === 1 ? "gNB on N2" : "gNBs on N2", value: g ? g.count : null, tone: g && g.count === 0 ? "warn" : "none", stale: gnbStale, title: g ? (gnbStale ? "Last known: the core agents are not reporting" : "NG Setup with the AMF, read on the AMF itself") : "Not measured yet" },
-    { key: "cells", label: "cells on air", value: cells?.value ?? null, tone: cells?.healthy === false ? "danger" : "none", stale: cellsX?.old ?? stale, title: cells ? `The DU agent's reading: ${cells.detail}` : undefined, href: "/ran/cells" },
-    { key: "ues", label: "UEs connected", value: ues?.value ?? null, stale: uesX?.old ?? stale, title: ues ? `The DU agent's reading: ${ues.detail}` : undefined, href: "/ran/ues" },
+    { key: "gnb", label: g?.count === 1 ? "gNB on N2" : "gNBs on N2", value: g ? g.count : null, tone: g && g.count === 0 ? "warn" : "none", title: g ? "NG Setup with the AMF, read on the AMF itself by the NMS" : "The AMF does not answer the NMS" },
+    { key: "cells", label: "cells on air", value: cellsNow, tone: cells?.healthy === false && !cellsX?.old ? "danger" : "none", title: "The RAN's own count (RAN live backend), or the DU agent's reading", href: "/ran/cells" },
+    { key: "ues", label: "UEs connected", value: uesNow, title: "The RAN's own count (RAN live backend), or the DU agent's reading", href: "/ran/ues" },
     {
       key: "amf",
       label: "CU to the AMF",
@@ -57,7 +81,9 @@ function GnbConsole() {
     { key: "agents", label: "RAN agents reporting", value: ranUp, of: ranAgents.length, tone: ranUp < ranAgents.length ? "warn" : "none", href: "/agents", title: live ? undefined : "TOSSI Agents are not answering this NMS" },
   ];
 
-  const radios: ConPart[] = (g?.list ?? []).map((x) => ({
+  // the CU's own view of its AMF link and the RAN agents' count: shown only while those agents report
+  const shown = counters.filter((c) => (c.key !== "amf" || (!!amf && !amfX?.old)) && (c.key !== "agents" || live));
+  const radios: ConPart[] = (g?.list ?? []).map((x: Gnb) => ({
     key: `${x.name}-${x.addr ?? ""}`,
     label: x.name,
     value: 1,
@@ -83,14 +109,14 @@ function GnbConsole() {
     .map(({ r, from, old }) => ({ key: `${from}-${r.name}`, label: `${r.name.split(" ")[0]} CPU${old && !cpuOld ? ", last known" : ""}`, value: r.value, decimals: 1, unit: "%", tone: (r.value ?? 0) >= 90 ? "danger" : (r.value ?? 0) >= 75 ? "warn" : "teal", title: r.detail }) as const);
 
   const title = !g ? "gNB connections not measured yet" : `${g.count === 0 ? "No gNB" : `${g.count} ${g.count === 1 ? "gNB" : "gNBs"}`} on N2 with the AMF${gnbStale ? " at last report" : ""}`;
-  const sub = g?.list.length ? g.list.map((x) => (x.addr ? `${x.name} at ${x.addr.replace(/:\d+$/, "")}` : x.name)).join(" · ") : undefined;
+  const sub = g?.list.length ? g.list.map((x: Gnb) => (x.addr ? `${x.name} at ${x.addr.replace(/:\d+$/, "")}` : x.name)).join(" · ") : undefined;
   return (
     <Console
       label="gNBs at a glance"
       title={title}
       sub={sub}
-      side={!live ? "TOSSI Agents not answering" : gnbStale ? "The core agents are not reporting" : longest ? `Longest link up ${ago(new Date(longest * 1000).toISOString(), now).replace(/ ago$/, "")}` : "Read on the AMF"}
-      counters={counters}
+      side={longest ? `Longest link up ${ago(new Date(longest * 1000).toISOString(), now).replace(/ ago$/, "")}` : "Read on the AMF by the NMS"}
+      counters={shown}
     >
       <ConCells title="gNBs on the AMF" cells={radios} meta={g ? `${g.count} by NG Setup` : undefined} empty={g ? "No gNB has completed NG Setup" : "Not measured yet"} />
       {cpu.length > 0 && <ConMeters title="RAN processing load" rows={cpu} meta={cpuOld ? "last known" : undefined} />}
@@ -104,22 +130,18 @@ const tacDec = (t?: string) => (t && /^[0-9a-f]{6}$/i.test(t) ? String(parseInt(
 
 // the gNBs connected now: NG Setup with the AMF, as TOSSI Agents see it
 function Connected() {
-  const q = useAgents();
   const now = useNow(5000);
-  const { data } = q;
-  // only what is measured on the AMF itself (its N2 connections); a guess from logs is not a count
-  const g = data?.gnb?.source === "amf-kernel-sctp" ? data.gnb : null;
-  const stale = q.status !== "success" || !(data?.agents ?? []).some((a) => a.domain === "core" && a.state !== "unreachable");
+  const cs = useCoreStatus();
+  // the AMF's own N2 connections (its KPIs, read by the NMS): no TOSSI Agents needed (operator 2026-11-28)
+  const g = useAmfGnbs();
+  const stale = false;
   return (
     <Card style={{ marginBottom: 16 }}>
-      <CardHead
-        title="Connected now"
-        meta={g ? `${g.count} by NG Setup with the AMF${stale ? ", at the core agents' last report" : ""}` : data ? "not measured yet" : q.isPending ? "reading…" : "TOSSI Agents not reachable"}
-      />
+      <CardHead title="Connected now" meta={g ? `${g.count} by NG Setup with the AMF, read on the AMF by the NMS` : cs.isPending ? "reading…" : "the AMF does not answer"} />
       {!g ? (
         <div className="t-card__body">
           <div className="t-muted" style={{ fontSize: 14.5 }}>
-            {data ? "TOSSI Agents have not read the AMF's connections yet." : q.isPending ? "Reading the AMF's connections from TOSSI Agents…" : "Shown once TOSSI Agents answer this NMS."}
+            {cs.isPending ? "Reading the AMF's connections…" : "The AMF does not answer the NMS on its KPI port: is TossiCore running (Core › Components)?"}
           </div>
         </div>
       ) : g.list.length === 0 ? (
@@ -143,7 +165,7 @@ function Connected() {
             </tr>
           </thead>
           <tbody>
-            {g.list.map((x) => (
+            {g.list.map((x: Gnb) => (
               <tr key={`${x.name}-${x.addr ?? ""}`}>
                 <td className="t-mono">{x.name}</td>
                 <td className="t-mono">{x.addr ?? <span className="t-faint">—</span>}</td>
@@ -172,11 +194,37 @@ function Connected() {
 function TrackingAreas() {
   const auth = useAuth();
   const token = auth.user?.authToken ?? "";
+  const admin = auth.user?.role === 1;
   const q = useQuery<NetworkSlice[], Error>({ queryKey: [queryKeys.networkSlices, token], queryFn: () => getNetworkSlices(token), enabled: !!token });
   const slices = q.data ?? [];
+  // the TAC changed here, through the NMS's own slice API (the core reads its slices from the NMS): no agent, no
+  // redeploy (operator 2026-11-28). Only the TAC of the slice's gNB entries changes; the slice is written back as read.
+  const [edit, setEdit] = useState<{ slice: string; tac: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const saveTac = async () => {
+    if (!edit) return;
+    const tac = Number(edit.tac);
+    if (!Number.isInteger(tac) || tac < 1 || tac > 16777215) {
+      setMsg({ ok: false, text: "A TAC is a whole number from 1 to 16777215." });
+      return;
+    }
+    try {
+      const cur = (await getNetworkSlice(edit.slice, token)) as unknown as Record<string, unknown>;
+      const site = { ...((cur["site-info"] ?? {}) as Record<string, unknown>) };
+      const gnbs = (site.gNodeBs ?? []) as { name: string; tac: number }[];
+      site.gNodeBs = gnbs.length ? gnbs.map((g) => ({ ...g, tac })) : [{ name: "gnb1", tac }];
+      await apiPostNetworkSlice(edit.slice, { ...cur, "site-info": site }, token);
+      setMsg({ ok: true, text: `Slice ${edit.slice} now serves TAC ${tac}. A gNB connects with this TAC only: set the same TAC on the gNB (TOSSI RAN › its stack › Configs).` });
+      setEdit(null);
+      q.refetch();
+    } catch (e) {
+      setMsg({ ok: false, text: `Not saved: ${(e as Error).message}` });
+    }
+  };
   return (
     <Card>
-      <CardHead title="Tracking areas the core serves" meta="from the network slices, set by the deploy" actions={<Link href="/deploy" className="t-btn t-btn--sm">Open Deploy</Link>} />
+      <CardHead title="Tracking areas the core serves" meta="from the network slices; the TAC can be changed here" actions={<Link href="/deploy" className="t-btn t-btn--sm">Open Deploy</Link>} />
+      {msg && <div className="t-card__body" style={{ paddingBottom: 0 }}><div className={msg.ok ? "t-banner" : "t-banner t-banner--warn"}>{msg.text}</div></div>}
       {q.isPending ? (
         <div className="t-card__body t-muted" style={{ fontSize: 14.5 }}>
           Reading the slices from the NMS backend…
@@ -217,7 +265,25 @@ function TrackingAreas() {
                   <td>{s["slice-name"] || s.name}</td>
                   <td className="t-mono">{snssai}</td>
                   <td className="t-mono">{plmn}</td>
-                  <td className="t-mono">{tacs.length ? tacs.join(", ") : <span className="t-faint">None: no gNB can connect</span>}</td>
+                  <td className="t-mono">
+                    {edit?.slice === (s["slice-name"] || s.name) ? (
+                      <span className="t-row" style={{ gap: 6 }}>
+                        <input className="t-input" style={{ width: 110 }} inputMode="numeric" value={edit.tac} onChange={(e) => setEdit({ ...edit, tac: e.target.value })} aria-label="TAC" />
+                        <button type="button" className="t-btn t-btn--primary t-btn--sm" onClick={saveTac}>Save</button>
+                        <button type="button" className="t-btn t-btn--sm" onClick={() => setEdit(null)}>Cancel</button>
+                      </span>
+                    ) : (
+                      <>
+                        {tacs.length ? tacs.join(", ") : <span className="t-faint">None: no gNB can connect</span>}{" "}
+                        {admin && (
+                          <button type="button" className="t-btn t-btn--sm" style={{ marginLeft: 8 }} title="Change the TAC this slice serves"
+                            onClick={() => { setMsg(null); setEdit({ slice: s["slice-name"] || s.name, tac: tacs[0] ?? "" }); }}>
+                            Edit
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </td>
                   <td className="t-mono">{gnbs.length ? gnbs.map((x) => x.name).join(", ") : <span className="t-faint">—</span>}</td>
                 </tr>,
               ];
