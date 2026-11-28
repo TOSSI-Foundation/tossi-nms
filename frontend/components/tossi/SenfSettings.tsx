@@ -9,7 +9,11 @@ import { useAuth } from "@/utils/auth";
 
 type Area = { lat: string; lon: string; radius_m: string };
 type Af = { afId: string; types: string[]; areas: number[] };
-const TYPES = ["OBJECT_DETECTION", "OBJECT_TRACKING", "OBJECT_POSITIONING", "VELOCITY_ESTIMATION", "ENVIRONMENT_MONITORING"];
+// the sensing types the SenF serves (tossi-senf internal/service/validate.go: the others are refused as unknown);
+// tracking reports each object's position, altitude, speed and heading too
+const TYPES = ["OBJECT_DETECTION", "OBJECT_TRACKING"];
+type GnbArea = { lat: number; lon: number; radius_m?: number };
+type Gnb = { id: string; name?: string; areas: GnbArea[] };
 
 function token(): string {
   const m = typeof document !== "undefined" ? document.cookie.match(/(?:^|;\s*)user_token=([^;]+)/) : null;
@@ -27,6 +31,20 @@ export function SenfSettings() {
     },
     retry: false,
   });
+  // the gNBs sensing for the SenF and the areas they cover (the SenF's own list, through the NMS): the defaults
+  const gq = useQuery<{ ok: boolean; why?: string; gnbs: Gnb[] }>({
+    queryKey: ["sensing", "gnbs"],
+    queryFn: async () => (await fetch("/api/sensing/gnbs", { headers: { Authorization: "Bearer " + token() } })).json(),
+    retry: false,
+    refetchInterval: 30_000,
+  });
+  const gnbAreas = (gq.data?.gnbs ?? []).flatMap((g) => g.areas);
+  const useDefaults = () => {
+    const xs = gnbAreas.map((a) => ({ lat: String(a.lat), lon: String(a.lon), radius_m: String(a.radius_m || 3000) }));
+    setAreas(xs);
+    setAfs([{ afId: "utm-1", types: [...TYPES], areas: xs.map((_, j) => j) }]);
+    setNote("filled from the sensing gNBs: Save applies it");
+  };
   const [areas, setAreas] = useState<Area[]>([]);
   const [afs, setAfs] = useState<Af[]>([]);
   const [note, setNote] = useState("");
@@ -48,9 +66,21 @@ export function SenfSettings() {
   const setArea = (i: number, k: keyof Area, v: string) => setAreas((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   return (
     <Card bar="steel" style={{ marginTop: 16 }}>
-      <CardHead title="Service area and authorized AFs" meta={<span className="t-faint">saved here, rolled out with the next Deploy › TossiCore</span>} />
+      <CardHead title="Service area and authorized AFs" meta={<span className="t-faint">Save applies it at once: only the SenF restarts</span>} />
       <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
         {q.isError && <div className="t-banner t-banner--warn">{(q.error as Error).message}</div>}
+        <div className="t-faint">
+          {gq.data?.ok
+            ? gq.data.gnbs.length
+              ? `Sensing gNBs: ${gq.data.gnbs.map((g) => `${g.name || g.id}${g.areas[0] ? ` at ${g.areas[0].lat.toFixed(5)}, ${g.areas[0].lon.toFixed(5)}${g.areas[0].radius_m ? `, ${g.areas[0].radius_m} m` : ""}` : ""}`).join("; ")}`
+              : "No gNB senses for the SenF yet: deploy a sensing stack (TOSSI RAN), then its area shows here."
+            : gq.data?.why ?? "Reading the sensing gNBs…"}
+        </div>
+        <div>
+          <button type="button" className="t-btn t-btn--sm" disabled={!admin || !gnbAreas.length} title={gnbAreas.length ? "The sensing gNBs' areas and an AF utm-1 that may detect and track" : "No sensing gNB reports an area yet"} onClick={useDefaults}>
+            Use defaults
+          </button>
+        </div>
         <b>Areas</b>
         {areas.length === 0 && <span className="t-faint">None: the SenF serves any area.</span>}
         {areas.map((a, i) => (
@@ -79,7 +109,7 @@ export function SenfSettings() {
             <button type="button" className="t-btn t-btn--sm" disabled={!admin} onClick={() => setAfs((xs) => xs.filter((_, j) => j !== i))}>Remove</button>
           </div>
         ))}
-        <div><button type="button" className="t-btn t-btn--sm" disabled={!admin} onClick={() => setAfs((xs) => [...xs, { afId: "", types: ["OBJECT_DETECTION"], areas: areas.map((_, j) => j) }])}>Authorize an AF</button></div>
+        <div><button type="button" className="t-btn t-btn--sm" disabled={!admin} onClick={() => setAfs((xs) => [...xs, { afId: "", types: [...TYPES], areas: areas.map((_, j) => j) }])}>Authorize an AF</button></div>
         <div className="t-row" style={{ gap: 8 }}>
           <button type="button" className="t-btn t-btn--primary" disabled={!admin} onClick={save}>Save</button>
           {note && <span className="t-faint">{note}</span>}

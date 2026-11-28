@@ -86,3 +86,25 @@ func TestAnNFWithoutKPIsButWithItsServiceRuns(t *testing.T) {
 		t.Fatalf("both ports closed: got %+v", v)
 	}
 }
+
+// the Sensing page's defaults: the SenF's own gNB list, passed on as it is; an older SenF without it is said plainly
+func TestSensingGnbsFromTheSenF(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/gnbs", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"gnbs":[{"id":"g1","areas":[{"lat":28.61,"lon":77.23,"radius_m":3000}],"trps":[]}]}`))
+	})
+	ln, err := net.Listen("tcp", "127.0.0.1:9089")
+	if err != nil {
+		t.Skip("port 9089 is taken here")
+	}
+	srv := &http.Server{Handler: mux}
+	go srv.Serve(ln)
+	defer srv.Close()
+	old := nfHost
+	nfHost = func(string, string) string { return "127.0.0.1" }
+	defer func() { nfHost = old }()
+	out := sensingGnbs(context.Background())
+	if out["ok"] != true || len(out["gnbs"].([]any)) != 1 {
+		t.Fatalf("got %v", out)
+	}
+}

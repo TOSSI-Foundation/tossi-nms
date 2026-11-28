@@ -24,6 +24,24 @@ function Row({ name, line, bad, children }: { name: string; line: ReactNode; bad
   );
 }
 
+type PartRow = { name: string; ok: boolean; note: string };
+/** a deploy service's components: each one up when all its pods are */
+const comps = (v: unknown): PartRow[] =>
+  list(v).map((c) => {
+    const up = Number(c.up ?? 0), total = Number(c.total ?? 0);
+    return { name: String(c.name ?? "?") + (c.namespace ? ` (${c.namespace})` : ""), ok: total > 0 && up >= total, note: `${up}/${total} pods` };
+  });
+/** every component of one stack, each with its state (operator 2026-11-28: "which, which") */
+function Parts({ rows }: { rows: PartRow[] }) {
+  if (!rows.length) return <div className="t-faint">Its service lists no components.</div>;
+  return (
+    <div className="t-corefw__parts">
+      {rows.map((r) => (
+        <span key={r.name} className={r.ok ? "" : "is-bad"}><b>{r.name}</b> {r.note}</span>
+      ))}
+    </div>
+  );
+}
 const why = (d?: DomainView) => (d && !d.answers ? <div className="t-corefw__bad">{d.why ?? "not answering"}</div> : null);
 
 export function CoreFramework() {
@@ -60,7 +78,7 @@ export function CoreFramework() {
               {nfs.map((x) => (
                 <tr key={x.nf}>
                   <td className="t-mono">{x.nf.toUpperCase()}</td>
-                  <td style={{ color: x.answers ? "var(--ok-fg)" : "var(--danger-fg)" }}>{x.answers ? (x.why ? "running, no KPIs" : "answering") : x.why}</td>
+                  <td style={{ color: x.answers ? (x.why ? "var(--warn-fg)" : "var(--ok-fg)") : "var(--danger-fg)" }}>{x.answers ? (x.why ? "running, no KPIs" : "answering") : x.why}</td>
                   <td className="t-mono" style={{ fontSize: 13 }}>
                     {Object.entries(x.kpis ?? {})
                       .filter(([, v]) => typeof v !== "object")
@@ -77,18 +95,26 @@ export function CoreFramework() {
           line={!D ? "Reading…" : D.ran?.answers ? `${stacks.length} stack${stacks.length === 1 ? "" : "s"} running · ${n(ran.cells)} cells · ${n(ran.ues)} UEs` : "—"}
           bad={why(D?.ran)}
         >
-          {stacks.length ? stacks.map((s, i) => <div key={i} className="t-mono" style={{ fontSize: 13 }}>{String(s.stack)} · {String(s.group ?? "")} · {String(s.address || s.server || "")}</div>) : <div className="t-faint">No RAN stack running.</div>}
+          {stacks.length ? stacks.map((s, i) => (
+            <div key={i} className="t-corefw__stack">
+              <b>{String(s.stack)}</b> <span className="t-faint">· {String(s.group ?? "")} · {String(s.address || s.server || "")}</span>
+              <Parts rows={list(s.parts).map((p) => ({ name: String(p.name), ok: p.state === "deployed", note: String(p.state ?? "") }))} />
+            </div>
+          )) : <div className="t-faint">No RAN stack running.</div>}
           {typeof ran.live_why === "string" && <div className="t-corefw__bad">{ran.live_why}</div>}
         </Row>
         <Row name="dApps" line={!D ? "Reading…" : D.ran?.answers ? (dapps.length ? `${dapps.length} stack${dapps.length === 1 ? "" : "s"} with dApps running` : "no dApp stack running") : "—"}>
           {dapps.length ? dapps.map((s, i) => <div key={i} className="t-mono" style={{ fontSize: 13 }}>{String(s.stack)} · {String(s.address || s.server || "")}</div>) : undefined}
         </Row>
-        <Row name="SMO" line={!D ? "Reading…" : D.smo?.answers ? deployLine(smo) : "—"} bad={why(D?.smo)} />
+        <Row name="SMO" line={!D ? "Reading…" : D.smo?.answers ? deployLine(smo) : "—"} bad={why(D?.smo)}>
+          {D?.smo?.answers ? <Parts rows={comps(smo.components)} /> : undefined}
+        </Row>
         <Row
           name="Near-RT RIC"
           line={!D ? "Reading…" : D.ric?.answers ? `${deployLine(ric)} · ${e2.filter((x) => x.state === "CONNECTED").length}/${e2.length} E2 nodes · ${xapps.length} xApps` : "—"}
           bad={why(D?.ric)}
         >
+          {D?.ric?.answers ? <Parts rows={comps(ric.components)} /> : null}
           {e2.map((x, i) => <div key={`e${i}`} className="t-mono" style={{ fontSize: 13 }}>E2 {String(x.name)} · {String(x.state)}</div>)}
           {xapps.map((x, i) => <div key={`x${i}`} className="t-mono" style={{ fontSize: 13 }}>xApp {String(x.name)} · {String(x.state ?? "")}</div>)}
         </Row>

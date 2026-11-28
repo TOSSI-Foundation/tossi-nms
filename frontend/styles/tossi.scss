@@ -6075,9 +6075,24 @@ button.t-orch__row {
 .t-stackrow__item { cursor: pointer; text-align: left; font: inherit;
   &:hover { filter: brightness(1.15); }
   &.is-open { outline: 2px solid var(--term-fg, #e6edf3); outline-offset: 1px; } }
-.t-stackparts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px;
+.t-stackparts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 14px;
   padding: 10px 12px; border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--term-fg, #e6edf3) 25%, transparent); }
 .t-stackparts__head { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--term-fg, #e6edf3); }
 .t-stackparts__row { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--term-dim, #8b949e);
   b { color: var(--term-ok, #3fb950); font-weight: 600; }
   &.is-bad b { color: var(--term-warn, #d29922); } }
+
+// each stack's components up, by name (operator 2026-11-28: "108 running, not individual: which, which")
+.t-stacksum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--term-dim, #8b949e); }
+.t-stacksum__item { all: unset; cursor: pointer; font-variant-numeric: tabular-nums;
+  b { color: var(--term-fg, #e6edf3); font-weight: 600; margin-right: 4px; }
+  &:hover b { text-decoration: underline; }
+  &.is-bad { color: var(--term-warn, #d29922); } }
+
+// the Core and domains card: each stack and its components (RAN parts, SMO / RIC components)
+.t-corefw__stack { margin: 4px 0 8px; font-size: 13.5px; }
+.t-corefw__parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 2px 14px; margin-top: 4px; font-size: 13px;
+  span { color: var(--text-muted); }
+  b { color: var(--ok-fg); font-weight: 600; }
+  .is-bad b { color: var(--warn-fg); } }
+.t-stackparts__row b, .t-corefw__parts b { white-space: nowrap; }

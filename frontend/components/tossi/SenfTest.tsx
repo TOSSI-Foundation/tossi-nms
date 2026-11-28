@@ -22,6 +22,16 @@ function token(): string {
 
 const TONE = { none: "idle", starting: "info", running: "ok", done: "idle", failed: "danger" } as const;
 
+async function gnbArea(): Promise<Record<string, number>> {
+  try {
+    const j = await (await fetch("/api/sensing/gnbs", { headers: { Authorization: "Bearer " + token() } })).json();
+    const a = (j.gnbs ?? []).flatMap((g: { areas: { lat: number; lon: number; radius_m?: number }[] }) => g.areas)[0];
+    return a ? { gnb_lat: a.lat, gnb_lon: a.lon, gnb_radius_m: a.radius_m || 3000 } : {};
+  } catch {
+    return {};
+  }
+}
+
 export function SenfTest() {
   const admin = useAuth().user?.role === 1;
   const [minutes, setMinutes] = useState("3");
@@ -46,7 +56,8 @@ export function SenfTest() {
       const r = await fetch("/api/deploy/senf/test", {
         method: "POST",
         headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
-        body: JSON.stringify({ minutes: Number(minutes) || 3 }),
+        // where to sense: the AF's own area (the deploy agent's default), else the first sensing gNB's area
+        body: JSON.stringify({ minutes: Number(minutes) || 3, ...(await gnbArea()) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) setErr(j.why || `the core deploy agent answered ${r.status}`);

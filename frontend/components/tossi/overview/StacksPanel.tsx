@@ -47,25 +47,26 @@ export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: nu
   for (const [k, label] of [["smo", "SMO"], ["ric", "Near-RT RIC"]] as const) {
     const v = d?.[k];
     const x = v?.data ?? {};
-    if (v?.answers && x.deployed)
-      stacks.push({ key: k, domain: label, name: label, where: String(x.target ?? ""), ok: x.phase === "healthy",
-        note: `${x.phase} · ${num(x.pods_up) ?? "—"}/${num(x.pods_total) ?? "—"} pods`, parts: compParts(x.components) });
+    if (v?.answers && x.deployed) {
+      const parts = compParts(x.components);
+      // healthy only when its service says so AND every component is up (a part down is never shown green)
+      stacks.push({ key: k, domain: label, name: label, where: String(x.target ?? ""), ok: x.phase === "healthy" && parts.every((p) => p.ok),
+        note: `${x.phase} · ${num(x.pods_up) ?? "—"}/${num(x.pods_total) ?? "—"} pods`, parts });
+    }
   }
   // every part of every stack: core NFs, RAN releases, SMO and RIC components (operator 2026-11-28: "it should contain everyone's")
-  const allParts = stacks.flatMap((s) => s.parts);
-  const partsUp = allParts.filter((p) => p.ok).length;
   const shown = stacks.find((s) => s.key === open);
   const bad = stacks.filter((s) => !s.ok);
   const ranN = stacks.filter((s) => s.domain === "RAN" || s.domain === "dApps").length;
   const parts = [
     c && c.summary.nfs > 0 ? (nfDown.length ? `TossiCore: ${nfDown.length} NF${nfDown.length === 1 ? "" : "s"} not answering` : "TossiCore running") : c ? "No TossiCore deployed" : null,
     d ? `${ranN} RAN stack${ranN === 1 ? "" : "s"} running` : null,
-    ...stacks.filter((s) => s.domain === "SMO" || s.domain === "Near-RT RIC").map((s) => `${s.name} ${s.ok ? "healthy" : String(d?.[s.key as "smo" | "ric"]?.data?.phase ?? "not healthy")}`),
+    ...stacks.filter((s) => s.domain === "SMO" || s.domain === "Near-RT RIC").map((s) =>
+      s.ok ? `${s.name} healthy` : `${s.name}: ${s.parts.filter((p) => p.ok).length} of ${s.parts.length} components up`),
   ].filter(Boolean);
   const title = !c && !d ? "Reading the stacks…" : parts.join(" · ");
   const counters: ConCounter[] = [
-    { key: "stacks", label: "stacks running", value: c || d ? stacks.length : null, tone: bad.length ? "warn" : "none" },
-    { key: "parts", label: "components running (all stacks)", value: c || d ? partsUp : null, of: c || d ? allParts.length : null, tone: partsUp < allParts.length ? "danger" : "none" },
+    { key: "healthy", label: "stacks healthy", value: c || d ? stacks.length - bad.length : null, of: c || d ? stacks.length : null, tone: bad.length ? "danger" : "none" },
     { key: "gnbs", label: "gNBs connected", value: num(c?.summary.gnbs_connected) },
     { key: "sessions", label: "PDU sessions", value: num(c?.summary.pdu_sessions) },
     { key: "ues", label: "UEs connected", value: ues },
@@ -73,6 +74,19 @@ export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: nu
   ];
   return (
     <Console label="Network at a glance" title={title} side={side} counters={counters} className="t-ov-mc">
+      {stacks.length > 0 && (
+        <div className="t-stacksum" aria-label="Components up in each stack">
+          {stacks.map((s) => {
+            const up = s.parts.filter((p) => p.ok).length;
+            return (
+              <button key={s.key} type="button" className={`t-stacksum__item${up < s.parts.length ? " is-bad" : ""}`} onClick={() => setOpen(open === s.key ? "" : s.key)}
+                title={`${s.name}: ${up} of ${s.parts.length} components up — click for which`}>
+                <b>{s.name}</b> {s.parts.length ? `${up}/${s.parts.length}` : "—"}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="t-stackrow" role="list" aria-label="Running stacks">
         {stacks.length === 0 && <span className="t-stackrow__none">{c || d ? "No stack running" : "Reading…"}</span>}
         {stacks.map((s) => (

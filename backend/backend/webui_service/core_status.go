@@ -14,7 +14,9 @@ package webui_service
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -324,6 +326,38 @@ func AddCoreStatus(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 	fw := append(append([]gin.HandlerFunc{}, middlewares...), func(c *gin.Context) {
 		c.JSON(http.StatusOK, frameworkCache.get(5*time.Second, frameworkStatus))
 	})
+	sensing := append(append([]gin.HandlerFunc{}, middlewares...), func(c *gin.Context) {
+		c.JSON(http.StatusOK, sensingGnbs(c.Request.Context()))
+	})
 	engine.GET("/api/core/status", core...)
 	engine.GET("/api/framework/status", fw...)
+	engine.GET("/api/sensing/gnbs", sensing...)
+}
+
+// sensingGnbs: the gNBs sensing for the SenF and the areas they cover, from the SenF's own GET /gnbs (beside its
+// /metrics) — the Sensing page's defaults (operator 2026-11-28: "where does this data come from? a default").
+func sensingGnbs(ctx context.Context) gin.H {
+	ns := envOr("TOSSI_CORE_NAMESPACE", "tossi-core")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/gnbs", net.JoinHostPort(nfHost("senf", ns), "9089")), nil)
+	if err != nil {
+		return gin.H{"ok": false, "why": err.Error(), "gnbs": []any{}}
+	}
+	resp, err := nfClient.Do(req)
+	if err != nil {
+		return gin.H{"ok": false, "why": "the SenF does not answer on its KPI port (9089)", "gnbs": []any{}}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return gin.H{"ok": false, "why": fmt.Sprintf("the SenF answered %d: an older build without its gNB list (Deploy, TossiCore updates it)", resp.StatusCode), "gnbs": []any{}}
+	}
+	var out struct {
+		Gnbs []any `json:"gnbs"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil {
+		return gin.H{"ok": false, "why": "the SenF's gNB list is not JSON", "gnbs": []any{}}
+	}
+	if out.Gnbs == nil {
+		out.Gnbs = []any{}
+	}
+	return gin.H{"ok": true, "gnbs": out.Gnbs}
 }
