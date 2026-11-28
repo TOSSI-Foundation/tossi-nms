@@ -6064,3 +6064,20 @@ button.t-orch__row {
 .t-assist__toggle { all: unset; cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14.5px; }
 .t-assist__body { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .t-assist__ans { white-space: pre-wrap; font-size: 14.5px; line-height: 1.5; }
+
+// A1 policies and xApp settings (the RIC's Deploy page)
+.t-a1-row { border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.t-a1-value { margin: 6px 0 0; font-size: 12px; white-space: pre-wrap; word-break: break-all; color: var(--text-muted); }
+.t-a1-edit { border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-muted); }
+.t-a1-edit textarea { width: 100%; font-size: 12px; resize: vertical; }
+
+// a stack tile opens its components (operator 2026-11-28: "clicking shows which NFs / components run")
+.t-stackrow__item { cursor: pointer; text-align: left; font: inherit;
+  &:hover { filter: brightness(1.15); }
+  &.is-open { outline: 2px solid var(--term-fg, #e6edf3); outline-offset: 1px; } }
+.t-stackparts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px;
+  padding: 10px 12px; border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--term-fg, #e6edf3) 25%, transparent); }
+.t-stackparts__head { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--term-fg, #e6edf3); }
+.t-stackparts__row { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--term-dim, #8b949e);
+  b { color: var(--term-ok, #3fb950); font-weight: 600; }
+  &.is-bad b { color: var(--term-warn, #d29922); } }

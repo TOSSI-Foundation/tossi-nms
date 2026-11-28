@@ -5,8 +5,10 @@ package webui_service
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -49,5 +51,38 @@ func TestProbeAnyHTTPAnswerIsUp(t *testing.T) {
 	t.Setenv("TOSSI_TEST_URL", "")
 	if v := probe(context.Background(), "test", "TOSSI_TEST_URL"); v.Set || v.Answers {
 		t.Fatalf("%+v", v)
+	}
+}
+
+// SENF live 2026-11-28: an older build without its KPI endpoint still runs; the NMS says so and counts it running.
+func TestAnNFWithoutKPIsButWithItsServiceRuns(t *testing.T) {
+	sbi, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sbi.Close()
+	go func() {
+		for {
+			c, err := sbi.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	closed, _ := net.Listen("tcp", "127.0.0.1:0")
+	kpiPort := closed.Addr().(*net.TCPAddr).Port
+	closed.Close()
+	old := nfHost
+	nfHost = func(string, string) string { return "127.0.0.1" }
+	defer func() { nfHost = old }()
+
+	v := readNF(context.Background(), "ns", "senf", "metrics", kpiPort, sbi.Addr().(*net.TCPAddr).Port)
+	if !v.Answers || !strings.Contains(v.Why, "runs, but its KPI endpoint does not answer") {
+		t.Fatalf("got %+v", v)
+	}
+	v = readNF(context.Background(), "ns", "senf", "metrics", kpiPort, kpiPort)
+	if v.Answers || v.Why != "its KPI endpoint does not answer" {
+		t.Fatalf("both ports closed: got %+v", v)
 	}
 }

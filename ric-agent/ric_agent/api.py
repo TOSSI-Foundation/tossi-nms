@@ -81,6 +81,20 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
                 return 200, {"ok": True, "would_remove": [f"the xApp {mm.group(1)} (its Helm release in ricxapp); A1 policy types stay"]}
             fn = d.xapp_install if mm.group(2) == "install" else d.xapp_remove
             return 200, fn(mm.group(1), user).view()
+        if method == "GET" and p == "/a1/policies":
+            return 200, d.a1_policies()
+        mm = re.fullmatch(r"/a1/policies/(\d+)/([\w.-]+)(/delete)?", p)
+        if mm and method == "POST":
+            if mm.group(3):
+                if body.get("confirm") != "delete":
+                    return 200, {"ok": True, "would_remove": [f"A1 policy {mm.group(2)} of type {mm.group(1)}"]}
+                return 200, d.a1_delete(mm.group(1), mm.group(2), user)
+            return 200, d.a1_put(mm.group(1), mm.group(2), body.get("value"), user)
+        mm = re.fullmatch(r"/xapps/([\w-]+)/config", p)
+        if mm and method == "GET":
+            return 200, d.xapp_config(mm.group(1))
+        if mm and method == "POST":
+            return 200, d.xapp_config_set(mm.group(1), body.get("controls"), user).view()
         if method == "POST" and p == "/deploy":
             return 200, d.deploy(user, install_k8s=bool(body.get("install_kubernetes", True))).view()
         if method == "POST" and p == "/reinstall":

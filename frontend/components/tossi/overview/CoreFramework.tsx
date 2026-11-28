@@ -60,7 +60,7 @@ export function CoreFramework() {
               {nfs.map((x) => (
                 <tr key={x.nf}>
                   <td className="t-mono">{x.nf.toUpperCase()}</td>
-                  <td style={{ color: x.answers ? "var(--ok-fg)" : "var(--danger-fg)" }}>{x.answers ? "answering" : x.why}</td>
+                  <td style={{ color: x.answers ? "var(--ok-fg)" : "var(--danger-fg)" }}>{x.answers ? (x.why ? "running, no KPIs" : "answering") : x.why}</td>
                   <td className="t-mono" style={{ fontSize: 13 }}>
                     {Object.entries(x.kpis ?? {})
                       .filter(([, v]) => typeof v !== "object")

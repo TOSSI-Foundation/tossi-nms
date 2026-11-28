@@ -79,14 +79,16 @@ func listOf(v any, keys ...string) []any {
 func deployView(v any) gin.H {
 	m := asMap(v)
 	up, total := 0.0, 0.0
+	parts := []gin.H{}
 	for _, c := range asList(m["components"]) {
 		cm := asMap(c)
 		u, _ := cm["up"].(float64)
 		t, _ := cm["total"].(float64)
 		up, total = up+u, total+t
+		parts = append(parts, gin.H{"name": cm["name"], "namespace": cm["namespace"], "up": u, "total": t, "state": cm["state"]})
 	}
 	return gin.H{"phase": m["phase"], "deployed": m["deployed"], "target": m["target"], "since": m["since"],
-		"pods_up": up, "pods_total": total, "problems": len(asList(m["problems"])), "reason": m["reason"]}
+		"pods_up": up, "pods_total": total, "problems": len(asList(m["problems"])), "reason": m["reason"], "components": parts}
 }
 
 type domainView struct {
@@ -119,7 +121,13 @@ func domainsStatus(ctx context.Context) gin.H {
 			stacks, dapps := []gin.H{}, []gin.H{}
 			for _, s := range listOf(r, "running") {
 				sm := asMap(s)
-				row := gin.H{"stack": sm["stack"], "group": sm["group"], "server": sm["server"], "address": sm["address"]}
+				parts := []gin.H{}
+				for _, p := range asList(sm["parts"]) {
+					pm := asMap(p)
+					parts = append(parts, gin.H{"name": pm["name"], "state": pm["state"]})
+				}
+				row := gin.H{"stack": sm["stack"], "group": sm["group"], "server": sm["server"], "address": sm["address"],
+					"state": sm["state"], "parts": parts}
 				stacks = append(stacks, row)
 				if name, _ := sm["stack"].(string); strings.HasSuffix(name, "-dapp") {
 					dapps = append(dapps, row)

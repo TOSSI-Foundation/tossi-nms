@@ -17,12 +17,13 @@ export default function SensingPage() {
     <>
       <PageHead title="Sensing (SenF)" sub="The core's sensing function: the gNBs that sense for it, what they measure, and the AFs that ask through the NEF." />
       <Card bar={deployed && !senf?.answers ? "rose" : "steel"}>
-        <CardHead title="SenF" meta={senf ? <Pill tone={senf.answers ? "ok" : deployed ? "danger" : "idle"}>{senf.answers ? "answering" : senf.why ?? "not answering"}</Pill> : undefined} />
+        <CardHead title="SenF" meta={senf ? <Pill tone={senf.answers ? (senf.why ? "warn" : "ok") : deployed ? "danger" : "idle"}>{senf.answers ? (senf.why ? "running, no KPIs" : "answering") : senf.why ?? "not answering"}</Pill> : undefined} />
         <div className="t-card__body">
           {q.isError && <div className="t-banner t-banner--warn">The NMS could not reach the core ({(q.error as Error).message}).</div>}
           {q.isPending && <div className="t-faint">Reading the SenF…</div>}
           {senf && !deployed && <div className="t-faint">The SenF is not deployed with this core. It comes with TossiCore (Deploy › TossiCore).</div>}
-          {senf?.answers && (
+          {senf?.answers && senf.why && <div className="t-banner t-banner--warn">The SenF {senf.why}.</div>}
+          {senf?.answers && !senf.why && (
             <div className="t-sensing__nums">
               <div><b>{n(k.gnbs)}</b><span>gNBs sensing (Ns)</span></div>
               <div><b>{n(k.measurements)}</b><span>measurements</span></div>

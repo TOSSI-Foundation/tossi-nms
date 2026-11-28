@@ -34,14 +34,29 @@ func envOr(k, def string) string {
 	return def
 }
 
-// the core's NFs and where each publishes: "metrics" = its KPI endpoint (port/metrics); "port" = only its service port
+// the core's NFs and where each publishes: "metrics" = its KPI endpoint (port/metrics); "port" = only its service port.
+// sbi is the NF's own service port: when its KPI endpoint does not answer but sbi does, the NF runs (an older build without
+// the KPI endpoint, or a service that does not publish that port) — said so, never "not answering".
 var coreNFs = []struct {
-	nf, kind string
-	port     int
+	nf, kind  string
+	port, sbi int
 }{
-	{"amf", "metrics", 9089}, {"smf", "metrics", 9089}, {"nrf", "metrics", 8080}, {"ausf", "metrics", 8080},
-	{"udm", "metrics", 8080}, {"udr", "metrics", 8080}, {"pcf", "metrics", 8080}, {"nssf", "metrics", 8080},
-	{"nwdaf", "metrics", 9089}, {"senf", "metrics", 9089}, {"nef", "port", 29505}, {"lmf", "port", 29572},
+	{"amf", "metrics", 9089, 29518}, {"smf", "metrics", 9089, 29502}, {"nrf", "metrics", 8080, 29510}, {"ausf", "metrics", 8080, 29509},
+	{"udm", "metrics", 8080, 29503}, {"udr", "metrics", 8080, 29504}, {"pcf", "metrics", 8080, 29507}, {"nssf", "metrics", 8080, 29531},
+	{"nwdaf", "metrics", 9089, 29520}, {"senf", "metrics", 9089, 29545}, {"nef", "port", 29505, 29505}, {"lmf", "port", 29572, 29572},
+}
+
+// nfHost is where an NF's service is reached (a variable so the tests can point it at a local listener).
+var nfHost = func(nf, ns string) string { return fmt.Sprintf("%s.%s.svc.cluster.local", nf, ns) }
+
+func dialOK(ctx context.Context, host string, port int) bool {
+	d := net.Dialer{Timeout: 3 * time.Second}
+	c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, fmt.Sprint(port)))
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
 }
 
 // ---- Prometheus text -------------------------------------------------------------------------------------------------
@@ -138,21 +153,27 @@ type nfView struct {
 
 var nfClient = &http.Client{Timeout: 3 * time.Second}
 
-func readNF(ctx context.Context, ns, nf, kind string, port int) nfView {
+func readNF(ctx context.Context, ns, nf, kind string, port, sbi int) nfView {
 	v := nfView{NF: nf, Kind: kind}
-	host := fmt.Sprintf("%s.%s.svc.cluster.local", nf, ns)
+	host := nfHost(nf, ns)
 	if kind == "port" {
-		d := net.Dialer{Timeout: 3 * time.Second}
-		c, err := d.DialContext(ctx, "tcp", fmt.Sprintf("%s:%d", host, port))
-		if err != nil {
+		if !dialOK(ctx, host, port) {
 			v.Why = "its service port does not answer"
 			return v
 		}
-		c.Close()
 		v.Answers = true
 		return v
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s:%d/metrics", host, port), nil)
+	noKPIs := func(why string) nfView {
+		if sbi > 0 && dialOK(ctx, host, sbi) {
+			v.Answers = true
+			v.Why = fmt.Sprintf("runs, but %s (port %d): an older build without it, or its service does not publish that port — Deploy, TossiCore updates it", why, port)
+			return v
+		}
+		v.Why = why
+		return v
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/metrics", net.JoinHostPort(host, fmt.Sprint(port))), nil)
 	if err != nil {
 		v.Why = err.Error()
 		return v
@@ -161,15 +182,13 @@ func readNF(ctx context.Context, ns, nf, kind string, port int) nfView {
 	if err != nil {
 		if strings.Contains(err.Error(), "no such host") {
 			v.Why = "not deployed"
-		} else {
-			v.Why = "its KPI endpoint does not answer"
+			return v
 		}
-		return v
+		return noKPIs("its KPI endpoint does not answer")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		v.Why = fmt.Sprintf("its KPI endpoint answered %d", resp.StatusCode)
-		return v
+		return noKPIs(fmt.Sprintf("its KPI endpoint answered %d", resp.StatusCode))
 	}
 	var b strings.Builder
 	sc := bufio.NewScanner(resp.Body)
@@ -189,10 +208,10 @@ func coreStatus(ctx context.Context) gin.H {
 	var wg sync.WaitGroup
 	for i, n := range coreNFs {
 		wg.Add(1)
-		go func(i int, nf, kind string, port int) {
+		go func(i int, nf, kind string, port, sbi int) {
 			defer wg.Done()
-			nfs[i] = readNF(ctx, ns, nf, kind, port)
-		}(i, n.nf, n.kind, n.port)
+			nfs[i] = readNF(ctx, ns, nf, kind, port, sbi)
+		}(i, n.nf, n.kind, n.port, n.sbi)
 	}
 	wg.Wait()
 	deployed, up := 0, 0

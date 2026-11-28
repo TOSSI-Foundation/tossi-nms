@@ -70,12 +70,12 @@ func TestRicChecksAreForAllAndChangesForAdminsOnly(t *testing.T) {
 	if code, got := smoDo(t, http.MethodPost, srv.URL+"/api/ric/check", `{"install_kubernetes":true,"target":"edge1"}`); code != http.StatusOK || !strings.Contains(got, `body={"install_kubernetes":true,"target":"edge1"}`) {
 		t.Fatalf("check: %d %q", code, got)
 	}
-	for _, path := range []string{"/status", "/servers", "/registration", "/flavours"} {
+	for _, path := range []string{"/status", "/servers", "/registration", "/flavours", "/a1/policies", "/xapps/handover-xapp/config"} {
 		if code, _ := smoDo(t, http.MethodGet, srv.URL+"/api/ric"+path, ""); code != http.StatusOK {
 			t.Fatalf("%s: %d", path, code)
 		}
 	}
-	for _, path := range []string{"/deploy", "/reinstall", "/accept", "/stop", "/targets", "/jobs/20261120102417-026dd7/cancel", "/xapps/handover-xapp/install", "/xapps/handover-xapp/remove"} {
+	for _, path := range []string{"/deploy", "/reinstall", "/accept", "/stop", "/targets", "/jobs/20261120102417-026dd7/cancel", "/xapps/handover-xapp/install", "/xapps/handover-xapp/remove", "/xapps/handover-xapp/config", "/a1/policies/20100/ho-1", "/a1/policies/20100/ho-1/delete"} {
 		if code, got := smoDo(t, http.MethodPost, srv.URL+"/api/ric"+path, "{}"); code != http.StatusForbidden {
 			t.Fatalf("%s: %d %q, want 403 for a person who is not an admin", path, code, got)
 		}

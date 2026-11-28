@@ -102,7 +102,7 @@ describe("Deploy", () => {
     const never = cards.filter((c) => c.includes('aria-disabled="true"'));
     expect(never).toHaveLength(1);
     expect(never[0]).toContain('disabled=""');
-    expect(never[0]).toContain('title="The RAN never shares a server with the RIC or the SMO."');
+    expect(never[0]).toContain('title="The RAN never shares a server with the RIC or the SMO.');     // its first line: the rule (then the details)
   });
   it("keeps Deploy off while the servers are still being looked at, and on once they are", () => {
     const idle = { ...STATUS, phase: "idle" as const, deployed: false, namespaces: [], components: [], registration: null };

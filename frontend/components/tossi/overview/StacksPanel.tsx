@@ -3,35 +3,58 @@
 // The Overview's top panel, built on the stacks (operator 2026-11-28: "always 'degraded', not useful: show our stacks"):
 // what runs and whether it is healthy, from each one's own interface (the NMS backend's /api/core/status and
 // /api/domains/status) — so it reads the same with or without TOSSI Agents. Their diagnoses stay on Incidents.
+import { useState } from "react";
 import { Console, type ConCounter } from "@/components/tossi/console/Console";
 import { useCoreStatus, useDomainsStatus } from "@/utils/coreStatus";
 
-type Stack = { key: string; domain: string; name: string; where: string; ok: boolean; note: string };
+type Part = { name: string; ok: boolean; note: string };
+type Stack = { key: string; domain: string; name: string; where: string; ok: boolean; note: string; parts: Part[] };
 const num = (v: unknown) => (typeof v === "number" ? v : null);
 const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+
+/** a SMO / RIC component (the deploy service's view): up when all its pods are */
+const compParts = (v: unknown): Part[] =>
+  list(v).map((c) => {
+    const up = num(c.up) ?? 0;
+    const total = num(c.total) ?? 0;
+    return { name: String(c.name ?? "?") + (c.namespace ? ` (${c.namespace})` : ""), ok: total > 0 && up >= total, note: `${up}/${total} pods${c.state && c.state !== "running" ? ` · ${c.state}` : ""}` };
+  });
 
 export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: number | null; side?: React.ReactNode }) {
   const cq = useCoreStatus();
   const dq = useDomainsStatus();
+  const [open, setOpen] = useState("");
   const c = cq.data;
   const d = dq.data;
   const stacks: Stack[] = [];
   const nfs = (c?.nfs ?? []).filter((x) => x.why !== "not deployed");
   const nfDown = nfs.filter((x) => !x.answers);
+  const nfNoKpi = nfs.filter((x) => x.answers && x.why);
   if (c && c.summary.nfs > 0)
     stacks.push({
       key: "core", domain: "Core", name: "TossiCore", where: c.namespace, ok: nfDown.length === 0,
-      note: nfDown.length ? `${nfDown.map((x) => x.nf.toUpperCase()).join(", ")} not answering` : `${c.summary.answering}/${c.summary.nfs} NFs`,
+      note: nfDown.length ? `${nfDown.map((x) => x.nf.toUpperCase()).join(", ")} not answering`
+        : nfNoKpi.length ? `${nfNoKpi.map((x) => x.nf.toUpperCase()).join(", ")} without KPIs` : `${c.summary.answering}/${c.summary.nfs} NFs`,
+      parts: nfs.map((x) => ({ name: x.nf.toUpperCase(), ok: x.answers, note: x.why || (x.kind === "metrics" ? "running · KPIs read" : "running") })),
     });
-  for (const s of list(d?.ran?.data?.stacks))
-    stacks.push({ key: `ran-${s.stack}`, domain: String(s.stack).endsWith("-dapp") ? "dApps" : "RAN", name: String(s.stack), where: String(s.address || s.server || ""), ok: true, note: String(s.group ?? "") });
+  for (const s of list(d?.ran?.data?.stacks)) {
+    const parts = list(s.parts).map((p) => ({ name: String(p.name), ok: p.state === "deployed", note: String(p.state ?? "") }));
+    stacks.push({
+      key: `ran-${s.stack}`, domain: String(s.stack).endsWith("-dapp") ? "dApps" : "RAN", name: String(s.stack), where: String(s.address || s.server || ""),
+      ok: parts.every((p) => p.ok), note: [s.group, s.state && s.state !== "running" ? s.state : ""].filter(Boolean).join(" · "), parts,
+    });
+  }
   for (const [k, label] of [["smo", "SMO"], ["ric", "Near-RT RIC"]] as const) {
     const v = d?.[k];
     const x = v?.data ?? {};
     if (v?.answers && x.deployed)
       stacks.push({ key: k, domain: label, name: label, where: String(x.target ?? ""), ok: x.phase === "healthy",
-        note: `${x.phase} · ${num(x.pods_up) ?? "—"}/${num(x.pods_total) ?? "—"} pods` });
+        note: `${x.phase} · ${num(x.pods_up) ?? "—"}/${num(x.pods_total) ?? "—"} pods`, parts: compParts(x.components) });
   }
+  // every part of every stack: core NFs, RAN releases, SMO and RIC components (operator 2026-11-28: "it should contain everyone's")
+  const allParts = stacks.flatMap((s) => s.parts);
+  const partsUp = allParts.filter((p) => p.ok).length;
+  const shown = stacks.find((s) => s.key === open);
   const bad = stacks.filter((s) => !s.ok);
   const ranN = stacks.filter((s) => s.domain === "RAN" || s.domain === "dApps").length;
   const parts = [
@@ -42,7 +65,7 @@ export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: nu
   const title = !c && !d ? "Reading the stacks…" : parts.join(" · ");
   const counters: ConCounter[] = [
     { key: "stacks", label: "stacks running", value: c || d ? stacks.length : null, tone: bad.length ? "warn" : "none" },
-    { key: "nfs", label: "NFs answering", value: c ? c.summary.answering : null, of: c ? c.summary.nfs : null, tone: nfDown.length ? "danger" : "none" },
+    { key: "parts", label: "components running (all stacks)", value: c || d ? partsUp : null, of: c || d ? allParts.length : null, tone: partsUp < allParts.length ? "danger" : "none" },
     { key: "gnbs", label: "gNBs connected", value: num(c?.summary.gnbs_connected) },
     { key: "sessions", label: "PDU sessions", value: num(c?.summary.pdu_sessions) },
     { key: "ues", label: "UEs connected", value: ues },
@@ -53,13 +76,26 @@ export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: nu
       <div className="t-stackrow" role="list" aria-label="Running stacks">
         {stacks.length === 0 && <span className="t-stackrow__none">{c || d ? "No stack running" : "Reading…"}</span>}
         {stacks.map((s) => (
-          <span key={s.key} role="listitem" className={`t-stackrow__item${s.ok ? "" : " is-bad"}`} title={`${s.domain} · ${s.where}`}>
+          <button key={s.key} type="button" role="listitem" aria-expanded={open === s.key} className={`t-stackrow__item${s.ok ? "" : " is-bad"}${open === s.key ? " is-open" : ""}`}
+            title={`${s.domain} · ${s.where} — click for its components`} onClick={() => setOpen(open === s.key ? "" : s.key)}>
             <b>{s.name}</b>
             <span>{s.domain}{s.where ? ` · ${s.where}` : ""}</span>
-            <span>{s.note}</span>
-          </span>
+            <span>{s.note}{s.parts.length ? ` · ${s.parts.filter((p) => p.ok).length}/${s.parts.length} up` : ""}</span>
+          </button>
         ))}
       </div>
+      {shown && (
+        <div className="t-stackparts" aria-label={`${shown.name} components`}>
+          <div className="t-stackparts__head">{shown.name} · {shown.domain}{shown.where ? ` · ${shown.where}` : ""}</div>
+          {shown.parts.length === 0 && <span className="t-stackrow__none">Its service does not list its components.</span>}
+          {shown.parts.map((p) => (
+            <div key={p.name} className={`t-stackparts__row${p.ok ? "" : " is-bad"}`}>
+              <b>{p.name}</b>
+              <span>{p.note}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </Console>
   );
 }

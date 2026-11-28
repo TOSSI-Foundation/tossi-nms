@@ -5,6 +5,7 @@ import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { ErrLine, useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { ricApi, useE2Nodes, useRicAdmin, useXapps } from "@/utils/ric/api";
+import { XappSettings } from "./RicA1";
 
 // The RAN side of E2, on the Near-RT RIC's Deploy page (operator 2026-11-25: "if any RAN is running we give a button,
 // this RAN is running, do you want to connect"): every RAN stack the RAN deploy agent runs or set up for E2, what it
@@ -115,6 +116,7 @@ export function RicXapps() {
   const [busy, setBusy] = useState("");
   const [sure, setSure] = useState("");
   const [err, setErr] = useState("");
+  const [open, setOpen] = useState("");
   const act = (name: string, what: "install" | "remove") => {
     setErr("");
     setBusy(name);
@@ -154,15 +156,21 @@ export function RicXapps() {
                       <button type="button" className="t-btn t-btn--sm" onClick={() => setSure("")}>Keep</button>
                     </>
                   ) : (
-                    <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Remove ${x.title}`} onClick={() => setSure(x.name)}>
-                      Remove
-                    </button>
+                    <>
+                      <button type="button" className="t-btn t-btn--sm" aria-expanded={open === x.name} onClick={() => setOpen(open === x.name ? "" : x.name)}>
+                        Settings
+                      </button>
+                      <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Remove ${x.title}`} onClick={() => setSure(x.name)}>
+                        Remove
+                      </button>
+                    </>
                   )}
                 </span>
               )}
             </div>
             <div className="t-faint">{x.what}</div>
             <div className="t-faint t-mono">{x.image}{x.a1_types.length ? ` · A1 policy type ${x.a1_types.join(", ")}` : ""}</div>
+            {x.installed && open === x.name && <XappSettings name={x.name} />}
           </div>
         ))}
       </div>

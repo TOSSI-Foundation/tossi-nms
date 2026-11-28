@@ -9,6 +9,7 @@ import { RicProblem, RicTerm } from "./common";
 import { RicServers } from "./RicServers";
 import { LinksCard, RegistrationCard, StateBanner } from "./RicParts";
 import { RicRans, RicXapps } from "./RicE2";
+import { RicA1Policies } from "./RicA1";
 import { RicA1Card } from "@/components/tossi/smo/A1";
 import { Running } from "@/components/tossi/deploy/Running";
 import {
@@ -388,6 +389,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
       )}
 
       <RicXapps />
+      <RicA1Policies />
 
       <Card>
         <CardHead title="Job" />

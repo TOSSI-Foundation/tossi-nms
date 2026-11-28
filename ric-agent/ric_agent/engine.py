@@ -38,8 +38,9 @@ import threading
 import time
 import uuid
 from pathlib import Path
+import yaml
 
-from . import diagnose, e2, health, master, preflight, recipe, xapps
+from . import a1, diagnose, e2, health, master, preflight, recipe, xapps
 from .config import RELEASES, Config
 from .fs import CommandFs
 from .runner import Runner
@@ -1192,6 +1193,118 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         q = shlex.quote
         return self._start("xapp-remove", name, user, lambda j: self._xapp_job(
             j, lambda: self._run(j, f"helm uninstall {q(x['name'])} -n {xapps.NAMESPACE} --ignore-not-found --wait --timeout 5m", 400)[0] == 0))
+
+    # -- A1 policies and xApp settings, changed by hand (the NMS's RIC page; no TOSSI Agents needed) ------------------------
+    def _a1(self, method: str, path: str, value=None) -> tuple[str, str]:
+        """One call to the RIC's A1 mediator through Kong. -> (HTTP code or "no answer", body)."""
+        ip = self.node_ip()
+        if not ip:
+            raise ValueError(f"no Near-RT RIC on {self.target()} (its node address is unknown)")
+        url = shlex.quote(f"http://{ip}:{self.cfg.kong_http}/a1mediator/A1-P/v2{path}")
+        data = f"-H 'Content-Type: application/json' -d {shlex.quote(json.dumps(value))} " if value is not None else ""
+        rc, out = self.sh(f"curl -s -m 10 -X {method} {data}-w '\\n%{{http_code}}' {url}", 25)
+        lines = (out or "").rstrip("\n").split("\n")
+        if rc != 0 or not lines or not lines[-1].strip().isdigit():
+            return "no answer", ""
+        return lines[-1].strip(), "\n".join(lines[:-1])
+
+    def a1_policies(self) -> dict:
+        """Every A1 policy type of the RIC (name, schema) and each type's policies with their values."""
+        code, body = self._a1("GET", "/policytypes")
+        if code != "200":
+            return {"ok": False, "why": f"the A1 mediator answered {code}", "types": []}
+        try:
+            ids = json.loads(body or "[]")
+        except ValueError:
+            return {"ok": False, "why": "the A1 mediator's policy types are not JSON", "types": []}
+        types = []
+        for t in ids if isinstance(ids, list) else []:
+            row = {"id": t, "name": "", "description": "", "schema": {}, "policies": []}
+            c, b = self._a1("GET", f"/policytypes/{a1.type_id(t)}")
+            if c == "200":
+                try:
+                    d = json.loads(b)
+                    row.update(name=d.get("name", ""), description=d.get("description", ""), schema=d.get("create_schema") or {})
+                except ValueError:
+                    pass
+            c, b = self._a1("GET", f"/policytypes/{a1.type_id(t)}/policies")
+            try:
+                pids = json.loads(b) if c == "200" else []
+            except ValueError:
+                pids = []
+            for pid in pids if isinstance(pids, list) else []:
+                c2, b2 = self._a1("GET", f"/policytypes/{a1.type_id(t)}/policies/{a1.policy_id(pid)}")
+                try:
+                    val = json.loads(b2) if c2 == "200" else None
+                except ValueError:
+                    val = None
+                c3, b3 = self._a1("GET", f"/policytypes/{a1.type_id(t)}/policies/{a1.policy_id(pid)}/status")
+                try:
+                    status = json.loads(b3) if c3 == "200" else None
+                except ValueError:
+                    status = None
+                row["policies"].append({"id": pid, "value": val, "status": status})
+            types.append(row)
+        return {"ok": True, "types": types}
+
+    def a1_put(self, type_id, pid, value, user: str = "admin") -> dict:
+        """Create or change one A1 policy (its value checked against the type's schema first)."""
+        t, p = a1.type_id(type_id), a1.policy_id(pid)
+        c, b = self._a1("GET", f"/policytypes/{t}")
+        if c != "200":
+            return {"ok": False, "why": f"the RIC has no A1 policy type {t} (the A1 mediator answered {c})"}
+        try:
+            schema = json.loads(b).get("create_schema") or {}
+        except ValueError:
+            schema = {}
+        bad = a1.check_value(value, schema)
+        if bad:
+            return {"ok": False, "why": "; ".join(bad)}
+        code, body = self._a1("PUT", f"/policytypes/{t}/policies/{p}", value)
+        ok = code in ("200", "201", "202", "204")
+        self._tell_master(True, None, "a1-policy-set", f"{user} set A1 policy {p} of type {t}" + ("" if ok else f": answer {code}"))
+        return {"ok": ok, "code": code, "why": "" if ok else (body.strip()[:300] or f"the A1 mediator answered {code}")}
+
+    def a1_delete(self, type_id, pid, user: str = "admin") -> dict:
+        t, p = a1.type_id(type_id), a1.policy_id(pid)
+        code, body = self._a1("DELETE", f"/policytypes/{t}/policies/{p}")
+        ok = code in ("200", "202", "204")
+        self._tell_master(True, None, "a1-policy-delete", f"{user} deleted A1 policy {p} of type {t}" + ("" if ok else f": answer {code}"))
+        return {"ok": ok, "code": code, "why": "" if ok else (body.strip()[:300] or f"the A1 mediator answered {code}")}
+
+    def _controls(self, name: str) -> dict:
+        rc, out = self.sh(f"helm get values {shlex.quote(name)} -n {xapps.NAMESPACE} -a -o json", 30)
+        if rc != 0:
+            raise ValueError(f"{name} is not installed on {self.target()}")
+        try:
+            return (json.loads(out or "{}") or {}).get("controls") or {}
+        except ValueError:
+            raise ValueError(f"Helm answered something unreadable for {name}") from None
+
+    def xapp_config(self, name: str) -> dict:
+        """The settings (`controls`) an installed xApp runs with."""
+        self._xapp(name)
+        return {"ok": True, "xapp": name, "controls": self._controls(name)}
+
+    def xapp_config_set(self, name: str, controls, user: str = "admin") -> Job:
+        """Change some of an xApp's settings: a Helm upgrade with the other values kept (the xApp restarts with them)."""
+        x = self._xapp(name)
+        bad = a1.check_controls(controls, self._controls(name))
+        if bad:
+            raise ValueError("; ".join(bad))
+        q = shlex.quote
+
+        def work(job: Job) -> bool:
+            d = f"{self.cfg.remote_dir}/xapps/{x['chart']}"
+            job.step(f"write the {x['name']} chart on {self.target()}")
+            for rel, text in xapps.chart_files(x["name"]):
+                self.fs.write(f"{d}/{rel}", text)
+            self.fs.write(f"{d}.controls.yaml", yaml.safe_dump({"controls": controls}))
+            job.step(f"upgrade {x['name']} with " + ", ".join(f"{k}={json.dumps(v)}" for k, v in controls.items()))
+            rc, _ = self._run(job, f"helm upgrade {q(x['name'])} {q(d)} -n {xapps.NAMESPACE} --reuse-values "
+                                   f"-f {q(d + '.controls.yaml')} --wait --timeout 10m", 900)
+            return rc == 0
+        return self._start("xapp-config", name, user, lambda j: self._xapp_job(j, lambda: work(j)))
 
     def _xapp(self, name: str) -> dict:
         if name not in xapps.BY_NAME:
