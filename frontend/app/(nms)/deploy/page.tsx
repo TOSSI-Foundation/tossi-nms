@@ -704,7 +704,16 @@ function DeployView() {
     // a kept form is the operator's, unless it was last changed before this server's last deploy: then it is out of date
     // and the form starts from what runs there (a click on Deploy never puts back an older core)
     if (restored.current) {
-      if (restoredAt.current >= Number(r.deployed_at ?? 0) * 1000) return;
+      if (restoredAt.current >= Number(r.deployed_at ?? 0) * 1000) {
+        // ... but the user plane always starts from what runs there: a mode kept in this browser from an earlier visit
+        // never switches a running UPF (live 2026-11-28: a kept CNDP planned "stop the DPDK UPF" on a plain redeploy);
+        // a mode changed on this visit (touched) is the operator's choice
+        prefilled.current = fillKey;
+        const mode = String(r.upf_mode ?? "");
+        if (mode && !touched.current.has("upf"))
+          setReq((q) => (q.upf.mode === mode ? q : { ...q, upf: { type: (r.upf_type as UpfType) || (mode === "af_xdp" ? "eupf" : "bess"), mode: mode as UpfMode } }));
+        return;
+      }
       restored.current = false;
       setWasRestored(false);
     }

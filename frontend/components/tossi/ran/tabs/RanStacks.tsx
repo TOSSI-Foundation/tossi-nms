@@ -1,5 +1,6 @@
 "use client";
 
+import { RadioBox } from "@/components/tossi/ran/RadioBox";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getDeployProgress, getLinkPrepare, getLinks, getTargets, installKubernetes, runLinkPrepare, type DeployStatus } from "@/utils/deploy";
@@ -2473,6 +2474,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
             <>
               <CoreLink stack={stack} admin={admin} why={why} onReady={() => { refresh(); setCoreSet((n) => n + 1); }} />
               <E2Link stack={stack} admin={admin} why={why} />
+              <RadioBox needs={stack?.needs} admin={admin} why={why} />
             </>
           }
           actions={
