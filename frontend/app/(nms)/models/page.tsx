@@ -134,7 +134,8 @@ function Working({ activity, main, rca }: { activity: Activity; main?: string; r
 }
 
 // what the agents use now and how busy it is, from the same answer as the card below
-type Used = { main?: { url?: string; model?: string; kind?: string } | null; rca?: { url?: string; model?: string; kind?: string } | null; activity?: Activity };
+type Live = { ok: boolean; why?: string; ms?: number | null };
+type Used = { main?: { url?: string; model?: string; kind?: string; live?: Live } | null; rca?: { url?: string; model?: string; kind?: string; live?: Live } | null; activity?: Activity };
 function ModelsConsole({ used, stale, probe }: { used: Used; stale: boolean; probe?: Probe }) {
   const act = used.activity ?? {};
   const at = (u?: string) => (u ? act.calls?.[u.replace(/\/$/, "")] ?? [] : []);
@@ -152,6 +153,16 @@ function ModelsConsole({ used, stale, probe }: { used: Used; stale: boolean; pro
   const busy = servers.filter((x) => x.calls.length > 0).length;
   const counters: ConCounter[] = [
     { key: "models", label: "models in use", value: servers.length, stale },
+    // answering now, checked live by TOSSI Agents (operator 2026-11-28: "connected" was shown for a model that was down)
+    {
+      key: "live",
+      label: "answering now",
+      value: servers.filter((x) => x.m.live?.ok).length,
+      of: servers.length,
+      tone: servers.some((x) => x.m.live && !x.m.live.ok) ? "danger" : "none",
+      stale,
+      title: servers.filter((x) => x.m.live && !x.m.live.ok).map((x) => `${x.name}: ${x.m.live?.why}`).join("\n") || undefined,
+    },
     { key: "where", label: "where the main model runs", value: null, text: main ? (main.kind === "online" ? "Online" : "Local") : "None", stale },
     { key: "calls", label: "model calls now", value: mainCalls.length + rcaCalls.length, stale },
     { key: "inv", label: "investigations holding model time", value: inv.length, stale },
@@ -168,7 +179,12 @@ function ModelsConsole({ used, stale, probe }: { used: Used; stale: boolean; pro
   return (
     <Console
       label="AI model at a glance"
-      title={main ? `The agents use ${main.model || "the server's first model"}` : "No model set: the agents work without one"}
+      title={
+        main
+          ? `The agents use ${main.model || "the server's first model"}` +
+            (servers.some((x) => x.m.live && !x.m.live.ok) ? ` · not answering: ${servers.filter((x) => x.m.live && !x.m.live.ok).map((x) => x.m.model || x.name).join(", ")}` : "")
+          : "No model set: the agents work without one"
+      }
       sub={
         main ? (
           <>
