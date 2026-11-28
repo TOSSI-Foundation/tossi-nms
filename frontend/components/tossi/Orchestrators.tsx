@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { agentsGet } from "@/utils/agents/live";
 import { Drawer, Kv, ago } from "@/components/tossi/ui";
+import { useFrameworkStatus } from "@/utils/coreStatus";
 
 type Json = Record<string, any>;
 
@@ -91,7 +92,13 @@ const OVERSEES: { domain: string; key: PanelId; label: string }[] = [
   { domain: "infra", key: "cloud", label: "Cloud" },
   { domain: "smo", key: "smo", label: "SMO" },
 ];
+// the SMO side's own services (the SMO deploy and ops agents, the Near-RT RIC and O1 agents): the MDO orchestrates them
+// across domains too; whether each answers comes from the NMS's own check, not from an agent
+const SMO_SIDE = ["TOSSI_SMO_URL", "TOSSI_SMO_OPS_URL", "TOSSI_RIC_URL", "TOSSI_O1_URL"];
 function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId) => void }) {
+  const fw = useFrameworkStatus();
+  const smoSide = (fw.data?.services ?? []).filter((x) => SMO_SIDE.includes(x.env) && x.set);
+  const smoDown = smoSide.filter((x) => !x.answers);
   return (
     <div className="t-mdotop__doms">
       {OVERSEES.map((d) => {
@@ -108,8 +115,16 @@ function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId)
         return (
           <button key={d.domain} type="button" className={`t-mdotop__dom${bad ? " is-bad" : ""}`} onClick={() => onOpen(d.key)}>
             <b>{d.label}</b>
-            <span>{plural(list.length, "agent")}</span>
+            <span>
+              {plural(list.length, "agent")}
+              {d.domain === "ran" && list.some((a) => a.id.startsWith("ran-")) ? ` (${list.filter((a) => a.id.startsWith("ran-")).length} layer agents)` : ""}
+            </span>
             <span className="t-mdotop__dom-state">{words}</span>
+            {d.domain === "smo" && smoSide.length > 0 && (
+              <span className={smoDown.length ? "t-mdotop__dom-state" : undefined}>
+                + {smoSide.length} SMO-side services (SMO, RIC, O1): {smoDown.length ? `${smoDown.length} not answering` : "all answer"}
+              </span>
+            )}
           </button>
         );
       })}

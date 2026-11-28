@@ -479,7 +479,9 @@ function AgentsView() {
         <div className={`t-agentnet${here.some((a) => a.domain === "ran" && a.parent && here.some((p) => p.id === a.parent && p.domain === "ran")) ? " has-org" : ""}`}>
           <div className="t-agentnet__top" style={{ gap: 14, flexWrap: "wrap" }}>
             {orch.mdo && orch.shared ? (
-              <MdoTop mdo={orch.mdo} onOpen={setPanel} agents={here} />
+              // every agent the MDO oversees: this tab's and the RAN team's layer agents (PHY, MAC, RLC, PDCP ...), which
+              // live on the RAN agents tab but report to the MDO too (operator 2026-11-28: "my MDO is not showing the RAN agents")
+              <MdoTop mdo={orch.mdo} onOpen={setPanel} agents={[...here, ...data.agents.filter((a) => a.id.startsWith("ran-") && !here.some((h) => h.id === a.id)).map((a) => ({ ...a, domain: "ran" as const }))]} />
             ) : (
               masters.map((a) => <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />)
             )}
