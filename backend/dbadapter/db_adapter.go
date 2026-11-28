@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/omec-project/util/mongoapi"
+	"github.com/TOSSI-Foundation/tossi-nms/mongoapi"
 	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
 	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"

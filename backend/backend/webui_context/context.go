@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/mitchellh/mapstructure"
-	"github.com/omec-project/openapi/models"
+	"github.com/TOSSI-Foundation/tossi-nms/models"
 	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 )

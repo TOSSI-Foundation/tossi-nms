@@ -10,7 +10,7 @@ import (
 
 	"github.com/TOSSI-Foundation/tossi-nms/configapi"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
-	"github.com/omec-project/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/tossi-nms/nfConfigApi"
 )
 
 func makePolicyControlNetworkSlice(mcc, mnc, sst, sd string, dgs []string, filteringRules []configmodels.SliceApplicationFilteringRules) configmodels.Slice {

@@ -17,7 +17,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/TOSSI-Foundation/tossi-nms/configapi"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
-	"github.com/omec-project/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/tossi-nms/nfConfigApi"
 )
 
 const (

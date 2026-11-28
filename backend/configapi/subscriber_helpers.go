@@ -13,7 +13,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
-	"github.com/omec-project/openapi/models"
+	"github.com/TOSSI-Foundation/tossi-nms/models"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 )

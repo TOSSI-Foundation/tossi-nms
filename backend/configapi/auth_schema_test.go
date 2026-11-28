@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
-	"github.com/omec-project/openapi/models"
+	"github.com/TOSSI-Foundation/tossi-nms/models"
 )
 
 // Live 2026-10-29: every SIM the NMS wrote was refused by TossiCore's UDM ("Nil PermanentKey") — it reads

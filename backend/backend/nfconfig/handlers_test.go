@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/tossi-nms/nfConfigApi"
 )
 
 func TestGetImsiQosConfig(t *testing.T) {

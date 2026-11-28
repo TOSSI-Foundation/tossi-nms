@@ -13,7 +13,7 @@ import (
 
 	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/tossi-nms/nfConfigApi"
 )
 
 func (n *NFConfigServer) GetAccessMobilityConfig(c *gin.Context) {

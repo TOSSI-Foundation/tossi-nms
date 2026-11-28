@@ -11,7 +11,7 @@ package logger
 
 import (
 	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
-	utilLogger "github.com/omec-project/util/logger"
+	utilLogger "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
 )
@@ -46,10 +46,10 @@ func init() {
 	AuthLog = nms.With("category", "Auth")
 	NfConfigLog = nms.With("category", "NFConfig")
 
-	// The database library (omec-project/util) writes TossiCore lines too, at its own level (MongoDBLibrary).
+	// The database library (Tossi-libs util) writes TossiCore lines too, at its own level (MongoDBLibrary).
 	utilLevel = zap.NewAtomicLevelAt(zap.InfoLevel)
 	lib := tossilog.NewTossiLogger(utilLevel).Sugar().With("component", "NMS")
-	utilLogger.AppLog = lib.With("category", "App")
+	utilLogger.MongoapiLog = lib.With("category", "Mongoapi")
 	utilLogger.DrsmLog = lib.With("category", "DRSM")
 	utilLogger.FsmLog = lib.With("category", "FSM")
 	utilLogger.UtilLog = lib.With("category", "Util")
@@ -66,7 +66,7 @@ func SetLogLevel(level zapcore.Level) {
 	atomicLevel.SetLevel(level)
 }
 
-// SetUtilLogLevel sets the level of the database library's lines (the config's MongoDBLibrary).
+// SetUtilLogLevel sets the level of the database library's lines (the config's Util).
 func SetUtilLogLevel(level zapcore.Level) {
 	InitLog.Infow("Database library log level set", "level", level)
 	utilLevel.SetLevel(level)

@@ -24,7 +24,7 @@ import (
 	"github.com/TOSSI-Foundation/tossi-nms/configapi"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/util/http2_util"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/http2_util"
 )
 
 type WEBUI struct{}

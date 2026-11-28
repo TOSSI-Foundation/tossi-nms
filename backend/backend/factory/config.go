@@ -15,7 +15,7 @@
 package factory
 
 import (
-	"github.com/omec-project/util/logger"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 )
 
 type Config struct {

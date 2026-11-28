@@ -98,10 +98,10 @@ func SetLogLevelsFromConfig(cfg *Config) {
 		}
 	}
 
-	if cfg.Logger.MongoDBLibrary != nil {
-		if cfg.Logger.MongoDBLibrary.DebugLevel != "" {
-			if level, err := zapcore.ParseLevel(cfg.Logger.MongoDBLibrary.DebugLevel); err != nil {
-				logger.InitLog.Warnw("Invalid database library log level in the configuration: using info", "level", cfg.Logger.MongoDBLibrary.DebugLevel)
+	if cfg.Logger.Util != nil {
+		if cfg.Logger.Util.DebugLevel != "" {
+			if level, err := zapcore.ParseLevel(cfg.Logger.Util.DebugLevel); err != nil {
+				logger.InitLog.Warnw("Invalid database library log level in the configuration: using info", "level", cfg.Logger.Util.DebugLevel)
 				logger.SetUtilLogLevel(zap.InfoLevel)
 			} else {
 				logger.SetUtilLogLevel(level)

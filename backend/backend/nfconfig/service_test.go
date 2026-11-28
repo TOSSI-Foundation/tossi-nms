@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/omec-project/openapi/nfConfigApi"
-	"github.com/omec-project/util/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/nfConfigApi"
+	"github.com/TOSSI-Foundation/Tossi-libs/util/logger"
 	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
 	webconsoleLogger "github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"

@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/omec-project/openapi/nfConfigApi"
+	"github.com/TOSSI-Foundation/tossi-nms/nfConfigApi"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 )
 

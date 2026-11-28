@@ -6,7 +6,7 @@
 package configmodels
 
 import (
-	"github.com/omec-project/openapi/models"
+	"github.com/TOSSI-Foundation/tossi-nms/models"
 )
 
 type SubsData struct {

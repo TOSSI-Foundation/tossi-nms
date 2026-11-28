@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/omec-project/openapi/models"
+	"github.com/TOSSI-Foundation/tossi-nms/models"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 	"go.mongodb.org/mongo-driver/bson"
