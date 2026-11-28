@@ -85,7 +85,7 @@ const go = (href: string, text: string) => (
 );
 
 // one domain the MDO oversees, from its agents' own reports: how many, how many report, what is wrong
-type DomAgent = { domain: string; state: string; openIncidents?: number; checks?: { healthy?: boolean | null }[] };
+type DomAgent = { id?: string; domain: string; state: string; openIncidents?: number; checks?: { healthy?: boolean | null }[] };
 const OVERSEES: { domain: string; key: PanelId; label: string }[] = [
   { domain: "core", key: "core", label: "Core" },
   { domain: "ran", key: "ran", label: "RAN" },
@@ -117,7 +117,7 @@ function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId)
             <b>{d.label}</b>
             <span>
               {plural(list.length, "agent")}
-              {d.domain === "ran" && list.some((a) => a.id.startsWith("ran-")) ? ` (${list.filter((a) => a.id.startsWith("ran-")).length} layer agents)` : ""}
+              {d.domain === "ran" && list.some((a) => (a.id ?? "").startsWith("ran-")) ? ` (${list.filter((a) => (a.id ?? "").startsWith("ran-")).length} layer agents)` : ""}
             </span>
             <span className="t-mdotop__dom-state">{words}</span>
             {d.domain === "smo" && smoSide.length > 0 && (
