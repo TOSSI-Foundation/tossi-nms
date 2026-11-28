@@ -87,11 +87,11 @@ func AddSmoProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/flavours" || path == "/components" || path == "/targets" || path == "/servers" || path == "/status" || path == "/pms" || path == "/unms" || path == "/a1" || path == "/jobs" || smoJob.MatchString(path)):
+		case method == http.MethodGet && (path == "/flavours" || path == "/components" || path == "/targets" || path == "/servers" || path == "/status" || path == "/pms" || path == "/a1" || path == "/unms" || path == "/unms/issues" || path == "/unms/logs" || path == "/jobs" || smoJob.MatchString(path)):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
-		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || path == "/pms/sync" || path == "/unms/deploy" || path == "/unms/destroy" || path == "/a1" || smoJobCancel.MatchString(path)):
+		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || path == "/pms/sync" || path == "/a1" || path == "/unms/deploy" || path == "/unms/destroy" || path == "/unms/redeploy" || path == "/unms/restart" || path == "/unms/password" || path == "/unms/fix" || path == "/aif/restart" || path == "/aif/delegations" || path == "/aif/destroy" || smoJobCancel.MatchString(path)):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"detail": "no such SMO endpoint"})

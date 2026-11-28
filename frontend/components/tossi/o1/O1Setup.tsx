@@ -1,5 +1,6 @@
 "use client";
 
+import { failed } from "@/utils/cluster/view";
 import { useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, Field, Kv, PageHead, Pill } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
@@ -105,7 +106,7 @@ export function O1Setup() {
   const running = jl.find((j) => j.state === "running");
   const shown = picked ?? jl[0]?.id ?? null;
   const phase = status.data?.phase ?? ran?.phase ?? "idle";
-  if (rans.error && !rans.data) return <O1Problem error={rans.error} what="RANs" />;
+  if (failed(rans)) return <O1Problem error={rans.error} what="RANs" />;
 
   // the form shows the RAN being edited, else the new one
   const f = adding ? form : editing === current ? form : ran ? formOf(ran) : form;

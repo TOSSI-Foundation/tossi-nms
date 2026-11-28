@@ -139,6 +139,7 @@ class Flavour(unittest.TestCase):
         self.assertEqual(onap["policy"]["policy-api"]["image"], f"{HUB}/policy-api:4.2.0")
         self.assertEqual(onap["mariadb-galera"]["mariadbOperator"]["image"], f"{HUB}/mariadb")
         self.assertEqual(onap["policy"]["policy-clamp-ac-k8s-ppnt"]["kafkaUser"]["acls"][1]["name"], '"*"')   # the ACL fix is kept
+        self.assertEqual(onap["policy"]["policy-clamp-runtime-acm"]["customTimeout"]["maxStatusWaitMs"], 300000)
 
     def test_the_full_smo_names_keycloak_with_its_registry_and_lifts_the_kubectl_name(self):
         oran, _, _ = self.files(FULL)

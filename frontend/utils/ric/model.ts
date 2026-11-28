@@ -95,6 +95,8 @@ export type Status = {
   /** the SMO's address, as a setting of the agent (not used to reach anything yet) */
   smo_url?: string;
   registration?: Registration | null;
+  /** nothing of this agent's is here, but a RIC somebody installed by hand is: its pods are listed, read only */
+  foreign?: boolean;
 };
 
 export type StepState = "done" | "current" | "todo" | "failed";

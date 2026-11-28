@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead, Pill } from "@/components/tossi/ui";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { smoApi } from "@/utils/smo/api";
+import { hereLink } from "@/utils/smo/model";
 
 // UNMS, the SMO operations portal with its agents, in the SMO's Deploy section (operator 2026-11-25: deployed with the SMO,
 // the same server recommended, or on its own; AIF in a box of its own, on by default; a Destroy like the other stacks).
@@ -20,10 +22,10 @@ export const unmsWhy = (c: UnmsChoice) =>
   !c.on ? "" : c.password.length < 8 ? "UNMS needs an admin password of 8 characters or more"
     : c.aif && c.owner && !EMAIL.test(c.owner) ? "The agents' owner must be an email address (or leave it empty)" : "";
 
-type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; image?: string; why?: string };
+type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; aif_total?: number; host_ips?: string[]; image?: string; why?: string };
 
 /** UNMS's own choices: AIF on or off, the agents' owner (optional) and its admin password. */
-function UnmsFields({ c, set, disabled, off = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean }) {
+export function UnmsFields({ c, set, disabled, off = false, current = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean; current?: boolean }) {
   const [show, setShow] = useState(false);                // the operator can check what was typed
   return (
     <div className={`t-optbox__fields${off ? " is-off" : ""}`}>
@@ -42,7 +44,7 @@ function UnmsFields({ c, set, disabled, off = false }: { c: UnmsChoice; set: (c:
       {!off && <label className="t-optbox__field">
         <span>UNMS admin password <span className="t-faint">(8+ characters; only its hash is kept)</span></span>
         <span className="t-pwd">
-          <input type={show ? "text" : "password"} className="t-input" autoComplete="new-password" value={c.password} disabled={disabled}
+          <input type={show ? "text" : "password"} className="t-input" autoComplete={current ? "current-password" : "new-password"} value={c.password} disabled={disabled}
             onChange={(e) => set({ ...c, password: e.target.value })} />
           <button type="button" className="t-pwd__eye" onClick={() => setShow(!show)} aria-pressed={show}
             aria-label={show ? "Hide the password" : "Show the password"} title={show ? "Hide the password" : "Show the password"}>
@@ -115,11 +117,12 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
         <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
           <Pill tone={st.ready ? "ok" : "warn"} dot={false}>{st.ready ? "running" : "starting"}</Pill>
           {st.url && (
-            <a className="t-link" href={st.url} target="_blank" rel="noreferrer">
-              {st.url}
+            <a className="t-link" href={hereLink(st.url, st.host_ips)} target="_blank" rel="noreferrer">
+              {hereLink(st.url, st.host_ips)}
             </a>
           )}
-          <span className="t-faint">{st.aif ? `AIF on (${st.aif_containers ?? 0} containers)` : "AIF off"}</span>
+          <span className="t-faint">{!st.aif ? "AIF off" : st.aif_total ? `AIF on (${st.aif_containers ?? 0} of ${st.aif_total} containers running)` : "AIF on"}</span>
+          <Link className="t-link" href="/smo/unms">Manage UNMS</Link>
         </div>
         {admin && (
           sure ? (

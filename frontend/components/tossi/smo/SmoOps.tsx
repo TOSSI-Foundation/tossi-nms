@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Card, CardHead, Empty, PageHead, Pill, Seg, Stat, dur, stamp, useNow, type Tone } from "@/components/tossi/ui";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
+import { failed } from "@/utils/cluster/view";
 import { autonomyMove, useSmoAdmin } from "@/utils/smo/api";
 import {
   AUTONOMY_NAME, opsApi, secondsLeft, useOpsActivity, useOpsIncident, useOpsIncidents, useOpsLearned, useOpsNotifications, useOpsRefresh, useOpsStatus,
@@ -32,14 +33,14 @@ export function SmoOps() {
   const refresh = useOpsRefresh();
   const [err, setErr] = useState("");
   const s = st.data;
-  if (st.error && !s) {
+  if (failed(st) && !s) {
     return (
       <>
         <PageHead title="SMO ops agent" sub={SUB} />
         <Card>
           <CardHead title="SMO ops agent not answering" />
           <Empty icon="coordinator" title="No ops agent">
-            {`${st.error.message} The ops agent is set with TOSSI_SMO_OPS_URL on the NMS; check it runs and that this NMS has its token (TOSSI_SMO_OPS_TOKEN).`}
+            {`${st.error?.message ?? "The ops agent did not answer."} The ops agent is set with TOSSI_SMO_OPS_URL on the NMS; check it runs and that this NMS has its token (TOSSI_SMO_OPS_TOKEN).`}
           </Empty>
         </Card>
       </>
@@ -87,22 +88,18 @@ export function SmoOps() {
 function StatusStrip({ s }: { s: OpsStatus | undefined }) {
   if (!s) return <span className="t-faint">Reading the ops agent…</span>;
   const g = s.gate;
-  const tone = s.governance.frozen ? "down" : g.may_act ? "ok" : "warn";
-  const head = s.governance.frozen
-    ? "The kill switch is on: the agent changes nothing until it is released."
+  const [word, why, bar]: [string, string, "rose" | "leaf" | "navy"] = s.governance.frozen
+    ? ["Kill switch on", "the agent changes nothing until it is released", "rose"]
     : g.may_act
-      ? "Watching, and free to fix: the deploy agent is idle and the SMO has been up before."
+      ? ["Free to fix", "the deploy agent is idle and the SMO has been up before", "leaf"]
       : g.quiet
-        ? `Waiting for the deploy agent: ${g.why}.`
-        : `Watching only: ${g.why}.`;
+        ? ["Waiting", `for the deploy agent: ${g.why}`, "navy"]
+        : ["Watching only", g.why, "navy"];
   const c = s.scan.counts ?? {};
   return (
     <>
-      <div className={`t-banner t-banner--${tone}`} role="status">
-        <div>{head}</div>
-        {s.error && <div className="t-faint">{s.error}</div>}
-      </div>
       <div className="t-grid t-ov-metrics">
+        <Stat icon="coordinator" label="State" value={word} sub={why} bar={bar} />
         <Stat icon="agents" label="Autonomy" value={`${s.governance.autonomy} · ${AUTONOMY_NAME[s.governance.autonomy]}`} sub={s.governance.label.split(":")[1]?.trim()} bar={s.governance.frozen ? "rose" : "navy"} />
         <Stat icon="incidents" label="Open issues" value={String(s.incidents.open)} sub={`${s.incidents.waiting_for_operator} waiting for you, ${s.incidents.held} left as they are`} bar={s.incidents.waiting_for_operator ? "rose" : "leaf"} />
         <Stat icon="servers" label="Pods" value={s.scan.at ? String(s.scan.pods) : "—"} sub={s.scan.at ? `${c.ok ?? 0} up, ${c.dead ?? 0} dead, ${c.bad ?? 0} failing, ${c.starting ?? 0} starting` : "not looked at yet"} />
@@ -490,7 +487,7 @@ function ActivityCard() {
         ) : (q.data ?? []).length === 0 ? (
           <Empty icon="journal" title="Nothing yet">The agent has not written anything down.</Empty>
         ) : (
-          <div className="t-ran-scroll" style={{ maxHeight: 360 }}>
+          <div className="t-ran-scroll" style={{ maxHeight: 360, overflow: "auto" }}>
             <table className="t-table">
               <thead>
                 <tr>{["When", "Who", "What"].map((h) => <th key={h}>{h}</th>)}</tr>
@@ -556,7 +553,7 @@ export function OpsNoticeBanner() {
   const notices = n.filter((x) => x.kind === "notice").length;
   const parts = [notices ? `${notices} fix${notices > 1 ? "es" : ""} announced` : "", questions ? `${questions} question${questions > 1 ? "s" : ""} for you` : "", n.length - notices - questions ? `${n.length - notices - questions} notice(s)` : ""].filter(Boolean);
   return (
-    <div className="t-banner t-banner--warn" role="status">
+    <div className="t-banner t-banner--slim t-banner--warn" role="status">
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <span>{`The ops agent: ${parts.join(", ")}.`}</span>
         <Link href="/smo/ops" className="t-btn t-btn--sm">

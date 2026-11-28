@@ -17,9 +17,10 @@ import io
 import json
 import shlex
 import tarfile
+import time
 from pathlib import Path
 
-from . import aif, unms
+from . import aif, unms, unms_view
 
 CHUNK = 96 * 1024                       # base64 characters per command: one command-line argument may be at most 128 KB (MAX_ARG_STRLEN)
 CHART_DIR = "/var/lib/tossi/smo-agent/charts/tossi-unms"
@@ -30,7 +31,8 @@ def tar_b64(local: Path) -> str:
     with tarfile.open(fileobj=buf, mode="w:gz") as t:
         for p in sorted(local.rglob("*")):
             rel = p.relative_to(local)
-            if p.is_file() and not any(part in (".git", "__pycache__", "node_modules") for part in rel.parts):
+            skip = any(part in (".git", "__pycache__", "node_modules") for part in rel.parts) or rel.parts[:2] == ("agents", "provisioned")
+            if p.is_file() and not skip:
                 t.add(p, arcname=str(rel))
     return base64.b64encode(buf.getvalue()).decode()
 
@@ -133,7 +135,7 @@ def remove_access(sh) -> None:
        f"kubectl -n {ns} delete secret {ACCESS}-token --ignore-not-found", 120)
 
 def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif_source: str, owner: str = "",
-            remote: dict | None = None) -> bool:
+            remote: dict | None = None, pre: list | None = None) -> bool:
     """`remote` {kubeconfig, address}: the SMO is on another server (smo_access made the kubeconfig there)."""
     owner = (owner or "").strip() or DEFAULT_OWNER    # optional in the NMS: AIF still records an owner for every agent
     if with_aif and not OWNER.fullmatch(owner):
@@ -150,9 +152,11 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
             job.log(f"!! AIF: {src}/agents has none of the UNMS agents' definitions (agents/*.yaml): without them AIF "
                     "gives UNMS's agents no tools. Add them there, or deploy UNMS with AIF off")
             return False
+        if pre and not run_steps(job, run, pre):
+            return False
         job.step(f"AIF source onto the server ({len(defs)} agent definitions: {', '.join(d[:-5] for d in defs)})")
         put_tree(sh, src, aif.HOME)
-        rc, out = sh(f"sed -i 's/__UNMS_OWNER__/{owner}/' " + " ".join(shlex.quote(f"{aif.HOME}/agents/{d}") for d in defs), 30)
+        rc, out = sh(owner_cmd(owner, [f"{aif.HOME}/agents/{d}" for d in defs]), 30)
         if rc:
             job.log(f"!! AIF: the agents' owner could not be set: {out.strip()[-200:]}")
             return False
@@ -161,23 +165,17 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
         if rc:
             job.log(f"!! AIF: its compose override could not be written: {out.strip()[-200:]}")
             return False
-        for title, cmd in aif.steps(aif.HOME, unms.TOOL_PORT):
-            job.step(f"AIF: {title}")
-            if run(job, cmd, 3600)[0]:
-                job.log(f"!! AIF stopped at: {title}")
-                return False
+        if not run_steps(job, run, [(f"AIF: {t}", c) for t, c in aif.steps(aif.HOME, unms.TOOL_PORT) + [aif.sdk_step(aif.HOME)]], 3600):
+            return False
     job.step("UNMS: its Secret (the admin's password hash and a session key; never shown)")
     rc, out = sh(f"kubectl get ns {unms.NAMESPACE} >/dev/null 2>&1 || kubectl create ns {unms.NAMESPACE}; "
                  f"kubectl -n {unms.NAMESPACE} get secret {unms.SECRET} -o json 2>/dev/null", 60)
     try:
-        old = {k: base64.b64decode(v).decode() for k, v in (json.loads(out).get("data") or {}).items()} if out.strip().startswith("{") else {}
-        data = unms.secret_data(old, admin_password)
+        data = unms.secret_data(secret_of(out), admin_password)
     except ValueError as x:
         job.log(f"!! UNMS: {x}")
         return False
-    doc = {"apiVersion": "v1", "kind": "Secret", "type": "Opaque", "metadata": {"name": unms.SECRET, "namespace": unms.NAMESPACE},
-           "stringData": data}
-    rc, out = sh(f"printf %s {shlex.quote(base64.b64encode(json.dumps(doc).encode()).decode())} | base64 -d | kubectl apply -f -", 60)
+    rc, out = apply_secret(sh, data)
     if rc:
         job.log(f"!! UNMS: the Secret could not be applied: {out.strip()[-200:]}")
         return False
@@ -192,7 +190,7 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
     job.step("UNMS: its chart onto the server, then installed")
     put_tree(sh, unms.CHART, CHART_DIR)
     node, ip = node_of(sh, address)
-    sets = " ".join(f"--set {shlex.quote(v)}" for v in unms.helm_args(
+    sets = " ".join(f"--set{'-string' if v.startswith('image.tag=') else ''} {shlex.quote(v)}" for v in unms.helm_args(
         node, aif=with_aif, aif_home=aif.HOME, smo_secret=SMO_SECRET if remote else "", smo_address=(remote or {}).get("address", "")))
     rc, _ = run(job, f"helm upgrade --install {unms.RELEASE} {shlex.quote(CHART_DIR)} -n {unms.NAMESPACE} --create-namespace "
                      f"{sets} --wait --timeout 15m", 1200)
@@ -203,6 +201,11 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
     return True
 
 
+def operators(out: str) -> list[dict]:
+    rows = [e.split(":") for e in out.strip().split(",") if e]
+    return [{"name": r[0], "role": r[1]} for r in rows if len(r) >= 2 and r[1] in ("admin", "viewer")]
+
+
 def look(sh, address: str) -> dict:
     rc, out = sh(f"kubectl -n {unms.NAMESPACE} get deploy {unms.RELEASE} -o json 2>/dev/null", 30)
     d = json.loads(out) if rc == 0 and out.strip().startswith("{") else {}
@@ -210,10 +213,130 @@ def look(sh, address: str) -> dict:
     ready = (d.get("status") or {}).get("readyReplicas", 0) or 0
     env = {e.get("name"): e.get("value") for c in ((d.get("spec") or {}).get("template", {}).get("spec", {}).get("containers") or [])
            for e in c.get("env") or []}
-    rc, ps = sh("docker ps --format '{{.Names}}' 2>/dev/null | grep -cE 'keycloak|gateway|identity-service|peer|orderer'", 30)
-    return {"installed": bool(d), "ready": bool(d) and ready >= max(want, 1), "url": f"http://{address}:{unms.PORT}" if d else "",
-            "aif": env.get("AIF_ENABLED") == "true", "aif_containers": int(ps.strip() or 0) if rc == 0 else 0,
-            "image": ((d.get("spec") or {}).get("template", {}).get("spec", {}).get("containers") or [{}])[0].get("image", "")}
+    rc, ps = sh(unms_view.DOCKER_PS, 30)
+    boxes = unms_view.aif_info(unms_view.containers(ps) if rc == 0 else [], "")["containers"]
+    rc_ops, ops = sh(f"kubectl -n {unms.NAMESPACE} get secret {unms.RELEASE} -o jsonpath='{{.data.OPERATORS}}' 2>/dev/null | base64 -d 2>/dev/null", 20) if d else (1, "")
+    rc, ips = sh("hostname -I", 10)
+    return {"installed": bool(d), "operators": operators(ops) if rc_ops == 0 else [], "ready": bool(d) and ready >= max(want, 1), "url": f"http://{address}:{unms.PORT}" if d else "",
+            "aif": env.get("AIF_ENABLED") == "true", "aif_containers": sum(1 for b in boxes if b["state"] == "running"), "aif_total": len(boxes),
+            "host_ips": [x for x in ips.split() if "." in x] if rc == 0 else [],
+            "image": ((d.get("spec") or {}).get("template", {}).get("spec", {}).get("containers") or [{}])[0].get("image", ""),
+            **look_more(sh, bool(d))}
+
+
+def look_issues(sh) -> dict:
+    more = look_more(sh, True)
+    return {**more, "installed": more["pod"] is not None}
+
+
+def look_more(sh, installed: bool) -> dict:
+    pod = unms_view.pod_view(sh(f"kubectl -n {unms.NAMESPACE} get pods -o json 2>/dev/null", 30)[1]) if installed else None
+    rows = unms_view.containers(sh(unms_view.DOCKER_PS, 30)[1])
+    info = unms_view.aif_info(rows, sh(unms_view.EXPIRES_CMD, 30)[1])
+    return {"pod": pod, "aif_info": info,
+            "outside": {"unms_units": unms_view.units(sh(unms_view.UNITS_CMD, 30)[1]),
+                        "aif": unms_view.outside_aif(rows, info["installed"])}}
+
+
+def secret_of(out: str) -> dict:
+    if not out.strip().startswith("{"):
+        return {}
+    return {k: base64.b64decode(v).decode() for k, v in (json.loads(out).get("data") or {}).items()}
+
+
+def read_secret(sh) -> dict:
+    rc, out = sh(f"kubectl -n {unms.NAMESPACE} get secret {unms.SECRET} -o json 2>/dev/null", 30)
+    return secret_of(out) if rc == 0 else {}
+
+
+def apply_secret(sh, data: dict) -> tuple[int, str]:
+    doc = {"apiVersion": "v1", "kind": "Secret", "type": "Opaque", "metadata": {"name": unms.SECRET, "namespace": unms.NAMESPACE},
+           "stringData": data}
+    return sh(f"printf %s {shlex.quote(base64.b64encode(json.dumps(doc).encode()).decode())} | base64 -d | kubectl apply -f -", 60)
+
+
+def run_steps(job, run, steps: list, timeout: int = 900) -> bool:
+    for title, cmd in steps:
+        job.step(title)
+        if run(job, cmd, timeout)[0]:
+            job.log(f"!! stopped at: {title}")
+            return False
+    return True
+
+
+def owner_cmd(owner: str, files: list[str]) -> str:
+    return f"sed -i {shlex.quote(f's/^owner: .*/owner: {owner}/')} " + " ".join(shlex.quote(f) for f in files)
+
+
+def check_admin(sh, password: str, what: str = "the admin password is not the current one") -> None:
+    ops = read_secret(sh).get("OPERATORS", "")
+    if ops and not unms.verify_password(unms.admin_entry(ops), password):
+        raise ValueError(what)
+
+
+NS_GONE = (f"if kubectl get ns {unms.NAMESPACE} >/dev/null 2>&1; then kubectl wait --for=delete ns/{unms.NAMESPACE} --timeout=300s; fi")
+RESTART = [("UNMS: restarted", f"kubectl -n {unms.NAMESPACE} rollout restart deploy/{unms.RELEASE}"),
+           ("UNMS: ready again", f"kubectl -n {unms.NAMESPACE} rollout status deploy/{unms.RELEASE} --timeout=300s")]
+OUTSIDE_UNITS = ("unms-backend", "unms-frontend")
+BACKUP_ROOT = "/var/lib/tossi-aif"
+SUDO = 'S=""; [ "$(id -u)" = 0 ] || S="sudo -n"; '
+
+
+SELECT = (
+    "set -e; sel() { docker ps -a --filter label=com.docker.compose.project=$1 --format '{{.ID}} {{.Label \"com.docker.compose.project.working_dir\"}}' | "
+    "awk -v b=\"$2\" '$2 == b || index($2, b \"/\") == 1 {print $1}'; }; "
+    "C=$(sel agent-identity-fabric HOME; sel network NETDIR; docker ps -aq --filter name=dev-peer); "
+    "V=$([ -z \"$C\" ] || docker inspect -f '{{range .Mounts}}{{if eq .Type \"volume\"}}{{.Name}}{{\"\\n\"}}{{end}}{{end}}' $C | sort -u); "
+    "N=$([ -z \"$C\" ] || docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{\"\\n\"}}{{end}}' $C | "
+    "grep -vE '^(bridge|host|none)$' | sort -u); ")
+
+
+def replace_steps(home: str = "", stamp: str = "") -> list[tuple[str, str]]:
+    home = home or aif.HOME
+    dest = f"{BACKUP_ROOT}/backup-{stamp or time.strftime('%Y%m%d-%H%M%S')}"
+    d = shlex.quote(dest)
+    sel = SELECT.replace("HOME", shlex.quote(home)).replace("NETDIR", shlex.quote(home.rstrip("/") + "/network"))
+    backup = (f"{sel}{SUDO}[ -z \"$C\" ] || docker stop $C >/dev/null; $S mkdir -p {d}; for v in $V; do "
+              f"$S tar czf {d}/$v.tgz -C \"$(docker volume inspect -f '{{{{.Mountpoint}}}}' $v)\" . ; done")
+    gone = (f"{sel}[ -z \"$C\" ] || docker rm -f $C >/dev/null; [ -z \"$V\" ] || docker volume rm -f $V >/dev/null; "
+            "[ -z \"$N\" ] || docker network rm $N >/dev/null || true")
+    return [(f"AIF: back up the old AIF's data to {dest}", backup),
+            ("AIF: remove the old AIF (containers, volumes, networks; its folder is kept)", gone)]
+
+
+def plan_install(with_aif: bool, remote: bool, replace: bool) -> int:
+    n = 2 + (2 if remote else 0)
+    if with_aif:
+        n += 1 + len(aif.steps()) + 1 + (2 if replace else 0)
+    return n
+
+
+def plan_remove(aif_too: bool) -> int:
+    return 1 + (len(aif.down_steps()) if aif_too else 0)
+
+
+def refuse_outside(st: dict, with_aif: bool, replace: bool | None) -> None:
+    out = st.get("outside") or {}
+    live = next((u["name"] for u in out.get("unms_units") or [] if u.get("active")), "")
+    if live:
+        raise ValueError(f"UNMS installed outside the NMS is running ({live}): stop it first")
+    old = out.get("aif")
+    ours = (st.get("aif_info") or {}).get("installed")
+    if not (with_aif and old):
+        return
+    if ours:
+        raise ValueError(f"an AIF installed outside the NMS ({old['home']}) is on this server next to the NMS's own: remove it first")
+    if replace is None:
+        raise ValueError(f"an AIF installed outside the NMS is on this server ({old['home']}): use the fix for \"outside-aif\" on the "
+                         "UNMS issues window to replace it first (its ledger, Keycloak users and agent delegations are replaced; "
+                         "a backup of its volumes is kept)")
+    if not replace:
+        raise ValueError(f"an AIF installed outside the NMS is on this server ({old['home']}): deploying AIF here replaces it, so its ledger, "
+                         "Keycloak users and agent delegations are replaced (a backup of its volumes is kept); confirm the replacement to go on")
+
+
+def needs_replace(st: dict, with_aif: bool, replace: bool) -> bool:
+    return bool(replace and with_aif and (st.get("outside") or {}).get("aif") and not (st.get("aif_info") or {}).get("installed"))
 
 
 def remove(job, run, aif_too: bool) -> bool:

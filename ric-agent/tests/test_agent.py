@@ -697,3 +697,52 @@ class Api(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ARicThatIsNotOurs(Base):
+    """A RIC somebody installed by hand: the agent never takes it over, but the pages show what runs there (read only)."""
+
+    def test_the_pods_of_a_hand_made_ric_are_shown_read_only_and_never_adopted(self):
+        w, d = self.world()
+        w.set_pods([pod("ricplt", "deployment-ricplt-appmgr-549d488cb8-45tmd"), pod("ricplt", "deployment-ricplt-a1mediator-f4888dfd7-xvvxr"),
+                    pod("ricinfra", "tiller-secret-generator-x", ok=False)])
+        st = d.status()
+        self.assertEqual((st["phase"], st["foreign"], st["deployed"]), ("idle", True, False))
+        self.assertEqual(sorted(n["name"] for n in st["namespaces"]), ["ricinfra", "ricplt"])
+        self.assertIn(("ricplt", "deployment-ricplt-appmgr"), [(c["namespace"], c["name"]) for c in st["components"]])
+        self.assertIsNone(st["registration"], "it is not registered for the SMO: it is not ours")
+        self.assertEqual([c for c in w.calls("kubectl") if c.startswith(("apply", "delete", "patch", "create"))], [], "reading only")
+        self.assertFalse(d.state().get("installed"))
+
+    def test_no_pods_in_the_rics_namespaces_is_not_a_ric(self):
+        w, d = self.world()
+        w.set_pods([pod("onap", "sdnc-0")])
+        st = d.status()
+        self.assertEqual((st["foreign"], st["namespaces"], st["components"]), (False, [], []))
+
+    def test_our_own_ric_is_not_called_foreign(self):
+        w, d = self.world()
+        d._set(phase="healthy", installed=True)
+        w.set_pods([pod("ricplt", "deployment-ricplt-appmgr-549d488cb8-45tmd")])
+        st = d.status()
+        self.assertFalse(st["foreign"])
+        self.assertTrue(st["components"])
+
+    def test_the_look_is_kept_for_30_seconds_because_the_page_polls(self):
+        w, d = self.world()
+        w.set_pods([pod("ricplt", "deployment-ricplt-appmgr-549d488cb8-45tmd")])
+        now = [1000.0]
+        d.clock = lambda: now[0]
+        d.status()
+        n = len(w.calls("kubectl"))
+        d.status()
+        self.assertEqual(len(w.calls("kubectl")), n)
+        now[0] += 31
+        d.status()
+        self.assertGreater(len(w.calls("kubectl")), n)
+
+    def test_a_server_that_cannot_be_read_shows_nothing_rather_than_an_error(self):
+        w, d = self.world(no_cluster=True) if "no_cluster" in World.__init__.__code__.co_varnames else self.world()
+        (w.bin / "kubectl").write_text("#!/bin/bash\necho refused >&2; exit 1\n")
+        st = d.status()
+        self.assertEqual((st["foreign"], st["namespaces"]), (False, []))

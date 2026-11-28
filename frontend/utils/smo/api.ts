@@ -21,7 +21,7 @@ import type { Choice, Flavour, Needs, Servers, Status, Job, Targets } from "./mo
 /** The SMO agent's answer was an error: its own words (`detail`, or `why`), never a bare status code. */
 export class SmoError extends Error {}
 
-function token(): string {
+export function token(): string {
   const m = typeof document !== "undefined" ? document.cookie.match(/(?:^|;\s*)user_token=([^;]+)/) : null;
   return m ? decodeURIComponent(m[1]) : "";
 }
@@ -68,7 +68,7 @@ export const useChoices = () =>
   useQuery({ queryKey: ["smo", "components"], queryFn: () => smoApi<{ components: Choice[] }>("/components"), retry: false, staleTime: 300_000 });
 
 export const useTargets = () =>
-  useQuery({ queryKey: ["smo", "targets"], queryFn: () => smoApi<Targets>("/targets"), retry: false, refetchInterval: 30_000 });
+  useQuery({ queryKey: ["smo", "targets"], queryFn: () => smoApi<Targets>("/targets"), retry: false, refetchInterval: (q) => (q.state.errorUpdatedAt > q.state.dataUpdatedAt ? 5_000 : 30_000) });
 
 /** Each server, looked at (read-only). Kept for a minute: the agent keeps its look as long, and a look asks each server over SSH. */
 export const useServers = () =>

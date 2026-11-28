@@ -58,6 +58,9 @@ func setupAuthenticationFeature(subconfig_router *gin.Engine, nfSyncMiddelware g
 	AddDomainsStatus(subconfig_router, authMiddleware)
 	AddQuickIntent(subconfig_router, authMiddleware)
 	AddAssist(subconfig_router, authMiddleware)
+	AddUnmsProxy(subconfig_router, authMiddleware)
+	AddServicesProxy(subconfig_router, adminOnly, authMiddleware)
+	AddClusterProxy(subconfig_router, authMiddleware)
 }
 
 func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
@@ -80,6 +83,9 @@ func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
 		AddDomainsStatus(subconfig_router)
 		AddQuickIntent(subconfig_router)
 		AddAssist(subconfig_router)
+		AddUnmsProxy(subconfig_router)
+		AddServicesProxy(subconfig_router, nil)
+		AddClusterProxy(subconfig_router)
 	}
 	AddSwaggerUiService(subconfig_router)
 	AddUiService(subconfig_router)

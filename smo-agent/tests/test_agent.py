@@ -7,11 +7,14 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+import tempfile
+from pathlib import Path
 from http.server import ThreadingHTTPServer
 
-from smo_agent import api, components, health
+from smo_agent import aif, api, components, health
 from smo_agent.config import Config
 from smo_agent.engine import Busy, Deployer
+from tests import test_unms_ops
 from tests.fakes import World, pod
 
 
@@ -927,6 +930,234 @@ class Http(Base):
             self.assertEqual(w.ran("uninstall-onap"), 0)
         finally:
             srv.shutdown()
+
+
+class UnmsManage(Base):
+    def host(self, d, rows="", secret=None, fresh=False, **more):
+        import base64
+        nodes = json.dumps({"items": [{"metadata": {"name": "n"}, "status": {"conditions": [{"type": "Ready", "status": "True"}], "addresses": []}}]})
+        data = {k: base64.b64encode(v.encode()).decode() for k, v in (secret or {}).items()}
+        by = {"get deploy": (1, "") if fresh else test_unms_ops.DEPLOY, "docker ps -a": rows, "get nodes": nodes, "get secret": json.dumps({"data": data}) if secret else (1, "")}
+        by.update({k.replace("_", " "): v for k, v in more.items()})
+        calls = []
+
+        def sh(cmd, timeout=60):
+            calls.append(cmd)
+            for key, val in by.items():
+                if key in cmd:
+                    return val if isinstance(val, tuple) else (0, val)
+            return (0, "")
+        d.sh = sh
+        d._run = lambda job, cmd, timeout=600, cwd=None: calls.append(cmd) or (0, "")
+        return calls
+
+    def post(self, d, path, body=None, q=None):
+        return api.route(d, "POST" if body is not None else "GET", f"/api/smo{path}", q or {}, body or {})
+
+    def source(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / "agents").mkdir()
+        (Path(tmp.name) / "agents" / "a.yaml").write_text("owner: x\n")
+        return tmp.name
+
+    def run_job(self, d, code_job):
+        code, v = code_job
+        self.assertEqual(code, 200, v)
+        job = finish(d, d.jobs[0])
+        self.assertEqual(job.state, "ok", job.log_path.read_text())
+        return job
+
+    def test_deploy_without_aif_plans_two_steps_and_does_them(self):
+        w, d = self.world()
+        self.host(d, fresh=True)
+        job = self.run_job(d, self.post(d, "/unms/deploy", {"password": "a-good-password", "aif": False}))
+        self.assertEqual((job.view()["total"], len(job.steps)), (2, 2))
+
+    def test_deploy_with_aif_plans_every_step_and_does_them(self):
+        from unittest import mock
+        w, d = self.world()
+        self.host(d, fresh=True)
+        with mock.patch("smo_agent.engine.aif_source", lambda: self.source()):
+            job = self.run_job(d, self.post(d, "/unms/deploy", {"password": "a-good-password", "owner": "ops@example.org"}))
+        self.assertEqual(job.total, 2 + len(aif.steps()) + 2)
+        self.assertEqual(len(job.steps), job.total)
+        self.assertTrue(all(x["label"].startswith(("UNMS", "AIF")) for x in job.steps))
+
+    def test_replace_adds_two_steps_first_and_an_outside_aif_is_refused_without_it(self):
+        from unittest import mock
+        w, d = self.world()
+        rows = "\n".join([test_unms_ops.row("g", "running", "agent-identity-fabric", "/opt/old-aif")])
+        self.host(d, fresh=True, rows=rows)
+        code, v = self.post(d, "/unms/deploy", {"password": "a-good-password"})
+        self.assertEqual(code, 400)
+        self.assertIn("/opt/old-aif", v["detail"])
+        self.assertIsNone(d.job)
+        with mock.patch("smo_agent.engine.aif_source", lambda: self.source()):
+            job = self.run_job(d, self.post(d, "/unms/deploy", {"password": "a-good-password", "replace_aif": True}))
+        self.assertEqual(job.total, 2 + len(aif.steps()) + 4)
+        self.assertTrue(job.steps[0]["label"].startswith("AIF: back up the old AIF's data to /var/lib/tossi-aif/backup-"))
+        self.assertEqual(self.post(d, "/unms/deploy", {"password": "a-good-password", "aif": False})[0], 200)
+        finish(d, d.jobs[0])
+
+    def test_an_active_outside_unit_refuses_a_deploy(self):
+        w, d = self.world()
+        self.host(d, fresh=True, systemctl_cat="unms-backend active enabled\n")
+        code, v = self.post(d, "/unms/deploy", {"password": "a-good-password", "aif": False})
+        self.assertEqual(code, 400)
+        self.assertIn("(unms-backend): stop it first", v["detail"])
+        self.assertIsNone(d.job)
+
+    def test_inputs_are_checked_at_the_door(self):
+        w, d = self.world()
+        self.host(d, fresh=True)
+        for body in ({"password": 12345678}, {"password": "short"}, {"aif": "yes"}, {"owner": "x'; reboot"}, {"smo": ["a"]}):
+            self.assertEqual(self.post(d, "/unms/deploy", body)[0], 400, body)
+        self.assertEqual(self.post(d, "/unms/redeploy", {})[0], 400)
+        self.assertEqual(self.post(d, "/unms/password", {"old": "x", "new": "short"})[0], 400)
+        self.assertEqual(self.post(d, "/unms/fix", {"id": "rm -rf"})[0], 400)
+        self.assertEqual(self.post(d, "/unms/fix", {})[0], 400)
+        self.assertIsNone(d.job)
+
+    def test_password_change_needs_the_old_password(self):
+        from smo_agent import unms
+        w, d = self.world()
+        entry = unms.operator_entry("admin", "admin", "the-old-password")
+        calls = self.host(d, secret={"OPERATORS": entry, "OPERATOR_SESSION_SECRET": "s"})
+        code, v = self.post(d, "/unms/password", {"old": "not-the-old-one", "new": "the-new-password"})
+        self.assertEqual((code, v["detail"]), (400, "the old password is not the current one"))
+        with self.assertRaises(ValueError):
+            d.unms_password("admin", "wrong", "the-new-password")
+        self.assertFalse(any("apply" in c for c in calls))
+        job = self.run_job(d, self.post(d, "/unms/password", {"old": "the-old-password", "new": "the-new-password"}))
+        self.assertEqual((job.total, len(job.steps)), (3, 3))
+        self.assertTrue(any("kubectl apply" in c for c in calls))
+        self.assertFalse(any("the-new-password" in c for c in calls))
+
+    def test_redeploy_needs_the_current_admin_password(self):
+        from smo_agent import unms
+        w, d = self.world()
+        entry = unms.operator_entry("admin", "admin", "the-old-password")
+        self.host(d, secret={"OPERATORS": entry})
+        code, v = self.post(d, "/unms/redeploy", {"password": "another-password", "aif": False})
+        self.assertEqual((code, v["detail"]), (400, "the admin password is not the current one"))
+        job = self.run_job(d, self.post(d, "/unms/redeploy", {"password": "the-old-password", "aif": False}))
+        self.assertEqual((job.total, len(job.steps)), (1 + 1 + 2, 4))
+        self.assertEqual(job.steps[1]["label"], "UNMS: wait until its namespace is gone")
+
+    def test_restart_and_destroy_totals(self):
+        w, d = self.world()
+        self.host(d)
+        self.assertEqual(self.run_job(d, self.post(d, "/unms/restart", {})).total, 2)
+        self.assertEqual(self.run_job(d, self.post(d, "/unms/destroy", {"confirm": "destroy"})).total, 3)
+        self.assertEqual(self.run_job(d, self.post(d, "/unms/destroy", {"confirm": "destroy", "aif": False})).total, 1)
+        self.assertIn("would_remove", self.post(d, "/unms/destroy", {})[1])
+
+    def test_aif_actions_are_only_for_our_aif(self):
+        w, d = self.world()
+        self.host(d)
+        self.assertEqual(self.post(d, "/aif/restart", {})[0], 400)
+        self.assertEqual(self.post(d, "/aif/destroy", {"confirm": "destroy"})[0], 400)
+        rows = test_unms_ops.OURS_ROWS
+        self.host(d, rows=rows)
+        self.assertEqual(self.run_job(d, self.post(d, "/aif/restart", {})).total, 2)
+        self.assertIn("would_remove", self.post(d, "/aif/destroy", {})[1])
+        self.assertEqual(self.run_job(d, self.post(d, "/aif/destroy", {"confirm": "destroy"})).total, 2)
+
+    def test_aif_delegations_validates_days_and_builds_steps(self):
+        w, d = self.world()
+        self.host(d)
+        self.assertEqual(self.post(d, "/aif/delegations", {})[0], 400)
+        self.host(d, rows=test_unms_ops.OURS_ROWS)
+        for bad in (0, 366, "x", True, 1.5):
+            self.assertEqual(self.post(d, "/aif/delegations", {"days": bad})[0], 400)
+        plain = self.run_job(d, self.post(d, "/aif/delegations", {}))
+        timed = self.run_job(d, self.post(d, "/aif/delegations", {"days": 10}))
+        self.assertEqual(timed.total, plain.total + 1)
+        self.assertEqual(plain.action, "aif-delegations")
+        self.assertTrue("delegation lifetime set to 10 days" in timed.log_path.read_text())
+        self.assertFalse("delegation lifetime" in plain.log_path.read_text())
+
+    def test_a_fix_only_for_an_issue_that_is_present(self):
+        w, d = self.world()
+        self.host(d)
+        code, v = self.post(d, "/unms/fix", {"id": "unms-pull"})
+        self.assertEqual(code, 400)
+        code, v = self.post(d, "/unms/fix", {"id": "aif-source"})
+        self.assertEqual(code, 400)
+        self.host(d, systemctl_cat="unms-backend active enabled\nunms-frontend active disabled\n")
+        self.assertIn("outside-unms", [i["id"] for i in self.post(d, "/unms/issues")[1]["issues"]])
+        job = self.run_job(d, self.post(d, "/unms/fix", {"id": "outside-unms"}))
+        self.assertEqual((job.action, job.flavour, job.total), ("unms-fix", "outside-unms", 1))
+
+    def test_logs_sources_are_checked_and_the_tail_is_clamped(self):
+        w, d = self.world()
+        calls = self.host(d, rows=test_unms_ops.OURS_ROWS)
+        self.assertEqual(self.post(d, "/unms/logs", q={"src": ["x; reboot"]})[0], 400)
+        self.assertEqual(self.post(d, "/unms/logs", q={"src": ["unrelated"]})[0], 400)
+        code, v = self.post(d, "/unms/logs", q={"src": ["peer0.org1"], "tail": ["999999"]})
+        self.assertEqual((code, v["src"]), (200, "peer0.org1"))
+        self.assertTrue(any("docker logs --tail 2000 peer0.org1" in c for c in calls))
+        self.post(d, "/unms/logs", q={"src": ["unms"], "tail": ["1"]})
+        self.assertTrue(any("deploy/tossi-unms --tail=20 " in c for c in calls))
+        self.post(d, "/unms/logs", q={"src": ["unms"], "tail": ["abc"]})
+        self.assertTrue(any("--tail=300 " in c for c in calls))
+
+    def test_deploy_on_an_installed_unms_is_refused(self):
+        w, d = self.world()
+        self.host(d)
+        code, v = self.post(d, "/unms/deploy", {"password": "a-good-password", "aif": False})
+        self.assertEqual((code, v["detail"]), (400, "UNMS is already installed here: use Redeploy (it asks for the current admin password)"))
+
+    def test_the_smo_deploy_with_unms_refuses_an_outside_aif(self):
+        w, d = self.world()
+        self.host(d, fresh=True, rows=test_unms_ops.row("g", "running", "agent-identity-fabric", "/opt/old-aif"))
+        code, v = self.post(d, "/deploy", {"unms": {"password": "a-good-password", "aif": True}})
+        self.assertEqual(code, 400)
+        self.assertIn("outside-aif", v["detail"])
+        self.assertIsNone(d.job)
+
+    def test_a_password_change_keeps_the_viewers_and_signs_everyone_out(self):
+        from smo_agent import unms
+        w, d = self.world()
+        v = unms.operator_entry("viewer1", "viewer", "viewer-pass-1")
+        a = unms.operator_entry("admin", "admin", "the-old-password")
+        calls = self.host(d, secret={"OPERATORS": f"{a},{v}", "OPERATOR_SESSION_SECRET": "s"})
+        self.run_job(d, self.post(d, "/unms/password", {"old": "the-old-password", "new": "the-new-password"}))
+        import base64
+        doc = json.loads(base64.b64decode(next(c for c in calls if "kubectl apply" in c).split()[2]))
+        self.assertIn(v, doc["stringData"]["OPERATORS"].split(","))
+        self.assertNotEqual(doc["stringData"]["OPERATOR_SESSION_SECRET"], "s")
+
+    def test_issues_and_logs_do_not_read_the_whole_status(self):
+        w, d = self.world()
+        calls = self.host(d, rows=test_unms_ops.OURS_ROWS)
+        self.post(d, "/unms/issues")
+        self.assertFalse(any("get deploy" in c for c in calls))
+        del calls[:]
+        self.post(d, "/unms/logs", q={"src": ["peer0.org1"]})
+        self.assertEqual(len([c for c in calls if "docker ps" in c]), 1)
+        self.assertEqual(len(calls), 2)
+        del calls[:]
+        self.post(d, "/unms/logs", q={"src": ["unms"]})
+        self.assertFalse(any("docker ps" in c for c in calls))
+
+    def test_a_failed_status_read_still_has_the_whole_shape(self):
+        w, d = self.world()
+        def boom(cmd, timeout=60):
+            raise RuntimeError("no host")
+        d.sh = boom
+        v = self.post(d, "/unms")[1]
+        for k in ("target", "installed", "ready", "url", "image", "aif", "aif_containers", "smo", "pod", "aif_info", "outside", "why"):
+            self.assertIn(k, v)
+
+    def test_status_carries_the_new_keys(self):
+        w, d = self.world()
+        self.host(d, rows=test_unms_ops.OURS_ROWS)
+        v = self.post(d, "/unms")[1]
+        for k in ("pod", "aif_info", "outside", "installed", "aif_containers", "smo"):
+            self.assertIn(k, v)
+        self.assertEqual(self.post(d, "/jobs")[1], [])
 
 
 if __name__ == "__main__":

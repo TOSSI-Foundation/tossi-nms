@@ -110,7 +110,8 @@ def onap_fixes() -> dict:
         # of the value, so the KafkaUser gets the group `*`.
         {"name": '"*"', "type": "group", "patternType": "literal", "operations": ["Read"]},
         {"name": "policy-acruntime-participant", "type": "topic", "operations": ["Read", "Write"]},
-        {"name": "acm-ppnt-sync", "type": "topic", "operations": ["Read", "Write"]}]}} for p in PARTICIPANTS}}
+        {"name": "acm-ppnt-sync", "type": "topic", "operations": ["Read", "Write"]}]}} for p in PARTICIPANTS}
+        | {"policy-clamp-runtime-acm": {"customTimeout": {"maxStatusWaitMs": 300000}}}}
 
 
 def is_full(sel: dict) -> bool:

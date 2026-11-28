@@ -1,5 +1,6 @@
 "use client";
 
+import { failed } from "@/utils/cluster/view";
 import { useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, Kv, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
@@ -204,7 +205,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState("");
 
-  if (fl.error && !fl.data) return <RicProblem error={fl.error} what="release" />;
+  if (failed(fl) && !fl.data) return <RicProblem error={fl.error} what="release" />;
   const needs: Needs | undefined = fl.data?.needs;
   const flavour = fl.data?.flavours[0];
   const ports = fl.data?.ports;

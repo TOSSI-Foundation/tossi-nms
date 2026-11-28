@@ -1,5 +1,6 @@
 "use client";
 
+import { failed } from "@/utils/cluster/view";
 import { useState, type ReactNode } from "react";
 import { Running } from "@/components/tossi/deploy/Running";
 import { SmoA1Card } from "./A1";
@@ -234,8 +235,8 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState("");
 
-  if (fl.error && !fl.data) return <SmoProblem error={fl.error} what="flavours" />;
-  if (ch.error && !ch.data) return <SmoProblem error={ch.error} what="components" />;
+  if (failed(fl) && !fl.data) return <SmoProblem error={fl.error} what="flavours" />;
+  if (failed(ch) && !ch.data) return <SmoProblem error={ch.error} what="components" />;
   const needs: Needs | undefined = fl.data?.needs;
   const choices = ch.data?.components ?? [];
   // an SMO deployed (or deploying): its own choice is what the page shows, the operator's changes on top (operator

@@ -70,7 +70,7 @@ export const useFlavours = () =>
   useQuery({ queryKey: ["ric", "flavours"], queryFn: () => ricApi<Flavours>("/flavours"), retry: false, staleTime: 60_000 });
 
 export const useTargets = () =>
-  useQuery({ queryKey: ["ric", "targets"], queryFn: () => ricApi<Targets>("/targets"), retry: false, refetchInterval: 30_000 });
+  useQuery({ queryKey: ["ric", "targets"], queryFn: () => ricApi<Targets>("/targets"), retry: false, refetchInterval: (q) => (q.state.errorUpdatedAt > q.state.dataUpdatedAt ? 5_000 : 30_000) });
 
 /** Each server, looked at (read-only). Kept for a minute: the agent keeps its look as long, and a look asks each server over SSH. */
 export const useServers = () =>
@@ -91,8 +91,8 @@ export const useRegistration = (ms = 10_000) =>
 
 /** The E2 nodes the RIC's E2 Manager knows (each part of a gNB that set up E2: CU-CP, DU, CU-UP). */
 export type E2Node = { name: string; status: string; part: string; gnb: string };
-export const useE2Nodes = (ms = 10_000) =>
-  useQuery({ queryKey: ["ric", "e2", "nodes"], queryFn: () => ricApi<{ ok: boolean; why?: string; nodes: E2Node[] }>("/e2/nodes"), retry: false, refetchInterval: ms });
+export const useE2Nodes = (ms = 10_000, enabled = true) =>
+  useQuery({ queryKey: ["ric", "e2", "nodes"], queryFn: () => ricApi<{ ok: boolean; why?: string; nodes: E2Node[] }>("/e2/nodes"), enabled, retry: false, refetchInterval: ms });
 
 /** The xApps the RIC agent installs (its catalog), and which run on the selected server's RIC. */
 export type Xapp = { name: string; title: string; what: string; image: string; a1_types: number[]; installed: boolean; release_status: string; chart: string; pods: number; ready: number };

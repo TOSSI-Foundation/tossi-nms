@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, Field, Pill, type Tone } from "@/components/tossi/ui";
+import { Icon } from "@/components/tossi/Icon";
 import { serverLabel, smoApi, useSmoAdmin, useSmoRefresh, useTargets, type Health, type PodState } from "@/utils/smo/api";
 
 /** What an SMO page shows while the SMO agent cannot be read: it is not connected to this NMS, or it does not answer. */
@@ -18,38 +19,69 @@ export function SmoProblem({ error, what }: { error: Error | null; what: string 
   );
 }
 
+export function SourceChip({ agent, missing, up }: { agent: string; missing: string; up: boolean }) {
+  const tip = up ? `The ${agent} deploy agent is connected: ${missing} are available.` : `Read from the cluster. The ${agent} deploy agent is not answering, so ${missing} are not available.`;
+  return (
+    <span className={`t-src t-src--${up ? "agent" : "cluster"}`} tabIndex={0} aria-label={tip}>
+      {up ? "Agent connected" : "Live from the cluster"}
+      <span className="t-src__tip" aria-hidden="true">{tip}</span>
+    </span>
+  );
+}
+
+export function SourceActions({ agentDown, fromCluster, agent, missing, pick }: { agentDown: boolean; fromCluster: boolean; agent: string; missing: string; pick: ReactNode }) {
+  const here = (
+    <span className="t-target">
+      <span className="t-faint">Server</span>
+      <span className="t-mono">{serverLabel("host")}</span>
+    </span>
+  );
+  return (
+    <div className="t-source">
+      {agentDown || !fromCluster ? <SourceChip agent={agent} missing={missing} up={!agentDown} /> : <span className="t-src t-src--wait">Connecting…</span>}
+      {agentDown ? here : pick}
+    </div>
+  );
+}
+
 /** The server the SMO goes on: the agent's choice, changed here by an admin (the Deploy page shows what each server is). */
 export function TargetPick({ disabled }: { disabled?: boolean }) {
   const t = useTargets();
   const refresh = useSmoRefresh();
   const { admin, why } = useSmoAdmin();
   const [err, setErr] = useState("");
-  if (t.isPending) return <span className="t-faint">Reading the servers…</span>;
-  if (!t.data) return <span className="t-faint">{t.error?.message ?? "No servers"}</span>;
+  if (!t.data) return <span className="t-target"><span className="t-faint">Server</span><span className="t-mono">{t.isPending ? "…" : serverLabel("host")}</span></span>;
+  const one = t.data.targets.length < 2;
   return (
-    <Field label="Server" hint={err || (admin ? undefined : why)}>
-      <select
-        className="t-input t-mono"
-        value={t.data.selected}
-        disabled={!admin || disabled}
-        title={disabled ? "A job is running on the selected server" : admin ? undefined : why}
-        onChange={async (e) => {
-          setErr("");
-          try {
-            await smoApi("/targets", { name: e.target.value });
-            refresh();
-          } catch (x) {
-            setErr(x instanceof Error ? x.message : String(x));
-          }
-        }}
-      >
-        {t.data.targets.map((n) => (
-          <option key={n} value={n}>
-            {serverLabel(n)}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <span className="t-target" title={err || (admin ? undefined : why)}>
+      <span className="t-faint">Server</span>
+      {one ? (
+        <span className="t-mono">{serverLabel(t.data.selected)}</span>
+      ) : (
+        <select
+          className="t-input t-mono"
+          value={t.data.selected}
+          disabled={!admin || disabled}
+          title={disabled ? "A job is running on the selected server" : admin ? undefined : why}
+          onChange={async (e) => {
+            setErr("");
+            try {
+              await smoApi("/targets", { name: e.target.value });
+              refresh();
+            } catch (x) {
+              setErr(x instanceof Error ? x.message : String(x));
+            }
+          }}
+        >
+          {t.data.targets.map((n) => (
+            <option key={n} value={n}>
+              {serverLabel(n)}
+            </option>
+          ))}
+        </select>
+      )}
+      {err && <span className="t-target__err">{err}</span>}
+    </span>
   );
 }
 
@@ -107,5 +139,33 @@ export function SmoTerm({ text, title, state }: { text: string; title: ReactNode
           : "—"}
       </pre>
     </div>
+  );
+}
+
+export function FoldCard({ id, title, meta, children }: { id: string; title: string; meta?: ReactNode; children: ReactNode }) {
+  const key = `tossi.fold.${id}`;
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(key) === "0") setOpen(false);
+    } catch {}
+  }, [key]);
+  const flip = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem(key, open ? "0" : "1");
+    } catch {}
+  };
+  const button = (
+    <button type="button" className="t-btn t-btn--sm t-fold" aria-expanded={open} onClick={flip}>
+      <Icon.chevronDown size={14} className={open ? "" : "t-fold--shut"} />
+      {open ? "Collapse" : "Expand"}
+    </button>
+  );
+  return (
+    <Card>
+      <CardHead title={title} meta={meta} actions={button} />
+      {open && <div className="t-card__body">{children}</div>}
+    </Card>
   );
 }

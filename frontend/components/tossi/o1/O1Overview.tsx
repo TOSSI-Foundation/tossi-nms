@@ -1,11 +1,13 @@
 "use client";
 
+import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { AssistBox } from "@/components/tossi/AssistBox";
 import Link from "next/link";
 import { useState } from "react";
 import { Card, CardHead, Field, Kv, PageHead, Pill, Stat } from "@/components/tossi/ui";
 import { O1Problem, PhasePill } from "./common";
 import { HopChain, HopTable, NoRans, ProblemCard, StateBanner, Timeline } from "./O1Parts";
+import { failed } from "@/utils/cluster/view";
 import { firstProblem, hopCounts, since, useO1Config, useRanStatus, useRans } from "@/utils/o1/api";
 
 const SUB = "The RANs connected to the SMO over O1: whether each one works, link by link from the gNB to the performance data, and what to fix first.";
@@ -18,7 +20,7 @@ export function O1Overview() {
   const list = rans.data ?? [];
   const name = pick && list.some((r) => r.name === pick) ? pick : list[0]?.name;
   const s = useRanStatus(name);
-  if (rans.error && !rans.data) return <O1Problem error={rans.error} what="RANs" />;
+  if (failed(rans)) return <O1Problem error={rans.error} what="RANs" />;
   const st = s.data;
   const counts = hopCounts(st?.hops);
   const first = firstProblem(st?.hops);
@@ -52,6 +54,7 @@ export function O1Overview() {
             <Stat icon="coordinator" label="State" value={<PhasePill phase={st?.phase ?? ran?.phase} />} sub={name} bar={st?.phase === "failing" ? "rose" : st?.phase === "healthy" ? "leaf" : "navy"} />
             <Stat icon="servers" label="Links that work" value={st?.hops?.length ? `${counts.ok} of ${counts.total}` : "—"} sub={counts.problems ? `${counts.problems} broken` : counts.unknown ? `${counts.unknown} cannot be seen` : undefined} />
             <Stat icon="clock" label={st?.phase === "deploying" ? "Connecting for" : "Connected for"} value={st?.phase === "healthy" || st?.phase === "degraded" ? since(st?.since) : "—"} />
+            <ServiceSwitch unit="tossi-o1-agent" label="O1 agent" what="the O1 agent" invalidate={["o1"]} stopDetail="The O1 links to the RANs are not watched or changed until it is started again." />
           </div>
 
           <StateBanner status={st} />
