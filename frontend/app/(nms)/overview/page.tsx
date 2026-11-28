@@ -1271,11 +1271,6 @@ export default function OverviewPage() {
             />
           }
         />
-          }
-          counters={mcCounters}
-          hours={hours}
-          alarms={alarmHours}
-        />
       )}
 
       <Setup deploying={deploying ? busyOn : null} coreOn={deployed === true ? coreServer || "this server" : ""} servers={servers.length} />
