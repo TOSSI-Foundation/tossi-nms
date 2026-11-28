@@ -43,6 +43,7 @@ var adminWrites = map[string]map[string]bool{
 	"/api/v1/agents/intent":  nil,
 	"/api/v1/agents/execute": nil,
 	"/api/v1/agents/reject":  nil,
+	"/api/v1/agents/report":  nil, // the operator tells one agent a problem (it investigates)
 }
 
 // a change's decision through the Change Engine: POST /api/v1/agents/change-records/<id>/<op>

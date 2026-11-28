@@ -14,6 +14,7 @@ import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
 import { ViewSwitch, useView } from "@/components/tossi/ran/tabs/RanTab";
 import { SmoAgents } from "@/components/tossi/smo/SmoAgents";
 import { AgentControl } from "@/components/tossi/agents/AgentControl";
+import { ReportProblem } from "@/components/tossi/agents/ReportProblem";
 import { useAuth } from "@/utils/auth";
 import { DOMAIN_KEY, MdoTop, OrchDrawer, SharedStrip, tierOf, useOrchPanel, useOrchestrators } from "@/components/tossi/Orchestrators";
 
@@ -613,6 +614,7 @@ function AgentsView() {
                 ["Last action", cur.lastAction ? `${cur.lastAction.text} (${ago(cur.lastAction.at, now)})` : "None"],
               ]}
             />
+            {cur.domain !== "master" && <ReportProblem agent={cur.id} admin={isAdmin} />}
             {(cur.checks ?? []).length > 0 && (
               <div>
                 <div className="t-section-title">Checks it runs{cur.state === "unreachable" ? " · last known" : ""}</div>
