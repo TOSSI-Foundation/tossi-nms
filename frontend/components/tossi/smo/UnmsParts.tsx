@@ -6,7 +6,7 @@ import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { DEFAULT_OWNER, UNMS_DEFAULT, UnmsFields, unmsWhy, type UnmsChoice } from "./Unms";
 import { useAttempt } from "./unmsApi";
-import { instState, newPasswordWhy, type InstState, type Outside, type UStatus } from "./unmsLogic";
+import { instState, newPasswordWhy, type InstState, type Outside, type UStatus, operatorsText } from "./unmsLogic";
 import { hereLink } from "@/utils/smo/model";
 
 export type Gate = { off: boolean; why: string };
@@ -79,7 +79,7 @@ export function Fact({ k, v, mono = false }: { k: string; v: ReactNode; mono?: b
   return <div className="t-unms-fact"><dt className="t-faint">{k}</dt><dd className={mono ? "t-mono" : undefined}>{v}</dd></div>;
 }
 
-export function StatusCard({ st }: { st: UStatus }) {
+export function StatusCard({ st, fresh = false }: { st: UStatus; fresh?: boolean }) {
   const s = STATE_PILL[instState(st)];
   const p = st.pod;
   return (
@@ -99,6 +99,7 @@ export function StatusCard({ st }: { st: UStatus }) {
             <Fact k="Restarts" v={p ? p.restarts : "—"} />
             <Fact k="Up since" v={p?.since ? stamp(p.since * 1000) : "—"} />
             <Fact k="AIF" v={st.aif ? `on (${st.aif_containers} containers)` : "off"} />
+            {fresh && !!st.operators?.length && <Fact k="Sign in as" v={`${operatorsText(st.operators)}, with the password set at deploy`} mono />}
           </dl>
         )}
       </div>

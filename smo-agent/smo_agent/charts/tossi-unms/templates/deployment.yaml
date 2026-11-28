@@ -39,10 +39,10 @@ spec:
             {{- end }}
             {{- if .Values.aif.enabled }}
             - {name: AIF_ENABLED, value: "true"}
-            - {name: AIF_HOME, value: /aif}
-            - {name: TOOL_TLS_CERT, value: "/aif/{{ .Values.aif.toolCert }}"}
-            - {name: TOOL_TLS_KEY, value: "/aif/{{ .Values.aif.toolKey }}"}
-            - {name: TOOL_CLIENT_CA, value: "/aif/{{ .Values.aif.clientCa }}"}
+            - {name: AIF_HOME, value: {{ .Values.aif.home | quote }}}
+            - {name: TOOL_TLS_CERT, value: "{{ .Values.aif.home }}/{{ .Values.aif.toolCert }}"}
+            - {name: TOOL_TLS_KEY, value: "{{ .Values.aif.home }}/{{ .Values.aif.toolKey }}"}
+            - {name: TOOL_CLIENT_CA, value: "{{ .Values.aif.home }}/{{ .Values.aif.clientCa }}"}
             - {name: TOOL_ALLOWED_CLIENT_CN, value: {{ .Values.aif.clientCn | quote }}}
             {{- else }}
             - {name: AIF_ENABLED, value: "false"}
@@ -75,7 +75,7 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /data}
             {{- if .Values.aif.enabled }}
-            - {name: aif, mountPath: /aif}
+            - {name: aif, mountPath: {{ .Values.aif.home | quote }}}
             {{- end }}
             {{- with .Values.smo.kubeconfigSecret }}
             - {name: smo-access, mountPath: /etc/unms-smo, readOnly: true}

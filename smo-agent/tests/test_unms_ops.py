@@ -39,6 +39,10 @@ class UnmsOps(unittest.TestCase):
         self.assertEqual(unms_ops.node_of(sh, "192.0.2.2"), ("b", "192.0.2.2"))
         self.assertEqual(unms_ops.node_of(sh, ""), ("a", "192.0.2.1"))
 
+    def test_operators_are_names_and_roles_only(self):
+        self.assertEqual(unms_ops.operators("admin:admin:s1:scrypt$ab,ana:viewer:s2:scrypt$cd,bad\n"), [{"name": "admin", "role": "admin"}, {"name": "ana", "role": "viewer"}])
+        self.assertEqual(unms_ops.operators(""), [])
+
     def test_look_reads_the_deployment_and_says_when_nothing_runs(self):
         dep = {"spec": {"replicas": 1, "template": {"spec": {"containers": [{"image": "docker.io/adityagairola23/unms:3349254", "env": [{"name": "AIF_ENABLED", "value": "true"}]}]}}},
                "status": {"readyReplicas": 1}}
@@ -293,6 +297,16 @@ class Issues(unittest.TestCase):
         self.assertEqual(len(unms_issues.fix_steps("aif-delegations", status())), 3)
         self.assertEqual(len(unms_issues.fix_steps("aif-delegations", status(installed=False))), 1)
         self.assertIn("rm -f", unms_issues.fix_steps("aif-tool-cert", status())[0][1])
+
+    def test_credentials_unreadable_in_the_pod_is_an_issue_with_a_fix(self):
+        from smo_agent import unms_issues
+        st = {"ready": True, "aif": True, "aif_info": {"installed": True}}
+        bad = lambda c, t=30: (0, "bad /x/agents/provisioned/a/agent.crt\nchecked\n")  # noqa: E731
+        good = lambda c, t=30: (0, "checked\n")  # noqa: E731
+        self.assertEqual([i["id"] for i in unms_issues.creds_issues(st, bad)], ["aif-agent-creds"])
+        self.assertEqual(unms_issues.creds_issues(st, good), [])
+        self.assertEqual(unms_issues.creds_issues({**st, "aif": False}, bad), [])
+        self.assertIn("chown -R 1000:1000 agents/provisioned", unms_issues.fix_steps("aif-agent-creds", status())[0][1])
 
     def test_new_agent_credentials_are_handed_to_the_unms_user(self):
         from smo_agent import aif, unms_issues

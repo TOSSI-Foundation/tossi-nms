@@ -7,7 +7,7 @@ export type AifInfo = { home: string; installed: boolean; expires: number | null
 export type Outside = { unms_units: { name: string; active: boolean; enabled: boolean }[]; aif: null | { home: string; running: number; total: number } };
 export type UStatus = {
   target: string; installed: boolean; ready: boolean; url: string; host_ips?: string[]; image: string; aif: boolean; aif_containers: number;
-  pod: Pod | null; aif_info: AifInfo; outside: Outside; why?: string;
+  pod: Pod | null; aif_info: AifInfo; outside: Outside; why?: string; operators?: { name: string; role: string }[];
 };
 export type Issue = { id: string; title: string; detail: string; solution: string; fixable: boolean; confirm: string };
 export type LogView = "all" | "unms" | "aif";
@@ -30,6 +30,11 @@ export const actionText = (j: { action: string; flavour?: string }) =>
 export const isUnmsJob = (j: { action: string }) => j.action.startsWith("unms-") || j.action.startsWith("aif-");
 
 export const RECENT_S = 600;
+
+export const deployedRecently = (jobs: UJob[], now = Date.now() / 1000) =>
+  jobs.some((j) => (j.action === "unms-deploy" || j.action === "unms-redeploy") && j.state === "ok" && now - (j.ended ?? 0) < RECENT_S);
+
+export const operatorsText = (ops: { name: string; role: string }[] | undefined) => (ops ?? []).map((o) => `${o.name} (${o.role})`).join(" · ");
 
 export function pickJob(jobs: UJob[], picked: string | null, now = Date.now() / 1000): string | null {
   const mine = jobs.filter(isUnmsJob);

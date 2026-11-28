@@ -23,6 +23,7 @@ SECRET = "tossi-unms"
 IMAGE = "docker.io/adityagairola23/unms:3349254"
 PORT = 3000
 TOOL_PORT = 8181
+PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 
 def operator_entry(name: str, role: str, password: str, salt: str | None = None) -> str:
@@ -77,6 +78,7 @@ def helm_args(node: str, image: str = IMAGE, aif: bool = True, aif_home: str = "
            f"aif.enabled={'true' if aif else 'false'}"]
     if aif and aif_home:
         out.append(f"aif.home={aif_home}")
+        out.append(f"env.PATH={aif_home}/.tossi-bin:{PATH}")
     if smo_secret:
         out.append(f"smo.kubeconfigSecret={smo_secret}")
     if smo_address:

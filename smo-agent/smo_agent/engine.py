@@ -573,7 +573,22 @@ class Deployer:
                               remote=remote, pre=pre)
         if ok:
             self._set(unms_smo=smo)
+            if with_aif:
+                self.ensure_shim(force=True)
         return ok
+
+    def ensure_shim(self, force: bool = False) -> None:
+        if force or Path(aif.HOME, "scripts").is_dir():
+            self.sh(aif.shim_cmd(aif.HOME, aif.sync_token(self.cfg.state_dir)), 30)
+
+    def aif_sync(self, target: str) -> dict:
+        cmd = aif.SYNC_CMDS.get(target)
+        if not cmd:
+            raise ValueError("target must be validate-agents or provision-reprovision")
+        if self.job:
+            raise Busy(f"{self.job.action} {self.job.flavour} is still running ({self.job.id})")
+        rc, out = self.sh(f"cd {shlex.quote(aif.HOME)} && {cmd}", 600)
+        return {"rc": rc, "output": "\n".join(out.splitlines()[-200:])}
 
     def unms_deploy(self, user: str, admin_password: str, with_aif: bool = True, owner: str = "", smo: str = "",
                     replace_aif: bool = False) -> Job:
@@ -635,6 +650,7 @@ class Deployer:
     def unms_restart(self, user: str) -> Job:
         if not self._look()["installed"]:
             raise ValueError("no UNMS is installed here")
+        self.ensure_shim()
         return self._steps_job("unms-restart", "unms", user, unms_ops.RESTART)
 
     def unms_password(self, user: str, old: str, new: str) -> Job:

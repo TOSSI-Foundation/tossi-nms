@@ -8,16 +8,16 @@ import { failed, targetIsLocal } from "@/utils/cluster/view";
 import { MISSING, SUB, UnmsCluster } from "./UnmsCluster";
 import { useSmoAdmin, useSmoRefresh, useTargets } from "@/utils/smo/api";
 import { startJob, useIssues, useUJobs, useUStatus } from "./unmsApi";
-import { pickJob, type UStatus } from "./unmsLogic";
+import { deployedRecently, pickJob, type UStatus } from "./unmsLogic";
 import { DeployForm, ManageCard, StatusCard, type Act } from "./UnmsParts";
 import { AifCard } from "./UnmsAif";
 import { ActivityCard, LogsCard } from "./UnmsActivity";
 import { IssueChip, IssuesDialog } from "./UnmsIssues";
 
-function Body({ st, act }: { st: UStatus; act: Act }) {
+function Body({ st, act, fresh }: { st: UStatus; act: Act; fresh: boolean }) {
   return (
     <>
-      <StatusCard st={st} />
+      <StatusCard st={st} fresh={fresh} />
       {st.installed ? <ManageCard st={st} act={act} /> : <DeployForm st={st} act={act} />}
       {(st.aif_info.installed || st.outside.aif) && <AifCard st={st} act={act} />}
     </>
@@ -58,7 +58,7 @@ export function UnmsPage() {
       <ErrLine text={t.error?.message ?? ""} />
       {q.data ? (
         <>
-          <Body st={q.data} act={act} />
+          <Body st={q.data} act={act} fresh={deployedRecently(jobs)} />
           <ActivityCard id={id} jobs={jobs} onPick={setPicked} issues={issues.length} />
           <LogsCard st={q.data} />
         </>

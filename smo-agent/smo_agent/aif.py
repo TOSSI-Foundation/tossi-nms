@@ -15,10 +15,13 @@ The wiring, both ways:
   definitions(dir)    the UNMS agents' manifests in a source tree (agents/*.yaml, the template excluded)
   override(...)       docker-compose.tossi.yml: the Docker Hub images, no build, restarts, the gateway -> UNMS link
   steps(...)          the shell steps on the server, in order: (title, command)
+  shim_cmd(...)       the command that writes <home>/.tossi-bin/make: what UNMS's `make validate-agents` and `make provision-reprovision` reach this agent through
 """
 from __future__ import annotations
 
+import base64
 import os
+import secrets
 import shlex
 from pathlib import Path
 
@@ -33,6 +36,62 @@ GO = 'PATH="/usr/local/go/bin:$PATH"'
 TO_UNMS = " && chown -R 1000:1000 agents/provisioned"
 WAIT_ID = "timeout 180 bash -c 'until (exec 3<>/dev/tcp/127.0.0.1/8082) 2>/dev/null; do sleep 2; done' && sleep 5 && "
 PROJECTS = ("agent-identity-fabric", "network")
+SYNC_PATH = "/api/smo/aif/sync"
+SYNC_CMDS = {"validate-agents": "python3 scripts/validate-agents.py",
+             "provision-reprovision": f"{GO} make provision-reprovision ARGS=--yes </dev/null{TO_UNMS}"}
+SHIM = """#!/usr/bin/env node
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const target = process.argv[2];
+if (target !== "validate-agents" && target !== "provision-reprovision") {
+  console.error("only validate-agents and provision-reprovision run here");
+  process.exit(2);
+}
+const token = fs.readFileSync(path.join(__dirname, "token"), "utf8").trim();
+const url = new URL(process.env.TOSSI_AIF_SYNC_URL || "http://127.0.0.1:8097/api/smo/aif/sync");
+const body = JSON.stringify({ target });
+const req = http.request(url, { method: "POST", timeout: 650000, headers: {
+  "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), Authorization: "Bearer " + token } }, (res) => {
+  let data = "";
+  res.on("data", (c) => (data += c));
+  res.on("end", () => {
+    if (res.statusCode !== 200) {
+      console.error(data);
+      process.exit(1);
+    }
+    const r = JSON.parse(data);
+    process.stdout.write(r.output || "", () => process.exit(r.rc));
+  });
+});
+req.on("timeout", () => req.destroy(new Error("timed out")));
+req.on("error", (e) => {
+  console.error(e.message);
+  process.exit(1);
+});
+req.end(body);
+"""
+
+
+def sync_token(state_dir: Path) -> str:
+    env = os.environ.get("TOSSI_SMO_AIF_SYNC_TOKEN", "").strip()
+    f = Path(state_dir) / "aif-sync-token"
+    if env:
+        return env
+    if not f.is_file():
+        f.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as w:
+            w.write(secrets.token_urlsafe(32))
+    return f.read_text().strip()
+
+
+def shim_cmd(home: str, token: str, uid: int = 1000) -> str:
+    d = shlex.quote(f"{home}/.tossi-bin")
+    put = lambda name, text, mode: (f"printf %s {shlex.quote(base64.b64encode(text.encode()).decode())} | base64 -d > {d}/{name} && "
+                                    f"chmod {mode} {d}/{name}")
+    return (f"mkdir -p {d} && {put('make', SHIM, '755')} && {put('token', token, '600')} && chmod 755 {d} && "
+            f"chown -R {uid}:{uid} {d}")
 
 
 def definitions(src: str) -> list[str]:

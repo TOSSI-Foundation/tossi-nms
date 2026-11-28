@@ -190,7 +190,7 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
     job.step("UNMS: its chart onto the server, then installed")
     put_tree(sh, unms.CHART, CHART_DIR)
     node, ip = node_of(sh, address)
-    sets = " ".join(f"--set {shlex.quote(v)}" for v in unms.helm_args(
+    sets = " ".join(f"--set{'-string' if v.startswith('image.tag=') else ''} {shlex.quote(v)}" for v in unms.helm_args(
         node, aif=with_aif, aif_home=aif.HOME, smo_secret=SMO_SECRET if remote else "", smo_address=(remote or {}).get("address", "")))
     rc, _ = run(job, f"helm upgrade --install {unms.RELEASE} {shlex.quote(CHART_DIR)} -n {unms.NAMESPACE} --create-namespace "
                      f"{sets} --wait --timeout 15m", 1200)
@@ -199,6 +199,11 @@ def install(job, run, sh, address: str, admin_password: str, with_aif: bool, aif
     job.log(f"== UNMS is up: http://{ip or node}:{unms.PORT} (sign in as admin with the password given in the NMS)"
             + ("; its agents call their tools through AIF" if with_aif else "; AIF is off: agent tool calls are not gateway-checked"))
     return True
+
+
+def operators(out: str) -> list[dict]:
+    rows = [e.split(":") for e in out.strip().split(",") if e]
+    return [{"name": r[0], "role": r[1]} for r in rows if len(r) >= 2 and r[1] in ("admin", "viewer")]
 
 
 def look(sh, address: str) -> dict:
@@ -210,8 +215,9 @@ def look(sh, address: str) -> dict:
            for e in c.get("env") or []}
     rc, ps = sh(unms_view.DOCKER_PS, 30)
     boxes = unms_view.aif_info(unms_view.containers(ps) if rc == 0 else [], "")["containers"]
+    rc_ops, ops = sh(f"kubectl -n {unms.NAMESPACE} get secret {unms.RELEASE} -o jsonpath='{{.data.OPERATORS}}' 2>/dev/null | base64 -d 2>/dev/null", 20) if d else (1, "")
     rc, ips = sh("hostname -I", 10)
-    return {"installed": bool(d), "ready": bool(d) and ready >= max(want, 1), "url": f"http://{address}:{unms.PORT}" if d else "",
+    return {"installed": bool(d), "operators": operators(ops) if rc_ops == 0 else [], "ready": bool(d) and ready >= max(want, 1), "url": f"http://{address}:{unms.PORT}" if d else "",
             "aif": env.get("AIF_ENABLED") == "true", "aif_containers": sum(1 for b in boxes if b["state"] == "running"), "aif_total": len(boxes),
             "host_ips": [x for x in ips.split() if "." in x] if rc == 0 else [],
             "image": ((d.get("spec") or {}).get("template", {}).get("spec", {}).get("containers") or [{}])[0].get("image", ""),

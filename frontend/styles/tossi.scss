@@ -597,6 +597,7 @@ html[data-nav-collapsed] .t-sidebar-wrap:not(.is-ready) {
   padding: 16px 32px 48px;
   max-width: 1520px;
 }
+.t-page > .t-card + .t-card, .t-page > .t-card + .t-grid, .t-page > .t-grid + .t-card, .t-page > .t-seg + .t-card { margin-top: 16px; }
 
 /* ---------------------------------------------------------- top bar */
 
@@ -5927,7 +5928,8 @@ button.t-orch__row {
 .t-unms-fact { display: contents; }
 .t-unms-fact dt { margin: 0; }
 .t-unms-fact dd { margin: 0; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
-.t-unms-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.t-unms-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px; }
+.t-unms-buttons .t-btn { min-height: 52px; padding: 12px 30px; font-size: 17px; font-weight: 500; }
 .t-unms-panel { display: grid; gap: 14px; padding: 16px 18px; width: 100%; max-width: 640px; }
 .t-unms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
 .t-unms-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }

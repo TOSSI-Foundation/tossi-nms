@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import aif, unms, unms_ops
 
-IDS = ("outside-unms", "outside-aif", "unms-crash", "unms-pull", "aif-down", "aif-delegations", "aif-tool-cert", "compose-missing", "aif-source")
+IDS = ("outside-unms", "outside-aif", "unms-crash", "unms-pull", "aif-down", "aif-delegations", "aif-tool-cert", "aif-agent-creds", "compose-missing", "aif-source")
 CRASH = ("CrashLoopBackOff", "Error")
 PULL = ("ImagePullBackOff", "ErrImagePull")
 SOON_S = 3 * 86400
@@ -83,9 +83,25 @@ def aif_issues(st: dict, probe: str) -> list[dict]:
     return res
 
 
+CREDS_IN_POD = ('for e in "$AIF_HOME"/agents/provisioned/*/agent.env; do [ -r "$e" ] || { echo "bad $e"; continue; }; '
+                'for p in $(sed -n "s/^AGENT_[A-Z]*_PATH=//p" "$e" | tr -d \'"\'); do [ -r "$p" ] || echo "bad $p"; done; done; echo checked')
+
+
+def creds_issues(st: dict, sh) -> list[dict]:
+    if not (st.get("ready") and st.get("aif") and (st.get("aif_info") or {}).get("installed")):
+        return []
+    out = sh(f"kubectl -n {unms.NAMESPACE} exec deploy/{unms.RELEASE} -c unms -- sh -c {shlex.quote(CREDS_IN_POD)} 2>&1", 30)[1]
+    bad = [l[4:] for l in out.splitlines() if l.startswith("bad ")]
+    if "checked" not in out or not bad:
+        return []
+    return [issue("aif-agent-creds", "UNMS cannot read its agents' AIF credentials",
+                  f"{len(bad)} file(s) not readable inside the UNMS pod, e.g. {bad[0]}. Every agent tool call fails as 'the identity fabric was unreachable'.",
+                  "Hand the credentials to the UNMS user and restart UNMS. If it stays, Redeploy UNMS: its chart mounts AIF at the same path as on the server.")]
+
+
 def detect(st: dict, sh, source: str = "") -> list[dict]:
     probe = sh(PROBE, 30)[1]
-    res = outside_issues(st) + pod_issues(st, sh) + aif_issues(st, probe)
+    res = outside_issues(st) + pod_issues(st, sh) + aif_issues(st, probe) + creds_issues(st, sh)
     if "compose=" in probe and "compose=0" not in probe:
         res.append(issue("compose-missing", "Docker Compose v2 is missing", "docker compose version fails.",
                          "Install Docker Compose v2 (the NMS's own AIF steps need it)."))
@@ -131,6 +147,8 @@ def fix_steps(id_: str, st: dict) -> list[tuple[str, str]]:
         d = shlex.quote(f"{aif.HOME}/unms-tool-tls")
         return [("AIF: a new tool-server certificate", f"rm -f {d}/server.crt {d}/server.key; {aif.tls_cmd(aif.HOME)}"),
                 ("AIF: the gateway uses it", f"{aif.compose_cmd(aif.HOME)} up -d --no-deps --force-recreate gateway")] + restart_if(st)
+    if id_ == "aif-agent-creds":
+        return [("AIF: the agents' credentials readable by UNMS", f"cd {shlex.quote(aif.HOME)} && chown -R 1000:1000 agents/provisioned")] + restart_if(st)
     if id_ == "compose-missing":
         return [("AIF: Docker Compose v2", aif.COMPOSE)]
     return []

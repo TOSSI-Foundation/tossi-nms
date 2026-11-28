@@ -1,5 +1,5 @@
 import { readStored } from "./unmsApi";
-import { gatewayName, leftText, lifeDays, logSource, pickLines, pickJob, withDefaults, barTone, daysLeft, instState, issueChip, jobLabel, jobPct, logFor, newPasswordWhy, splitLog, type UStatus } from "./unmsLogic";
+import { deployedRecently, operatorsText, gatewayName, leftText, lifeDays, logSource, pickLines, pickJob, withDefaults, barTone, daysLeft, instState, issueChip, jobLabel, jobPct, logFor, newPasswordWhy, splitLog, type UStatus } from "./unmsLogic";
 
 const step = (state: "done" | "current" | "todo" | "failed", label = "UNMS: x") => ({ label, state });
 
@@ -98,5 +98,18 @@ describe("delegations and log helpers", () => {
     g.window = { localStorage: { getItem: () => "42" } };
     expect(readStored("k", 1)).toBe(42);
     delete g.window;
+  });
+});
+
+describe("sign-in names after a deploy", () => {
+  const j = (action: string, state: string, ended: number) => ({ id: action, action, state, steps: [], started: ended - 60, ended }) as unknown as Parameters<typeof deployedRecently>[0][number];
+  it("shows for 10 minutes after a deploy or redeploy that worked", () => {
+    expect(deployedRecently([j("unms-redeploy", "ok", 1000)], 1000 + 300)).toBe(true);
+    expect(deployedRecently([j("unms-redeploy", "ok", 1000)], 1000 + 601)).toBe(false);
+    expect(deployedRecently([j("unms-deploy", "failed", 1000)], 1100)).toBe(false);
+    expect(deployedRecently([j("unms-restart", "ok", 1000)], 1100)).toBe(false);
+  });
+  it("lists the names with their roles", () => {
+    expect(operatorsText([{ name: "admin", role: "admin" }, { name: "ana", role: "viewer" }])).toBe("admin (admin) · ana (viewer)");
   });
 });
