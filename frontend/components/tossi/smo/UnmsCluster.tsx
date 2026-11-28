@@ -60,7 +60,7 @@ function UnmsFacts() {
 
 export function UnmsCluster() {
   const ns = useNamespaces();
-  const head = <PageHead title="UNMS" sub={SUB} actions={<SourceActions agentDown fromCluster agent="SMO" missing={MISSING} pick={null} />} />;
+  const head = <PageHead title="UNMS overview" sub={SUB} actions={<SourceActions agentDown fromCluster agent="SMO" missing={MISSING} pick={null} />} />;
   if (!ns.data) return <>{head}<span className="t-faint">{ns.error?.message ?? "Reading UNMS…"}</span></>;
   if (!ns.data.names.includes(NS)) return <>{head}<Card><Empty icon="coordinator" title="UNMS is not installed on this cluster" /></Card></>;
   return (

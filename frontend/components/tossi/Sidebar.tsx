@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/utils/auth";
 import { ALL_SITES, useAgents, useSite } from "@/utils/agents/hooks";
 import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
@@ -19,7 +19,9 @@ import { useUnmsSite } from "./unms/shared";
 // sep: a divider above the item; also: other pages that light it (the tabs of its page)
 type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?: string[]; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean; nested?: boolean };
 // A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
-type Section = { id: string; label?: string; items: Item[] };
+type Group = { id: string; label: string; items: Item[] };
+type Section = { id: string; label?: string; items: Item[]; groups?: Group[] };
+const allItems = (s: Section) => [...s.items, ...(s.groups ?? []).flatMap((g) => g.items)];
 
 // Which labelled sections are open, as { [section id]: boolean }; a missing id is CLOSED (operator 2026-11-26: every
 // section starts closed, one click opens it, and it stays as the operator left it).
@@ -77,14 +79,29 @@ const NAV: Section[] = [
     ],
   },
   {
+    id: "apps",
+    label: "Intelligent RAN Apps",
+    items: [],
+    groups: [
+      { id: "apps-xapps", label: "xApps", items: [] },
+      {
+        id: "apps-rapps",
+        label: "rApps",
+        items: [
+          { href: "/smo/unms", label: "UNMS overview", icon: "shield" },
+          { href: "/smo/unms/console", label: "UNMS console", icon: "shield" },
+        ],
+      },
+      { id: "apps-dapps", label: "dApps", items: [] },
+    ],
+  },
+  {
     id: "smo",
     label: "TOSSI SMO",
     items: [
       { href: "/smo/overview", label: "Overview", icon: "coordinator" },
       { href: "/smo/deploy", label: "Deploy", icon: "play" },
       { href: "/smo/components", label: "Components", icon: "servers" },
-      { href: "/smo/unms", label: "UNMS", icon: "shield" },
-      { href: "/smo/unms/console", label: "UNMS console", icon: "shield", nested: true },
       { href: "/smo/ops", label: "Ops agent", icon: "agents" },
       // O1: how the SMO reaches each RAN (its own pages, grouped under the SMO it belongs to)
       { href: "/o1/overview", label: "O1 overview", icon: "coordinator", sep: true },
@@ -123,7 +140,7 @@ const NAV: Section[] = [
 ];
 /** every page in the menu, plus the Glossary, with its section: what Find (components/tossi/Search.tsx) offers */
 export const PAGES: { href: string; label: string; section: string; adminOnly?: boolean }[] = [
-  ...NAV.flatMap((s) => s.items.map((it) => ({ href: it.href, label: it.label, section: s.label ?? "Start", adminOnly: it.adminOnly }))),
+  ...NAV.flatMap((s) => allItems(s).map((it) => ({ href: it.href, label: it.label, section: s.label ?? "Start", adminOnly: it.adminOnly }))),
   { href: "/ran-kpis", label: "RAN KPIs", section: "TOSSI RAN" },
   { href: "/ran/cells", label: "Cells", section: "TOSSI RAN" },
   { href: "/ran/ues", label: "UEs", section: "TOSSI RAN" },
@@ -135,11 +152,11 @@ const OTHER_PAGES: Record<string, string> = { "/ran-kpis": "RAN KPIs", "/ran/cel
 
 /** a page's name, for the browser tab */
 export function pageName(pathname: string): string | undefined {
-  return NAV.flatMap((s) => s.items).find((it) => it.href === pathname)?.label ?? OTHER_PAGES[pathname];
+  return NAV.flatMap(allItems).find((it) => it.href === pathname)?.label ?? OTHER_PAGES[pathname];
 }
 
 // every labelled section is folded on the first paint unless the operator opened it (true in the saved state)
-const NAV_IDS = NAV.filter((x) => x.label).map((x) => x.id);
+const NAV_IDS = NAV.filter((x) => x.label).flatMap((x) => [x.id, ...(x.groups ?? []).map((g) => g.id)]);
 const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(localStorage.getItem(${JSON.stringify(SECTIONS_KEY)})||"{}"),ids=${JSON.stringify(NAV_IDS)},f=[];if(!s||typeof s!=="object")s={};for(var i=0;i<ids.length;i++)if(s[ids[i]]!==true)f.push(ids[i]);d.setAttribute("data-nav-folded",f.join(" "));if(localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)})==="collapsed")d.setAttribute("data-nav-collapsed","");else d.removeAttribute("data-nav-collapsed")}catch(e){}`;
 
 function readSections(): Record<string, boolean> {
@@ -149,6 +166,26 @@ function readSections(): Record<string, boolean> {
   } catch {
     return {};
   }
+}
+
+type GroupProps = { g: Group; items: Item[]; open: boolean; onToggle: () => void; holdsPage: boolean; renderItem: (it: Item) => ReactNode };
+
+function NavGroup({ g, items, open, onToggle, holdsPage, renderItem }: GroupProps) {
+  const listId = `t-nav-list-${g.id}`;
+  const headId = `t-nav-head-${g.id}`;
+  return (
+    <li className="t-nav__sub" data-nav-section={g.id} data-holds-page={holdsPage || undefined}>
+      <button type="button" id={headId} className="t-nav__head t-nav__subhead" aria-expanded={open} aria-controls={listId} title={holdsPage && !open ? "The page you are on is in here" : undefined} onClick={onToggle}>
+        <span className="t-nav__chev">
+          <Icon.chevronDown size={12} width={2.4} />
+        </span>
+        <span className="t-nav__headtext">{g.label}</span>
+      </button>
+      <ul className="t-nav__list" id={listId} aria-labelledby={headId} hidden={!open}>
+        {items.length ? items.map(renderItem) : <li className="t-nav__none">No pages yet</li>}
+      </ul>
+    </li>
+  );
 }
 
 export default function Sidebar() {
@@ -250,7 +287,7 @@ export default function Sidebar() {
   const isActive = ({ href, also }: Item) => {
     const path = href.split("?")[0];
     if (also?.some(under)) return true;
-    return under(path) && !NAV.some((sec) => sec.items.some((it) => { const p = it.href.split("?")[0]; return p.length > path.length && p.startsWith(path) && under(p); }));
+    return under(path) && !NAV.some((sec) => allItems(sec).some((it) => { const p = it.href.split("?")[0]; return p.length > path.length && p.startsWith(path) && under(p); }));
   };
 
   const renderItem = (it: Item) => {
@@ -308,8 +345,10 @@ export default function Sidebar() {
         </div>
 
         {sections.map((s) => {
-          const items = s.items.filter((it) => !it.adminOnly || user?.role === 1);
-          if (!items.length) return null;
+          const shown = (list: Item[]) => list.filter((it) => !it.adminOnly || user?.role === 1);
+          const items = shown(s.items);
+          const all = shown(allItems(s));
+          if (!all.length && !s.groups?.length) return null;
 
           if (!s.label) {
             return (
@@ -328,17 +367,17 @@ export default function Sidebar() {
               <div key={s.id} className="t-nav__group">
                 <div className="t-nav__sep" aria-hidden />
                 <ul className="t-nav__list" id={listId} aria-label={s.label}>
-                  {items.map(renderItem)}
+                  {all.map(renderItem)}
                 </ul>
               </div>
             );
           }
 
           // A section is open only when the operator opened it; the one holding the current page is marked, not forced open.
-          const holdsPage = items.some((it) => isActive(it));
+          const holdsPage = all.some((it) => isActive(it));
           const open = openState[s.id] === true;
           // Folded, the header carries its items' badges so alerts are never hidden.
-          const badged = items.filter((it) => !!it.badge && it.badge !== "?");
+          const badged = all.filter((it) => !!it.badge && it.badge !== "?");
           const sum = badged.reduce((n, it) => n + (typeof it.badge === "number" ? it.badge : 0), 0);
           const unknown = badged.some((it) => typeof it.badge === "string");
           const sumText = badged.map((it) => `${it.label}: ${it.badgeText ?? it.badge}`).join(", ");
@@ -367,6 +406,9 @@ export default function Sidebar() {
               </button>
               <ul className="t-nav__list" id={listId} aria-labelledby={headId} hidden={!open}>
                 {items.map(renderItem)}
+                {s.groups?.map((g) => (
+                  <NavGroup key={g.id} g={g} items={shown(g.items)} open={openState[g.id] === true} onToggle={() => toggleSection(g.id)} holdsPage={g.items.some(isActive)} renderItem={renderItem} />
+                ))}
               </ul>
             </div>
           );
