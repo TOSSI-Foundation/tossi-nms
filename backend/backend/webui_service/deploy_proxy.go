@@ -4,13 +4,13 @@
 package webui_service
 
 import (
-	"regexp"
 	"bytes"
 	"io"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/crl-core/webconsole/backend/logger"
