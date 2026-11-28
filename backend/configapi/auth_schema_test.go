@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/crl-core/webconsole/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 	"github.com/omec-project/openapi/models"
 )
 

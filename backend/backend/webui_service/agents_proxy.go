@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/crl-core/webconsole/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/gin-gonic/gin"
 )
 

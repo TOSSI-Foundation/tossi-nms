@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/crl-core/webconsole/backend/auth"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/auth"
 )
 
 func AddUserAccountService(engine *gin.Engine, jwtSecret []byte) {

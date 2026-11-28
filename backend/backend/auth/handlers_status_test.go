@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 )
 
 func TestStatus(t *testing.T) {

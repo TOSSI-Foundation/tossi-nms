@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/crl-core/webconsole/backend/factory"
-	"github.com/crl-core/webconsole/backend/nfconfig"
-	"github.com/crl-core/webconsole/backend/webui_service"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/nfconfig"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/webui_service"
 	"github.com/urfave/cli/v3"
 )
 

@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/omec-project/util/mongoapi"
-	"github.com/crl-core/webconsole/backend/factory"
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"

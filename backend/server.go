@@ -13,12 +13,12 @@ import (
 	"path/filepath"
 
 	tossilog "github.com/TOSSI-Foundation/Tossi-libs/util/logger"
-	"github.com/crl-core/webconsole/backend/factory"
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/backend/nfconfig"
-	"github.com/crl-core/webconsole/backend/webui_service"
-	"github.com/crl-core/webconsole/configapi"
-	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/nfconfig"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/webui_service"
+	"github.com/TOSSI-Foundation/tossi-nms/configapi"
+	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 	"github.com/urfave/cli/v3"
 )
 

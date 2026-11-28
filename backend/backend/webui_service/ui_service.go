@@ -11,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/ui"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/ui"
 )
 
 func AddUiService(engine *gin.Engine) {

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/omec-project/openapi/nfConfigApi"
-	"github.com/crl-core/webconsole/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 )
 
 func TestSyncImsiQos(t *testing.T) {

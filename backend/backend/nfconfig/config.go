@@ -13,10 +13,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/crl-core/webconsole/backend/factory"
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/configapi"
-	"github.com/crl-core/webconsole/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/configapi"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 	"github.com/omec-project/openapi/nfConfigApi"
 )
 

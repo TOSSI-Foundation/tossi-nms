@@ -19,9 +19,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/configmodels"
-	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"go.mongodb.org/mongo-driver/bson"

@@ -16,10 +16,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/omec-project/openapi/nfConfigApi"
 	"github.com/omec-project/util/logger"
-	"github.com/crl-core/webconsole/backend/factory"
-	webconsoleLogger "github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/configmodels"
-	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
+	webconsoleLogger "github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 	"go.mongodb.org/mongo-driver/bson"
 )
 

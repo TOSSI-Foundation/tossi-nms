@@ -13,9 +13,9 @@ package configapi
 import (
 	"encoding/json"
 
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/configmodels"
-	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 	"github.com/omec-project/openapi/models"
 	"go.mongodb.org/mongo-driver/bson"
 )
@@ -86,14 +86,18 @@ func defaultSessionArp(priority int32) *models.Arp {
 // UpgradeStoredRecords brings the SIM records already stored into the form the core reads: the authentication
 // record's field names, and the ARP pre-emption fields of the session records (empty ones are unreadable to it).
 func UpgradeStoredRecords() {
+	if dbadapter.AuthDBClient == nil || dbadapter.CommonDBClient == nil {
+		logger.DbLog.Warnln("no database client yet: the stored-record upgrade is skipped")
+		return
+	}
 	UpgradeStoredAuth()
 	upgradeStoredSmData()
 	upgradeStoredMsisdns()
 }
 
 // toCoreSmData names a session record's slice and DNN configurations the way the core's UDR queries them: it
-// filters on "singlenssai.sst" / "singlenssai.sd" and "dnnconfigurations.<dnn>" (lowercase, as upstream SD-Core's
-// UDR v3 does). Under the JSON names (singleNssai, dnnConfigurations) no query with a slice matched: the UDR answered
+// filters on "singlenssai.sst" / "singlenssai.sd" and "dnnconfigurations.<dnn>" (lowercase, as the
+// core's UDR does). Under the JSON names (singleNssai, dnnConfigurations) no query with a slice matched: the UDR answered
 // null, the UDM 404, and every PDU session failed SubscriptionError (live 2026-10-29). Inside them nothing changes:
 // the UDR decodes the content case-insensitively.
 func toCoreSmData(doc map[string]any) map[string]any {

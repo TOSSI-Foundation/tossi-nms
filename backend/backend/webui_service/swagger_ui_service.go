@@ -9,8 +9,8 @@ import (
 	"os"
 
 	"github.com/gin-gonic/gin"
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/docs"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/docs"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 )

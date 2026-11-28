@@ -8,8 +8,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/crl-core/webconsole/configapi"
-	"github.com/crl-core/webconsole/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/configapi"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 	"github.com/omec-project/openapi/nfConfigApi"
 )
 

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/omec-project/openapi/nfConfigApi"
-	"github.com/crl-core/webconsole/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 )
 
 func makeAccessAndMobilityNetworkSlice(mcc, mnc, sst string, sd string, tacs []int32) configmodels.Slice {

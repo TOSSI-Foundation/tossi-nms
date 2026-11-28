@@ -1,4 +1,4 @@
-module github.com/crl-core/webconsole
+module github.com/TOSSI-Foundation/tossi-nms
 
 go 1.26.0
 

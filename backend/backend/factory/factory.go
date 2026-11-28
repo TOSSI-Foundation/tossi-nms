@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/crl-core/webconsole/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/urfave/cli/v3"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/crl-core/webconsole/configmodels"
-	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 	"go.mongodb.org/mongo-driver/bson"
 )
 

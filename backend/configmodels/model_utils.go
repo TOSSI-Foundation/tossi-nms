@@ -8,7 +8,7 @@ package configmodels
 import (
 	"encoding/json"
 
-	"github.com/crl-core/webconsole/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"go.mongodb.org/mongo-driver/bson"
 )
 

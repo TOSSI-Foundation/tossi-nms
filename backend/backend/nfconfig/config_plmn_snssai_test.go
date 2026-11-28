@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/omec-project/openapi/nfConfigApi"
-	"github.com/crl-core/webconsole/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
 )
 
 func makeNetworkSliceWithPlmnSnssai(mcc, mnc, sst string, sd string) configmodels.Slice {

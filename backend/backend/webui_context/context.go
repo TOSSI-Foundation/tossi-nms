@@ -12,8 +12,8 @@ import (
 
 	"github.com/mitchellh/mapstructure"
 	"github.com/omec-project/openapi/models"
-	"github.com/crl-core/webconsole/backend/logger"
-	"github.com/crl-core/webconsole/dbadapter"
+	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
+	"github.com/TOSSI-Foundation/tossi-nms/dbadapter"
 )
 
 var webuiContext = WEBUIContext{}
