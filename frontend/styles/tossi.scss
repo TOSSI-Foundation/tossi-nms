@@ -6281,3 +6281,6 @@ button.t-orch__row {
   font-size: 14px;
   font-weight: 500;
 }
+
+// the Ask box's proposed change: what will happen, then Confirm (admins)
+.t-assist__plan { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--primary); border-radius: 8px; background: color-mix(in srgb, var(--primary) 6%, transparent); font-size: 14px; }

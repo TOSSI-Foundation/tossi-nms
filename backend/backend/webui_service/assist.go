@@ -17,16 +17,24 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
-const assistSystem = `You help a network operator with one domain of their TOSSI network. Answer from the STATUS given
-(it is live), in at most 6 short lines, plain words, no markdown headings. Say what is wrong and why if something is,
-and the next step on the TOSSI NMS (which page or button). If the status cannot answer the question, say what is missing.
-Never invent values; never claim you changed anything.`
+const assistSystem = `You help a network operator with their TOSSI network, from the TOSSI NMS. Answer from the STATUS given (it
+is live) and the NMS guide below, in at most 6 short lines, plain words. Say what is wrong and why if something is, and
+where in the NMS to change it. Never invent values.
+
+When the operator asks you to CHANGE something that one of the ACTIONS does, propose that action: the NMS shows it and
+runs it only when the operator confirms. Never claim you changed anything yourself. If no action does it, say which NMS
+page does.
+
+Reply with ONE JSON object only: {"answer": "<your words>", "action": null | {"name": "...", "args": {...}}}
+
+` + nmsGuide + "\n\n" + assistActions
 
 func domainContext(ctx context.Context, domain string) (any, error) {
 	switch domain {
@@ -52,7 +60,7 @@ func askGateway(ctx context.Context, question string, status any) (string, error
 		st = st[:8000]
 	}
 	body, _ := json.Marshal(map[string]any{
-		"max_tokens":  700,
+		"max_tokens":  900,
 		"temperature": 0,
 		"messages": []map[string]string{
 			{"role": "system", "content": assistSystem},
@@ -111,12 +119,81 @@ func AddAssist(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
+		// what the rules already understand needs no model: a proposal at once
+		if a, why := ruleAction(strings.TrimSpace(in.Question)); a != nil || why != "" {
+			c.JSON(http.StatusOK, proposal("", a, why))
+			return
+		}
 		ans, err := askGateway(ctx, strings.TrimSpace(in.Question), st)
 		if err != nil {
 			c.JSON(http.StatusOK, gin.H{"ok": false, "error": err.Error()})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"ok": true, "answer": ans})
+		text, a := readReply(ans)
+		c.JSON(http.StatusOK, proposal(text, a, ""))
 	})
 	engine.POST("/api/assist", h...)
+}
+
+// readReply: the model's {"answer", "action"} (its first JSON object), else its whole text as the answer, no action.
+func readReply(ans string) (string, *assistAction) {
+	i, j := strings.Index(ans, "{"), strings.LastIndex(ans, "}")
+	if i < 0 || j <= i {
+		return ans, nil
+	}
+	var out struct {
+		Answer string        `json:"answer"`
+		Action *assistAction `json:"action"`
+	}
+	if json.Unmarshal([]byte(ans[i:j+1]), &out) != nil {
+		return ans, nil
+	}
+	if out.Action != nil && out.Action.Name == "" {
+		out.Action = nil
+	}
+	return strings.TrimSpace(out.Answer), out.Action
+}
+
+// proposal: the answer and, when the action is one the NMS runs, what it would do (never run here).
+func proposal(text string, a *assistAction, why string) gin.H {
+	out := gin.H{"ok": true, "answer": text}
+	if why != "" {
+		out["answer"] = strings.TrimSpace(text + "\n" + why)
+	}
+	if a != nil {
+		if summary, err := checkAction(*a); err == nil {
+			out["proposal"] = gin.H{"name": a.Name, "args": a.Args, "summary": summary}
+		} else {
+			out["answer"] = strings.TrimSpace(text + "\n(The change could not be prepared: " + err.Error() + ")")
+		}
+	}
+	return out
+}
+
+// ruleAction: requests the quick-intent rules understand, as a proposal without a model.
+func ruleAction(q string) (*assistAction, string) {
+	if m := rateRe.FindStringSubmatch(q); m != nil {
+		dir := strings.ToLower(m[2])
+		if dir == "dl" {
+			dir = "downlink"
+		} else if dir == "ul" {
+			dir = "uplink"
+		}
+		if m[4] == "" {
+			return nil, "To what value? e.g. \"set the " + dir + " bitrate of slice " + m[3] + " to 50 Mbps\""
+		}
+		v, _ := strconv.ParseFloat(m[4], 64)
+		unit := strings.ToLower(m[5])
+		if unit == "" {
+			unit = "mbps"
+		}
+		return &assistAction{Name: "slice_bitrate", Args: map[string]any{"slice": m[3], "direction": dir, "mbps": v * perUnit[unit] / 1e6}}, ""
+	}
+	if m := imageRe.FindStringSubmatch(q); m != nil {
+		return &assistAction{Name: "nf_image", Args: map[string]any{"nf": m[1], "image": m[2]}}, ""
+	}
+	if undoRe.MatchString(q) {
+		return &assistAction{Name: "undo_image", Args: map[string]any{}}, ""
+	}
+	return nil, ""
 }
