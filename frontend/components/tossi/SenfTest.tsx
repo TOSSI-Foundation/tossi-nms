@@ -1,0 +1,107 @@
+"use client";
+
+// A sensing test from the NMS (operator 2026-11-28: the SenF measures nothing until an AF asks): the core deploy agent runs
+// the test AF (image senf-af) beside the SenF for a few minutes as one of the AFs authorized above; what it receives
+// shows here. GET / POST /api/deploy/senf/test (start: admin). Nothing in the core changes but that one Job.
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardHead, Pill } from "@/components/tossi/ui";
+import { useAuth } from "@/utils/auth";
+
+type Pos = { obj: string; lat: number; lon: number; alt: number };
+type Note = { at: string; objects: number; report: string; terminated: string | null; positions: Pos[] };
+type View = {
+  ok: boolean; why?: string; state: "none" | "starting" | "running" | "done" | "failed"; server?: string; started?: string;
+  subscribed?: boolean | null; answer?: string; notifications?: Note[]; ended?: string; errors?: string[];
+};
+
+function token(): string {
+  const m = typeof document !== "undefined" ? document.cookie.match(/(?:^|;\s*)user_token=([^;]+)/) : null;
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+const TONE = { none: "idle", starting: "info", running: "ok", done: "idle", failed: "danger" } as const;
+
+export function SenfTest() {
+  const admin = useAuth().user?.role === 1;
+  const [minutes, setMinutes] = useState("3");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const q = useQuery<View>({
+    queryKey: ["deploy", "senf", "test"],
+    queryFn: async () => {
+      const r = await fetch("/api/deploy/senf/test", { headers: { Authorization: "Bearer " + token() } });
+      if (!r.ok) throw new Error(`the core deploy agent answered ${r.status}`);
+      return r.json();
+    },
+    refetchInterval: (qq) => (qq.state.data?.state === "running" || qq.state.data?.state === "starting" ? 3000 : 20000),
+    retry: false,
+  });
+  const start = async () => {
+    setBusy(true);
+    setErr("");
+    setMsg("");
+    try {
+      const r = await fetch("/api/deploy/senf/test", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
+        body: JSON.stringify({ minutes: Number(minutes) || 3 }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) setErr(j.why || `the core deploy agent answered ${r.status}`);
+      else setMsg(j.note);
+      q.refetch();
+    } catch {
+      setErr("The core deploy agent cannot be reached.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const v = q.data;
+  const notes = v?.notifications ?? [];
+  const last = notes[notes.length - 1];
+  return (
+    <Card>
+      <CardHead title="Sensing test" meta={v && v.ok ? <Pill tone={TONE[v.state] ?? "idle"}>{v.state === "none" ? "not run" : v.state}</Pill> : undefined} />
+      <div className="t-card__body t-stack" style={{ gap: 10 }}>
+        <div className="t-faint">
+          A test AF asks the SenF to track objects in the AF&apos;s area for a few minutes, as one of the AFs above that may track
+          (OBJECT_TRACKING). The SenF&apos;s measurements count on this page while it runs.
+        </div>
+        {q.isError && <div className="t-banner t-banner--warn">{(q.error as Error).message}</div>}
+        {v && !v.ok && <div className="t-banner t-banner--warn">{v.why}</div>}
+        {err && <div className="t-banner t-banner--warn">{err}</div>}
+        {msg && <div className="t-faint">{msg}</div>}
+        <div className="t-row" style={{ gap: 8, alignItems: "center" }}>
+          <label className="t-row" style={{ gap: 6, alignItems: "center" }}>
+            <span>Minutes</span>
+            <input className="t-input" style={{ width: 70 }} inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes" />
+          </label>
+          <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || busy || v?.state === "running"}
+            title={!admin ? "Only an admin starts a test" : v?.state === "running" ? "A test is running" : "Start a sensing test"} onClick={start}>
+            {busy ? "Starting…" : v?.state === "running" ? "Running…" : "Run a sensing test"}
+          </button>
+        </div>
+        {v?.ok && v.state !== "none" && (
+          <div className="t-stack" style={{ gap: 4 }}>
+            <div>
+              {v.subscribed === true ? "Subscribed" : v.subscribed === false ? "Refused by the SenF" : "Subscribing…"}
+              {v.answer ? <span className="t-faint t-mono"> · {v.answer}</span> : null}
+              {v.server ? <span className="t-faint"> · core on {v.server}</span> : null}
+            </div>
+            <div>
+              <b>{notes.length}</b> notification{notes.length === 1 ? "" : "s"}
+              {last ? <span className="t-faint"> · last {last.at}: {last.objects} object{last.objects === 1 ? "" : "s"}</span> : null}
+            </div>
+            {last?.positions.map((p) => (
+              <div key={p.obj} className="t-faint t-mono">{p.obj} · lat {p.lat.toFixed(5)} lon {p.lon.toFixed(5)} · alt {p.alt} m</div>
+            ))}
+            {(v.errors ?? []).map((e) => <div key={e} className="t-banner t-banner--warn t-mono">{e}</div>)}
+            {v.ended && <div className="t-faint">{v.ended}</div>}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
