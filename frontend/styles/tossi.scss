@@ -6029,11 +6029,19 @@ button.t-orch__row {
   > .t-corelink { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; }
 }
 
-/* Overview: core and framework as the NMS reads them itself (works without TOSSI Agents) */
-.t-corefw { display: grid; gap: 6px; }
-.t-corefw__line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; b { min-width: 92px; color: var(--heading); } }
-.t-corefw__bad { padding-left: 102px; color: var(--warn-fg); font-size: 14px; }
-@media (max-width: 700px) { .t-corefw__bad { padding-left: 0; } }
+/* Overview: core and domains as the NMS reads them itself; each line opens to its details */
+.t-corefw-card { margin: 16px 0; }
+.t-corefw { display: grid; gap: 4px; }
+.t-corefw__row { border-top: 1px solid var(--divider); padding: 6px 0; }
+.t-corefw__row:first-child { border-top: 0; }
+.t-corefw__line { all: unset; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; width: 100%; cursor: pointer;
+  b { min-width: 104px; color: var(--heading); }
+  &:disabled { cursor: default; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } }
+.t-corefw__more { margin-left: auto; font-size: 13px; color: var(--primary); }
+.t-corefw__bad { padding-left: 114px; color: var(--warn-fg); font-size: 14px; }
+.t-corefw__detail { margin: 8px 0 4px 114px; display: grid; gap: 4px; }
+@media (max-width: 700px) { .t-corefw__bad, .t-corefw__detail { padding-left: 0; margin-left: 0; } }
 
 /* Sensing page: the SenF's four numbers */
 .t-sensing__nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px;
@@ -6041,3 +6049,12 @@ button.t-orch__row {
   b { font-size: 22px; color: var(--heading); font-variant-numeric: tabular-nums; }
   span { font-size: 13px; color: var(--text-muted); } }
 @media (max-width: 700px) { .t-sensing__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Overview top panel: one tile per running stack (in the console's dark panel) */
+.t-stackrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+.t-stackrow__none { color: var(--term-dim, #8b949e); font-size: 14px; }
+.t-stackrow__item { display: grid; gap: 2px; min-width: 180px; padding: 8px 12px; border-radius: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--term-ok, #3fb950) 55%, transparent); background: color-mix(in srgb, var(--term-ok, #3fb950) 10%, transparent);
+  b { font-size: 14.5px; color: var(--term-fg, #e6edf3); }
+  span { font-size: 12.5px; color: var(--term-dim, #8b949e); }
+  &.is-bad { border-color: color-mix(in srgb, var(--term-warn, #d29922) 70%, transparent); background: color-mix(in srgb, var(--term-warn, #d29922) 12%, transparent); } }

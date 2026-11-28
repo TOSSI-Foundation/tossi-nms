@@ -24,6 +24,7 @@ import { Icon, type IconName } from "@/components/tossi/Icon";
 import { MissionControl, type McCounter } from "@/components/tossi/overview/MissionControl";
 import { RunningStacks } from "@/components/tossi/overview/RunningStacks";
 import { CoreFramework } from "@/components/tossi/overview/CoreFramework";
+import { StacksPanel } from "@/components/tossi/overview/StacksPanel";
 import { useServers as useSmoServers } from "@/utils/smo/api";
 import { useServers as useRicServers } from "@/utils/ric/api";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
@@ -1256,9 +1257,10 @@ export default function OverviewPage() {
       />
 
       {deployed !== false && (
-        <MissionControl
-          status={<Verdict v={verdict} waitingTotal={waitingTotal} nothingWaits={live && waitingTotal === 0 && !changesUnread} />}
-          freshness={
+        <StacksPanel
+          alarms={mcCounters[0]}
+          ues={ueCount}
+          side={
             <Freshness
               status={aq.status}
               updatedAt={aq.dataUpdatedAt}
@@ -1267,6 +1269,8 @@ export default function OverviewPage() {
               tone={agentsSec.tone}
               silent={silent.length}
             />
+          }
+        />
           }
           counters={mcCounters}
           hours={hours}

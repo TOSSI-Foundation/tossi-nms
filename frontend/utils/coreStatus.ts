@@ -27,3 +27,9 @@ export const useCoreStatus = () =>
   useQuery<CoreStatus>({ queryKey: ["nms", "core-status"], queryFn: () => get("/api/core/status"), refetchInterval: 10000, retry: false });
 export const useFrameworkStatus = () =>
   useQuery<FrameworkStatus>({ queryKey: ["nms", "framework-status"], queryFn: () => get("/api/framework/status"), refetchInterval: 10000, retry: false });
+
+// RAN, dApps, SMO, Near-RT RIC and O1 from their own services (GET /api/domains/status)
+export type DomainView = { answers: boolean; why?: string; data?: Record<string, unknown> };
+export type DomainsStatus = { at: string; ran?: DomainView; smo?: DomainView; ric?: DomainView; o1?: DomainView };
+export const useDomainsStatus = () =>
+  useQuery<DomainsStatus>({ queryKey: ["nms", "domains-status"], queryFn: () => get("/api/domains/status"), refetchInterval: 15000, retry: false });
