@@ -28,7 +28,6 @@ import { StacksPanel } from "@/components/tossi/overview/StacksPanel";
 import { useServers as useSmoServers } from "@/utils/smo/api";
 import { useServers as useRicServers } from "@/utils/ric/api";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
-import { PlatformStatus } from "@/components/tossi/platform/PlatformStatus";
 import { RanUnauthorized, useRanPoll, type Pending } from "@/utils/ran/api";
 import { SEVERITIES, useAlarms } from "@/utils/alarms";
 import { buckets } from "@/components/tossi/console/Console";
@@ -1273,8 +1272,6 @@ export default function OverviewPage() {
           }
         />
       )}
-
-      <PlatformStatus />
 
       <Setup deploying={deploying ? busyOn : null} coreOn={deployed === true ? coreServer || "this server" : ""} servers={servers.length} />
 
