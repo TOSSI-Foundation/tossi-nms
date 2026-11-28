@@ -6096,3 +6096,9 @@ button.t-orch__row {
   b { color: var(--ok-fg); font-weight: 600; }
   .is-bad b { color: var(--warn-fg); } }
 .t-stackparts__row b, .t-corefw__parts b { white-space: nowrap; }
+
+// the sensing test's readiness: each line from live data, with what to do when it is not met
+.t-senfchecks { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px;
+  b { display: inline-block; width: 16px; color: var(--text-faint); }
+  .is-ok b { color: var(--ok-fg); }
+  .is-bad { color: var(--ink); b { color: var(--danger-fg); } span { color: var(--text-muted); } } }

@@ -60,7 +60,7 @@ export function CoreFramework() {
   const e2 = list(ric.e2_nodes);
   const xapps = list(ric.xapps);
   const f = fw.data;
-  const svcDown = (f?.services ?? []).filter((s) => s.set && !s.answers);
+  const svcDown = (f?.services ?? []).filter((s) => s.set && !s.answers && !s.with_stack);   // a stack's own agent with no stack is not down
   const deployLine = (d: Record<string, unknown>) =>
     d.deployed ? `${d.phase} · ${n(d.pods_up)}/${n(d.pods_total)} pods up${d.problems ? ` · ${d.problems} problems` : ""}` : `not deployed${d.phase ? ` (${d.phase})` : ""}`;
   return (

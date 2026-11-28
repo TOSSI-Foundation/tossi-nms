@@ -98,7 +98,7 @@ const SMO_SIDE = ["TOSSI_SMO_URL", "TOSSI_SMO_OPS_URL", "TOSSI_RIC_URL", "TOSSI_
 function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId) => void }) {
   const fw = useFrameworkStatus();
   const smoSide = (fw.data?.services ?? []).filter((x) => SMO_SIDE.includes(x.env) && x.set);
-  const smoDown = smoSide.filter((x) => !x.answers);
+  const smoDown = smoSide.filter((x) => !x.answers && !x.with_stack);   // the SMO ops agent runs only with an SMO
   return (
     <div className="t-mdotop__doms">
       {OVERSEES.map((d) => {

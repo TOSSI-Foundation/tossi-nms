@@ -9,7 +9,7 @@ export type CoreStatus = {
   nfs: NfView[];
   summary: { nfs: number; answering: number; gnbs_connected?: number | null; pdu_sessions?: number | null };
 };
-export type ServiceView = { name: string; env: string; set: boolean; answers: boolean; code?: number; why?: string };
+export type ServiceView = { name: string; env: string; set: boolean; answers: boolean; code?: number; why?: string; with_stack?: boolean };
 export type FrameworkStatus = { at: string; services: ServiceView[] };
 
 function token(): string {

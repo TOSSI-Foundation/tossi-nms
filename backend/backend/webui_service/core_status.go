@@ -246,6 +246,8 @@ type serviceView struct {
 	Answers bool   `json:"answers"`
 	Code    int    `json:"code,omitempty"`
 	Why     string `json:"why,omitempty"`
+	// WithStack: an agent that runs only while its stack does (operator 2026-11-28): not answering is not a fault
+	WithStack bool `json:"with_stack,omitempty"`
 }
 
 // the services the NMS forwards to, by their address variable
@@ -253,7 +255,7 @@ var services = []struct{ name, env string }{
 	{"TOSSI Agents (master, MDO)", "TOSSI_AGENTS_URL"}, {"Core deploy agent", "TOSSI_DEPLOY_URL"},
 	{"RAN deploy agent", "TOSSI_RAN_DEPLOY_URL"}, {"RAN live backend", "TOSSI_RAN_URL"},
 	{"RAN layer agents", "TOSSI_RAN_AGENTS_URL"}, {"SMO deploy agent", "TOSSI_SMO_URL"},
-	{"SMO ops agent", "TOSSI_SMO_OPS_URL"}, {"Near-RT RIC agent", "TOSSI_RIC_URL"}, {"O1 agent", "TOSSI_O1_URL"},
+	{"SMO ops agent (runs while an SMO does)", "TOSSI_SMO_OPS_URL"}, {"Near-RT RIC agent", "TOSSI_RIC_URL"}, {"O1 agent", "TOSSI_O1_URL"},
 }
 
 var probeClient = &http.Client{Timeout: 2 * time.Second}
@@ -275,6 +277,9 @@ func probe(ctx context.Context, name, env string) serviceView {
 	resp, err := probeClient.Do(req)
 	if err != nil {
 		v.Why = "not answering"
+		if env == "TOSSI_SMO_OPS_URL" { // started by the SMO deploy agent with its SMO, stopped without one
+			v.WithStack, v.Why = true, "not running: it runs only while an SMO is up (the SMO deploy agent starts it)"
+		}
 		return v
 	}
 	resp.Body.Close()
@@ -348,7 +353,7 @@ func sensingGnbs(ctx context.Context) gin.H {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return gin.H{"ok": false, "why": fmt.Sprintf("the SenF answered %d: an older build without its gNB list (Deploy, TossiCore updates it)", resp.StatusCode), "gnbs": []any{}}
+		return gin.H{"ok": false, "why": fmt.Sprintf("the SenF answered %d: an older build without its gNB list: Save below rolls the SenF to the release's build, then its gNBs show here", resp.StatusCode), "gnbs": []any{}}
 	}
 	var out struct {
 		Gnbs []any `json:"gnbs"`

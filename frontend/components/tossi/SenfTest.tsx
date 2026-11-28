@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead, Pill } from "@/components/tossi/ui";
 import { useAuth } from "@/utils/auth";
+import { useCoreStatus } from "@/utils/coreStatus";
 
 type Pos = { obj: string; lat: number; lon: number; alt: number };
 type Note = { at: string; objects: number; report: string; terminated: string | null; positions: Pos[] };
@@ -70,6 +71,30 @@ export function SenfTest() {
     }
   };
   const v = q.data;
+  // what a test needs, each from live data (operator 2026-11-28: "it should check that condition ... or give a disclaimer")
+  const core = useCoreStatus();
+  const senf = core.data?.nfs.find((x) => x.nf === "senf");
+  const gq = useQuery<{ ok: boolean; why?: string; gnbs: unknown[] }>({
+    queryKey: ["sensing", "gnbs"],
+    queryFn: async () => (await fetch("/api/sensing/gnbs", { headers: { Authorization: "Bearer " + token() } })).json(),
+    retry: false,
+    refetchInterval: 30_000,
+  });
+  const sq = useQuery<{ afs: { afId: string; sensingTypes: string[] }[] }>({
+    queryKey: ["deploy", "senf"],
+    queryFn: async () => (await fetch("/api/deploy/senf", { headers: { Authorization: "Bearer " + token() } })).json(),
+    retry: false,
+  });
+  const gnbs = Number((senf?.kpis ?? {}).gnbs ?? 0);
+  const tracker = (sq.data?.afs ?? []).find((a) => a.sensingTypes.includes("OBJECT_TRACKING"));
+  const checks: { ok: boolean | null; text: string; todo: string }[] = [
+    { ok: senf ? senf.answers : null, text: "the SenF runs", todo: "Deploy › TossiCore (the SenF comes with it)" },
+    { ok: gq.data ? gq.data.ok : null, text: "the SenF is this release's build", todo: "press Save above once: it updates the SenF (about 15 s)" },
+    { ok: senf ? (senf.answers && !senf.why ? gnbs > 0 : gq.data?.ok ? (gq.data.gnbs ?? []).length > 0 : null) : null,
+      text: `a sensing gNB is connected${gnbs ? ` (${gnbs})` : ""}`, todo: "start a sensing stack: TOSSI RAN › senf-sensing-sim (the SenF measures only through sensing gNBs)" },
+    { ok: sq.data ? !!tracker : null, text: `an AF may track${tracker ? ` (${tracker.afId})` : ""}, saved`, todo: "tick object tracking for an AF above, then Save" },
+  ];
+  const ready = checks.every((c) => c.ok === true);
   const notes = v?.notifications ?? [];
   const last = notes[notes.length - 1];
   return (
@@ -81,7 +106,16 @@ export function SenfTest() {
           (OBJECT_TRACKING). The SenF&apos;s measurements count on this page while it runs.
         </div>
         {q.isError && <div className="t-banner t-banner--warn">{(q.error as Error).message}</div>}
-        {v && !v.ok && <div className="t-banner t-banner--warn">{v.why}</div>}
+        <ul className="t-senfchecks" aria-label="What a sensing test needs">
+          {checks.map((c) => (
+            <li key={c.text} className={c.ok === true ? "is-ok" : c.ok === false ? "is-bad" : ""}>
+              <b>{c.ok === true ? "✓" : c.ok === false ? "✗" : "…"}</b> {c.text}
+              {c.ok === false && <span> — {c.todo}</span>}
+              {c.ok === null && <span> — not known yet (the SenF tells it once it is this release&apos;s build)</span>}
+            </li>
+          ))}
+        </ul>
+        {v && !v.ok && ready && <div className="t-banner t-banner--warn">{v.why}</div>}
         {err && <div className="t-banner t-banner--warn">{err}</div>}
         {msg && <div className="t-faint">{msg}</div>}
         <div className="t-row" style={{ gap: 8, alignItems: "center" }}>
@@ -89,8 +123,8 @@ export function SenfTest() {
             <span>Minutes</span>
             <input className="t-input" style={{ width: 70 }} inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-label="Minutes" />
           </label>
-          <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || busy || v?.state === "running"}
-            title={!admin ? "Only an admin starts a test" : v?.state === "running" ? "A test is running" : "Start a sensing test"} onClick={start}>
+          <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || busy || v?.state === "running" || !ready}
+            title={!admin ? "Only an admin starts a test" : v?.state === "running" ? "A test is running" : !ready ? "Not ready: see the checks above" : "Start a sensing test"} onClick={start}>
             {busy ? "Starting…" : v?.state === "running" ? "Running…" : "Run a sensing test"}
           </button>
         </div>
