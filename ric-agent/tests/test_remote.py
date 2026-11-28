@@ -264,12 +264,12 @@ class Deploy(unittest.TestCase):
             job = finish(d, d.deploy())
             self.assertEqual((job.target, job.state), ("host", "ok"), job.log_path.read_text()[-1500:])
         reg = {r["target"]: r for r in d.registration()["rics"]}
-        self.assertEqual({t: r["name"] for t, r in reg.items()}, {"host": "nearrt-ric-m", "edge1": "ric-edge"})
+        self.assertEqual({t: r["name"] for t, r in reg.items()}, {"host": "tossi-nrt-ric", "edge1": "ric-edge"})
         self.assertEqual(reg["edge1"]["a1"]["external_url"], "http://10.9.9.9:32180/a1mediator")
         w2, d2 = setup("ok")
         with d2.use("edge1"):
             finish(d2, d2.deploy())
-        self.assertEqual([r["name"] for r in d2.registration()["rics"]], ["nearrt-ric-m-edge1"])
+        self.assertEqual([r["name"] for r in d2.registration()["rics"]], ["tossi-nrt-ric-edge1"])
 
     def test_a_job_is_about_the_server_it_was_started_for_even_if_another_is_selected_meanwhile(self):
         w, d = setup("ok")

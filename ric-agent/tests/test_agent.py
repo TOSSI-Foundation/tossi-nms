@@ -607,9 +607,10 @@ class Registration(Base):
     def test_the_contract_the_smo_agent_reads(self):
         w, d = self.healthy()
         reg = d.registration()
+        self.maxDiff = None
         self.assertEqual(list(reg), ["rics"])
         self.assertEqual(reg["rics"], [{
-            "name": "nearrt-ric-m", "target": "host", "phase": "healthy", "available": True, "release": "m-release", "sha": d.cfg.sha,
+            "name": "tossi-nrt-ric", "target": "host", "address": "10.9.9.9", "phase": "healthy", "available": True, "release": "m-release", "sha": d.cfg.sha,
             "cluster_uid": "uid-kube-system-1", "cluster_server": "https://10.9.9.9:6443",
             "a1": {"in_cluster_url": "http://service-ricplt-a1mediator-http.ricplt:10000",
                    "external_url": "http://10.9.9.9:32180/a1mediator",
@@ -678,7 +679,7 @@ class Api(Base):
             self.assertEqual((code, j["state"]), (200, "ok"))
             self.assertIn("The RIC is up", j["log"])
             self.assertEqual(call("/status")[1]["phase"], "healthy")
-            self.assertEqual(call("/registration")[1]["rics"][0]["name"], "nearrt-ric-m")
+            self.assertEqual(call("/registration")[1]["rics"][0]["name"], "tossi-nrt-ric")
             code, r = call("/reinstall", {})                         # a reinstall and a stop say what they will wipe before they do anything
             self.assertIn("wiped", r["warning"])
             self.assertEqual(w.ran("namespaces-deleted"), 0)
