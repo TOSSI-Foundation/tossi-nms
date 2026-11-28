@@ -6114,3 +6114,23 @@ button.t-orch__row {
 .t-sensmap__trail { fill: none; stroke: var(--warn-fg); stroke-width: 1.5; stroke-opacity: 0.6; }
 .t-sensmap__obj { fill: var(--warn-fg); }
 .t-sensmap__label { fill: var(--ink); font-size: 11px; font-family: var(--font-mono); }
+
+// the Sensing page: a gap between its cards; the test's views side by side, wrapping on narrow screens
+.t-sensing-page { display: grid; gap: 16px;
+  > .t-card { margin-top: 0 !important; } }
+.t-sensviews { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-top: 8px; }
+.t-senschart { margin: 0; flex: 1 1 360px; max-width: 540px;
+  figcaption { font-size: 13px; margin-bottom: 4px; }
+  canvas { display: block; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+  svg { display: block; width: 100%; height: auto; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+  &.t-senschart--small { flex: 1 1 240px; max-width: 320px; } }
+.t-senschart__scale { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--text-muted);
+  i { display: block; width: 140px; height: 8px; border-radius: 4px; } }
+.t-senschart__axis { stroke: var(--divider); }
+.t-senschart__tick { fill: var(--text-faint); font-size: 10px; }
+.t-senschart__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);
+  i { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; } }
+
+// every page: a card never touches what is above it (operator 2026-11-28, RIC and Sensing pages: "boxes connecting with
+// other boxes, give a gap"). Pages render their cards straight into .t-page; grids and stacks keep their own gaps.
+.t-page > * + .t-card { margin-top: 16px; }

@@ -337,32 +337,39 @@ func AddCoreStatus(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 	engine.GET("/api/core/status", core...)
 	engine.GET("/api/framework/status", fw...)
 	engine.GET("/api/sensing/gnbs", sensing...)
+	rounds := append(append([]gin.HandlerFunc{}, middlewares...), func(c *gin.Context) {
+		c.JSON(http.StatusOK, sensingGet(c.Request.Context(), "/rounds", "rounds"))
+	})
+	engine.GET("/api/sensing/rounds", rounds...)
 }
 
 // sensingGnbs: the gNBs sensing for the SenF and the areas they cover, from the SenF's own GET /gnbs (beside its
 // /metrics) — the Sensing page's defaults (operator 2026-11-28: "where does this data come from? a default").
-func sensingGnbs(ctx context.Context) gin.H {
+func sensingGnbs(ctx context.Context) gin.H { return sensingGet(ctx, "/gnbs", "gnbs") }
+
+// sensingGet: one of the SenF's read-only views beside its /metrics (/gnbs, /rounds: the echo points of its last
+// measurement rounds, the Sensing page's Range-Doppler view), passed on as {ok, <key>: [...]}.
+func sensingGet(ctx context.Context, path, key string) gin.H {
 	ns := envOr("TOSSI_CORE_NAMESPACE", "tossi-core")
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/gnbs", net.JoinHostPort(nfHost("senf", ns), "9089")), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s%s", net.JoinHostPort(nfHost("senf", ns), "9089"), path), nil)
 	if err != nil {
-		return gin.H{"ok": false, "why": err.Error(), "gnbs": []any{}}
+		return gin.H{"ok": false, "why": err.Error(), key: []any{}}
 	}
 	resp, err := nfClient.Do(req)
 	if err != nil {
-		return gin.H{"ok": false, "why": "the SenF does not answer on its KPI port (9089)", "gnbs": []any{}}
+		return gin.H{"ok": false, "why": "the SenF does not answer on its KPI port (9089)", key: []any{}}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return gin.H{"ok": false, "why": fmt.Sprintf("the SenF answered %d: an older build without its gNB list: Save below rolls the SenF to the release's build, then its gNBs show here", resp.StatusCode), "gnbs": []any{}}
+		return gin.H{"ok": false, "why": fmt.Sprintf("the SenF answered %d: an older build without this view: Save on the Sensing page rolls the SenF to the release's build", resp.StatusCode), key: []any{}}
 	}
-	var out struct {
-		Gnbs []any `json:"gnbs"`
+	var out map[string]any
+	if json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&out) != nil {
+		return gin.H{"ok": false, "why": "the SenF's answer is not JSON", key: []any{}}
 	}
-	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil {
-		return gin.H{"ok": false, "why": "the SenF's gNB list is not JSON", "gnbs": []any{}}
+	list, _ := out[key].([]any)
+	if list == nil {
+		list = []any{}
 	}
-	if out.Gnbs == nil {
-		out.Gnbs = []any{}
-	}
-	return gin.H{"ok": true, "gnbs": out.Gnbs}
+	return gin.H{"ok": true, key: list}
 }

@@ -9,8 +9,9 @@ import { Card, CardHead, Pill } from "@/components/tossi/ui";
 import { useAuth } from "@/utils/auth";
 import { useCoreStatus } from "@/utils/coreStatus";
 import { SensingMap } from "./SensingMap";
+import { OverTime, RangeDoppler } from "./SensingCharts";
 
-type Pos = { obj: string; lat: number; lon: number; alt: number };
+type Pos = { obj: string; lat: number; lon: number; alt: number; speed_kmh?: number; heading_deg?: number };
 type Note = { at: string; objects: number; report: string; terminated: string | null; positions: Pos[] };
 type View = {
   ok: boolean; why?: string; state: "none" | "starting" | "running" | "done" | "failed"; server?: string; started?: string;
@@ -144,12 +145,17 @@ export function SenfTest() {
               {last ? <span className="t-faint"> · last {last.at}: {last.objects} object{last.objects === 1 ? "" : "s"}</span> : null}
             </div>
             {last?.positions.map((p) => (
-              <div key={p.obj} className="t-faint t-mono">{p.obj} · lat {p.lat.toFixed(5)} lon {p.lon.toFixed(5)} · alt {p.alt} m</div>
+              <div key={p.obj} className="t-faint t-mono">{p.obj} · lat {p.lat.toFixed(5)} lon {p.lon.toFixed(5)} · alt {p.alt} m{p.speed_kmh != null ? ` · ${p.speed_kmh} km/h @${p.heading_deg}°` : ""}</div>
             ))}
-            {(() => {
-              const a = (gq.data?.gnbs ?? []).flatMap((g) => g.areas)[0];
-              return a && notes.length > 0 ? <SensingMap center={{ lat: a.lat, lon: a.lon, radius_m: a.radius_m || 1000 }} notes={notes} /> : null;
-            })()}
+            <div className="t-sensviews">
+              {(() => {
+                const a = (gq.data?.gnbs ?? []).flatMap((g) => g.areas)[0];
+                return a && notes.length > 0 ? <SensingMap center={{ lat: a.lat, lon: a.lon, radius_m: a.radius_m || 1000 }} notes={notes} /> : null;
+              })()}
+              <RangeDoppler live={v.state === "running"} />
+              <OverTime notes={notes} pick={(p) => p.alt} label="Altitude" unit="m" />
+              <OverTime notes={notes} pick={(p) => p.speed_kmh} label="Speed" unit="km/h" />
+            </div>
             {(v.errors ?? []).map((e) => <div key={e} className="t-banner t-banner--warn t-mono">{e}</div>)}
             {v.ended && <div className="t-faint">{v.ended}</div>}
           </div>

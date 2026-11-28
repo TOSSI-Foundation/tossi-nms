@@ -15,7 +15,7 @@ export default function SensingPage() {
   const k = senf?.kpis ?? {};
   const deployed = senf && senf.why !== "not deployed";
   return (
-    <>
+    <div className="t-sensing-page">
       <PageHead title="Sensing (SenF)" sub="The core's sensing function: the gNBs that sense for it, what they measure, and the AFs that ask through the NEF." />
       <Card bar={deployed && !senf?.answers ? "rose" : "steel"}>
         <CardHead title="SenF" meta={senf ? <Pill tone={senf.answers ? (senf.why ? "warn" : "ok") : deployed ? "danger" : "idle"}>{senf.answers ? (senf.why ? "running, no KPIs" : "answering") : senf.why ?? "not answering"}</Pill> : undefined} />
@@ -45,6 +45,6 @@ export default function SensingPage() {
           with 0 measurements. The SenF accepts only the AFs the operator authorized in its site settings.
         </div>
       </Card>
-    </>
+    </div>
   );
 }
