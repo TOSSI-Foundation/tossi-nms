@@ -75,9 +75,10 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb" || path == "/agents" || path == "/senf" || path == "/senf/test" || path == "/mcx"):
+		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb" || path == "/agents" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/plan"):
 			forward(c)
-		case method == http.MethodPost && path == "/check":
+		// a whole-network plan (the network builder, Q104): checking it changes nothing, starting it is an admin's
+		case method == http.MethodPost && (path == "/check" || path == "/plan/check"):
 			forward(c)
 		// TossiKB on this server (kb_local): reading it is open, running it is an admin's
 		// a RAN stack set up for a TossiCore before its deploy (ranlink prepare): an admin's, like connecting them
@@ -85,7 +86,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		// an agent or TOSSI service started / stopped / restarted (agent_control): an admin's
 		case method == http.MethodPost && (agentAction.MatchString(path) || path == "/change" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/mcx/users"):
 			adminForward(c)
-		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run" || path == "/kubernetes"):
+		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run" || path == "/kubernetes" || path == "/plan"):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"ok": false, "why": "no such deploy endpoint"})

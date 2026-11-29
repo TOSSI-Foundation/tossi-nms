@@ -150,3 +150,41 @@ func TestKubernetesOnAServerIsForwardedForAdminsOnly(t *testing.T) {
 		t.Fatalf("non-admin: %d, want 403", res.StatusCode)
 	}
 }
+
+// the network builder's plan (Q104): reading the job and checking a plan are for everyone, starting one is an admin's
+func TestTheNetworkPlanIsCheckedByAllAndStartedByAdminsOnly(t *testing.T) {
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Method+" "+r.URL.Path)
+	}))
+	t.Cleanup(agent.Close)
+	t.Setenv("TOSSI_DEPLOY_URL", agent.URL)
+	t.Setenv("TOSSI_DEPLOY_TOKEN", "deploy-token")
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	AddDeployProxy(r, func(h func(*gin.Context)) func(*gin.Context) {
+		return func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) }
+	})
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+	for _, c := range []struct {
+		method, path string
+		code         int
+		body         string
+	}{
+		{http.MethodGet, "/plan", http.StatusOK, "GET /api/deploy/plan"},
+		{http.MethodPost, "/plan/check", http.StatusOK, "POST /api/deploy/plan/check"},
+		{http.MethodPost, "/plan", http.StatusForbidden, ""},
+		{http.MethodGet, "/plan/check", http.StatusNotFound, ""},
+	} {
+		req, _ := http.NewRequest(c.method, srv.URL+"/api/deploy"+c.path, strings.NewReader(`{"plan":{}}`))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != c.code || (c.body != "" && string(b) != c.body) {
+			t.Fatalf("%s %s: %d %q, want %d %q", c.method, c.path, res.StatusCode, b, c.code, c.body)
+		}
+	}
+}
