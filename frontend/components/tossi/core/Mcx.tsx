@@ -4,7 +4,8 @@
 // usernames and passwords"): TossiCore MCX started or stopped here (the core deploy agent runs its step alone), where a
 // phone's TOSSI MCX app reaches it, and its users — one per SIM, a password made by the deploy agent and shown once
 // (never kept by the NMS). No TOSSI Agents needed.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead, Empty, PageHead, Pill } from "@/components/tossi/ui";
 import { useAuth } from "@/utils/auth";
@@ -30,6 +31,53 @@ async function post(path: string, body: unknown) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.ok === false) throw new Error(j.why || `the core deploy agent answered ${r.status}`);
   return j;
+}
+
+// the TOSSI MCX Android app, put next to the page by the NMS build (public/mcx/, Q100 operator 2026-11-28): app.json says
+// which file, its version, size and sha256. A phone opens the link (or scans the QR) without an NMS sign-in.
+type App = { file: string; version: string; size: number; sha256: string };
+
+function GetApp({ server }: { server?: string }) {
+  const q = useQuery<App | null>({
+    queryKey: ["mcx", "app"],
+    queryFn: async () => {
+      const r = await fetch("/mcx/app.json", { cache: "no-store" });
+      return r.ok ? ((await r.json()) as App) : null;
+    },
+    retry: false,
+    staleTime: Infinity,
+  });
+  const app = q.data;
+  const url = app && typeof window !== "undefined" ? `${window.location.origin}/mcx/${app.file}` : "";
+  const [qr, setQr] = useState("");
+  useEffect(() => {
+    if (!url) return;
+    // dark on white in both themes: a phone camera reads that best
+    QRCode.toDataURL(url, { margin: 1, width: 168, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }).then(setQr, () => setQr(""));
+  }, [url]);
+  return (
+    <Card>
+      <CardHead title="Get the app" meta={app ? `TOSSI MCX for Android · ${app.version}` : undefined} />
+      <div className="t-card__body">
+        {q.isPending ? (
+          <span className="t-faint">Reading…</span>
+        ) : !app ? (
+          <span className="t-faint">This NMS was built without the TOSSI MCX app.</span>
+        ) : (
+          <div className="t-row" style={{ gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
+            {qr && <img src={qr} width={168} height={168} alt="QR code of the app's download link" style={{ borderRadius: 6 }} />}
+            <div className="t-stack" style={{ gap: 8, minWidth: 0, flex: "1 1 260px" }}>
+              <span>On the phone, scan the code with the camera or open the link, then install the app (Android asks once to allow installs from the browser).</span>
+              <a className="t-mono" href={`/mcx/${app.file}`} style={{ wordBreak: "break-all" }}>{url}</a>
+              <span className="t-faint">{`${(app.size / 1e6).toFixed(1)} MB · sha256 ${app.sha256.slice(0, 16)}…`}</span>
+              {server && <span>Then in the app: server <span className="t-mono">{server}</span>, and a user from the list below.</span>}
+              <span className="t-faint">The phone must reach this NMS&apos;s address for the download.</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
 }
 
 /** "imsi-001010100007488" or "001010100007488" -> the 15 digits */
@@ -122,6 +170,8 @@ export function Mcx() {
           )}
         </div>
       </Card>
+
+      <GetApp server={v?.running ? v.access?.server : undefined} />
 
       {v?.running && (
         <Card>
