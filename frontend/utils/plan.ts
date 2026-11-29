@@ -6,7 +6,7 @@ export type Plan = {
   core: { server: string; answers: Record<string, unknown> | null; mcx?: boolean };
   ran: { server: string; stack: string };
   ric?: { server: string };
-  smo?: { server: string; unms?: boolean; components?: Record<string, unknown> };
+  smo?: { server: string; unms?: boolean; unms_password?: string; components?: Record<string, unknown> };
   xapps: string[];
   install_kubernetes?: boolean;
 };

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, PageHead, Pill } from "@/components/tossi/ui";
 import { RicTerm } from "@/components/tossi/ric/common";
+import { Icon } from "@/components/tossi/Icon";
 import { StackPicker, type Stack } from "@/components/tossi/ran/tabs/RanStacks";
 import { useAuth } from "@/utils/auth";
 import { getTargets, type DeployTarget } from "@/utils/deploy";
@@ -179,6 +180,14 @@ function Steps({ steps }: { steps: PlanStep[] }) {
 }
 
 // ---- the page -----------------------------------------------------------------------------------------------------------------
+const INTERNET = { dnn: "internet", ue_pool: "172.250.0.0/16", five_qi: 9, arp: 6, ambr_dl_mbps: 1000, ambr_ul_mbps: 200 };
+/** a strong password for UNMS's admin (16 letters and digits, from the browser's secure random) */
+function genPassword(): string {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const r = new Uint32Array(16);
+  crypto.getRandomValues(r);
+  return Array.from(r, (x) => abc[x % abc.length]).join("");
+}
 const IMS = { dnn: "ims", ue_pool: "172.251.0.0/16", five_qi: 5, arp: 1, ambr_dl_mbps: 100, ambr_ul_mbps: 100 };
 // short names in the grid cells, the full name on hover (the SMO agent's component list)
 const SHORT: Record<string, string> = {
@@ -204,13 +213,14 @@ export function NetworkBuilder() {
   const was = (coreHere?.answers ?? null) as { upf_type?: string; upf_mode?: string; dnns?: { dnn: string }[] } | null;
   const [upf, setUpf] = useState("bess");
   const [mode, setMode] = useState("af_packet");
-  const [ims, setIms] = useState(false);
+  const [dnnPick, setDnnPick] = useState<string[]>(["internet"]);    // internet, IMS or both: one at least
   const [mcx, setMcx] = useState(false);
   useEffect(() => {                                    // a core that runs: its grid starts from what it runs
     if (!was) return;
     if (was.upf_type) setUpf(was.upf_type);
     if (was.upf_mode) setMode(was.upf_mode);
-    setIms(!!was.dnns?.some((d) => d.dnn === "ims"));
+    const names = (was.dnns ?? []).map((d) => d.dnn).filter((d) => d === "internet" || d === "ims");
+    setDnnPick(names.length ? names : ["internet"]);
   }, [coreAt, !!was]); // eslint-disable-line react-hooks/exhaustive-deps
   // ran
   const [ranAt, setRanAt] = useState("host");
@@ -220,6 +230,9 @@ export function NetworkBuilder() {
   const [smoAt, setSmoAt] = useState("host");
   const [comps, setComps] = useState<Record<string, boolean>>({});
   const [unms, setUnms] = useState(false);
+  // UNMS signs in as admin with a password of 8+ characters: no default can work, so it is asked (operator 2026-11-29)
+  const [unmsPw, setUnmsPw] = useState("");
+  const [showPw, setShowPw] = useState(false);
   // ric + xApps
   const [ric, setRic] = useState(false);
   const [ricAt, setRicAt] = useState("host");
@@ -238,15 +251,18 @@ export function NetworkBuilder() {
   const toggleComp = (k: string) => setComps({ ...comps, [k]: !compOn(k) });
   const chosenComps = Object.fromEntries(choices.map((c) => [c.key, compOn(c.key)]));
 
-  const dnns = ims ? [{ dnn: "internet", ue_pool: "172.250.0.0/16", five_qi: 9, arp: 6, ambr_dl_mbps: 1000, ambr_ul_mbps: 200 }, IMS] : [];
-  const same = !!was && was.upf_type === upf && was.upf_mode === mode && !!was.dnns?.some((d) => d.dnn === "ims") === ims;
+  const ims = dnnPick.includes("ims");
+  // internet alone is the core's default data network; IMS alone or both are given as the list
+  const dnns = ims ? [...(dnnPick.includes("internet") ? [INTERNET] : []), IMS] : [];
+  const wasDnns = (was?.dnns ?? []).map((d) => d.dnn).filter((d) => d === "internet" || d === "ims").sort().join(",") || "internet";
+  const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",");
   const plan: Plan = useMemo(() => ({
-    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { upf_type: upf, upf_mode: mode, ...(ims ? { dnns } : {}) }, mcx },
+    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx },
     ran: { server: ranAt, stack: sel?.name ?? "" },
     ...(ric ? { ric: { server: ricAt } } : {}),
-    ...(smo ? { smo: { server: smoAt, unms, components: chosenComps } } : {}),
+    ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps } } : {}),
     xapps: ric ? xapps : [],
-  }), [coreAt, coreHere?.deployed, same, upf, mode, ims, mcx, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, JSON.stringify(chosenComps), xapps]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -258,6 +274,13 @@ export function NetworkBuilder() {
     return () => clearTimeout(t);
   }, [plan]);
 
+  // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
+  const startNew = () => {
+    setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false);
+    setRanAt("host"); setStack(""); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
+    setRic(false); setRicAt("host"); setXapps([]); setErr(""); setProblems([]); setPreview([]); setFit([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const running = job.data?.job?.state === "running";
   const block = !admin ? "Only an admin deploys a network" : running ? "A deploy is running" : !plan.ran.stack ? "Pick a RAN stack on its flowchart" :
     problems.length ? "The choices have problems (see above)" : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
@@ -282,7 +305,8 @@ export function NetworkBuilder() {
 
   return (
     <div className="t-ran-tabs t-stack" style={{ gap: 16 }}>
-      <PageHead title="Deploy a network" sub="TossiCore and TossiRAN, with TOSSI SMO, the Near-RT RIC and xApps when you pick them. Each part is deployed by its own agent and they are connected for you." />
+      <PageHead title="Deploy a network" sub="TossiCore and TossiRAN, with TOSSI SMO, the Near-RT RIC and xApps when you pick them. Each part is deployed by its own agent and they are connected for you."
+        actions={<button type="button" className="t-btn" onClick={startNew}><Icon.plus size={15} /> Start a new deploy</button>} />
 
       <AgentsBox picks={{ smo, ric, xapps }} />
 
@@ -290,12 +314,17 @@ export function NetworkBuilder() {
         <Grid rows={[
           { key: "upf", label: "USER PLANE", picked: [upf], onPick: (k) => { setUpf(k); if (k === "eupf" && !["af_packet", "af_xdp"].includes(mode)) setMode("af_packet"); },
             opts: [{ k: "bess", label: "BESS UPF", hint: "four packet-I/O modes" }, { k: "eupf", label: "eUPF", hint: "eBPF/XDP user plane in the kernel" }] },
+          // each user plane with its own modes, as TOSSI CORE › Deploy names them
           { key: "mode", label: "UPF MODE", picked: [mode], onPick: setMode,
-            opts: [{ k: "af_packet", label: "AF_PACKET", hint: "works on any server (recommended)" }, { k: "af_xdp", label: "AF_XDP", hint: "two spare NICs with native XDP" },
-              { k: "dpdk", label: "DPDK", hint: "a spare NIC, IOMMU, vfio-pci, hugepages", off: upf === "eupf" ? "BESS only" : undefined },
-              { k: "cndp", label: "CNDP", hint: "two XDP-capable NICs, hugepages", off: upf === "eupf" ? "BESS only" : undefined }] },
-          { key: "dnn", label: "DATA NETWORK", picked: [ims ? "ims" : "internet"], onPick: (k) => setIms(k === "ims"),
-            opts: [{ k: "internet", label: "internet" }, { k: "ims", label: "internet + IMS", hint: "voice over 5G: needs an IMS core" }] },
+            opts: upf === "eupf"
+              ? [{ k: "af_xdp", label: "XDP in the NIC driver", hint: "native XDP: a NIC whose driver runs XDP" },
+                 { k: "af_packet", label: "Generic XDP · any NIC", hint: "works on any server" }]
+              : [{ k: "af_packet", label: "AF_PACKET", hint: "works on any server (recommended)" }, { k: "af_xdp", label: "AF_XDP", hint: "two spare NICs with native XDP" },
+                 { k: "dpdk", label: "DPDK", hint: "a spare NIC, IOMMU, vfio-pci, hugepages" }, { k: "cndp", label: "CNDP", hint: "two XDP-capable NICs, hugepages" }] },
+          // internet, IMS or both; the last one picked cannot be unpicked
+          { key: "dnn", label: "DATA NETWORK", picked: dnnPick,
+            onPick: (k) => setDnnPick(dnnPick.includes(k) ? (dnnPick.length > 1 ? dnnPick.filter((x) => x !== k) : dnnPick) : [...dnnPick, k]),
+            opts: [{ k: "internet", label: "internet" }, { k: "ims", label: "IMS", hint: "voice over 5G: needs an IMS core" }] },
           { key: "addons", label: "ADD-ONS", picked: [...(mcx ? ["mcx"] : []), "senf"], onPick: (k) => k === "mcx" && setMcx(!mcx),
             opts: [{ k: "mcx", label: "MCX", hint: "mission-critical push-to-talk, messages and video" },
               { k: "senf", label: "Sensing (SenF)", hint: "comes with every TossiCore in this release" }] },
@@ -322,6 +351,21 @@ export function NetworkBuilder() {
           ...(smo ? [{ key: "unms", label: "UNMS", picked: [unms ? "on" : "off"], onPick: (k: string) => setUnms(k === "on"),
             opts: [{ k: "off", label: "Off" }, { k: "on", label: "UNMS + AIF" }] }] : []),
         ]} />
+        {smo && unms && (
+          <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <label className="t-field" style={{ flex: "0 1 160px" }}>
+              <span className="t-field__label">UNMS user</span>
+              <input className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
+            </label>
+            <label className="t-field" style={{ flex: "1 1 260px", maxWidth: 420 }}>
+              <span className="t-field__label">UNMS admin password (8 characters or more)</span>
+              <input className={`t-input t-mono${unmsPw && unmsPw.length < 8 ? " is-bad" : ""}`} type={showPw ? "text" : "password"} value={unmsPw}
+                autoComplete="new-password" onChange={(e) => setUnmsPw(e.target.value)} placeholder="type one, or press Generate" />
+            </label>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
+          </div>
+        )}
         {smo && !choices.length && <span className="t-faint">Its components show when the TOSSI SMO deploy agent runs: turn it on in Deploy agents above.</span>}
         {smo && <ServerPick value={smoAt} onChange={setSmoAt} servers={servers} />}
       </Section>
