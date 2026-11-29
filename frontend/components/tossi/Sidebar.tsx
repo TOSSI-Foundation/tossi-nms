@@ -75,7 +75,6 @@ const NAV: Section[] = [
       { href: "/ran/scenes", label: "Scenes", icon: "journal" },
       { href: "/isac", label: "ISAC", icon: "radio", sep: true },
       { href: "/ai-studio", label: "AI studio", icon: "dataset" },
-      { href: "/dapps", label: "dApps", icon: "bolt" },
     ],
   },
   {
@@ -91,7 +90,7 @@ const NAV: Section[] = [
           { href: "/smo/unms/console", label: "UNMS console", icon: "shield" },
         ],
       },
-      { id: "apps-xapps", label: "xApps", items: [{ href: "/ric/deploy", label: "On the Near-RT RIC", icon: "bolt" }] },   // install, remove, settings, A1 policies
+      { id: "apps-xapps", label: "xApps", items: [{ href: "/apps/xapps", label: "xApps on the Near-RT RIC", icon: "bolt" }] },   // install, remove, settings, state, E2, A1
       { id: "apps-dapps", label: "dApps", items: [{ href: "/dapps", label: "dApps on the gNB", icon: "bolt" }] },
     ],
   },
