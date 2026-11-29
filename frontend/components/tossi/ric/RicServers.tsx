@@ -77,7 +77,7 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
         {err && <div className="t-banner t-banner--down">{err}</div>}
         {isRanServer(chosen) && (
           <div className="t-banner t-banner--warn">
-            <b>This server runs the RAN.</b> The RIC can go here too: it shares the server's CPU and memory with the RAN.
+            <b>This server runs the RAN.</b> The RIC can go here too: it shares the server&rsquo;s CPU and memory with the RAN.
           </div>
         )}
         {notice && (
