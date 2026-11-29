@@ -387,13 +387,14 @@ body {
 .t-nav__headtext {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;      /* a long section name wraps onto a 2nd line, never cut to "…" (operator 2026-11-29) */
+  overflow-wrap: anywhere;
+  padding-block: 6px;
 }
 /* Before React has read the saved nav state (.is-ready), the first paint of a hard load
    shows it from the attributes Sidebar's inline script put on <html>: a folded section's
    list is already hidden, unless it holds the current page. Ids as in Sidebar.tsx. */
-@each $id in core, ran, smo, ric, apps, apps-xapps, apps-rapps, apps-dapps, agents, ml, system {
+@each $id in core, ran, smo, ric, apps, apps-rapps, agents, ml, system {
   html[data-nav-folded~="#{$id}"] .t-sidebar-wrap:not(.is-ready) [data-nav-section="#{$id}"] {
     > .t-nav__list {
       display: none;

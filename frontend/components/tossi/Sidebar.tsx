@@ -20,7 +20,8 @@ import { useUnmsSite } from "./unms/shared";
 type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?: string[]; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean; nested?: boolean };
 // A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
 type Group = { id: string; label: string; items: Item[] };
-type Section = { id: string; label?: string; items: Item[]; groups?: Group[] };
+// groupsFirst: the section's groups come before its own items (Intelligent RAN Apps: rApps, then xApps and dApps)
+type Section = { id: string; label?: string; items: Item[]; groups?: Group[]; groupsFirst?: boolean };
 const allItems = (s: Section) => [...s.items, ...(s.groups ?? []).flatMap((g) => g.items)];
 
 // Which labelled sections are open, as { [section id]: boolean }; a missing id is CLOSED (operator 2026-11-26: every
@@ -80,7 +81,11 @@ const NAV: Section[] = [
   {
     id: "apps",
     label: "Intelligent RAN Apps",
-    items: [],
+    groupsFirst: true,
+    items: [
+      { href: "/apps/xapps", label: "xApps", icon: "bolt" },   // install, remove, settings, state, E2, A1
+      { href: "/dapps", label: "dApps", icon: "bolt" },
+    ],
     groups: [
       {
         id: "apps-rapps",
@@ -90,8 +95,6 @@ const NAV: Section[] = [
           { href: "/smo/unms/console", label: "UNMS console", icon: "shield" },
         ],
       },
-      { id: "apps-xapps", label: "xApps", items: [{ href: "/apps/xapps", label: "xApps on the Near-RT RIC", icon: "bolt" }] },   // install, remove, settings, state, E2, A1
-      { id: "apps-dapps", label: "dApps", items: [{ href: "/dapps", label: "dApps on the gNB", icon: "bolt" }] },
     ],
   },
   {
@@ -404,10 +407,11 @@ export default function Sidebar() {
                 )}
               </button>
               <ul className="t-nav__list" id={listId} aria-labelledby={headId} hidden={!open}>
-                {items.map(renderItem)}
+                {!s.groupsFirst && items.map(renderItem)}
                 {s.groups?.map((g) => (
                   <NavGroup key={g.id} g={g} items={shown(g.items)} open={openState[g.id] === true} onToggle={() => toggleSection(g.id)} holdsPage={g.items.some(isActive)} renderItem={renderItem} />
                 ))}
+                {s.groupsFirst && items.map(renderItem)}
               </ul>
             </div>
           );
