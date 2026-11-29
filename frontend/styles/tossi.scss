@@ -6354,3 +6354,35 @@ button.t-orch__row {
 .t-agentcard__err {
   color: var(--danger-fg);
 }
+
+/* the network builder's Deploy agents box (Q104 rework): one row per agent, its state, its toggle */
+.t-agentlist {
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--surface);
+}
+.t-agentlist__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--border-strong);
+  & + & { border-top: 1px solid var(--border); }
+  &.is-on { border-left-color: var(--ok-solid); }
+  &.is-bad { border-left-color: var(--danger-solid); }
+}
+.t-agentlist__name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.t-agentlist__state {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  .is-on & { color: var(--ok-fg); }
+  .is-bad & { color: var(--danger-fg); }
+}

@@ -26,7 +26,7 @@ import { RunningCard, type RunRow } from "@/components/tossi/deploy/Running";
 // health-gated) or stop it. One job runs at a time; its log, the components, every RAN process on the host and the
 // stack's history are below.
 
-type Stack = {
+export type Stack = {
   name: string;
   group: string;
   desc: string;
@@ -1988,7 +1988,7 @@ function Grafana({ stacks }: { stacks: Stack[] }) {
 
 /** The TossiRAN stack picker: the flowchart as a grid; once the picks leave one path, the images it runs, the stacks
  *  that deploy it, whether this tree can, and the actions. `details` shows under it once a stack is picked. */
-function StackPicker({
+export function StackPicker({
   stacks,
   sel,
   pick,
