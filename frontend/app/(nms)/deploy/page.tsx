@@ -3,6 +3,7 @@
 import { DeployOnly } from "@/components/tossi/deploy/scope";
 import { NetworkBuilder } from "@/components/tossi/deploy/NetworkBuilder";
 import { CoreAgentTile } from "@/components/tossi/smo/AgentSwitch";
+import { useServices } from "@/utils/services";
 import { AssistBox } from "@/components/tossi/AssistBox";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, useContext, type ReactNode } from "react";
 import { parseRun, took } from "@/utils/deployLog";
@@ -527,6 +528,16 @@ function DeployView() {
   // hung agent never answers takes its 15 s, so the console, the banner and Deploy's reason would blink to "Reading"
   const opts = standing(["deploy", "options"], useQuery<DeployOptions, Error>({ queryKey: ["deploy", "options"], queryFn: getDeployOptions, retry: false, refetchInterval: (q) => (q.state.status === "error" ? 15000 : false) }));
   const targets = standing(["deploy", "targets"], useQuery<DeployTarget[], Error>({ queryKey: ["deploy", "targets"], queryFn: getTargets, retry: false, refetchInterval: 10000 }));
+  // Q127: the agent card reads the agent list every 5 s; when the agent answers there again (after a restart: ./tossi
+  // install), the reads that failed meanwhile are asked again at once, so the banner and the card never disagree
+  const agentList = useServices();
+  const optsFailed = opts.isError, targetsFailed = targets.isError;
+  const { refetch: refetchOpts } = opts, { refetch: refetchTargets } = targets;
+  useEffect(() => {
+    if (!agentList.dataUpdatedAt) return;
+    if (optsFailed) refetchOpts();
+    if (targetsFailed) refetchTargets();
+  }, [agentList.dataUpdatedAt, optsFailed, targetsFailed, refetchOpts, refetchTargets]);
   const [target, setTarget] = useState("");
   // every 2 s while a deploy runs here, 5 s while one runs on another server (it holds this one until it ends), else
   // 15 s, so a deploy started from another browser shows here too
