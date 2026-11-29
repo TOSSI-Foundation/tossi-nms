@@ -33,6 +33,7 @@ import json
 import re
 import os
 import shlex
+import tempfile
 import shutil
 import threading
 import time
@@ -40,7 +41,7 @@ import uuid
 from pathlib import Path
 import yaml
 
-from . import a1, diagnose, e2, health, master, ops_unit, preflight, recipe, xapps
+from . import xapp_onboard, a1, diagnose, e2, health, master, ops_unit, preflight, recipe, xapps
 from .config import RELEASES, Config
 from .fs import CommandFs
 from .runner import Runner
@@ -1205,7 +1206,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         st = self.state()
         if not st.get("installed") or st.get("phase") == "idle":
             return {"ok": False, "why": f"no Near-RT RIC of this agent on {self.target()}: deploy it first",
-                    "xapps": [xapps.view(x, [], []) for x in xapps.CATALOG]}
+                    "xapps": [self._xapp_view(x, [], []) for x in self._all_xapps()]}
         rc, rel = self.sh(f"helm list -n {xapps.NAMESPACE} -o json", 30)
         rp, pods = self.sh(f"kubectl get pods -n {xapps.NAMESPACE} -o json", 30)
         try:
@@ -1213,7 +1214,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             items = json.loads(pods).get("items", []) if rp == 0 and pods.strip() else []
         except ValueError:
             return {"ok": False, "why": "the RIC's Helm or Kubernetes answered something unreadable", "xapps": []}
-        return {"ok": True, "xapps": [xapps.view(x, releases, items) for x in xapps.CATALOG]}
+        return {"ok": True, "xapps": [self._xapp_view(x, releases, items) for x in self._all_xapps()]}
 
     def xapp_install(self, name: str, user: str = "admin") -> Job:
         x = self._xapp(name)
@@ -1338,12 +1339,13 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         return self._start("xapp-config", name, user, lambda j: self._xapp_job(j, lambda: work(j)))
 
     def _xapp(self, name: str) -> dict:
-        if name not in xapps.BY_NAME:
-            raise ValueError(f"no xApp {name!r}: one of {', '.join(xapps.BY_NAME)}")
+        x = xapps.BY_NAME.get(name) or next((o for o in self.onboarded() if o["name"] == name), None)
+        if not x:
+            raise ValueError(f"no xApp {name!r}: onboard it first, or install one of {', '.join(xapps.BY_NAME)}")
         st = self.state()
         if not st.get("installed") or st.get("phase") not in ("healthy", "degraded", "partial"):
             raise ValueError(f"no running Near-RT RIC of this agent on {self.target()}: deploy it first")
-        return xapps.BY_NAME[name]
+        return x
 
     @staticmethod
     def _xapp_job(job: Job, work) -> bool:
@@ -1355,6 +1357,8 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             return False
 
     def _xapp_install(self, job: Job, x: dict) -> bool:
+        if x.get("descriptor"):
+            return self._xapp_install_descriptor(job, x)
         q = shlex.quote
         d = f"{self.cfg.remote_dir}/xapps/{x['chart']}"
         job.step(f"write the {x['name']} chart on {self.target()}")
@@ -1368,6 +1372,103 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             return False
         job.step("A1 policy types it serves")
         return self._a1_types(job.log, x)
+
+    # ---- any xApp from its descriptor (the xApp deploy agent: python -m ric_agent xapps; operator 2026-11-29) --------------
+    def _onboard_dir(self) -> Path:
+        return Path(self.cfg.state_dir) / "xapps-onboarded"
+
+    def onboarded(self) -> list[dict]:
+        """The xApps onboarded from their descriptors (kept by this agent, so they can be installed again)."""
+        out = []
+        for f in sorted(self._onboard_dir().glob("*/xapp.json")):
+            try:
+                out.append(json.loads(f.read_text()))
+            except (OSError, ValueError):
+                continue
+        return out
+
+    def _all_xapps(self) -> list[dict]:
+        return list(xapps.CATALOG) + [o for o in self.onboarded() if o["name"] not in xapps.BY_NAME]
+
+    @staticmethod
+    def _xapp_view(x: dict, releases: list[dict], pods: list[dict]) -> dict:
+        return {**xapps.view(x, releases, pods), "onboarded": bool(x.get("descriptor")), "version": x.get("version", "")}
+
+    def xapp_onboard(self, descriptor, schema=None, a1_types=None, user: str = "admin") -> dict:
+        """Check an xApp's descriptor (config-file.json, schema.json, the A1 policy types it serves) and keep it; nothing is
+        installed yet. A catalog name cannot be taken."""
+        bad = xapp_onboard.check_descriptor(descriptor, schema, registry=self.cfg.xapp_registry)
+        types = a1_types or []
+        if not isinstance(types, list) or not all(isinstance(t, dict) and isinstance(t.get("policy_type_id"), int) and t.get("name")
+                                                  for t in types):
+            bad.append("a1_types, when given, is a list of A1 policy types: {policy_type_id, name, description, create_schema}.")
+        if bad:
+            return {"ok": False, "why": " ".join(bad)}
+        name, version = xapp_onboard.name_and_version(descriptor)
+        if name in xapps.BY_NAME:
+            return {"ok": False, "why": f"{name} is an xApp of the catalog: install it from the list"}
+        im = descriptor["containers"][0]["image"]
+        x = {"name": name, "version": version, "title": name, "what": f"Onboarded by {user} from its descriptor (version {version}).",
+             "image": f"{im['registry']}/{im['name']}:{im['tag']}", "a1_types": types, "descriptor": descriptor,
+             "schema": schema if isinstance(schema, dict) else xapp_onboard.DEFAULT_SCHEMA}
+        d = self._onboard_dir() / name
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "xapp.json").write_text(json.dumps(x))
+        self._tell_master(True, None, "xapp-onboard", f"{user} onboarded the xApp {name} {version}")
+        return {"ok": True, "name": name, "version": version}
+
+    def xapp_forget(self, name: str, user: str = "admin") -> dict:
+        """Drop an onboarded xApp's descriptor (only when it is not installed)."""
+        d = self._onboard_dir() / name
+        if name in xapps.BY_NAME or not (d / "xapp.json").exists():
+            return {"ok": False, "why": f"no onboarded xApp {name!r}"}
+        if any(v["name"] == name and v["installed"] for v in self.xapps().get("xapps", [])):
+            return {"ok": False, "why": f"{name} is installed: remove it first"}
+        shutil.rmtree(d, ignore_errors=True)
+        return {"ok": True}
+
+    def _xapp_install_descriptor(self, job: Job, x: dict) -> bool:
+        q = shlex.quote
+        d = f"{self.cfg.remote_dir}/xapps/{x['name']}"
+        job.step(f"build the {x['name']} {x['version']} chart from its descriptor (the standard O-RAN SC xApp template)")
+        with tempfile.TemporaryDirectory() as tmp:
+            chart = xapp_onboard.build_chart(x["descriptor"], x.get("schema"), Path(tmp))
+            files = [(str(p.relative_to(chart)), p.read_text()) for p in sorted(chart.rglob("*")) if p.is_file()]
+        job.step(f"write the chart on {self.target()}")
+        self._run(job, f"rm -rf {q(d)}", 30)
+        for rel, text in files:
+            self.fs.write(f"{d}/{rel}", text)
+        job.step(f"install {x['name']} into {xapps.NAMESPACE} ({x['image']})")
+        rc, _ = self._run(job, f"helm upgrade --install {q(x['name'])} {q(d)} -n {xapps.NAMESPACE} --create-namespace "
+                               f"--wait --timeout 10m", 900)
+        if rc:
+            return False
+        ok = True
+        if x.get("a1_types"):
+            job.step("A1 policy types it serves")
+            ok = self._a1_types(job.log, x)
+        job.step("registered with the RIC's App Manager")
+        return self._xapp_registered(job, x["name"]) and ok
+
+    def _xapp_registered(self, job: Job, name: str, tries: int = 6) -> bool:
+        """The xApp told the App Manager it is up (it must, or no route reaches it): asked through Kong, a few times."""
+        ip = self.node_ip()
+        if not ip:
+            job.log("!! the RIC's node address is unknown: registration not checked")
+            return False
+        url = shlex.quote(f"http://{ip}:{self.cfg.kong_http}/appmgr/ric/v1/xapps")
+        for i in range(tries):
+            rc, out = self.sh(f"curl -s -m 8 {url}", 20)
+            try:
+                if rc == 0 and any(isinstance(a, dict) and a.get("name") == name for a in json.loads(out or "[]")):
+                    job.log(f"{name} is registered with the App Manager")
+                    return True
+            except ValueError:
+                pass
+            if i < tries - 1:
+                self.sleep(10)
+        job.log(f"!! {name} did not register with the App Manager: its image must register itself (the xApp frameworks do)")
+        return False
 
     def _a1_types(self, say, x: dict) -> bool:
         """Create every A1 policy type `x` serves that the RIC's A1 mediator lacks (through Kong on the RIC's node)."""

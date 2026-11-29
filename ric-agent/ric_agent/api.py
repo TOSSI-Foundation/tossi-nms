@@ -125,7 +125,7 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
     return 404, {"detail": f"cannot {method} {p}"}
 
 
-def handler(d: Deployer, token: str):
+def handler(d: Deployer, token: str, router=None):
     class H(BaseHTTPRequestHandler):
         def _go(self, method: str) -> None:
             if not token or not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):
@@ -139,7 +139,7 @@ def handler(d: Deployer, token: str):
                 return self._send(400, {"detail": "the body is not JSON"})
             u = urlparse(self.path)
             try:
-                code, out = route(d, method, u.path, parse_qs(u.query), body if isinstance(body, dict) else {})
+                code, out = (router or route)(d, method, u.path, parse_qs(u.query), body if isinstance(body, dict) else {})
             except Exception as e:  # noqa: BLE001 - an error is an answer, never a dropped connection or a trace
                 code, out = 500, {"detail": f"the RIC agent hit an error ({type(e).__name__})"}
             self._send(code, out)
