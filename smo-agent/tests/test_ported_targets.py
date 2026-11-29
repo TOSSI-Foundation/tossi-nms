@@ -110,7 +110,7 @@ class RanRulePerServer(unittest.TestCase):
             self.assertEqual(w.ran(marker), 0)
         self.assertFalse(any("clone" in c or "checkout" in c for c in w.calls("git")))
 
-    def test_the_role_ran_of_a_server_is_kept_validated_and_blocks_the_deploy_there(self):
+    def test_the_role_ran_of_a_server_is_kept_validated_and_said_as_a_warning(self):
         w, d = self.world()
         self.assertEqual(d.targets_of.listing()[1]["role"], "ran")
         with d.use("edge1"):
@@ -118,11 +118,7 @@ class RanRulePerServer(unittest.TestCase):
             c = check(rep)
             self.assertFalse(c["ok"])
             self.assertIn("its role is ran", c["found"])
-            self.assertEqual(rep["verdict"], "incompatible")
-            job = finish(d, d.deploy({}))
-            self.assertEqual(job.state, "failed")
-            self.assert_nothing_changed(w, d)
-            self.assertIn(NAME, job.log_path.read_text() + d.state()["reason"])
+            self.assertNotIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
 
     def test_a_role_that_could_be_a_shell_word_is_dropped_so_the_server_is_not_declared_by_it(self):
         w, d = self.world(servers=({**EDGE, "role": "ran; rm -rf /"}, {**EDGE, "name": "edge2", "address": "10.1.2.4", "role": "RAN"}))
@@ -131,9 +127,7 @@ class RanRulePerServer(unittest.TestCase):
     def test_a_server_named_in_the_setting_is_a_ran_server_and_a_bad_entry_blocks_everything(self):
         w, d = self.world(servers=(EDGE,), ran_servers=("edge1",))
         with d.use("edge1"):
-            self.assertIn("TOSSI_SMO_RAN_SERVERS", check(d.check({}))["found"])
-            finish(d, d.deploy({}))
-            self.assert_nothing_changed(w, d)
+            self.assertIn("TOSSI_SMO_RAN_SERVERS", check(d.check({}))["found"])   # said (a warning)
         w, d = self.world(servers=(EDGE,), ran_servers_bad=("edge 1; rm",))
         with d.use("edge1"):
             rep = d.check({})
@@ -149,12 +143,12 @@ class RanRulePerServer(unittest.TestCase):
         self.assertEqual(c.ran_servers, ("ran-a", "ran-b"))
         self.assertEqual(len(c.ran_servers_bad), 1)
 
-    def test_the_survey_says_has_ran_never_recommends_it_and_changes_nothing(self):
+    def test_the_survey_says_has_ran_allows_it_never_recommends_it_and_changes_nothing(self):
         w, d = self.world()
         s = d.survey("edge1")
-        self.assertEqual((s["kind"], s["fits"], s["recommended"]), ("has-ran", False, False))
-        self.assertIn("never installed on a RAN server", s["summary"])
-        self.assertTrue(any(NAME in b for b in s["blocks"]))
+        self.assertEqual((s["kind"], s["fits"], s["recommended"]), ("has-ran", True, False))   # fits, never recommended
+        self.assertIn("can go here too", s["summary"])
+        self.assertFalse(any(NAME in b for b in s["blocks"]))
         self.assertEqual(w.ran("install"), 0)
         self.assertEqual(w.calls("helm"), [c for c in w.calls("helm") if "install" not in c and "upgrade" not in c])
 

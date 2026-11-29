@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 TOSSI Foundation
 # SPDX-License-Identifier: Apache-2.0
-"""The SMO never shares a server with the RAN (it may share one with the Near-RT RIC): every deploy checks, read-only, before anything changes."""
+"""The SMO MAY share a server with the RAN, with a warning (operator 2026-11-29: everything may run on one server): every deploy checks, read-only, before anything changes."""
 import os
 import unittest
 
@@ -30,9 +30,9 @@ class Signals(Base):
         c = ran(rep)
         self.assertFalse(c["ok"])
         self.assertIn(why, c["found"])
-        self.assertEqual(rep["verdict"], "incompatible")
-        self.assertIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
-        self.assertIn("server of its own", c["fix"])
+        self.assertNotIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))   # never a block
+        self.assertIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "warn"))      # said as a warning
+        self.assertIn("Allowed", c["fix"])
 
     def allowed(self, d):
         c = ran(d.check({}))
@@ -132,20 +132,12 @@ class NotRan(Base):
 
 
 class Blocked(Base):
-    def test_a_blocked_deploy_changes_nothing(self):
+    def test_a_deploy_on_a_ran_server_is_not_refused_for_the_ran(self):
         w, d = self.world()
         w.run_process("gnb")
-        job = d.deploy({})
-        finish(d, job)
-        self.assertEqual(job.state, "failed")
-        self.assertIn(NAME, job.log_path.read_text())
-        self.assertEqual(d.state().get("phase"), "failing")
-        self.assertFalse(d.state().get("installed"))
-        self.assertEqual(w.calls("helm"), [c for c in w.calls("helm") if c.split()[0] in ("version", "plugin", "list")])    # nothing installed
-        self.assertEqual([c for c in w.calls("systemctl") if not c.startswith("systemctl cat ")], [])
-        self.assertFalse(any(l.startswith(("apply", "delete", "create", "patch")) for l in w.calls("kubectl")))
-        self.assertEqual(w.calls("git"), [])
-        self.assertFalse((w.dep / "smo-install" / "helm-override" / components.flavour_name(components.selection({}))).exists())
+        rep = d.check({})
+        self.assertFalse(ran(rep)["ok"])                                              # the RAN is said
+        self.assertNotIn(NAME, " ".join(p["text"] for p in rep["problems"] if p["level"] == "block"))
 
 
 class Owned(Base):

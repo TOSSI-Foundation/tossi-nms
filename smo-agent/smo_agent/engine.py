@@ -369,7 +369,7 @@ class Deployer:
             if kind == "has-parts":
                 blocks.append("Kubernetes or container parts are here (" + ", ".join(parts[:5]) + ") but no cluster answers: the install script would remove them, so the agent never runs it.")
                 fixes.append("Point the agent at that cluster (its admin kubeconfig), or clean the server yourself.")
-            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-smo", "has-ran", "no-sudo")
+            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-smo", "no-sudo")   # a RAN server fits, with a warning
             facts = {"kubernetes": next((c["found"] for c in rep["checks"] if c["name"] == "Kubernetes"), ""), "cluster": cl,
                      "cpu": next((c["found"] for c in rep["checks"] if c["name"] in ("CPUs", "CPUs on this server")), ""),
                      "memory": next((c["found"] for c in rep["checks"] if c["name"] in ("Memory", "Memory on this server")), ""),
@@ -380,7 +380,7 @@ class Deployer:
                    "cluster": "A cluster with nothing else on it.",
                    "empty": "No Kubernetes: the deploy can install it here (a dedicated server).",
                    "has-parts": "Parts of Kubernetes without a working cluster.",
-                   "has-ran": f"This server runs the RAN ({by['No RAN on this server']['found'] if 'No RAN on this server' in by else ''}). The SMO and the RIC are never installed on a RAN server.",
+                   "has-ran": f"This server runs the RAN ({by['No RAN on this server']['found'] if 'No RAN on this server' in by else ''}): the SMO can go here too, sharing CPU and memory with it.",
                    "no-sudo": "The agent's user needs passwordless sudo here.",
                    "unreachable": "Not reachable."}[kind]
         return {**out, "kind": kind, "fits": fits, "recommended": fits and kind in ("empty", "cluster"), "blocks": blocks, "fixes": fixes,

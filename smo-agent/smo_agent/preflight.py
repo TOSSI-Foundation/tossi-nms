@@ -291,11 +291,11 @@ def run_checks(cfg, sh, kube: str, flavour: str, target: str, owned: bool = Fals
     # the RAN never shares a server with the SMO: no override. Read-only, before anything changes. An SMO this agent already installed is
     # said (a warning), never removed because of it.
     why = ran_signals(cfg, sh, kube, set(ns) if sv else None, target, info)
-    add("No RAN on this server", "no RAN running on this server: the SMO never shares a server with the RAN (the SMO and the RIC may share one)",
+    add("No RAN on this server", "no RAN on this server, or a warning: the SMO then shares its CPU and memory (operator 2026-11-29)",
         "; ".join(why) if why else "none", not why,
-        "Deploy the SMO on a server of its own, or on the RIC's server. The RAN stays on its own server.")
+        "Allowed: the SMO shares this server's CPU and memory with the RAN. On a busy RAN server, a server of its own is better.")
 
-    advisory = ("Unreserved", "Operating system") + (("No RAN on this server",) if owned else ())           # said, never a block
+    advisory = ("Unreserved", "Operating system", "No RAN on this server")           # said, never a block (a RAN server is allowed)
     blocks = [c for c in checks if not c["ok"] and not c["fixable"] and not c["soft"] and not c["name"].startswith(advisory)]
     warns = [c for c in checks if not c["ok"] and (c["soft"] or c["name"].startswith(advisory))]
     prep = [c for c in checks if c["fixable"]]
