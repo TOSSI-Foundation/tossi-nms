@@ -1,6 +1,5 @@
 "use client";
 
-import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { AssistBox } from "@/components/tossi/AssistBox";
 import Link from "next/link";
 import { useState } from "react";
@@ -47,19 +46,13 @@ export function O1Overview() {
       />
       <AssistBox domain="o1" label="O1" />
       {!list.length ? (
-        <>
-          <div className="t-grid t-ov-metrics">
-            <ServiceSwitch unit="tossi-o1-agent" label="O1 agent" what="the O1 agent" invalidate={["o1"]} stopDetail="The O1 links to the RANs are not watched or changed until it is started again." />
-          </div>
-          <NoRans />
-        </>
+        <NoRans />
       ) : (
         <>
           <div className="t-grid t-ov-metrics">
             <Stat icon="coordinator" label="State" value={<PhasePill phase={st?.phase ?? ran?.phase} />} sub={name} bar={st?.phase === "failing" ? "rose" : st?.phase === "healthy" ? "leaf" : "navy"} />
             <Stat icon="servers" label="Links that work" value={st?.hops?.length ? `${counts.ok} of ${counts.total}` : "—"} sub={counts.problems ? `${counts.problems} broken` : counts.unknown ? `${counts.unknown} cannot be seen` : undefined} />
             <Stat icon="clock" label={st?.phase === "deploying" ? "Connecting for" : "Connected for"} value={st?.phase === "healthy" || st?.phase === "degraded" ? since(st?.since) : "—"} />
-            <ServiceSwitch unit="tossi-o1-agent" label="O1 agent" what="the O1 agent" invalidate={["o1"]} stopDetail="The O1 links to the RANs are not watched or changed until it is started again." />
           </div>
 
           <StateBanner status={st} />

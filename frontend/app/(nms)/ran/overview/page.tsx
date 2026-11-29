@@ -2,7 +2,6 @@
 
 import { Suspense } from "react";
 import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
-import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import Link from "next/link";
 import { Card, dur, Empty, PageHead, Pill, Term } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
@@ -192,10 +191,6 @@ function Overview() {
       <>
         <PageHead title="RAN overview" sub="Live from the RAN backend: the gNB, its cells and every UE." />
         <RanNetTabs />
-        <div className="t-grid t-ov-metrics">
-          <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
-            stopDetail="Deploying and stopping RAN stacks, their checks and the agent chat stop until it is started again; running stacks keep running." />
-        </div>
         {q.error ? (
           <RanProblem error={q.error} what="RAN state" />
         ) : (
@@ -232,10 +227,6 @@ function Overview() {
         sub="Live gNB, cells and UEs."
       />
       <RanNetTabs />
-      <div className="t-grid t-ov-metrics">
-        <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
-          stopDetail="Deploying and stopping RAN stacks, their checks and the agent chat stop until it is started again; running stacks keep running." />
-      </div>
       <OverviewConsole s={s} failing={failing} />
       <RanStale show={failing} at={q.dataUpdatedAt} error={q.error} />
       {!failing && cells.length > 0 && !live.length && (

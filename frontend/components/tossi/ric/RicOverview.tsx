@@ -1,6 +1,5 @@
 "use client";
 
-import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { AssistBox } from "@/components/tossi/AssistBox";
 import Link from "next/link";
 import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
@@ -48,7 +47,6 @@ export function RicOverview() {
         <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here ? (st?.release ? `Release ${st.release}` : "Read from the cluster") : st?.foreign ? "A RIC is here that this agent did not install" : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
         <Stat icon="servers" label="Components" value={here ? upText(comps).replace(" components up", "") : "—"} sub={here ? "up" : undefined} />
         <Stat icon="clock" label={h === "starting" ? "Installing for" : "Up for"} value={here ? since(st?.since) : "—"} sub={st?.accepted ? "kept as it is by the operator" : undefined} />
-        <ServiceSwitch unit="tossi-ric-deploy" what="the Near-RT RIC deploy agent" invalidate={["ric"]} stopDetail="Deploying, xApps, A1 policies and the RIC ops agent stop until it is started again; a running RIC keeps running." />
       </div>
 
       {!fromCluster && <StateBanner status={st} />}

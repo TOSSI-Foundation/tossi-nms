@@ -4,6 +4,7 @@ import { failed } from "@/utils/cluster/view";
 import { useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, Field, Kv, PageHead, Pill } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
+import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { O1Problem, PhasePill } from "./common";
@@ -106,7 +107,13 @@ export function O1Setup() {
   const running = jl.find((j) => j.state === "running");
   const shown = picked ?? jl[0]?.id ?? null;
   const phase = status.data?.phase ?? ran?.phase ?? "idle";
-  if (failed(rans)) return <O1Problem error={rans.error} what="RANs" />;
+  const agentCard = (
+    <div className="t-grid t-ov-metrics">
+      <ServiceSwitch unit="tossi-o1-agent" label="O1 agent" what="the O1 agent" invalidate={["o1"]} stopDetail="The O1 links to the RANs are not watched or changed until it is on again." />
+    </div>
+  );
+  // Q124/Q134: the O1 agent off never empties its setup page: its card to turn it on, then why nothing is read
+  if (failed(rans)) return (<>{agentCard}<O1Problem error={rans.error} what="RANs" /></>);
 
   // the form shows the RAN being edited, else the new one
   const f = adding ? form : editing === current ? form : ran ? formOf(ran) : form;
@@ -153,6 +160,7 @@ export function O1Setup() {
           </Field>
         }
       />
+      {agentCard}
       <ErrLine text={err} />
       {ran && <StateBanner status={status.data} />}
 

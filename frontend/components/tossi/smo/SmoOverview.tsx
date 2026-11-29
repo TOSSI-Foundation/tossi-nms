@@ -4,7 +4,6 @@ import { AssistBox } from "@/components/tossi/AssistBox";
 import Link from "next/link";
 import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
 import { SourceActions, HealthPill, SmoProblem, TargetPick } from "./common";
-import { AgentSwitch } from "./AgentSwitch";
 import { OpsNoticeBanner } from "./SmoOps";
 import { ComponentsTable, LinksCard, StateBanner } from "./SmoParts";
 import { healthOf, since, upText } from "@/utils/smo/api";
@@ -29,7 +28,6 @@ export function SmoOverview() {
         <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here ? (st?.flavour ? `Flavour ${st.flavour}` : "Read from the cluster") : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
         <Stat icon="servers" label="Components" value={here ? upText(comps).replace(" components up", "") : "—"} sub={here ? "up" : undefined} />
         <Stat icon="clock" label={h === "starting" ? "Installing for" : "Up for"} value={here ? since(st?.since) : "—"} sub={st?.accepted ? "kept as it is by the operator" : undefined} />
-        <AgentSwitch />
       </div>
 
       {!fromCluster && <StateBanner status={st} />}
