@@ -1,7 +1,8 @@
 "use client";
 
+import { DeployOnly } from "@/components/tossi/deploy/scope";
 import { AssistBox } from "@/components/tossi/AssistBox";
-import { Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState, useContext, type ReactNode } from "react";
 import { parseRun, took } from "@/utils/deployLog";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -483,9 +484,12 @@ const sinceOf = (s: number): { value: number; unit: string } =>
 // workloads running) on this server"), which a deploy there replaces
 // `stale`: the status read failed after one that worked, so a deploy shown running is as the deploy agent last reported it
 function DeployView() {
-  const [view, setView] = useView();
+  const only = useContext(DeployOnly);
+  const [asked, setView] = useView();
+  // a product's own Deploy page (TOSSI CORE › Deploy, TOSSI RAN › Deploy) shows only its part, without the product tabs
+  const view = only === "main" ? "main" : only === "ran" && !["ran", "isac", "dapp"].includes(asked) ? "ran" : asked;
   // ISAC is part of TossiRAN: its stacks are a second row under the TossiRAN tab (?view=isac)
-  const tabs = (
+  const tabs = only ? null : (
     <ViewSwitch
       primary
       value={view === "isac" || view === "dapp" ? "ran" : view}

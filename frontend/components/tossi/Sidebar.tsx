@@ -59,6 +59,7 @@ const NAV: Section[] = [
       { href: "/subscribers", label: "Subscribers", icon: "subscribers" },
       { href: "/inventory", label: "gNB inventory", icon: "inventory" },
       { href: "/core-components", label: "Components", icon: "servers" },
+      { href: "/core/deploy", label: "Deploy", icon: "play" },
       { href: "/core-kpis", label: "Core KPIs", icon: "kpis" },
       { href: "/sensing", label: "Sensing (SenF)", icon: "radio" },
       { href: "/mcx", label: "MCX", icon: "phones" },
@@ -69,6 +70,7 @@ const NAV: Section[] = [
     label: "TOSSI RAN",
     items: [
       { href: "/ran/overview", label: "KPIs", icon: "activity", also: ["/ran-kpis", "/ran/cells", "/ran/ues"] },
+      { href: "/ran/deploy", label: "Deploy", icon: "play" },
       { href: "/ran/alarms", label: "Alarms & events", icon: "bell" },
       { href: "/ran/logs", label: "Logs", icon: "logs" },
       { href: "/ran/uesim", label: "UE simulator", icon: "phones" },
