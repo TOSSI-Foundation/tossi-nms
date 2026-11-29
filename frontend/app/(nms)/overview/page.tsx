@@ -1606,7 +1606,10 @@ function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreO
             { key: "servers", name: "Servers", text: servers > 0 ? `${servers} connected` : "Add the servers your network runs on", href: "/servers" },
             { key: "model", name: "AI model", text: "The model the agents reason with", href: "/models" },
             { key: "kb", name: "Knowledge base", text: "3GPP and O-RAN references", href: "/knowledge" },
+            // Intelligent RAN Apps (Q129, operator 2026-11-29): xApps, dApps and UNMS (the rApps) each open their page
+            { key: "xapps", name: "xApps", text: "Apps on the Near-RT RIC", href: "/apps/xapps" },
             { key: "dapps", name: "dApps", text: "Real-time apps beside the DU", href: "/dapps" },
+            { key: "unms", name: "UNMS", text: "rApps on the SMO: the unified NMS", href: "/smo/unms" },
           ].map((x) => (
             <Link key={x.key} href={x.href} className="t-ov-setupbox">
               <span style={{ minWidth: 0 }}>

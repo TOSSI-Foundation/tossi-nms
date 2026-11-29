@@ -5958,7 +5958,8 @@ button.t-orch__row {
 .t-ov-setup .t-ov-product { background: linear-gradient(90deg, var(--selected-tint) 0%, var(--selected-tint) 35%, var(--surface) 100%); }
 .t-ov-setup .t-ov-product:hover { background: var(--selected-tint); }
 .t-ov-setup .t-ov-setupbox { border-width: 3px; border-color: var(--ink-faint, var(--input-border)); }
-.t-ov-setup .t-ov-setups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* six tiles (Q129): the setup, then the Intelligent RAN Apps, three a row */
+.t-ov-setup .t-ov-setups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .t-ov-setup .t-ov-setups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Running: one card per stack this NMS deployed, its parts as chips */
