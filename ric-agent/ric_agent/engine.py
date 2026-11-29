@@ -27,6 +27,7 @@ The SMO deploy agent reads /api/ric/registration to put each RIC into the Policy
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import fcntl
 import json
@@ -911,15 +912,63 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
                     return self._conclude(job, f"the earlier attempt could not be cleaned up: {reason}", info)
         return self._conclude(job, f"the RIC did not come up after {c.max_cycles} attempts. Last: {reason}", info)
 
+    def _pull_fix(self, job: Job, snap: dict, tried: set) -> bool:
+        """Pods that cannot pull their image (as the SMO agent does, Q130): placeholder Docker Hub credentials in the RIC's
+        pull secrets are emptied (the pull goes anonymous) and those pods restarted to pull now. Once per pod owner; a
+        real login and other namespaces are never touched. -> something was done (the wait starts over)."""
+        bad = []
+        for n in snap["namespaces"]:
+            for p in n["pods"]:
+                owner = (n["name"], re.sub(r"(-[a-z0-9]{8,10})?-[a-z0-9]{5}$", "", p["name"]))
+                if any(r in (p.get("why") or "") for r in PULL_FAIL) and owner not in tried:
+                    bad.append((n["name"], p["name"], owner))
+        if not bad:
+            return False
+        tried.update(o for _, _, o in bad)
+        rc, out = self.sh("kubectl get secret -A -o json", 60)
+        try:
+            secrets = json.loads(out).get("items") or [] if rc == 0 else []
+        except ValueError:
+            secrets = []
+        for sec in secrets:
+            md, typ = sec.get("metadata") or {}, sec.get("type", "")
+            if md.get("namespace") not in self.cfg.namespaces or typ not in ("kubernetes.io/dockercfg", "kubernetes.io/dockerconfigjson"):
+                continue
+            key = ".dockercfg" if typ == "kubernetes.io/dockercfg" else ".dockerconfigjson"
+            try:
+                doc = json.loads(base64.b64decode((sec.get("data") or {}).get(key, "")) or b"{}")
+            except ValueError:
+                continue
+            auths = doc.get("auths", doc) if isinstance(doc, dict) else {}
+
+            def user(v):
+                try:
+                    return base64.b64decode(v.get("auth", "")).decode().split(":")[0] if v.get("auth") else v.get("username", "")
+                except ValueError:
+                    return ""
+            if any(h in HUB_HOSTS and user(v) in PLACEHOLDER_USERS for h, v in auths.items() if isinstance(v, dict)):
+                empty = base64.b64encode(b"{}" if key == ".dockercfg" else b'{"auths":{}}').decode()
+                job.log(f"== {md['namespace']}/{md['name']}: placeholder Docker Hub credentials (Docker Hub refuses the pull with 401): "
+                        "emptied, the pull goes anonymous")
+                self.sh(f"kubectl -n {shlex.quote(md['namespace'])} patch secret {shlex.quote(md['name'])} --type merge "
+                        f"-p {shlex.quote(json.dumps({'data': {key: empty}}))}", 30)
+        for ns, name, _ in bad:
+            job.log(f"== {ns}/{name} could not pull its image: restarted to pull again now")
+            self.sh(f"kubectl -n {shlex.quote(ns)} delete pod {shlex.quote(name)} --wait=false", 30)
+        return True
+
     def _converge(self, job: Job, started: float) -> tuple[str, str]:
         c = self.cfg
         settle = health.Settle(started, c.settle_samples, c.fail_grace_s, c.converge_s)
+        tried: set = set()
         while True:
             if job.cancelled:
                 return "cancelled", ""
             snap = self.pods()
             if snap is None:
                 job.log("!! the pods could not be read (kubectl); trying again")
+            elif self._pull_fix(job, snap, tried):
+                settle = health.Settle(self.clock(), c.settle_samples, c.fail_grace_s, c.converge_s)   # their time starts again
             else:
                 up = sum(1 for n in snap["namespaces"] for p in n["pods"] if p["state"] in ("running", "completed"))
                 job.log(f"pods: {up} of {snap['total']} up, {len(snap['failed'])} failed, {len(snap['pending'])} starting")
@@ -1540,3 +1589,9 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
 def _last(out: str, n: int = 240) -> str:
     lines = [x.strip() for x in (out or "").strip().splitlines() if x.strip()]
     return lines[-1][:n] if lines else "no output"
+
+
+# pods that cannot pull, and the placeholder Docker Hub login some charts ship (Docker Hub refuses it: 401), as the SMO agent
+PULL_FAIL = ("ImagePullBackOff", "ErrImagePull")
+HUB_HOSTS = ("docker.io", "index.docker.io", "registry-1.docker.io", "https://index.docker.io/v1/")
+PLACEHOLDER_USERS = ("docker",)

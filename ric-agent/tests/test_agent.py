@@ -61,6 +61,37 @@ class Base(unittest.TestCase):
         return w, d
 
 
+
+class PullFix(Base):
+    """Q130: placeholder Docker Hub credentials in the RIC's pull secrets are emptied and the pod restarted, once."""
+
+    def test_a_pod_refused_by_placeholder_hub_credentials_gets_them_emptied_and_is_restarted_once(self):
+        import base64 as b64
+        w, d = self.world()
+        ns = d.cfg.namespaces[0]
+        cfg = {"docker.io": {"auth": b64.b64encode(b"docker:docker").decode()}}
+        secrets = {"items": [
+            {"metadata": {"namespace": ns, "name": "placeholder-key"}, "type": "kubernetes.io/dockercfg",
+             "data": {".dockercfg": b64.b64encode(json.dumps(cfg).encode()).decode()}},
+            {"metadata": {"namespace": ns, "name": "real-login"}, "type": "kubernetes.io/dockercfg",
+             "data": {".dockercfg": b64.b64encode(json.dumps({"docker.io": {"auth": b64.b64encode(b"alice:pw").decode()}}).encode()).decode()}},
+            {"metadata": {"namespace": "tossi-core", "name": "not-ours"}, "type": "kubernetes.io/dockercfg",
+             "data": {".dockercfg": b64.b64encode(json.dumps(cfg).encode()).decode()}}]}
+        calls = []
+        d.sh = lambda cmd, t=60: (calls.append(cmd), (0, json.dumps(secrets) if cmd.startswith("kubectl get secret") else ""))[1]
+        logs = []
+        job = type("J", (), {"log": lambda self, x: logs.append(x)})()
+        snap = {"namespaces": [{"name": ns, "pods": [{"name": "e2term-1", "why": "e2term: ImagePullBackOff"}, {"name": "ok-1", "why": ""}]}]}
+        tried = set()
+        self.assertTrue(d._pull_fix(job, snap, tried))
+        patched = [c for c in calls if "patch secret" in c]
+        self.assertEqual(len(patched), 1)
+        self.assertIn("placeholder-key", patched[0])
+        self.assertTrue(any("delete pod e2term-1" in c for c in calls))
+        self.assertFalse(any("ok-1" in c for c in calls))
+        self.assertFalse(d._pull_fix(job, snap, tried))                               # once per pod
+
+
 class Health(unittest.TestCase):
     def test_states(self):
         self.assertEqual(health.classify(pod("n", "a", True))[0], "running")
