@@ -35,7 +35,6 @@ var ricXapp = regexp.MustCompile(`^/xapps/[\w-]+/(install|remove)$`)
 
 // an xApp's settings (`controls`): read by anyone, changed by admins; an A1 policy set or deleted (admins only)
 var ricXappConfig = regexp.MustCompile(`^/xapps/[\w-]+/config$`)
-var ricA1Policy = regexp.MustCompile(`^/a1/policies/\d+/[\w.-]+(/delete)?$`)
 
 func AddRicProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
 	target := strings.TrimRight(os.Getenv("TOSSI_RIC_URL"), "/")
@@ -92,11 +91,11 @@ func AddRicProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/flavours" || path == "/targets" || path == "/servers" || path == "/status" || path == "/registration" || path == "/e2/nodes" || path == "/xapps" || path == "/jobs" || path == "/a1/policies" || ricXappConfig.MatchString(path) || smoJob.MatchString(path)):
+		case method == http.MethodGet && (path == "/flavours" || path == "/targets" || path == "/servers" || path == "/status" || path == "/registration" || path == "/e2/nodes" || path == "/xapps" || path == "/jobs" || ricXappConfig.MatchString(path) || smoJob.MatchString(path)):
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
-		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || smoJobCancel.MatchString(path) || ricXapp.MatchString(path) || ricXappConfig.MatchString(path) || ricA1Policy.MatchString(path)):
+		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || smoJobCancel.MatchString(path) || ricXapp.MatchString(path) || ricXappConfig.MatchString(path)):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"detail": "no such RIC endpoint"})

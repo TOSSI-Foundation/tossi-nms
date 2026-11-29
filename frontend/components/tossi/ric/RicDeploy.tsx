@@ -10,7 +10,6 @@ import { RicProblem, RicTerm } from "./common";
 import { RicServers } from "./RicServers";
 import { LinksCard, RegistrationCard, StateBanner } from "./RicParts";
 import { RicRans, RicXapps } from "./RicE2";
-import { RicA1Policies } from "./RicA1";
 import { RicA1Card } from "@/components/tossi/smo/A1";
 import { Running } from "@/components/tossi/deploy/Running";
 import {
@@ -323,10 +322,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
       </Card>
 
       {/* E2 (the RANs that can connect), then A1, then the deploy (operator 2026-11-26/27) */}
-      <div className="t-gap-after">
-        <RicRans ricAddr={chosen?.address} />
-      </div>
-
+      <RicRans ricAddr={chosen?.address} />
 
       <RicA1Card admin={admin} why={why} ricTarget={target ?? "host"} />
 
@@ -390,7 +386,6 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
       )}
 
       <RicXapps />
-      <RicA1Policies />
 
       <Card>
         <CardHead title="Job" />
