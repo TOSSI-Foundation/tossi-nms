@@ -6290,3 +6290,67 @@ button.t-orch__row {
 
 // the Ask box's proposed change: what will happen, then Confirm (admins)
 .t-assist__plan { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--primary); border-radius: 8px; background: color-mix(in srgb, var(--primary) 6%, transparent); font-size: 14px; }
+
+/* ---------------------------------------------- agent card (Q126, operator 2026-11-29: clean, a real on/off toggle) */
+.t-agentcard {
+  --agent-edge: var(--border-strong);
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px 14px 16px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--agent-edge);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  &.is-on { --agent-edge: var(--ok-solid); }
+  &.is-bad { --agent-edge: var(--danger-solid); }
+  &.is-busy { --agent-edge: var(--primary); }
+}
+.t-agentcard__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.t-agentcard__icon {
+  display: flex;
+  color: var(--text-muted);
+}
+.t-agentcard__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  line-height: 1.3;
+  color: var(--heading);
+  overflow-wrap: anywhere;
+}
+.t-agentcard__state {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-muted);
+  .is-on & { color: var(--ok-fg); }
+  .is-bad & { color: var(--danger-fg); }
+  .is-busy & { color: var(--primary); }
+}
+.t-agentcard__note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.t-agentcard__ask {
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+}
+.t-agentcard__err {
+  color: var(--danger-fg);
+}

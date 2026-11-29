@@ -46,7 +46,7 @@ describe("AgentSwitch", () => {
     expect(on).not.toContain("disabled");
     const off = page("off");
     expect(off).toContain('aria-checked="false"');
-    expect(text(off)).toContain("Stopped");
+    expect(text(off)).toContain("Off");          // the agent card (Q126): Off, not Stopped
   });
   it("is disabled, with the reason, for a non-admin, a running deploy and no agent control", () => {
     auth.role = 0;
@@ -61,9 +61,9 @@ describe("AgentSwitch", () => {
   });
   it("asks before switching off", () => {
     const { el, root } = mount("on");
-    expect(el.textContent).not.toContain("Stop the SMO deploy agent?");
+    expect(el.textContent).not.toContain("Turn off the SMO deploy agent?");
     act(() => el.querySelector<HTMLButtonElement>("button[role=switch]")?.click());
-    expect(el.textContent).toContain("Stop the SMO deploy agent?");
+    expect(el.textContent).toContain("Turn off the SMO deploy agent?");
     expect(el.textContent).toContain("The pages keep showing live data from the cluster.");
     act(() => root.unmount());
   });
