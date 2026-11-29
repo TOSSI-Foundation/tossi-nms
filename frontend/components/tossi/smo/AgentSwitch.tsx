@@ -40,7 +40,7 @@ export function ServiceSwitch({ unit, label = "Deploy agent", what, stopDetail, 
     qc.invalidateQueries({ queryKey: ["services"] });
     for (const k of invalidate) qc.invalidateQueries({ queryKey: [k] });
   };
-  const sub = block || (svc?.since && on ? `Up for ${since(svc.since)}` : on ? "" : `${what} is stopped: start it here`);
+  const sub = block || (svc?.since && on ? `Up for ${since(svc.since)}` : on ? "" : `${what.charAt(0).toUpperCase()}${what.slice(1)} is stopped: start it here`);
   const value = (
     <span className="t-agent-sw">
       <button type="button" role="switch" aria-checked={on} aria-label={label} title={block} disabled={!!block} className={`t-switch${on ? " is-on" : ""}`} onClick={() => (on ? setAsk(true) : run("start"))}>
@@ -60,6 +60,49 @@ export function ServiceSwitch({ unit, label = "Deploy agent", what, stopDetail, 
     />
   );
   return <Stat icon="coordinator" label={label} value={value} sub={ask ? confirm : err ? <ErrLine text={err} /> : sub} bar={svc?.active === "failed" ? "rose" : on ? "leaf" : "navy"} />;
+}
+
+/** The core deploy agent's tile (Q73, operator 2026-11-29). The other switches go through this agent, so it is never
+ * stopped from here, only restarted; when it does not answer, systemd starts it again (Restart=always) and the tile says
+ * what to run on the server if it stays down. */
+export function CoreAgentTile() {
+  const q = useServices();
+  const qc = useQueryClient();
+  const admin = useAuth().user?.role === 1;
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const down = failed(q);
+  const restart = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      await serviceAction("tossi-deploy", "restart");
+      setMsg("Restarting: it answers again in a few seconds.");
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+    setAsk(false);
+    qc.invalidateQueries({ queryKey: ["services"] });
+  };
+  const value = (
+    <span className="t-agent-sw">
+      {down ? "Not answering" : q.data ? "Running" : "—"}
+      {!down && q.data && (
+        <button type="button" className="t-btn t-btn--sm" disabled={!admin || busy} title={admin ? undefined : "Only an admin restarts an agent"} onClick={() => setAsk(true)}>
+          Restart
+        </button>
+      )}
+    </span>
+  );
+  const sub = ask ? (
+    <ConfirmBox question="Restart the core deploy agent?" detail="A deploy it runs stops; the network keeps running. It answers again in a few seconds."
+      yes="Yes, restart it" busy={busy} onYes={restart} onCancel={() => setAsk(false)} />
+  ) : down ? (
+    <span>The server starts it again by itself in a few seconds. If it stays down, run <span className="t-mono">sudo systemctl restart tossi-deploy</span> on the core server.</span>
+  ) : msg ? msg : "Starts and stops the other agents; it is not stopped from here.";
+  return <Stat icon="coordinator" label="Core deploy agent" value={value} sub={sub} bar={down ? "rose" : q.data ? "leaf" : "navy"} />;
 }
 
 /** The SMO deploy agent's switch, as the UNMS team made it: not while an SMO deploy runs, their admin wording. */

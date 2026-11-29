@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardHead, Empty, PageHead, Pill, ago, useNow } from "@/components/tossi/ui";
 import { getTargets, getWorkloads, type LiveNf } from "@/utils/deploy";
 import { useCoreStatus } from "@/utils/coreStatus";
+import { CoreAgentTile } from "@/components/tossi/smo/AgentSwitch";
 
 type Row = { nf: string; pods: LiveNf[]; ready: number; total: number; restarts: number; version: string; since?: string | null; up: boolean; why: string };
 
@@ -54,6 +55,9 @@ export function CoreComponents() {
           </select>
         ) : undefined}
       />
+      <div className="t-grid t-ov-metrics">
+        <CoreAgentTile />
+      </div>
       {tq.isError && <div className="t-banner t-banner--warn">The core deploy agent does not answer this NMS ({(tq.error as Error).message}).</div>}
       {tq.data && !cores.length ? (
         <Card>
