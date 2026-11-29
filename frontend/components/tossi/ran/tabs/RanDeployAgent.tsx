@@ -4,7 +4,6 @@
 // (DeployAgentCard), which changes nothing (settings, deploys, stops, a core pod recreated) until an admin approves it
 // here; and, on the picked stack's Readiness tab, whether it can deploy on the agent's cluster now (Readiness).
 
-import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Card, CardHead, Empty, Pill, type Tone } from "@/components/tossi/ui";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
@@ -310,11 +309,7 @@ export function DeployAgentCard({ stack, admin, why }: { stack?: string; admin: 
         }
       />
       <div className="t-card__body t-ran-agent">
-        {/* the RAN deploy agent itself, started here when it is stopped (the agent switch, operator 2026-11-28) */}
-        <div className="t-grid t-ov-metrics" style={{ marginBottom: 12 }}>
-          <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
-            stopDetail="Deploying and stopping RAN stacks, their checks and this chat stop until it is started again; running stacks keep running." />
-        </div>
+        {/* the RAN deploy agent's on/off switch is at the top of the page (Q124: there also when the agent is off) */}
         <AgentChat stack={stack} admin={admin} why={why} />
       </div>
     </Card>

@@ -47,7 +47,12 @@ export function O1Overview() {
       />
       <AssistBox domain="o1" label="O1" />
       {!list.length ? (
-        <NoRans />
+        <>
+          <div className="t-grid t-ov-metrics">
+            <ServiceSwitch unit="tossi-o1-agent" label="O1 agent" what="the O1 agent" invalidate={["o1"]} stopDetail="The O1 links to the RANs are not watched or changed until it is started again." />
+          </div>
+          <NoRans />
+        </>
       ) : (
         <>
           <div className="t-grid t-ov-metrics">

@@ -1,19 +1,19 @@
 "use client";
 
-// INTELLIGENT RAN APPS › xApps (operator 2026-11-28/29): the xApps of the Near-RT RIC through their own deploy agent
-// (tossi-xapp-deploy): any xApp from its descriptor (config-file.json, the O-RAN SC way) or from the catalog — install,
-// remove, settings and state of each, the gNBs the RIC sees over E2. No A1 policy editor (operator 2026-11-29).
+// INTELLIGENT RAN APPS › xApps (operator 2026-11-28/29): the xApps of the Near-RT RIC, kept simple (Q121, 2026-11-29):
+// what runs (read from the cluster, so it shows when the xApp deploy agent is off: Q124), "Deploy an xApp" = which xApp +
+// where + Deploy (again for a 2nd and 3rd one), Remove, and the agent's on/off switch. An own xApp from its descriptor
+// only under Advanced. No E2 box (Q123: the gNBs are on the NRT RIC page).
 import Link from "next/link";
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardHead, Empty, PageHead, Pill, Stat } from "@/components/tossi/ui";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Card, CardHead, Empty, PageHead, Stat } from "@/components/tossi/ui";
 import { HealthPill, RicTerm } from "@/components/tossi/ric/common";
-import { DEPLOY_HREF } from "@/components/tossi/ric/RicParts";
-import { RicE2Nodes } from "@/components/tossi/ric/RicE2";
-import { XappSettings } from "@/components/tossi/ric/RicA1";
+import { ComponentsTable, DEPLOY_HREF } from "@/components/tossi/ric/RicParts";
 import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { useAuth } from "@/utils/auth";
-import { xappApi, useXappJob, useXappList, useXappStatus, type XappRow } from "@/utils/xapp/api";
+import { useRicView } from "@/utils/ric/view";
+import { xappApi, useXappJob, useXappList, useXappStatus } from "@/utils/xapp/api";
 
 const EXAMPLE = `{
   "xapp_name": "my-xapp",
@@ -89,78 +89,6 @@ function AddXapp({ admin, onDone }: { admin: boolean; onDone: () => void }) {
   );
 }
 
-function XappList({ admin, rows, onJob }: { admin: boolean; rows: XappRow[]; onJob: (j: Started) => void }) {
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState("");
-  const [sure, setSure] = useState("");
-  const [open, setOpen] = useState("");
-  const [err, setErr] = useState("");
-  const act = (name: string, what: "install" | "remove" | "forget") => {
-    setErr("");
-    setBusy(name);
-    xappApi<Started & { ok?: boolean; why?: string }>(`/xapps/${name}/${what}`, what === "install" ? {} : { confirm: what })
-      .then((r) => {
-        if (r.id) onJob(r);
-        else if (r.ok === false) setErr(r.why ?? "Refused");
-        qc.invalidateQueries({ queryKey: ["xapp"] });
-      })
-      .catch((e: Error) => setErr(e.message))
-      .finally(() => { setBusy(""); setSure(""); });
-  };
-  return (
-    <Card className="t-boxcard">
-      <CardHead title="xApps" meta={`${rows.filter((x) => x.installed).length} of ${rows.length} installed`} />
-      <div className="t-card__body t-stack" style={{ gap: 12 }}>
-        {err && <div className="t-banner t-banner--warn"><span>{err}</span></div>}
-        {rows.length === 0 && <span className="t-faint">No xApp yet: add one below.</span>}
-        {rows.map((x) => {
-          const running = x.pods > 0 && x.ready === x.pods;
-          return (
-            <div key={x.name} className="t-stack" style={{ gap: 4 }}>
-              <div className="t-row" style={{ justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <span>
-                  <b>{x.title}</b>{" "}
-                  {x.onboarded && <Pill tone="info" dot={false}>{`onboarded · ${x.version}`}</Pill>}{" "}
-                  {x.installed && <Pill tone={running ? "ok" : "warn"} dot={false}>{running ? "running" : `${x.ready} of ${x.pods} ready`}</Pill>}
-                </span>
-                <span className="t-row" style={{ gap: 6 }}>
-                  {sure ? (
-                    sure === x.name ? (
-                      <>
-                        <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={!!busy} onClick={() => act(x.name, x.installed ? "remove" : "forget")}>
-                          {x.installed ? "Remove it" : "Forget it"}
-                        </button>
-                        <button type="button" className="t-btn t-btn--sm" onClick={() => setSure("")}>Keep</button>
-                      </>
-                    ) : null
-                  ) : !x.installed ? (
-                    <>
-                      <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || !!busy} onClick={() => act(x.name, "install")}>
-                        {busy === x.name ? "Installing…" : "Install"}
-                      </button>
-                      {x.onboarded && <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} onClick={() => setSure(x.name)}>Forget</button>}
-                    </>
-                  ) : (
-                    <>
-                      {!x.onboarded && (
-                        <button type="button" className="t-btn t-btn--sm" aria-expanded={open === x.name} onClick={() => setOpen(open === x.name ? "" : x.name)}>Settings</button>
-                      )}
-                      <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} onClick={() => setSure(x.name)}>Remove</button>
-                    </>
-                  )}
-                </span>
-              </div>
-              <div className="t-faint">{x.what}</div>
-              <div className="t-faint t-mono">{x.image}{x.a1_types.length ? ` · A1 policy type ${x.a1_types.join(", ")}` : ""}</div>
-              {x.installed && open === x.name && !x.onboarded && <XappSettings name={x.name} />}
-            </div>
-          );
-        })}
-      </div>
-    </Card>
-  );
-}
-
 function JobCard({ id }: { id: string }) {
   const j = useXappJob(id);
   const d = j.data;
@@ -174,53 +102,145 @@ function JobCard({ id }: { id: string }) {
   );
 }
 
+
+type Servers = { targets: string[]; selected: string; servers: { name: string; address?: string; host?: boolean }[] };
+
+/** Deploy an xApp: which one, on which server's RIC, Deploy. Remove one that runs. */
+function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolean; onJob: (j: Started) => void }) {
+  const qc = useQueryClient();
+  const list = useXappList();
+  const srv = useQuery({ queryKey: ["xapp", "targets"], queryFn: () => xappApi<Servers>("/targets"), retry: false, enabled: agentOn, refetchInterval: 30_000 });
+  const rows = list.data?.xapps ?? [];
+  const free = rows.filter((x) => !x.installed);
+  const installed = rows.filter((x) => x.installed);
+  const [pick, setPick] = useState("");
+  const [where, setWhere] = useState("");
+  const [gone, setGone] = useState("");
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const xapp = free.find((x) => x.name === pick) ?? free[0];
+  const target = where || srv.data?.selected || "host";
+  const servers = srv.data?.servers ?? [];
+  const label = (s: { name: string; address?: string; host?: boolean }) => (s.host ? `${s.address || s.name} (this server)` : s.address || s.name);
+  const block = !agentOn ? "The xApp deploy agent is off: turn it on above" : !admin ? "Only admins deploy xApps" : busy ? "Working…" : "";
+  const run = async (path: string, body: object) => {
+    setMsg("");
+    setBusy(true);
+    try {
+      const r = await xappApi<Started & { ok?: boolean; why?: string }>(path, body);
+      if (r.id) onJob(r);
+      else if (r.ok === false) setMsg(r.why ?? "Refused");
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    setBusy(false);
+    setSure(false);
+    qc.invalidateQueries({ queryKey: ["xapp"] });
+    qc.invalidateQueries({ queryKey: ["cluster"] });
+  };
+  return (
+    <Card>
+      <CardHead title="Deploy an xApp" meta="one at a time; deploy the next the same way" />
+      <div className="t-card__body t-stack" style={{ gap: 12 }}>
+        {msg && <div className="t-banner t-banner--warn"><span>{msg}</span></div>}
+        <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <label className="t-field" style={{ flex: "1 1 220px" }}>
+            <span className="t-field__label">xApp</span>
+            <select className="t-input" value={xapp?.name ?? ""} disabled={!free.length} onChange={(e) => setPick(e.target.value)}>
+              {!free.length && <option value="">{agentOn ? (list.data ? "every known xApp is deployed" : "Reading…") : "—"}</option>}
+              {free.map((x) => <option key={x.name} value={x.name}>{`${x.title}${x.version ? ` ${x.version}` : ""}`}</option>)}
+            </select>
+          </label>
+          <label className="t-field" style={{ flex: "1 1 220px" }}>
+            <span className="t-field__label">Where (the RIC of this server)</span>
+            <select className="t-input" value={target} disabled={servers.length < 2} onChange={(e) => setWhere(e.target.value)}>
+              {!servers.length && <option value={target}>{agentOn ? "this server" : "—"}</option>}
+              {servers.map((s) => <option key={s.name} value={s.name}>{label(s)}</option>)}
+            </select>
+          </label>
+          <button type="button" className="t-btn t-btn--primary" disabled={!!block || !xapp} title={block || undefined}
+            onClick={() => xapp && run(`/xapps/${xapp.name}/install`, { target })}>
+            {busy ? "Deploying…" : "Deploy"}
+          </button>
+        </div>
+        {xapp && <span className="t-faint">{`${xapp.what} · ${xapp.image}`}</span>}
+        {installed.length > 0 && (
+          <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
+            <label className="t-field" style={{ flex: "1 1 220px" }}>
+              <span className="t-field__label">Remove an xApp</span>
+              <select className="t-input" value={gone || installed[0].name} onChange={(e) => { setGone(e.target.value); setSure(false); }}>
+                {installed.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
+              </select>
+            </label>
+            {sure ? (
+              <>
+                <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target })}>Yes, remove it</button>
+                <button type="button" className="t-btn" onClick={() => setSure(false)}>Keep</button>
+              </>
+            ) : (
+              <button type="button" className="t-btn" disabled={!!block} title={block || undefined} onClick={() => setSure(true)}>Remove</button>
+            )}
+          </div>
+        )}
+        <details>
+          <summary className="t-faint">Advanced: add your own xApp (its config-file.json)</summary>
+          <div style={{ marginTop: 10 }}>
+            <AddXapp admin={admin && agentOn} onDone={() => qc.invalidateQueries({ queryKey: ["xapp"] })} />
+          </div>
+        </details>
+      </div>
+    </Card>
+  );
+}
+
 export function XappsPage() {
   const admin = useAuth().user?.role === 1;
-  const qc = useQueryClient();
   const st = useXappStatus();
-  const list = useXappList();
+  const rv = useRicView();
   const [job, setJob] = useState<string | null>(null);
-  const ric = st.data?.ric;
-  const ricUp = !!ric?.installed && ["healthy", "degraded", "partial"].includes(ric.phase);
-  const rows = list.data?.xapps ?? [];
-  const installed = rows.filter((x) => x.installed);
-  const running = installed.filter((x) => x.pods > 0 && x.ready === x.pods);
-  const h = (ric?.phase === "healthy" ? "ok" : ric?.phase === "degraded" || ric?.phase === "partial" ? "degraded" : ric?.installed ? "failing" : "none") as
-    "ok" | "degraded" | "failing" | "none";
+  const agentOn = !!st.data;
+  // what runs comes from the cluster (the RIC's components in ricxapp), not from the agent: it shows with the agent off
+  const xapps = (rv.status?.components ?? []).filter((c) => c.namespace === "ricxapp");
+  const running = xapps.filter((c) => c.state === "running");
+  const ricComps = (rv.status?.components ?? []).filter((c) => c.namespace === "ricplt");
+  const ricUp = ricComps.length > 0;
+  const h = (!ricUp ? "none" : ricComps.every((c) => c.state === "running") ? "ok" : "degraded") as "ok" | "degraded" | "none";
 
   return (
     <>
-      <PageHead title="xApps" sub="Apps on the Near-RT RIC: add any xApp from its descriptor, install, settings and state of each, and the gNBs they see over E2." />
+      <PageHead title="xApps" sub="Apps on the Near-RT RIC: what runs, deploy one more, remove one." />
       <div className="t-grid t-ov-metrics">
-        <Stat icon="coordinator" label="Near-RT RIC" value={st.data ? <HealthPill h={h} /> : "—"} sub={!ricUp ? "Deploy it on TOSSI NRT RIC" : ric?.release ? `Release ${ric.release}` : undefined}
-          bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
-        <Stat icon="bolt" label="Installed" value={list.data?.ok ? `${installed.length} of ${rows.length}` : "—"} sub="xApps known to the agent" />
-        <Stat icon="activity" label="Running" value={list.data?.ok ? `${running.length} of ${installed.length}` : "—"} sub="installed xApps ready" />
+        <Stat icon="coordinator" label="Near-RT RIC" value={rv.pending || rv.error ? "—" : <HealthPill h={h} />} sub={ricUp ? undefined : "Deploy it on TOSSI NRT RIC"}
+          bar={h === "ok" ? "leaf" : "navy"} />
+        <Stat icon="activity" label="xApps running" value={rv.pending ? "—" : `${running.length} of ${xapps.length}`} sub="read from the cluster" />
         <ServiceSwitch unit="tossi-xapp-deploy" what="the xApp deploy agent" invalidate={["xapp"]}
-          stopDetail="Adding, installing and removing xApps stop until it is started again; installed xApps keep running." />
+          stopDetail="Deploying and removing xApps stop until it is started again; running xApps keep running and still show here." />
       </div>
-
-      {st.isError ? (
-        <div className="t-banner t-banner--down"><span>{(st.error as Error).message}</span></div>
-      ) : !st.data ? (
-        <div className="t-faint">Reading…</div>
-      ) : !ricUp ? (
-        <Card>
-          <CardHead title="xApps" />
-          <Empty icon="coordinator" title="No Near-RT RIC is running"
-            action={<Link href={DEPLOY_HREF} className="t-btn t-btn--primary t-btn--sm">Deploy the Near-RT RIC</Link>}>
-            xApps run on the Near-RT RIC: deploy it first, then add and install them here.
-          </Empty>
-        </Card>
-      ) : (
-        <>
-          {list.isError && <div className="t-banner t-banner--warn"><span>{(list.error as Error).message}</span></div>}
-          <XappList admin={admin} rows={rows} onJob={(j) => setJob(j.id)} />
-          {job && <JobCard id={job} />}
-          <AddXapp admin={admin} onDone={() => qc.invalidateQueries({ queryKey: ["xapp"] })} />
-          <RicE2Nodes />
-        </>
+      {!agentOn && !st.isPending && (
+        <div className="t-banner t-banner--warn">
+          <span>The xApp deploy agent does not answer: what runs still shows below; deploying and removing are off until you turn the agent on (the switch above).</span>
+        </div>
       )}
+
+      <Card>
+        <CardHead title="xApps running" meta={rv.pending ? "Reading…" : `${running.length} of ${xapps.length} running`} />
+        <div className="t-card__body">
+          {rv.error ? (
+            <span className="t-faint">{`What runs could not be read (neither the RIC agent nor the cluster answered): ${(rv.error as Error).message}`}</span>
+          ) : !ricUp && !rv.pending ? (
+            <Empty icon="coordinator" title="No Near-RT RIC is running"
+              action={<Link href={DEPLOY_HREF} className="t-btn t-btn--primary t-btn--sm">Deploy the Near-RT RIC</Link>}>
+              xApps run on the Near-RT RIC: deploy it first.
+            </Empty>
+          ) : (
+            <ComponentsTable components={xapps} />
+          )}
+        </div>
+      </Card>
+
+      {ricUp && <DeployXapp admin={admin} agentOn={agentOn} onJob={(j) => setJob(j.id)} />}
+      {job && <JobCard id={job} />}
     </>
   );
 }

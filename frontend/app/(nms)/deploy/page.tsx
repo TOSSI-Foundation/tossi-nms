@@ -1,6 +1,7 @@
 "use client";
 
 import { DeployOnly } from "@/components/tossi/deploy/scope";
+import { CoreAgentTile } from "@/components/tossi/smo/AgentSwitch";
 import { AssistBox } from "@/components/tossi/AssistBox";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, useContext, type ReactNode } from "react";
 import { parseRun, took } from "@/utils/deployLog";
@@ -1299,6 +1300,7 @@ function DeployView() {
       <AssistBox domain="core" label="TossiCore" />
 
       {tabs}
+      <div className="t-grid t-ov-metrics"><CoreAgentTile /></div>
       {/* no navy box here (operator 2026-11-14): a core found on a server is said where the server is picked and in the
           review; a deploy agent that does not answer, in one line */}
       {targets.isError && (

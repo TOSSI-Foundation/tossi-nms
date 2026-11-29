@@ -1,5 +1,6 @@
 "use client";
 
+import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { failed } from "@/utils/cluster/view";
 import { useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, Kv, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
@@ -202,7 +203,20 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState("");
 
-  if (failed(fl) && !fl.data) return <RicProblem error={fl.error} what="release" />;
+  // Q124: the agent not answering never empties the page: its switch to turn it on, and where the RIC is seen meanwhile
+  if (failed(fl) && !fl.data)
+    return (
+      <div className="t-deploy-page">
+        <PageHead title={tabs ? "Deploy" : "Deploy Near-RT RIC"} sub={tabs ? SUB_TAB : SUB} />
+        {tabs}
+        <div className="t-grid t-ov-metrics">
+          <ServiceSwitch unit="tossi-ric-deploy" what="the Near-RT RIC deploy agent" invalidate={["ric"]}
+            stopDetail="Deploying the Near-RT RIC and its server list stop until it is started again; a running RIC keeps running." />
+        </div>
+        <RicProblem error={fl.error} what="release" />
+        <div className="t-faint">Deploying needs the Near-RT RIC deploy agent: turn it on above. What runs now is on <a href="/ric/components">TOSSI NRT RIC › Components</a> (read from the cluster).</div>
+      </div>
+    );
   const needs: Needs | undefined = fl.data?.needs;
   const flavour = fl.data?.flavours[0];
   const ports = fl.data?.ports;
@@ -249,6 +263,10 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
     <div className="t-deploy-page">
       <PageHead title={tabs ? "Deploy" : "Deploy Near-RT RIC"} sub={tabs ? SUB_TAB : SUB} />
       {tabs}
+      <div className="t-grid t-ov-metrics">
+        <ServiceSwitch unit="tossi-ric-deploy" what="the Near-RT RIC deploy agent" invalidate={["ric"]}
+          stopDetail="Deploying the Near-RT RIC and its server list stop until it is started again; a running RIC keeps running." />
+      </div>
       <ErrLine text={err} />
       <Running what="Near-RT RIC" servers={servers.data?.servers} label={serverLabel} />
       <StateBanner status={st} />

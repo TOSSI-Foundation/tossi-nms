@@ -1,5 +1,6 @@
 "use client";
 
+import { AgentSwitch } from "./AgentSwitch";
 import { failed } from "@/utils/cluster/view";
 import { useState, type ReactNode } from "react";
 import { Running } from "@/components/tossi/deploy/Running";
@@ -235,8 +236,18 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState("");
 
-  if (failed(fl) && !fl.data) return <SmoProblem error={fl.error} what="flavours" />;
-  if (failed(ch) && !ch.data) return <SmoProblem error={ch.error} what="components" />;
+  // Q124: the agent not answering never empties the page: its switch to turn it on, and where the SMO is seen meanwhile
+  const off = (failed(fl) && !fl.data) || (failed(ch) && !ch.data);
+  if (off)
+    return (
+      <div className="t-deploy-page">
+        <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
+        {tabs}
+        <div className="t-grid t-ov-metrics"><AgentSwitch /></div>
+        <SmoProblem error={(failed(fl) && !fl.data ? fl.error : ch.error) ?? null} what={failed(fl) && !fl.data ? "flavours" : "components"} />
+        <div className="t-faint">Deploying needs the SMO deploy agent: turn it on above. What runs now is on <a href="/smo/overview">TOSSI SMO › Overview</a> (read from the cluster).</div>
+      </div>
+    );
   const needs: Needs | undefined = fl.data?.needs;
   const choices = ch.data?.components ?? [];
   // an SMO deployed (or deploying): its own choice is what the page shows, the operator's changes on top (operator
@@ -295,6 +306,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
     <div className="t-deploy-page">
       <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
       {tabs}
+      <div className="t-grid t-ov-metrics"><AgentSwitch /></div>
       <Running what="SMO" servers={servers.data?.servers} label={serverLabel} />
       <ErrLine text={err} />
       <StateBanner status={st} />

@@ -13,6 +13,7 @@ import { copyText } from "@/utils/copy";
 import { agoS, ranApi, useRanPoll, useRanRefresh, type Alarm, type Proc } from "@/utils/ran/api";
 import { ErrLine, useRanAdmin } from "./RanTab";
 import { DeployAgentCard, Readiness } from "./RanDeployAgent";
+import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { IsacConfig } from "@/components/tossi/isac/Isac";
 import { ConfirmAction, ConfirmBox } from "../Confirm";
 import { exitAlarmOf, lastKnown, offAir, ProcPill, replacementOf } from "../net/common";
@@ -2400,8 +2401,18 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
       <>
         {head}
         {tabs}
+        {/* Q124: with the RAN deploy agent off the page stays: its switch to turn it on, and where what runs is seen */}
+        <div className="t-grid t-ov-metrics">
+        <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
+          stopDetail="Deploying and stopping RAN stacks, their checks and the agent chat stop until it is started again; running stacks keep running." />
+      </div>
         {stacksQ.isError ? (
-          <RanProblem error={stacksQ.error} what="RAN stacks" />
+          <>
+            <RanProblem error={stacksQ.error} what="RAN stacks" />
+            <div className="t-faint">
+              Deploying needs the RAN deploy agent: turn it on above. What runs now (cells, UEs, processes) is on <a href="/ran/overview">TOSSI RAN › KPIs</a>.
+            </div>
+          </>
         ) : (
           <Card>
             <Empty icon="spinner" title="Reading the RAN stacks" />
@@ -2414,6 +2425,10 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
     <>
       {head}
       {tabs}
+      <div className="t-grid t-ov-metrics">
+        <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
+          stopDetail="Deploying and stopping RAN stacks, their checks and the agent chat stop until it is started again; running stacks keep running." />
+      </div>
       <RanRunning stacks={stacks} target={(data?.tree ?? "").split(" · ").pop() ?? ""} onOpen={pick} />
       <div style={{ marginBottom: 16 }}>
         <RanServer stack={stack} stacks={stacks} admin={admin} why={why} onSaved={refresh} isac={isac} pending={pending} setPending={setPending} kube={kube} />
