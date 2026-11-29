@@ -13,7 +13,7 @@ import { StackPicker, type Stack } from "@/components/tossi/ran/tabs/RanStacks";
 import { useAuth } from "@/utils/auth";
 import { getQuestions, getTargets, type DeployTarget } from "@/utils/deploy";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
-import { useChoices } from "@/utils/smo/api";
+import { smoApi, useChoices } from "@/utils/smo/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
 import { useXappList } from "@/utils/xapp/api";
@@ -292,6 +292,11 @@ export function NetworkBuilder() {
   const [ric, setRic] = useState(false);
   const [ricAt, setRicAt] = useState("host");
   const [xapps, setXapps] = useState<string[]>([]);
+  // E2: the RAN stacks the RIC serves ("here" = this deploy's stack; "server|stack" = one of ours that runs);
+  // A1: the RICs the SMO controls ("here" = this deploy's RIC; else a RIC our RIC agent deployed). Only our own stacks:
+  // never a stack TOSSI did not deploy (operator 2026-11-29: security)
+  const [e2Pick, setE2Pick] = useState<string[]>(["here"]);
+  const [a1Pick, setA1Pick] = useState<string[]>(["here"]);
 
   const [coreEdits, setCoreEdits] = useState<Record<string, string>>({});
   const [ranEdits, setRanEdits] = useState<Record<string, string>>({});
@@ -302,6 +307,10 @@ export function NetworkBuilder() {
   const [busy, setBusy] = useState(false);
 
   const ranStacks = (stacksQ.data?.stacks ?? []).filter((s) => s.group !== "ISAC" && s.group !== "UE simulator");
+  const runningQ = useRanPoll<{ running: { stack: string; server: string; address: string; state: string }[] }>(ric ? "/api/deploy/running" : null, 30_000);
+  const a1Q = useQuery({ queryKey: ["smo", "a1"], enabled: smo, retry: false, refetchInterval: 30_000,
+    queryFn: () => smoApi<{ rics: { name: string; server: string; address: string; available: boolean; chosen: boolean; held_by: string[] }[] }>("/a1") });
+  const flip = (xs: string[], k: string) => (xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k]);
   const sel = ranStacks.find((s) => s.name === stack);
   const choices = choicesQ.data?.components ?? [];
   const compOn = (k: string) => comps[k] ?? choices.find((c) => c.key === k)?.default ?? false;
@@ -336,10 +345,10 @@ export function NetworkBuilder() {
   const plan: Plan = useMemo(() => ({
     core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx },
     ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}) },
-    ...(ric ? { ric: { server: ricAt } } : {}),
-    ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps } } : {}),
+    ...(ric ? { ric: { server: ricAt, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
+    ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -355,7 +364,7 @@ export function NetworkBuilder() {
   const startNew = () => {
     setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false);
     setRanAt("host"); setStack(""); setCoreEdits({}); setRanEdits({}); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
-    setRic(false); setRicAt("host"); setXapps([]); setErr(""); setProblems([]); setPreview([]); setFit([]);
+    setRic(false); setRicAt("host"); setXapps([]); setE2Pick(["here"]); setA1Pick(["here"]); setErr(""); setProblems([]); setPreview([]); setFit([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const running = job.data?.job?.state === "running";
@@ -433,6 +442,13 @@ export function NetworkBuilder() {
           ...(smo ? [smoRows(NONRT.slice(0, 7), "POLICY & DATA"), smoRows(NONRT.slice(7), "RAPPS & PM"), smoRows(otherComps, "PLATFORM")].filter((r): r is Row => !!r) : []),
           ...(smo ? [{ key: "unms", label: "UNMS", picked: [unms ? "on" : "off"], onPick: (k: string) => setUnms(k === "on"),
             opts: [{ k: "off", label: "Off" }, { k: "on", label: "UNMS + AIF" }] }] : []),
+          // A1: which of OUR Near-RT RICs this SMO controls (one RIC, one SMO)
+          ...(smo && (ric || (a1Q.data?.rics ?? []).length) ? [{ key: "a1", label: "A1 TO", picked: a1Pick.filter((k) => k !== "here" || ric),
+            onPick: (k: string) => setA1Pick(flip(a1Pick, k)),
+            opts: [...(ric ? [{ k: "here", label: "the RIC of this deploy" }] : []),
+              ...(a1Q.data?.rics ?? []).filter((r) => r.server !== ricAt || !ric).map((r) => ({
+                k: r.name, label: `${r.name} · ${r.address || r.server}`,
+                off: r.held_by.length ? `controlled by the SMO on ${r.held_by.join(", ")}` : !r.available ? "not available" : undefined }))] }] : []),
         ]} />
         {smo && unms && (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -457,6 +473,11 @@ export function NetworkBuilder() {
         <Grid rows={[
           { key: "ric", label: "NRT RIC", picked: [ric ? "m" : "off"], onPick: (k) => setRic(k === "m"),
             opts: [{ k: "off", label: "Off" }, { k: "m", label: "M release" }] },
+          // E2: which of OUR RAN stacks connect to this RIC (this deploy's by default)
+          ...(ric ? [{ key: "e2", label: "E2 FROM", picked: e2Pick, onPick: (k: string) => setE2Pick(flip(e2Pick, k)),
+            opts: [{ k: "here", label: sel ? `${sel.name} (this deploy)` : "this deploy's RAN" },
+              ...(runningQ.data?.running ?? []).filter((x) => !(sel && x.stack === sel.name && x.server === ranAt)).map((x) => ({
+                k: `${x.server}|${x.stack}`, label: `${x.stack} · ${x.address || x.server}`, hint: "a RAN stack TOSSI deployed, running now" }))] }] : []),
           ...(ric && knownX.length ? [{ key: "xapps", label: "XAPPS", picked: xapps,
             onPick: (k: string) => setXapps(xapps.includes(k) ? xapps.filter((x) => x !== k) : [...xapps, k]),
             opts: knownX.map((x) => ({ k: x.name, label: x.title, hint: x.what })) }] : []),
