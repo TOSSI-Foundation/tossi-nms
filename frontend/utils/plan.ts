@@ -11,6 +11,9 @@ export type Plan = {
   install_kubernetes?: boolean;
 };
 export type PlanStep = { id: string; title: string; state?: string; said?: string };
+/** a server and what the plan places on it: ok (>= recommended), low (runs, may be slow), no (cannot run), unknown */
+export type Fit = { server: string; parts: string[]; level: "ok" | "low" | "no" | "unknown"; says: string; estimate: boolean;
+  facts: { cpus: number; mem_gb: number; disk_free_gb: number } | null; min: number[]; rec: number[] };
 export type PlanJob = { id: string; state: string; started: number; ended: number | null; lines: string[]; steps: PlanStep[]; plan: Plan };
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
@@ -26,7 +29,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return j as T;
 }
 
-export const checkPlan = (plan: Plan) => call<{ ok: boolean; problems: string[]; steps: PlanStep[] }>("/plan/check", { plan });
+export const checkPlan = (plan: Plan) => call<{ ok: boolean; problems: string[]; steps: PlanStep[]; fit?: Fit[] }>("/plan/check", { plan });
 
 export async function startPlan(plan: Plan) {
   const r = await call<{ ok: boolean; problems?: string[]; why?: string }>("/plan", { plan });

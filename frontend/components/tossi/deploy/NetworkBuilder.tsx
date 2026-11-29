@@ -14,7 +14,7 @@ import { useAuth } from "@/utils/auth";
 import { getTargets, type DeployTarget } from "@/utils/deploy";
 import { useRanPoll } from "@/utils/ran/api";
 import { useXappList } from "@/utils/xapp/api";
-import { checkPlan, startPlan, usePlanJob, type Plan, type PlanStep } from "@/utils/plan";
+import { checkPlan, startPlan, usePlanJob, type Fit, type Plan, type PlanStep } from "@/utils/plan";
 
 type RanStack = { name: string; group: string; desc: string; error?: string };
 
@@ -35,6 +35,28 @@ function ServerPick({ value, onChange, servers, label }: { value: string; onChan
         ))}
       </select>
     </label>
+  );
+}
+
+const FIT_BANNER = { ok: "t-banner--ok", low: "t-banner--warn", no: "t-banner--down", unknown: "" } as const;
+const PART = { core: "TossiCore", ran: "TossiRAN", ric: "Near-RT RIC", smo: "SMO", xapp: "xApp" } as Record<string, string>;
+
+/** Does each server fit what the plan puts on it (measured needs; never refused for "low", only for what cannot run) */
+function FitRows({ fit, servers }: { fit: Fit[]; servers: DeployTarget[] }) {
+  const name = (s: string) => { const t = servers.find((x) => x.name === s); return t?.host ? `this server (${t.address || s})` : t ? `${s} (${t.address})` : s; };
+  const parts = (p: string[]) => Object.entries(p.reduce<Record<string, number>>((a, x) => ({ ...a, [x]: (a[x] ?? 0) + 1 }), {}))
+    .map(([k, n]) => (n > 1 ? `${n} ${PART[k]}s` : PART[k])).join(", ");
+  return (
+    <div className="t-stack" style={{ gap: 6 }}>
+      {fit.map((f) => (
+        <div key={f.server} className={`t-banner ${FIT_BANNER[f.level]}`}>
+          <span>
+            <b>{name(f.server)}</b>{` · ${parts(f.parts)}: ${f.says}`}
+            {f.facts && <span className="t-faint">{` (has ${f.facts.cpus} cores, ${f.facts.mem_gb} GB RAM, ${f.facts.disk_free_gb} GB free; recommended ${f.rec[0]} cores, ${f.rec[1]} GB RAM, ${f.rec[2]} GB disk${f.estimate ? ", the RAN's share estimated" : ""})`}</span>}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -72,6 +94,7 @@ export function NetworkBuilder() {
   const [xapps, setXapps] = useState<string[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [preview, setPreview] = useState<PlanStep[]>([]);
+  const [fit, setFit] = useState<Fit[]>([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -94,15 +117,15 @@ export function NetworkBuilder() {
     if (!plan.ran.stack) return;
     const t = setTimeout(() => {
       checkPlan(plan)
-        .then((r) => { setProblems(r.problems ?? []); setPreview(r.steps ?? []); })
-        .catch((e: Error) => { setProblems([e.message]); setPreview([]); });
+        .then((r) => { setProblems(r.problems ?? []); setPreview(r.steps ?? []); setFit(r.fit ?? []); })
+        .catch((e: Error) => { setProblems([e.message]); setPreview([]); setFit([]); });
     }, 300);
     return () => clearTimeout(t);
   }, [plan]);
 
   const running = job.data?.job?.state === "running";
   const block = !admin ? "Only an admin deploys a network" : running ? "A plan is running" : !plan.ran.stack ? "Pick a RAN stack" :
-    problems.length ? "The plan has problems (see above)" : busy ? "Starting…" : "";
+    problems.length ? "The plan has problems (see above)" : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
   const deploy = async () => {
     setErr("");
     setBusy(true);
@@ -203,6 +226,7 @@ export function NetworkBuilder() {
         <CardHead title="4 · Deploy" meta={preview.length ? `${preview.length} steps` : undefined} />
         <div className="t-card__body t-stack" style={{ gap: 10 }}>
           {problems.map((p) => <div key={p} className="t-banner t-banner--warn"><span>{p}</span></div>)}
+          {fit.length > 0 && <FitRows fit={fit} servers={tq.data ?? []} />}
           {!problems.length && preview.length > 0 && <Steps steps={preview} />}
           {err && <div className="t-banner t-banner--warn"><span>{err}</span></div>}
           <div>
