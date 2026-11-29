@@ -193,7 +193,7 @@ function Subscribers() {
       <EmptyStatePage
         title="No network slice yet"
         message="Deploy TossiCore first. It creates the slice; then add SIMs here."
-        onClick={() => router.push("/deploy")}
+        onClick={() => router.push("/core/deploy")}
         buttonText="Open Deploy"
       />
     );
@@ -205,7 +205,7 @@ function Subscribers() {
       <EmptyStatePage
         title="No device group yet"
         message="A SIM needs a device group. Deploy TossiCore to create one."
-        onClick={() => router.push("/deploy")}
+        onClick={() => router.push("/core/deploy")}
         buttonText="Open Deploy"
       />
     );

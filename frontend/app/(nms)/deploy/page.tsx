@@ -1,6 +1,7 @@
 "use client";
 
 import { DeployOnly } from "@/components/tossi/deploy/scope";
+import { NetworkBuilder } from "@/components/tossi/deploy/NetworkBuilder";
 import { CoreAgentTile } from "@/components/tossi/smo/AgentSwitch";
 import { AssistBox } from "@/components/tossi/AssistBox";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, useContext, type ReactNode } from "react";
@@ -488,7 +489,7 @@ function DeployView() {
   const only = useContext(DeployOnly);
   const [asked, setView] = useView();
   // a product's own Deploy page (TOSSI CORE › Deploy, TOSSI RAN › Deploy) shows only its part, without the product tabs
-  const view = only === "main" ? "main" : only === "ran" && !["ran", "isac", "dapp"].includes(asked) ? "ran" : asked;
+  const view = only === "main" || asked === "core" ? "main" : only === "ran" && !["ran", "isac", "dapp"].includes(asked) ? "ran" : asked;
   // ISAC is part of TossiRAN: its stacks are a second row under the TossiRAN tab (?view=isac)
   const tabs = only ? null : (
     <ViewSwitch
@@ -496,7 +497,7 @@ function DeployView() {
       value={view === "isac" || view === "dapp" ? "ran" : view}
       onChange={setView}
       options={[
-        { value: "main", label: "TossiCore" },
+        { value: "core", label: "TossiCore" },
         { value: "ran", label: "TossiRAN" },
         { value: "smo", label: "Tossi SMO" },
         { value: "ric", label: "Tossi NRT RIC" },
@@ -2071,10 +2072,17 @@ function DeployView() {
 }
 
 // ?view=ran, smo or ric (the other tabs) is read with useSearchParams, which needs a Suspense boundary
+// Deploy (Q104): the whole-network builder, unless a product's own page (DeployOnly) or tab (?view=) is asked for
+function DeployOrBuilder() {
+  const only = useContext(DeployOnly);
+  const [asked] = useView();
+  return !only && asked === "main" ? <NetworkBuilder /> : <DeployView />;
+}
+
 export default function DeployPage() {
   return (
     <Suspense fallback={null}>
-      <DeployView />
+      <DeployOrBuilder />
     </Suspense>
   );
 }

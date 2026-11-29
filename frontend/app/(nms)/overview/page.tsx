@@ -93,7 +93,7 @@ const checkLabel = (name: string) => CHECK_LABEL[name] ?? `${readingLabel(name)}
 // when something runs, another stack may be added; no numbering, no ticks; the whole row opens its page)
 // Build your network: what the operator deploys first (TossiCore, TossiRAN), then the setup the agents need
 const PRODUCTS = [
-  { key: "core", name: "TossiCore", tag: "TOSSI Core Stack", href: "/deploy" },
+  { key: "core", name: "TossiCore", tag: "TOSSI Core Stack", href: "/core/deploy" },
   { key: "ran", name: "TossiRAN", tag: "TOSSI RAN Stacks", href: "/deploy?view=ran" },
   { key: "smo", name: "TOSSI SMO", tag: "Service management and orchestration", href: "/smo/deploy" },
   { key: "ric", name: "TOSSI NRT RIC", tag: "Near-RT RIC and xApps", href: "/ric/deploy" },
@@ -688,7 +688,7 @@ export default function OverviewPage() {
             : fact("No core deployed");
     if (deployLoading || (agentsPending && deployed !== false)) return { ...base, tone: "idle", word: "Checking…", loading: true, facts: [] };
     if (deployUnknown) return { ...base, tone: "idle", word: "Not measured", cause: { text: "The deploy agent and the NMS backend did not answer", short: "", href: "/deploy" }, facts: [fact("Network state unknown")] };
-    if (deployed === false) return { ...base, href: "/deploy", page: "Deploy", tone: "idle", word: "Not deployed", facts: [fact("Deploy TossiCore to start"), fact("From Deploy, in one step")] };
+    if (deployed === false) return { ...base, href: "/core/deploy", page: "Deploy", tone: "idle", word: "Not deployed", facts: [fact("Deploy TossiCore to start"), fact("From Deploy, in one step")] };
     const r = rollup([elCP, asEl(lkN4, "/core-kpis"), elUP, asEl(lkN6, "/core-kpis")]);
     return { ...base, ...r, href: base.href, facts: [fnFact, A ? incFact("core") : fact("Incidents not measured")] };
   })();
@@ -706,7 +706,7 @@ export default function OverviewPage() {
     const ranLive = ranLiveUes;
     const cells = new Set((ranLive ?? []).map((u) => `${u.endpoint}/${u.pci}`)).size;
     const stackFact = ranLive ? fact(ranLive.length ? `${plural(ranLive.length, "UE")} on ${plural(cells, "cell")} now` : "No UE on the cells now") : fact(stackText);
-    if (deployed === false) return { ...base, href: "/deploy", page: "Deploy", tone: "idle", word: "Not deployed", facts: [fact("The core comes first"), fact("Then connect a gNB")] };
+    if (deployed === false) return { ...base, href: "/core/deploy", page: "Deploy", tone: "idle", word: "Not deployed", facts: [fact("The core comes first"), fact("Then connect a gNB")] };
     if (agentsPending) return { ...base, tone: "idle", word: "Checking…", loading: true, facts: [] };
     // without TOSSI Agents, the RAN backend's alarms are still measured
     if (!A) {

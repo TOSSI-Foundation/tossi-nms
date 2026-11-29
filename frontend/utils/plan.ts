@@ -1,0 +1,43 @@
+// The network builder's plan (Q104): checked and started on the core deploy agent (/api/deploy/plan*, deploy_agent/plan.py).
+import { useQuery } from "@tanstack/react-query";
+import { token } from "@/utils/smo/api";
+
+export type Plan = {
+  core: { server: string; answers: Record<string, unknown> | null };
+  ran: { server: string; stack: string };
+  ric?: { server: string };
+  smo?: { server: string; unms?: boolean; components?: Record<string, unknown> };
+  xapps: string[];
+  install_kubernetes?: boolean;
+};
+export type PlanStep = { id: string; title: string; state?: string; said?: string };
+export type PlanJob = { id: string; state: string; started: number; ended: number | null; lines: string[]; steps: PlanStep[]; plan: Plan };
+
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api/deploy${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { Authorization: "Bearer " + token(), ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  const j = await res.json().catch(() => ({}));
+  if (res.status === 503) throw new Error("The core deploy agent is not connected: it runs the plan.");
+  if (!res.ok && !(res.status === 400 && Array.isArray(j.problems))) throw new Error(j.why || j.detail || `The core deploy agent answered ${res.status}.`);
+  return j as T;
+}
+
+export const checkPlan = (plan: Plan) => call<{ ok: boolean; problems: string[]; steps: PlanStep[] }>("/plan/check", { plan });
+
+export async function startPlan(plan: Plan) {
+  const r = await call<{ ok: boolean; problems?: string[]; why?: string }>("/plan", { plan });
+  if (!r.ok) throw new Error(r.problems?.join("; ") || r.why || "The plan was refused.");
+  return r;
+}
+
+export const usePlanJob = () =>
+  useQuery({
+    queryKey: ["deploy", "plan"],
+    queryFn: () => call<{ job: PlanJob | null }>("/plan"),
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.job?.state === "running" ? 3000 : 30_000),
+  });

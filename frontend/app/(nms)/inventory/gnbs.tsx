@@ -223,7 +223,7 @@ function TrackingAreas() {
   };
   return (
     <Card>
-      <CardHead title="Tracking areas the core serves" meta="from the network slices; the TAC can be changed here" actions={<Link href="/deploy" className="t-btn t-btn--sm">Open Deploy</Link>} />
+      <CardHead title="Tracking areas the core serves" meta="from the network slices; the TAC can be changed here" actions={<Link href="/core/deploy" className="t-btn t-btn--sm">Open Deploy</Link>} />
       {msg && <div className="t-card__body" style={{ paddingBottom: 0 }}><div className={msg.ok ? "t-banner" : "t-banner t-banner--warn"}>{msg.text}</div></div>}
       {q.isPending ? (
         <div className="t-card__body t-muted" style={{ fontSize: 14.5 }}>
