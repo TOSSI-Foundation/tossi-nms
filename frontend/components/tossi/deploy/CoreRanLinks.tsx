@@ -186,13 +186,20 @@ export function CoreRanLinks() {
         <Offer key={o.id} o={o} isAdmin={isAdmin} busy={running} onConnect={() => connect(o.id)} />
       ))}
       {linked.length > 0 && (
-        <div className="t-banner t-banner--ok" style={{ marginBottom: errors.length ? 8 : 0 }}>
-          <span>
-            {linked
-              .map((o) => `${STACK(o)} on ${o.ran.where} uses TossiCore on ${o.core.where} (AMF ${o.core.amf}, PLMN ${o.core.plmn}, TAC ${o.core.tac})`)
-              .join(". ")}
-            .
-          </span>
+        // one stack per line (operator 2026-11-29: not every stack in one run-on sentence)
+        <div className="t-banner t-banner--ok t-links" style={{ marginBottom: errors.length ? 8 : 0 }}>
+          <div className="t-links__head">Connected to TossiCore</div>
+          <ul className="t-links__list">
+            {linked.map((o) => (
+              <li key={o.id}>
+                <b>{STACK(o)}</b>
+                <span className="t-faint"> on {o.ran.where}</span>
+                <span className="t-links__arrow" aria-hidden> → </span>
+                <span>TossiCore on {o.core.where}</span>
+                <span className="t-links__facts t-mono">AMF {o.core.amf} · PLMN {o.core.plmn} · TAC {o.core.tac}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {errors.length > 0 && (
