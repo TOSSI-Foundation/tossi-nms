@@ -94,7 +94,7 @@ function AgentsBox({ picks }: { picks: Picks }) {
   const down = failed(q);
   const need = AGENTS.filter((a) => a.need(picks));
   const stateOf = (unit: string) => q.data?.services.find((s) => s.name === unit)?.active;
-  const off = need.filter((a) => a.unit !== "tossi-deploy" && stateOf(a.unit) !== "active");
+  const off = need.filter((a) => stateOf(a.unit) !== "active");
   const act = async (units: string[], verb: "start" | "stop") => {
     setErr("");
     setBusy(units.join(","));
@@ -115,20 +115,19 @@ function AgentsBox({ picks }: { picks: Picks }) {
           </button>
         )} />
       <div className="t-card__body">
-        {down && <div className="t-banner t-banner--down"><span>The deploy agents cannot be reached: on the server run <span className="t-mono">sudo systemctl restart tossi-deploy</span>.</span></div>}
+        {down && <div className="t-banner t-banner--down"><span>The TOSSI switch does not answer: on the server run <span className="t-mono">sudo systemctl restart tossi-switch.socket</span>.</span></div>}
         <div className="t-agentlist">
           {need.map((a) => {
             const st = stateOf(a.unit);
             const on = st === "active" || st === "activating";
-            const locked = a.unit === "tossi-deploy";
             const word = down ? "Unknown" : !q.data ? "—" : !st ? "Not installed" : on ? "Running" : st === "failed" ? "Failed" : "Off";
             return (
               <div key={a.unit} className={`t-agentlist__row is-${on ? "on" : st === "failed" ? "bad" : "off"}`}>
                 <span className="t-agentlist__name">{a.name}</span>
                 <span className="t-agentlist__state">{busy.includes(a.unit) ? (on ? "Stopping…" : "Starting…") : word}</span>
                 <button type="button" role="switch" aria-checked={on} aria-label={`${a.name} deploy agent`}
-                  className={`t-switch${on ? " is-on" : ""}`} disabled={!admin || down || !st || locked || !!busy}
-                  title={locked ? "This page deploys through it" : !admin ? "Only an admin turns agents on and off" : on ? "Turn off" : "Turn on"}
+                  className={`t-switch${on ? " is-on" : ""}`} disabled={!admin || down || !st || !!busy}
+                  title={!admin ? "Only an admin turns agents on and off" : on ? "Turn off" : "Turn on"}
                   onClick={() => act([a.unit], on ? "stop" : "start")}>
                   <span />
                 </button>

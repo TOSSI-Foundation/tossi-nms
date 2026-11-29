@@ -103,19 +103,11 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
   );
 }
 
-/** The core deploy agent's card (Q73/Q126). It turns the other agents on and off, so it is always on: its toggle is
- * locked; when it does not answer, the server starts it again by itself (Restart=always) and the card says what to run
- * if it stays down. */
+/** The TossiCore deploy agent's card (Q137): turned on and off through the TOSSI switch like every other agent. */
 export function CoreAgentTile() {
-  const q = useServices();
-  const down = failed(q);
-  const name = "Core deploy agent";
   return (
-    <AgentCard name={name} look={down ? "bad" : q.data ? "on" : "off"} state={down ? "Not answering" : q.data ? "Running" : "—"}
-      toggle={<Toggle on={!down && !!q.data} label={name} disabled title="Always on: it turns the other agents on and off" />}
-      note={down ? (
-        <span>The server starts it again by itself. If it stays down, run <span className="t-mono">sudo systemctl restart tossi-deploy</span> on the core server.</span>
-      ) : "Always on: it turns the other agents on and off."} />
+    <ServiceSwitch unit="tossi-deploy" label="TossiCore deploy agent" what="the TossiCore deploy agent" invalidate={["deploy"]}
+      stopDetail="Deploying TossiCore and the Deploy page's plans stop until it is on again; TossiCore keeps running." />
   );
 }
 
