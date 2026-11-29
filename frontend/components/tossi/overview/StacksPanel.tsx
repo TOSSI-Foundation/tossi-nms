@@ -8,7 +8,10 @@ import { Console, type ConCounter } from "@/components/tossi/console/Console";
 import { useCoreStatus, useDomainsStatus } from "@/utils/coreStatus";
 
 type Part = { name: string; ok: boolean; note: string };
-type Stack = { key: string; domain: string; name: string; where: string; ok: boolean; note: string; parts: Part[] };
+// state / what / count: the box's three plain lines (operator 2026-11-29: clean, real wording, one count)
+type Stack = { key: string; domain: string; name: string; where: string; ok: boolean; note: string; parts: Part[]; state: string; what: string; count: string };
+const word = (s: unknown) => { const t = String(s ?? ""); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
+const place = (w: string) => (!w || w === "host" ? "this server" : w);
 const num = (v: unknown) => (typeof v === "number" ? v : null);
 const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
 
@@ -36,12 +39,16 @@ export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: nu
       note: nfDown.length ? `${nfDown.map((x) => x.nf.toUpperCase()).join(", ")} not answering`
         : nfNoKpi.length ? `${nfNoKpi.map((x) => x.nf.toUpperCase()).join(", ")} without KPIs` : `${c.summary.answering}/${c.summary.nfs} NFs`,
       parts: nfs.map((x) => ({ name: x.nf.toUpperCase(), ok: x.answers, note: x.why || (x.kind === "metrics" ? "running · KPIs read" : "running") })),
+      state: nfDown.length ? "Problem" : "Running", what: "5G core",
+      count: `${c.summary.answering} of ${c.summary.nfs} network functions answer`,
     });
   for (const s of list(d?.ran?.data?.stacks)) {
     const parts = list(s.parts).map((p) => ({ name: String(p.name), ok: p.state === "deployed", note: String(p.state ?? "") }));
     stacks.push({
       key: `ran-${s.stack}`, domain: String(s.stack).endsWith("-dapp") ? "dApps" : "RAN", name: String(s.stack), where: String(s.address || s.server || ""),
       ok: parts.every((p) => p.ok), note: [s.group, s.state && s.state !== "running" ? s.state : ""].filter(Boolean).join(" · "), parts,
+      state: word(s.state || "running"), what: `${String(s.stack).endsWith("-dapp") ? "dApps" : "RAN"}${s.group ? ` · ${s.group}` : ""} on ${place(String(s.address || s.server || ""))}`,
+      count: `${parts.filter((p) => p.ok).length} of ${parts.length} parts deployed`,
     });
   }
   for (const [k, label] of [["smo", "SMO"], ["ric", "Near-RT RIC"]] as const) {
@@ -51,7 +58,9 @@ export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: nu
       const parts = compParts(x.components);
       // healthy only when its service says so AND every component is up (a part down is never shown green)
       stacks.push({ key: k, domain: label, name: label, where: String(x.target ?? ""), ok: x.phase === "healthy" && parts.every((p) => p.ok),
-        note: `${x.phase} · ${num(x.pods_up) ?? "—"}/${num(x.pods_total) ?? "—"} pods`, parts });
+        note: `${x.phase} · ${num(x.pods_up) ?? "—"}/${num(x.pods_total) ?? "—"} pods`, parts,
+        state: word(x.phase), what: `${label} on ${place(String(x.target ?? ""))}`,
+        count: `${num(x.pods_up) ?? "—"} of ${num(x.pods_total) ?? "—"} pods up` });
     }
   }
   // every part of every stack: core NFs, RAN releases, SMO and RIC components (operator 2026-11-28: "it should contain everyone's")
@@ -92,9 +101,9 @@ export function StacksPanel({ alarms, ues, side }: { alarms: ConCounter; ues: nu
         {stacks.map((s) => (
           <button key={s.key} type="button" role="listitem" aria-expanded={open === s.key} className={`t-stackrow__item${s.ok ? "" : " is-bad"}${open === s.key ? " is-open" : ""}`}
             title={`${s.domain} · ${s.where} — click for its components`} onClick={() => setOpen(open === s.key ? "" : s.key)}>
-            <b>{s.name}</b>
-            <span>{s.domain}{s.where ? ` · ${s.where}` : ""}</span>
-            <span>{s.note}{s.parts.length ? ` · ${s.parts.filter((p) => p.ok).length}/${s.parts.length} up` : ""}</span>
+            <span className="t-stackrow__top"><b>{s.name}</b><span className="t-stackrow__state">{s.state}</span></span>
+            <span>{s.what}</span>
+            <span>{s.count}</span>
           </button>
         ))}
       </div>

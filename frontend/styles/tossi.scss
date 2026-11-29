@@ -6126,11 +6126,16 @@ button.t-orch__row {
 /* Overview top panel: one tile per running stack (in the console's dark panel) */
 .t-stackrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
 .t-stackrow__none { color: var(--term-dim, #8b949e); font-size: 14px; }
-.t-stackrow__item { display: grid; gap: 2px; min-width: 180px; padding: 8px 12px; border-radius: 6px;
-  border: 1.5px solid color-mix(in srgb, var(--term-ok, #3fb950) 55%, transparent); background: color-mix(in srgb, var(--term-ok, #3fb950) 10%, transparent);
-  b { font-size: 14.5px; color: var(--term-fg, #e6edf3); }
-  span { font-size: 12.5px; color: var(--term-dim, #8b949e); }
-  &.is-bad { border-color: color-mix(in srgb, var(--term-warn, #d29922) 70%, transparent); background: color-mix(in srgb, var(--term-warn, #d29922) 12%, transparent); } }
+/* a stack box (operator 2026-11-29: clean and plain): a dark card, a thin border, one status bar on the left */
+.t-stackrow__item { display: grid; grid-template-columns: 1fr; gap: 3px; justify-items: start; align-content: start; min-width: 210px; padding: 10px 14px 10px 12px; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22); border-left: 4px solid var(--term-ok, #3fb950);
+  background: rgba(0, 0, 0, 0.22);
+  b { font-size: 15px; font-weight: 700; color: #fff; }
+  > span { font-size: 13px; color: rgba(255, 255, 255, 0.78); line-height: 1.35; }
+  &.is-bad { border-left-color: var(--term-warn, #d29922); } }
+.t-stackrow__top { justify-self: stretch; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.t-stackrow__state { font-size: 12.5px; font-weight: 600; color: var(--term-ok, #3fb950);
+  .is-bad & { color: var(--term-warn, #d29922); } }
 
 /* a small "ask about this domain" box on the core, SMO, RIC and O1 pages */
 .t-assist { margin: 8px 0 14px; }
