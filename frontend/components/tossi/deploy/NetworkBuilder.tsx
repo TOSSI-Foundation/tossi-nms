@@ -5,6 +5,7 @@
 // deploy agent runs the plan (deploy_agent/plan.py): each part by its own deploy agent, the links (core<->RAN, E2, A1)
 // made because both ends are in the plan. One part alone: TOSSI CORE › Deploy, TOSSI RAN › Deploy, SMO and NRT RIC.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, PageHead, Pill } from "@/components/tossi/ui";
@@ -12,7 +13,10 @@ import { RicTerm } from "@/components/tossi/ric/common";
 import { CoreAgentTile } from "@/components/tossi/smo/AgentSwitch";
 import { useAuth } from "@/utils/auth";
 import { getTargets, type DeployTarget } from "@/utils/deploy";
-import { useRanPoll } from "@/utils/ran/api";
+import { ranApi, useRanPoll } from "@/utils/ran/api";
+import { smoApi, serverLabel as smoLabel, useServers as useSmoServers } from "@/utils/smo/api";
+import { ricApi, useServers as useRicServers } from "@/utils/ric/api";
+import { RunningCard, type RunRow } from "@/components/tossi/deploy/Running";
 import { useXappList } from "@/utils/xapp/api";
 import { checkPlan, startPlan, usePlanJob, type Fit, type Plan, type PlanStep } from "@/utils/plan";
 
@@ -57,6 +61,46 @@ function FitRows({ fit, servers }: { fit: Fit[]; servers: DeployTarget[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+type RanRun = { stack: string; group: string; server: string; address: string; state: string };
+
+/** Everything that runs, on every server (Q128, operator 2026-11-29: "click it and go to the page that deployed it, to
+ * stop it"): a row opens that domain's Deploy page with its server (and RAN stack) already selected. */
+function RunningAll({ cores }: { cores: DeployTarget[] }) {
+  const router = useRouter();
+  const ran = useRanPoll<{ running: RanRun[] }>("/api/deploy/running", 15000);
+  const smo = useSmoServers();
+  const ric = useRicServers();
+  const [err, setErr] = useState("");
+  const go = (f: () => Promise<unknown>, href: string) => () => {
+    setErr("");
+    f().then(() => router.push(href)).catch((e: Error) => setErr(e.message));
+  };
+  const addr = (s: { name: string; address?: string }) => s.address || smoLabel(s.name);
+  const up = (xs?: { name: string; address?: string; facts?: { phase?: string } }[]) => (xs ?? []).filter((x) => x.facts?.phase && x.facts.phase !== "idle");
+  const rows: RunRow[] = [
+    ...cores.filter((t) => t.deployed).map((t) => ({ key: `core/${t.name}`, what: "TossiCore", kind: "Core", where: t.address || t.name, state: "deployed",
+      onOpen: () => router.push("/core/deploy") })),
+    ...(ran.data?.running ?? []).map((r) => {
+      const isac = r.group === "ISAC";
+      return { key: `ran/${r.server}/${r.stack}`, what: r.stack, kind: isac ? "ISAC" : "TossiRAN", where: r.address || r.server, state: r.state,
+        onOpen: go(async () => {
+          await ranApi("/api/deploy/targets", { method: "POST", json: { name: r.server } });
+          try { localStorage.setItem("tossi-ran-deploy" + (isac ? "-isac" : ""), r.stack); } catch {}
+        }, isac ? "/ran/deploy?view=isac" : "/ran/deploy") };
+    }),
+    ...up(smo.data?.servers).map((x) => ({ key: `smo/${x.name}`, what: "SMO", kind: "SMO", where: addr(x), state: x.facts?.phase ?? "",
+      onOpen: go(() => smoApi("/targets", { name: x.name }), "/smo/deploy") })),
+    ...up(ric.data?.servers).map((x) => ({ key: `ric/${x.name}`, what: "Near-RT RIC", kind: "NRT RIC", where: addr(x), state: x.facts?.phase ?? "",
+      onOpen: go(() => ricApi("/targets", { name: x.name }), "/ric/deploy") })),
+  ];
+  return (
+    <>
+      <RunningCard rows={rows} loading={!ran.data && !ran.isError && !cores.length} empty="Nothing runs yet: build the network below." />
+      {err && <div className="t-banner t-banner--warn"><span>{err}</span></div>}
+    </>
   );
 }
 
@@ -146,6 +190,7 @@ export function NetworkBuilder() {
         One part alone: <Link href="/core/deploy">TossiCore</Link> · <Link href="/ran/deploy">TossiRAN</Link> · <Link href="/smo/deploy">SMO</Link> · <Link href="/ric/deploy">NRT RIC</Link>
       </div>
       <div className="t-grid t-ov-metrics"><CoreAgentTile /></div>
+      <RunningAll cores={tq.data ?? []} />
 
       <Card>
         <CardHead title="1 · TossiCore" meta="always" />

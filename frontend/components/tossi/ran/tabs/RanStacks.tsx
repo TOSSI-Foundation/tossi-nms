@@ -11,7 +11,7 @@ import { ConCells, ConShare, Console, type ConCounter, type ConPartTone } from "
 import { RanProblem, RanStale } from "@/components/tossi/ran/RanGate";
 import { copyText } from "@/utils/copy";
 import { agoS, ranApi, useRanPoll, useRanRefresh, type Alarm, type Proc } from "@/utils/ran/api";
-import { ErrLine, useRanAdmin } from "./RanTab";
+import { ErrLine, useRanAdmin, useView } from "./RanTab";
 import { DeployAgentCard, Readiness } from "./RanDeployAgent";
 import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { IsacConfig } from "@/components/tossi/isac/Isac";
@@ -2251,11 +2251,30 @@ function StackPicker({
 // below (its components, logs and Stop).
 type RunningRan = { stack: string; group: string; server: string; address: string; state: string };
 
-/** Every RAN and ISAC stack that runs, on any server the RAN deploy agent reaches; one opens here when it is on this
- *  page's server and of this page's kind. */
-function RanRunning({ stacks, target, onOpen }: { stacks: Stack[]; target: string; onOpen: (name: string) => void }) {
+/** Every RAN and ISAC stack that runs, on any server the RAN deploy agent reaches. Every row opens its stack (Q128,
+ *  operator 2026-11-29: "click it and go to the page that deployed it, to stop it"): its server is selected in the RAN
+ *  deploy agent, its tab (TossiRAN or ISAC) opened and the stack picked there, so Stop is right below. */
+function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target: string; isac: boolean; onOpen: (name: string) => void }) {
   const q = useRanPoll<{ running: RunningRan[] }>("/api/deploy/running", 15000);
+  const refresh = useRanRefresh();
+  const [, setView] = useView();
+  const [err, setErr] = useState("");
   const here = new Set(stacks.map((s) => s.name));
+  const open = async (r: RunningRan) => {
+    setErr("");
+    const theirs = r.group === "ISAC";
+    try {
+      if (r.server !== target) await ranApi("/api/deploy/targets", { method: "POST", json: { name: r.server } });
+      try {
+        localStorage.setItem(PICK_KEY + (theirs ? "-isac" : ""), r.stack);
+      } catch {}
+      refresh();
+      if (theirs !== isac) setView(theirs ? "isac" : "ran");
+      else onOpen(r.stack);
+    } catch (e) {
+      setErr(`${r.stack} could not be opened: ${(e as Error).message}`);
+    }
+  };
   const rows: RunRow[] = (q.data?.running ?? []).map((r) => ({
     key: `${r.server}/${r.stack}`,
     what: r.stack,
@@ -2263,9 +2282,14 @@ function RanRunning({ stacks, target, onOpen }: { stacks: Stack[]; target: strin
     // the server's address (a context named 192-168-1-11 is 192.168.1.11), never "this server"
     where: r.address || (/^\d{1,3}(-\d{1,3}){3}$/.test(r.server) ? r.server.replace(/-/g, ".") : r.server),
     state: r.state,
-    onOpen: r.server === target && here.has(r.stack) ? () => onOpen(r.stack) : undefined,
+    onOpen: () => (r.server === target && here.has(r.stack) ? onOpen(r.stack) : void open(r)),
   }));
-  return <RunningCard rows={rows} loading={!q.data && !q.isError} empty="No RAN or ISAC stack runs on any server. Pick one below and deploy it." />;
+  return (
+    <>
+      <RunningCard rows={rows} loading={!q.data && !q.isError} empty="No RAN or ISAC stack runs on any server. Pick one below and deploy it." />
+      {err && <ErrLine text={err} />}
+    </>
+  );
 }
 
 /** The ISAC deploy page's picker: its stacks as a list (the radio/split flowchart does not describe them), and the
@@ -2429,7 +2453,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
         <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
           stopDetail="Deploying and stopping RAN stacks, their checks and the agent chat stop until it is started again; running stacks keep running." />
       </div>
-      <RanRunning stacks={stacks} target={(data?.tree ?? "").split(" · ").pop() ?? ""} onOpen={pick} />
+      <RanRunning stacks={stacks} target={(data?.tree ?? "").split(" · ").pop() ?? ""} isac={isac} onOpen={pick} />
       <div style={{ marginBottom: 16 }}>
         <RanServer stack={stack} stacks={stacks} admin={admin} why={why} onSaved={refresh} isac={isac} pending={pending} setPending={setPending} kube={kube} />
       </div>

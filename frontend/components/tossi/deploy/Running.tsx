@@ -53,12 +53,19 @@ export function RunningCard({ rows, loading, empty }: { rows: RunRow[]; loading?
 // The SMO and Near-RT RIC pages: every server whose agent reports its part installed (a phase other than idle).
 type Look = { name: string; host?: boolean; address?: string; facts?: { phase?: string } };
 
-export function Running({ what, servers, label }: { what: string; servers: Look[] | undefined; label: (name: string) => string }) {
+// Q128 (operator 2026-11-29): a row opens that server on this page (its state, its Stop); the one shown has no link.
+export function Running({ what, servers, label, selected, onOpen }: {
+  what: string; servers: Look[] | undefined; label: (name: string) => string; selected?: string; onOpen?: (server: string) => void;
+}) {
   const up = (servers ?? []).filter((s) => s.facts?.phase && s.facts.phase !== "idle");
   return (
     <RunningCard
       loading={!servers}
-      rows={up.map((s) => ({ key: s.name, what, where: s.address || label(s.name), state: s.facts?.phase ?? "" }))}
+      rows={up.map((s) => ({
+        key: s.name, what, where: s.address || label(s.name), state: s.facts?.phase ?? "",
+        kind: s.name === selected ? "shown below" : undefined,
+        onOpen: onOpen && s.name !== selected ? () => onOpen(s.name) : undefined,
+      }))}
       empty={`No ${what} deployed on any server yet.`}
     />
   );

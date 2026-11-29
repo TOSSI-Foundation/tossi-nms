@@ -307,7 +307,8 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
       <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
       {tabs}
       <div className="t-grid t-ov-metrics"><AgentSwitch /></div>
-      <Running what="SMO" servers={servers.data?.servers} label={serverLabel} />
+      <Running what="SMO" servers={servers.data?.servers} label={serverLabel} selected={target}
+        onOpen={(name) => { setErr(""); smoApi("/targets", { name }).then(refresh).catch((e: Error) => setErr(e.message)); }} />
       <ErrLine text={err} />
       <StateBanner status={st} />
 

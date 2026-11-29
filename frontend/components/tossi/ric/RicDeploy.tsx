@@ -268,7 +268,8 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
           stopDetail="Deploying the Near-RT RIC and its server list stop until it is started again; a running RIC keeps running." />
       </div>
       <ErrLine text={err} />
-      <Running what="Near-RT RIC" servers={servers.data?.servers} label={serverLabel} />
+      <Running what="Near-RT RIC" servers={servers.data?.servers} label={serverLabel} selected={target}
+        onOpen={(name) => { setErr(""); ricApi("/targets", { name }).then(refresh).catch((e: Error) => setErr(e.message)); }} />
       <StateBanner status={st} />
 
       <RicServers disabled={!!running || h === "starting"} />
