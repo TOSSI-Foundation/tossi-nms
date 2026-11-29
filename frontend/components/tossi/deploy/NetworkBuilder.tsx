@@ -11,8 +11,8 @@ import { RicTerm } from "@/components/tossi/ric/common";
 import { Icon } from "@/components/tossi/Icon";
 import { StackPicker, type Stack } from "@/components/tossi/ran/tabs/RanStacks";
 import { useAuth } from "@/utils/auth";
-import { getTargets, type DeployTarget } from "@/utils/deploy";
-import { useRanPoll } from "@/utils/ran/api";
+import { getQuestions, getTargets, type DeployTarget } from "@/utils/deploy";
+import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { useChoices } from "@/utils/smo/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
@@ -142,6 +142,62 @@ function AgentsBox({ picks }: { picks: Picks }) {
   );
 }
 
+// ---- a part's configs: the defaults the deploy agents use, each one editable (Q137 d) --------------------------------------------
+type Cfg = { key: string; label: string; value: string; options?: { value: string; label: string }[]; help?: string };
+
+function Configs({ title, rows, edits, onEdit, note }: {
+  title: string; rows: Cfg[]; edits: Record<string, string>; onEdit: (e: Record<string, string>) => void; note?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const changed = Object.keys(edits).length;
+  return (
+    <div className="t-cfgbox">
+      <div className="t-cfgbox__head">
+        <b>{title}</b>
+        <span className="t-faint">{changed ? `${changed} changed` : "defaults: the deploy agent handles them"}</span>
+        <span className="t-row" style={{ gap: 6, marginLeft: "auto" }}>
+          {changed > 0 && <button type="button" className="t-btn t-btn--sm" onClick={() => onEdit({})}>Reset</button>}
+          <button type="button" className="t-btn t-btn--sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}</button>
+        </span>
+      </div>
+      {!rows.length ? (
+        <div className="t-faint">{note ?? "Reading…"}</div>
+      ) : (
+        <div className="t-cfgbox__rows">
+          {rows.map((r) => {
+            const v = edits[r.key] ?? r.value;
+            const set = (x: string) => {
+              const next = { ...edits };
+              if (x === r.value) delete next[r.key];
+              else next[r.key] = x;
+              onEdit(next);
+            };
+            return (
+              <label key={r.key} className={`t-cfgbox__row${r.key in edits ? " is-changed" : ""}`} title={r.help}>
+                <span className="t-cfgbox__label">{r.label}</span>
+                {!open ? (
+                  <span className="t-mono">{(r.options?.find((o) => o.value === v)?.label ?? v) || "—"}</span>
+                ) : r.options ? (
+                  <select className="t-input" value={v} onChange={(e) => set(e.target.value)}>
+                    {r.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                ) : (
+                  <input className="t-input t-mono" value={v} onChange={(e) => set(e.target.value)} />
+                )}
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Question = { id: string; ask: string; default: unknown; type: string; options?: { value: unknown; label: string }[]; help?: string };
+// the core's settings shown in its Configs (the rest come from the grid, or TOSSI CORE › Deploy for subscribers)
+const CORE_CFG = ["plmn", "tac", "ue_pool", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps", "pcscf"];
+type RanKnob = { key: string; label: string; help: string; value: string; choices: string[]; when: [string, string] | null };
+
 // ---- fit, steps ------------------------------------------------------------------------------------------------------------
 const FIT_BANNER = { ok: "t-banner--ok", low: "t-banner--warn", no: "t-banner--down", unknown: "" } as const;
 const PART: Record<string, string> = { core: "TossiCore", ran: "TossiRAN", ric: "Near-RT RIC", smo: "SMO", xapp: "xApp" };
@@ -237,6 +293,8 @@ export function NetworkBuilder() {
   const [ricAt, setRicAt] = useState("host");
   const [xapps, setXapps] = useState<string[]>([]);
 
+  const [coreEdits, setCoreEdits] = useState<Record<string, string>>({});
+  const [ranEdits, setRanEdits] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<string[]>([]);
   const [preview, setPreview] = useState<PlanStep[]>([]);
   const [fit, setFit] = useState<Fit[]>([]);
@@ -250,18 +308,38 @@ export function NetworkBuilder() {
   const toggleComp = (k: string) => setComps({ ...comps, [k]: !compOn(k) });
   const chosenComps = Object.fromEntries(choices.map((c) => [c.key, compOn(c.key)]));
 
+  // configs: what is edited per part (the rest stays the deploy agents' defaults)
+  const qq = useQuery({ queryKey: ["deploy", "questions"], queryFn: getQuestions, retry: false, staleTime: 300_000 });
+  const schema = (((qq.data as { schema?: Question[] } | undefined)?.schema) ?? []).filter((q) => CORE_CFG.includes(q.id) && (q.id !== "pcscf" || dnnPick.includes("ims")));
+  const coreRows: Cfg[] = schema.map((q) => ({
+    key: q.id, label: q.ask, help: q.help, value: String(q.default ?? ""),
+    ...(q.options ? { options: q.options.map((o) => ({ value: String(o.value), label: o.label })) } : {}),
+  }));
+  const ranCfgQ = useQuery({
+    queryKey: ["ran", "cfg", sel?.name], enabled: !!sel?.name, retry: false, staleTime: 60_000,
+    queryFn: () => ranApi<{ knobs: RanKnob[]; settings?: Record<string, string> }>(`/api/deploy/stacks/${sel?.name}/configs`),
+  });
+  const knobVal = (k: RanKnob) => ranEdits[k.key] ?? k.value;
+  const ranRows: Cfg[] = (ranCfgQ.data?.knobs ?? [])
+    .filter((k) => !k.when || knobVal((ranCfgQ.data?.knobs ?? []).find((x) => x.key === k.when![0]) ?? k) === k.when[1])
+    .map((k) => ({ key: k.key, label: k.label || k.key, help: k.help, value: k.value, ...(k.choices?.length ? { options: k.choices.map((c) => ({ value: c, label: c })) } : {}) }));
+  const typed = (k: string, v: string) => (["tac", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].includes(k) && /^\d+$/.test(v) ? Number(v) : v);
+  const coreAns = Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)]));
+
   const ims = dnnPick.includes("ims");
   // internet alone is the core's default data network; IMS alone or both are given as the list
-  const dnns = ims ? [...(dnnPick.includes("internet") ? [INTERNET] : []), IMS] : [];
+  // an edited pool / QoS goes to the internet data network when the networks are given as a list
+  const qos = Object.fromEntries(["ue_pool", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].filter((k) => k in coreAns).map((k) => [k, coreAns[k]]));
+  const dnns = ims ? [...(dnnPick.includes("internet") ? [{ ...INTERNET, ...qos }] : []), IMS] : [];
   const wasDnns = (was?.dnns ?? []).map((d) => d.dnn).filter((d) => d === "internet" || d === "ims").sort().join(",") || "internet";
-  const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",");
+  const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",") && !Object.keys(coreEdits).length;
   const plan: Plan = useMemo(() => ({
-    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx },
-    ran: { server: ranAt, stack: sel?.name ?? "" },
+    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx },
+    ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}) },
     ...(ric ? { ric: { server: ricAt } } : {}),
     ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps } } : {}),
     xapps: ric ? xapps : [],
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -276,7 +354,7 @@ export function NetworkBuilder() {
   // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
   const startNew = () => {
     setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false);
-    setRanAt("host"); setStack(""); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
+    setRanAt("host"); setStack(""); setCoreEdits({}); setRanEdits({}); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
     setRic(false); setRicAt("host"); setXapps([]); setErr(""); setProblems([]); setPreview([]); setFit([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -329,6 +407,8 @@ export function NetworkBuilder() {
               { k: "senf", label: "Sensing (SenF)", hint: "comes with every TossiCore in this release" }] },
         ]} />
         <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
+        <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
+          note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} />
         <span className="t-faint">
           {coreHere?.deployed ? (same ? "TossiCore runs there with these choices: it is kept as it is." : "TossiCore runs there: it is deployed again with these choices.") :
             "Subscribers, network code and tracking area: the defaults (change them on TOSSI CORE › Deploy)."}
@@ -339,7 +419,11 @@ export function NetworkBuilder() {
         <Section title="TossiRAN" meta="always"><span className="t-faint">Its flowchart shows when the TossiRAN deploy agent runs: turn it on in Deploy agents above.</span></Section>
       ) : (
         <StackPicker stacks={ranStacks} sel={sel} pick={(n) => setStack(n === "__new__" ? "" : n)} details={null}
-          actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />} />
+          actions={<>
+            <ServerPick value={ranAt} onChange={setRanAt} servers={servers} />
+            <Configs title={`${sel?.name ?? "Stack"} configs`} rows={ranRows} edits={ranEdits} onEdit={setRanEdits}
+              note={ranCfgQ.isError ? "Its configs show when the TossiRAN deploy agent answers." : ranCfgQ.data ? "This stack has no settings to change." : undefined} />
+          </>} />
       )}
 
       <Section title="TOSSI SMO" meta="optional">

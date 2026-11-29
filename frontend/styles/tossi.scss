@@ -6387,3 +6387,21 @@ button.t-orch__row {
   .is-on & { color: var(--ok-fg); }
   .is-bad & { color: var(--danger-fg); }
 }
+
+/* a part's configs on the Deploy page (Q137 d): defaults listed, Edit turns them into fields */
+.t-cfgbox {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+}
+.t-cfgbox__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--heading); }
+.t-cfgbox__rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px 18px; }
+.t-cfgbox__row {
+  display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 40px;
+  padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 13.5px;
+  &.is-changed .t-cfgbox__label { color: var(--selected); font-weight: 700; }
+}
+.t-cfgbox__label { color: var(--text-muted); }
