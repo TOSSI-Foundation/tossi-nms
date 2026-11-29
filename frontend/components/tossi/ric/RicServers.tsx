@@ -49,7 +49,7 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
     <Card>
       <CardHead
         title="1 · Where to install it"
-        meta="The RIC is 14 pods. It may share a server with the SMO, never with the RAN. A cluster that already runs other things is allowed, and checked."
+        meta="The RIC is 14 pods. It may share a server with the SMO, and with the RAN (a warning). A cluster that already runs other things is allowed, and checked."
         actions={
           <button type="button" className="t-btn t-btn--sm" disabled={looking || servers.isFetching} onClick={lookAgain}>
             <Icon.check size={15} /> {looking || servers.isFetching ? "Looking…" : "Look again"}
@@ -64,7 +64,7 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
         ) : (
           <div className="t-smo-servers" role="radiogroup" aria-label="The server the RIC goes on">
             {list.map((s) => {
-              const never = isRanServer(s);
+              const never = false;   // a RAN server is allowed, with a warning (operator 2026-11-29)
               return (
                 <ServerCard key={s.name} s={s} badge={serverBadge(s)} on={s.name === selected} never={never} rule={RAN_RULE}
                   disabled={!admin || !!disabled || never}
@@ -76,8 +76,8 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
         )}
         {err && <div className="t-banner t-banner--down">{err}</div>}
         {isRanServer(chosen) && (
-          <div className="t-banner t-banner--down" role="alert">
-            <b>{RAN_RULE}</b> This server runs the RAN, so the RIC cannot be installed on it. Choose another server.
+          <div className="t-banner t-banner--warn">
+            <b>This server runs the RAN.</b> The RIC can go here too: it shares the server's CPU and memory with the RAN.
           </div>
         )}
         {notice && (

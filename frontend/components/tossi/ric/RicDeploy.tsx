@@ -34,8 +34,6 @@ function useAddr(): (name: string) => string {
 
 function kindWhy(s: ServerLook | undefined): string {
   switch (s?.kind) {
-    case "has-ran":
-      return `${RAN_RULE} This server runs the RAN: choose another one.`;
     case "has-ric":
       return "A Near-RT RIC is already on this server that this agent did not install: it is never taken over or removed.";
     case "has-parts":
@@ -240,11 +238,11 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
         : h === "starting"
           ? "An install is already running"
           : here
-            ? "A RIC is already here: to install it again, use Reinstall"
+            ? "A RIC is already here: to install it again, use Reinstall. For another Near-RT RIC, pick another server in step 1 (one RIC per cluster)"
             : needsK8s
               ? `${where} has no Kubernetes: tick "Install Kubernetes" in step 3 to let the deploy install it`
               : "";
-  const reinstallWhy = !admin ? why : running ? `A ${running.action} job is running` : sw && chosen?.kind === "has-ran" ? sw : "";
+  const reinstallWhy = !admin ? why : running ? `A ${running.action} job is running` : "";
   const keepWhy = !admin ? why : running ? `A ${running.action} job is running` : "";
 
   return (

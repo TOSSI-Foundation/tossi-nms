@@ -213,7 +213,7 @@ export type Targets = { targets: string[]; selected: string };
 export const serverLabel = (name: string): string => (name === "host" ? "this server" : name);
 
 /** What a RAN server is for the RIC, said whenever a server of that kind is shown: there is no way round it. */
-export const RAN_RULE = "The RAN never shares a server with the RIC or the SMO.";
+export const RAN_RULE = "A RAN server is allowed: it shares its CPU and memory with the RIC and the SMO.";
 
 /** The RIC and the SMO may share a server; only the RAN may not. */
 export const isRanServer = (s: ServerLook | undefined): boolean => s?.kind === "has-ran";
@@ -229,7 +229,7 @@ export function serverBadge(s: ServerLook): { text: string; tone: BadgeTone } {
     case "no-sudo":
       return { text: "Needs passwordless sudo", tone: "danger" };
     case "has-ran":
-      return { text: "RAN server · never", tone: "danger" };
+      return { text: "Shares with the RAN", tone: "warn" };
     case "has-ric":
       return { text: "Has a RIC already", tone: "danger" };
     case "has-parts":

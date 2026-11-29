@@ -8,8 +8,8 @@ A check that fails is one of three kinds:
   blocking  nothing here can fix it (too old, too small, no registry, a stranger's RIC or cluster roles, a NodePort in use ...)
   advisory  said, never a block (the OS, reserved resources, GitHub as a fallback, an image that could not be looked up)
 
-One blocking check comes before the others and has no exception: "No RAN on this server". The SMO and the RIC may share a server; the RAN
-never shares one with either (ran_reasons below: the RAN running there, read-only).
+The RAN on this server is a warning, never a block (operator 2026-11-29: everything may run on one server; ran_reasons
+below reads whether the RAN runs there, read-only).
 
 The numbers are those of a live M-release RIC (2026-11-20): 14 pods, ~0.7 GiB, no resource requests (config.py).
 """
@@ -45,7 +45,7 @@ RAN_PROBE = r"""ps -eo comm 2>/dev/null | grep -qx gnb && echo "proc gnb"
 true
 """
 CHART_VERSION = re.compile(r"-v?\d+(?:\.\d+){1,3}(?:[-+][\w.]+)?$")
-RAN_FIX = "Use a server of its own for the RIC, or the SMO's server. The RAN stays on its own server."
+RAN_FIX = "Allowed: the RIC shares this server's CPU and memory with the RAN. On a busy RAN server, a server of its own is better."
 
 
 def chart_name(chart: str) -> str:
@@ -195,11 +195,8 @@ def run_checks(cfg, sh, target: str, owned: bool = False, plan_k8s: bool = False
     # the RAN never shares a server with the RIC (the SMO may): before anything else, no exception, no setting that allows it. A RIC this
     # agent installed there stays (it is never removed because of this): said as a warning
     ran = ran_reasons(cfg, sh, target, info)
-    need_ran = "no RAN running on this server: the RIC never shares a server with the RAN (the SMO and the RIC may share one)"
-    if ran and owned:
-        add("RAN on this server (not a block: the RIC is already here)", need_ran, "; ".join(ran), False, RAN_FIX)
-    else:
-        add("No RAN on this server", need_ran, "; ".join(ran) if ran else "none", not ran, RAN_FIX)
+    need_ran = "no RAN on this server, or a warning: the RIC then shares its CPU and memory (operator 2026-11-29)"
+    add("RAN on this server", need_ran, "; ".join(ran) if ran else "none", not ran, RAN_FIX)   # advisory: a warning, never a block
 
     rc, out = sh("kubectl version -o json", 30)
     sv = {}

@@ -70,9 +70,9 @@ describe("ricLinks", () => {
 });
 
 describe("servers", () => {
-  it("says what kind of server each one is, and a RAN server is never allowed", () => {
-    expect(serverBadge(server({ kind: "has-ran", fits: false })).tone).toBe("danger");
-    expect(serverBadge(server({ kind: "has-ran", fits: false })).text).toMatch(/RAN server/);
+  it("says what kind of server each one is, and a RAN server is allowed with a warning", () => {
+    expect(serverBadge(server({ kind: "has-ran", fits: true })).tone).toBe("warn");
+    expect(serverBadge(server({ kind: "has-ran", fits: true })).text).toBe("Shares with the RAN");
     expect(serverBadge(server({ kind: "ours" })).text).toBe("RIC installed here");
     expect(serverBadge(server({ kind: "has-ric", fits: false })).text).toBe("Has a RIC already");
     expect(serverBadge(server({ kind: "empty", recommended: true })).text).toMatch(/Recommended/);
@@ -85,7 +85,7 @@ describe("servers", () => {
     expect(isRanServer(server({ kind: "has-ran" }))).toBe(true);
     expect(isRanServer(server({ kind: "shared" }))).toBe(false);
     expect(isRanServer(undefined)).toBe(false);
-    expect(RAN_RULE).toBe("The RAN never shares a server with the RIC or the SMO.");
+    expect(RAN_RULE).toBe("A RAN server is allowed: it shares its CPU and memory with the RIC and the SMO.");
   });
   it("orders the recommended first, then those that fit, this server before another, a RAN server last", () => {
     const list = [

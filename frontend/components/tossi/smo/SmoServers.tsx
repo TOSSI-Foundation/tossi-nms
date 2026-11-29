@@ -63,7 +63,7 @@ export function SmoServers({ disabled }: { disabled?: boolean }) {
         ) : (
           <div className="t-smo-servers" role="radiogroup" aria-label="The server the SMO goes on">
             {list.map((s) => {
-              const never = s.kind === "has-ran";
+              const never = false;   // a RAN server is allowed, with a warning (operator 2026-11-29)
               return (
                 <ServerCard key={s.name} s={s} badge={serverBadge(s)} on={s.name === selected} never={never} rule={RAN_RULE}
                   disabled={!admin || !!disabled || never}

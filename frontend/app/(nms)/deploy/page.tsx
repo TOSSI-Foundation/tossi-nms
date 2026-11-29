@@ -1911,10 +1911,20 @@ function DeployView() {
                     </span>
                   </div>
                 )}
-                <div className="t-muted" style={{ fontSize: 14.5, display: "flex", gap: 8, alignItems: "flex-start" }}>
-                  <Icon.info size={16} style={{ flex: "0 0 auto", marginTop: 2 }} />
-                  TOSSI Agents start watching the deployed core as soon as it is up.
-                </div>
+                {/* the core deploy agent, live (operator 2026-11-29: not a fixed sentence) */}
+                {!connected ? (
+                  <div className="t-banner t-banner--down" role="status">
+                    <span><b>The core deploy agent is not running.</b> Start it on TOSSI Agents › Control, or on this server: <span className="t-mono">sudo systemctl start tossi-deploy</span></span>
+                  </div>
+                ) : checking ? (
+                  <div className="t-banner" role="status"><b>The core deploy agent is checking this deploy…</b></div>
+                ) : !check ? (
+                  <div className="t-banner" role="status"><span><b>The core deploy agent is running.</b> It has not checked this deploy yet: press Check again.</span></div>
+                ) : !check.ok || missing.length > 0 ? (
+                  <div className="t-banner t-banner--warn" role="status"><span><b>The core deploy agent checked this deploy:</b> fix what is listed above.</span></div>
+                ) : (
+                  <div className="t-banner t-banner--ok" role="status"><b>The core deploy agent is ready to deploy.</b></div>
+                )}
                 {sendErr && <div className="t-banner t-banner--down" role="alert">{sendErr}</div>}
                 {sent && <div className="t-banner t-banner--ok" role="status">{sent}</div>}
               </div>

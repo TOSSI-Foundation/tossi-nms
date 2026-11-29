@@ -32,7 +32,7 @@ const SERVERS: Servers = {
   selected: "host",
   servers: [
     look({ facts: { kubernetes: "v1.32.13", cluster: { exists: true, nodes: 1, ready: 1, cpu: 64, mem_gb: 251, free_cpu: 62, free_mem_gb: 246, shared: true, other_pods: 82, other_namespaces: ["onap", "smo"], adds: ["namespaces ricplt, ricinfra, ricxapp (14 pods)"], leaves: "onap, smo" } } }),
-    look({ name: "ran-seven", host: false, address: "192.168.1.117", kind: "has-ran", fits: false, summary: "This server runs the RAN (the RAN deploy agent is installed). The RIC and the SMO are never installed on a RAN server.", blocks: ["No RAN on this server: needs none; found: the RAN deploy agent."] }),
+    look({ name: "ran-seven", host: false, address: "192.168.1.117", kind: "has-ran", fits: true, summary: "This server runs the RAN (the RAN deploy agent is installed). The RIC and the SMO are never installed on a RAN server.", blocks: ["No RAN on this server: needs none; found: the RAN deploy agent."] }),
     look({ name: "edge-bare", host: false, address: "192.168.1.130", kind: "empty", recommended: true, summary: "No Kubernetes: the deploy can install it here." }),
   ],
 };
@@ -69,14 +69,13 @@ function page(el: ReactElement, data: { status?: Status; targets?: Targets; serv
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 
 describe("Deploy", () => {
-  it("has the four steps, a card per server, and says what is recommended and what is never", () => {
+  it("has the four steps, a card per server, and says what is recommended and what shares with the RAN", () => {
     const t = text(page(<RicDeploy />));
     for (const s of ["1 · Where to install it", "2 · What it installs", "3 · Is the server ready?", "4 · Deploy", "Job"]) expect(t).toContain(s);
     expect(t).toContain("this server");
     expect(t).toContain("Shared cluster · allowed, checked");
     expect(t).toContain("Recommended · a dedicated server, the agent installs Kubernetes");
-    expect(t).toContain("RAN server · never");
-    expect(t).toContain("The RAN never shares a server with the RIC or the SMO.");
+    expect(t).toContain("Shares with the RAN");
   });
   it("shows what the RIC adds to a shared cluster before anything is deployed", () => {
     const t = text(page(<RicDeploy />));
@@ -96,23 +95,16 @@ describe("Deploy", () => {
     expect(t).toContain("The RIC is up");
     expect(t).toContain("Done");
   });
-  it("says why Deploy is off on a RAN server, and shows the rule in a banner", () => {
+  it("lets the RIC go on a RAN server, saying it shares the server (operator 2026-11-29)", () => {
     const html = page(<RicDeploy />, { targets: { targets: ["host", "ran-seven"], selected: "ran-seven" }, status: { ...STATUS, phase: "idle", deployed: false, registration: null } });
     const t = text(html);
-    expect(t).toContain("This server runs the RAN: choose another one.");
-    expect(t).toContain("Choose another server.");
-    // the Deploy button itself: disabled, with the reason as its title
-    const button = html.match(/<button[^>]*title="The RAN never shares a server with the RIC or the SMO\. This server runs the RAN: choose another one\."[^>]*>/);
-    expect(button).not.toBeNull();
-    expect(button?.[0]).toContain('disabled=""');
-    expect(button?.[0]).toContain("t-btn--primary");
-    // and the RAN server's card cannot be chosen: of the server cards, exactly one is marked never, and it is really disabled
+    expect(t).toContain("This server runs the RAN.");
+    expect(t).toContain("The RIC can go here too");
+    expect(t).not.toContain("choose another one");
+    // every server card can be chosen: none is marked never
     const cards = html.match(/<button[^>]*role="radio"[^>]*>/g) ?? [];
     expect(cards).toHaveLength(3);
-    const never = cards.filter((c) => c.includes('aria-disabled="true"'));
-    expect(never).toHaveLength(1);
-    expect(never[0]).toContain('disabled=""');
-    expect(never[0]).toContain('title="The RAN never shares a server with the RIC or the SMO.');     // its first line: the rule (then the details)
+    expect(cards.filter((c) => c.includes('aria-disabled="true"'))).toHaveLength(0);
   });
   it("keeps Deploy off while the servers are still being looked at, and on once they are", () => {
     const idle = { ...STATUS, phase: "idle" as const, deployed: false, namespaces: [], components: [], registration: null };

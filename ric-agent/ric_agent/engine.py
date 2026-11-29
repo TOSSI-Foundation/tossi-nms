@@ -386,7 +386,7 @@ class Deployer:
                               "installer would remove them, so the agent never runs it.")
                 fixes.append("Give the agent that cluster's admin kubeconfig (it is looked for in /root/.kube/config, /etc/kubernetes/admin.conf, "
                              "RKE2 and K3s), or clean the server yourself.")
-            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-ric", "has-ran", "no-sudo")
+            fits = rep["verdict"] != "incompatible" and kind not in ("has-parts", "has-ric", "no-sudo")   # a RAN server fits, with a warning
             facts = {"kubernetes": by.get("Kubernetes", {}).get("found", ""), "cluster": cl,
                      "cpu": next((c["found"] for c in rep["checks"] if c["name"] in ("CPUs", "CPUs on this server")), ""),
                      "memory": next((c["found"] for c in rep["checks"] if c["name"] in ("Memory", "Memory on this server")), ""),
@@ -398,7 +398,7 @@ class Deployer:
                    "cluster": "A cluster with nothing else on it.",
                    "empty": "No Kubernetes: the deploy can install it here, if you ask it to (a server of its own).",
                    "has-parts": "Parts of Kubernetes without a working cluster.",
-                   "has-ran": "This server runs the RAN (" + "; ".join(ran[:3]) + "). The RIC and the SMO are never installed on a RAN server.",
+                   "has-ran": "This server runs the RAN (" + "; ".join(ran[:3]) + "): the RIC can go here too, sharing CPU and memory with it.",
                    "no-sudo": "The agents' user needs passwordless sudo here.",
                    "unreachable": "Not reachable."}[kind]
         return {**out, "kind": kind, "fits": fits, "recommended": fits and kind in ("empty", "cluster"), "blocks": blocks, "fixes": fixes,

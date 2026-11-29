@@ -207,7 +207,7 @@ export function whichChoice(choices: Choice[], sel: Record<string, boolean>): "r
 export type ServerKind = "ours" | "has-smo" | "has-ran" | "shared" | "cluster" | "empty" | "has-parts" | "no-sudo" | "unreachable";
 
 /** What a RAN server is for the SMO, said whenever a server of that kind is shown: there is no way round it. */
-export const RAN_RULE = "The RAN never shares a server with the SMO or the RIC.";
+export const RAN_RULE = "A RAN server is allowed: it shares its CPU and memory with the RIC and the SMO.";
 export type ServerLook = {
   name: string;
   address?: string;
@@ -242,7 +242,7 @@ export function serverBadge(s: ServerLook): { text: string; tone: BadgeTone } {
     case "no-sudo":
       return { text: "Needs passwordless sudo", tone: "danger" };
     case "has-ran":
-      return { text: "RAN server · never", tone: "danger" };
+      return { text: "Shares with the RAN", tone: "warn" };
     case "has-smo":
       return { text: "Has an SMO already", tone: "danger" };
     case "has-parts":

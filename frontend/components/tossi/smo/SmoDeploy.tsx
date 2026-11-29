@@ -285,7 +285,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
         : h === "starting"
           ? "An install is already running"
           : here
-            ? "An SMO is already here: to change what is installed, use Reinstall with this choice"
+            ? "An SMO is already here: to change what is installed, use Reinstall with this choice. For another SMO, pick another server in step 1 (one SMO per cluster)"
             : needsK8s
               ? `${where} has no Kubernetes: tick "Install Kubernetes" in step 3 to let the deploy install it`
               : "";
