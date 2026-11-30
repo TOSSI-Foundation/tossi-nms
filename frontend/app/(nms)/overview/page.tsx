@@ -33,6 +33,7 @@ import { SEVERITIES, useAlarms } from "@/utils/alarms";
 import { buckets } from "@/components/tossi/console/Console";
 import { PAGES as NAV_PAGES } from "@/components/tossi/Sidebar";
 import type { UeInfo } from "@/components/tossi/ran/net/UeExplorer";
+import { usePlanJob, type PlanStep } from "@/utils/plan";
 
 // ------------------------------------------------------------------ pure rules
 
@@ -1571,7 +1572,24 @@ function Verdict({ v, waitingTotal, nothingWaits }: { v: VerdictModel; waitingTo
   );
 }
 
+/** the whole network's tile (Q149, operator 2026-11-30: a wide tile on top): the main Deploy page and its last plan */
+function planState(j: { kind?: string; state: string; steps: PlanStep[] } | null | undefined): string {
+  if (!j) return "One plan: each part by its own agent, connected for you";
+  const name = (x: PlanStep) => x.part || x.title;
+  const real = j.steps.filter((x) => x.id !== "agents" && x.id !== "check");
+  const what = j.kind === "destroy" ? "destroy" : "deploy";
+  if (j.state === "running") {
+    const i = j.steps.findIndex((x) => x.state === "running");
+    return `${what === "destroy" ? "Destroying" : "Deploying"} now: step ${i + 1} of ${j.steps.length}${i >= 0 ? ` · ${name(j.steps[i])}` : ""}`;
+  }
+  const bad = j.steps.filter((x) => x.state === "failed");
+  if (bad.length) return `Last ${what} failed in ${bad.map(name).join(", ")}`;
+  const ok = Array.from(new Set(real.filter((x) => x.state === "ok").map(name)));
+  return j.kind === "destroy" ? `Last destroy: ${ok.join(", ") || "done"} taken down` : `Last deploy: everything deployed${ok.length ? ` (${ok.join(", ")})` : ""}`;
+}
+
 function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreOn: string; servers: number }) {
+  const planJob = usePlanJob().data?.job;
   // where each product runs now (the same reads as the Running section below; one request each, shared)
   const ranQ = useRanPoll<{ running: { server: string; address: string }[] }>("/api/deploy/running", 15000);
   const smoQ = useSmoServers();
@@ -1587,6 +1605,16 @@ function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreO
     <Card className="t-ov-setup">
       <CardHead title={<span role="heading" aria-level={2}>Build your network</span>} meta="Deploy your 5G network, then set up what the agents need." />
       <div className="t-card__body">
+        <Link href="/deploy" className="t-ov-product t-ov-product--whole">
+          <span style={{ minWidth: 0 }}>
+            <span className="t-ov-product__name">Whole network</span>
+            <span className="t-ov-product__tag">TossiCore and TossiRAN, with TOSSI SMO, the NRT RIC and xApps when you pick them: one plan, each part by its own agent, connected for you</span>
+            <span className={`t-ov-product__state${planJob?.state === "failed" ? " is-bad" : ""}`}>{planState(planJob)}</span>
+          </span>
+          <span className="t-ov-product__go">
+            Deploy <Icon.chevronRight size={15} />
+          </span>
+        </Link>
         <div className="t-ov-products">
           {PRODUCTS.map((p) => (
             <Link key={p.key} href={p.href} className="t-ov-product">

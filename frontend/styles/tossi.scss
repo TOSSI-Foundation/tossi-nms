@@ -6467,3 +6467,8 @@ button.t-orch__row {
 .t-builder li.is-failed .t-steppart { color: var(--danger-fg); }
 .t-jobline { font-size: 15px; }
 .t-jobline.is-run { border-left: 4px solid var(--selected); }
+
+// Q149: the whole network's tile, full width above the four stacks
+.t-ov-setup .t-ov-product--whole { display: flex; margin-bottom: 12px; border-left-width: 8px; }
+.t-ov-setup .t-ov-product--whole .t-ov-product__name { font-size: 17px; }
+.t-ov-product__state.is-bad { color: var(--danger-fg); font-weight: 700; }
