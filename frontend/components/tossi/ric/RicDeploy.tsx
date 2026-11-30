@@ -244,8 +244,15 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
           <ServiceSwitch unit="tossi-ric-deploy" what="the Near-RT RIC deploy agent" invalidate={["ric"]}
             stopDetail="Deploying the Near-RT RIC and its server list stop until it is started again; a running RIC keeps running." />
         </div>
-        <RicProblem error={fl.error} what="release" />
-        <div className="t-faint">Deploying needs the Near-RT RIC deploy agent: turn it on above. What runs now is on <a href="/ric/components">TOSSI NRT RIC › Components</a> (read from the cluster).</div>
+        <div className="t-banner t-banner--warn">
+          <span>
+            {`TOSSI NRT RIC not answering: ${fl.error?.message || "the Near-RT RIC deploy agent did not answer"}. `}
+            Deploying waits for it (turn it on above; just turned on, it answers in a few seconds). What runs now is on{" "}
+            <a href="/ric/components">TOSSI NRT RIC › Components</a>.
+          </span>
+        </div>
+        <RicFramework />
+        <ByoXappHere />
       </div>
     );
   const needs: Needs | undefined = fl.data?.needs;
@@ -462,4 +469,34 @@ function ByoXappHere() {
   const rv = useRicView();
   const ricUp = (rv.status?.components ?? []).some((c) => c.namespace === "ricplt");
   return <ByoXapp admin={admin} agentOn={!!st.data} ricUp={ricUp} compact />;
+}
+
+/** What a Near-RT RIC deploy is, shown even while its agent does not answer (operator 2026-11-30): the release, its parts, how
+ * it is installed, how RAN, SMO and xApps connect. Fixed facts of the release the agent installs (ric-dep M release). */
+function RicFramework() {
+  const parts = ["E2 Termination", "E2 Manager", "Routing Manager", "Subscription Manager", "App Manager", "A1 Mediator",
+    "O1 Mediator", "Alarm Manager", "VES Manager", "Database (dbaas)", "Kong (API gateway)", "Prometheus"];
+  return (
+    <Card>
+      <CardHead title="Near-RT RIC" meta="what this deploy installs" />
+      <div className="t-card__body t-stack" style={{ gap: 10 }}>
+        <span className="t-faint">
+          The O-RAN SC Near-RT RIC (ric-plt/ric-dep, M release) on a server&apos;s Kubernetes, in the namespaces ricplt (the platform) and
+          ricxapp (the xApps). The agent checks the server first, installs what is missing, and heals the first install by itself.
+        </span>
+        <div className="t-row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {parts.map((x) => <span key={x} className="t-tag">{x}</span>)}
+        </div>
+        <ol className="t-faint" style={{ margin: 0, paddingLeft: 18 }}>
+          <li>Check the server (CPU, memory, Kubernetes, ports).</li>
+          <li>Install the platform and wait until every part runs.</li>
+          <li>Check the RIC answers through Kong (E2 Manager, A1, App Manager).</li>
+        </ol>
+        <span className="t-faint">
+          Connects to: a RAN over E2 (SCTP), an SMO over A1 (optional: the RIC runs without one), xApps over RMR inside the RIC.
+          Each server runs its own RIC; an xApp joins the RIC it is deployed on.
+        </span>
+      </div>
+    </Card>
+  );
 }
