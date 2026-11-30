@@ -107,7 +107,7 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
               opener)
 
 
-SKILLS = [('deploy', 'Deploy the Near-RT RIC', 'Install the O-RAN SC Near-RT RIC on a server'), ('stop', 'Remove the RIC', 'Uninstall what this agent installed'), ('xapps', 'xApps', 'Install or remove an xApp, with its A1 policy types'), ('e2-nodes', 'E2 nodes', 'The gNBs connected over E2'), ('status', 'Status', "The RIC's parts and their state")]
+SKILLS = [('deploy', 'Deploy the Near-RT RIC', 'Install the O-RAN SC Near-RT RIC on a server'), ('stop', 'Remove the RIC', 'Uninstall what this agent installed'), ('xapps', 'Install or remove an xApp', 'Put an xApp on this Near-RT RIC (integrate it) or take it off, with its A1 policy types. Values: xapp (its name, e.g. handover-xapp), op (install or remove), target (the RIC\'s server)'), ('e2-nodes', 'E2 nodes at the RIC', 'The gNBs this Near-RT RIC sees over E2, CONNECTED or not (checks a RAN-RIC integration)'), ('status', 'Status', "The RIC's parts and their state")]
 # how the master (the MDO) calls each skill when a plan step asks for it: method, path under this agent's API
 CALLS = {"deploy": ("POST", "/deploy"), "stop": ("POST", "/stop"), "xapps": ("POST", "/xapps/{xapp}/{op}"),
          "e2-nodes": ("GET", "/e2/nodes"), "status": ("GET", "/status")}

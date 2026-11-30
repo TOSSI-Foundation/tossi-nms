@@ -107,7 +107,7 @@ def held(cfg, server: str, action: str, namespaces=NAMESPACES, log=lambda s: Non
               opener)
 
 
-SKILLS = [('deploy', 'Deploy the SMO', 'Install the SMO on a server, healing its first deploy'), ('stop', 'Remove the SMO', 'Uninstall what this agent installed'), ('a1', 'A1 choice', 'Which Near-RT RICs this SMO controls'), ('pms-sync', 'Policy service sync', "Give the SMO's policy service its RICs"), ('unms', 'UNMS', 'Deploy or remove the UNMS portal and AIF'), ('status', 'Status', "The SMO's parts and their state")]
+SKILLS = [('deploy', 'Deploy the SMO', 'Install the SMO on a server, healing its first deploy'), ('stop', 'Remove the SMO', 'Uninstall what this agent installed'), ('a1', 'Integrate the SMO with a Near-RT RIC (A1)', 'Connect (integrate) this SMO to a Near-RT RIC over A1, or let it go: the SMO then controls that RIC\'s A1 policies. Values: ric (the RIC\'s name, e.g. tossi-nrt-ric), on (true to connect, false to disconnect)'), ('pms-sync', 'Policy service sync', "Give the SMO's policy service its RICs"), ('unms', 'UNMS', 'Deploy or remove the UNMS portal and AIF'), ('status', 'Status', "The SMO's parts and their state")]
 # how the master (the MDO) calls each skill when a plan step asks for it: method, path under this agent's API
 CALLS = {"deploy": ("POST", "/deploy"), "stop": ("POST", "/stop"), "a1": ("POST", "/a1"), "pms-sync": ("POST", "/pms/sync"),
          "status": ("GET", "/status")}
