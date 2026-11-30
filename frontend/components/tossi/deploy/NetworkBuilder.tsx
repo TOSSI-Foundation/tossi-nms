@@ -12,7 +12,7 @@ import { Icon } from "@/components/tossi/Icon";
 import { Configs as RanConfigs, StackPicker, type Stack } from "@/components/tossi/ran/tabs/RanStacks";
 import { useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { useAuth } from "@/utils/auth";
-import { getQuestions, getTargets, type DeployTarget } from "@/utils/deploy";
+import { TEST_SIMS, getQuestions, getTargets, type DeployTarget } from "@/utils/deploy";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { smoApi, useChoices, useServers as useSmoServers, useSmoStatus } from "@/utils/smo/api";
 import { useRicStatus } from "@/utils/ric/api";
@@ -211,7 +211,8 @@ function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0 }: 
 
 type Question = { id: string; ask: string; default: unknown; type: string; options?: { value: unknown; label: string }[]; help?: string };
 // the core's settings shown in its Configs (the rest come from the grid, or TOSSI CORE › Deploy for subscribers)
-const CORE_CFG = ["plmn", "tac", "ue_pool", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps", "pcscf"];
+// the core's own settings; the address pool and QoS are per data network now (the DNN rows, Q166)
+const CORE_CFG = ["plmn", "tac", "pcscf"];
 const SHORT_CFG: Record<string, string> = { plmn: "PLMN", tac: "TAC", ue_pool: "Pool", five_qi: "5QI", arp: "ARP", ambr_dl_mbps: "DL", ambr_ul_mbps: "UL", pcscf: "P-CSCF" };
 type RanKnob = { key: string; label: string; help: string; value: string; choices: string[]; when: [string, string] | null };
 
@@ -365,36 +366,45 @@ function DestroyBox({ undo, admin, busy, onDone }: { undo: PlanStep[]; admin: bo
 }
 
 // ---- subscribers: IMSI, K, OPc, how many (Q156) ---------------------------------------------------------------------------
-type SimRow = { id: number; imsi: string; key: string; opc: string; count: string; preset?: string; label?: string };
-type SimPreset = { id: string; label: string; imsi: string };
+type SimRow = { id: number; imsi: string; key: string; opc: string; count: string; label?: string; msin?: string };
 const HEX32 = /^[0-9a-fA-F]{32}$/;
+// a test SIM's IMSI follows the network code: the code, then the SIM's own last digits (its MSIN)
+const imsiOf = (r: SimRow, plmn: string) => (r.msin && /^\d{5,6}$/.test(plmn) ? plmn + r.msin.slice(-(15 - plmn.length)) : r.imsi);
 function rowProblems(r: SimRow, plmn: string): string[] {
   const out: string[] = [];
-  if (!/^\d{15}$/.test(r.imsi)) out.push("the IMSI is 15 digits");
-  else if (plmn && !r.imsi.startsWith(plmn)) out.push(`the IMSI must start with the network code ${plmn}`);
-  if (!r.preset && !HEX32.test(r.key)) out.push("K is 32 hex characters");
-  if (!r.preset && !HEX32.test(r.opc)) out.push("OPc is 32 hex characters");
+  const imsi = imsiOf(r, plmn);
+  if (!/^\d{15}$/.test(imsi)) out.push("the IMSI is 15 digits");
+  else if (plmn && !imsi.startsWith(plmn)) out.push(`the IMSI must start with the network code ${plmn}`);
+  if (!HEX32.test(r.key)) out.push("K is 32 hex characters");
+  if (!HEX32.test(r.opc)) out.push("OPc is 32 hex characters");
   const n = Number(r.count);
   if (!Number.isInteger(n) || n < 1 || n > 1000) out.push("how many: 1 to 1000");
   return out;
 }
 let simId = 1;
+// the two test SIM sets (operator 2026-11-30): Test SIM 1 = his phones' SIMs (…7487), Test SIM 2 = …0001, K and OPc shown
+const testSim = (i: 0 | 1, count: string): SimRow => {
+  const t = TEST_SIMS[i];
+  return { id: simId++, imsi: t.imsi, key: t.key, opc: t.opc, count, label: `Test SIM ${i + 1}`, msin: t.imsi.slice(5) };
+};
+const DEFAULT_SIMS = () => [testSim(0, "2"), testSim(1, "3")];
 
-function SimEditor({ sims, setSims, rows, setRows, presets, plmn, showKeys, setShowKeys }: {
-  sims: "keep" | "none" | "list"; setSims: (v: "keep" | "none" | "list") => void; rows: SimRow[]; setRows: (r: SimRow[]) => void;
-  presets: SimPreset[]; plmn: string; showKeys: boolean; setShowKeys: (v: boolean) => void;
+function SimEditor({ sims, setSims, rows, setRows, plmn, showKeys, setShowKeys }: {
+  sims: "none" | "list"; setSims: (v: "none" | "list") => void; rows: SimRow[]; setRows: (r: SimRow[]) => void;
+  plmn: string; showKeys: boolean; setShowKeys: (v: boolean) => void;
 }) {
   const set = (id: number, p: Partial<SimRow>) => setRows(rows.map((r) => (r.id === id ? { ...r, ...p } : r)));
-  const add = (r: Omit<SimRow, "id">) => { setRows([...rows, { ...r, id: simId++ }]); setSims("list"); };
+  const add = (r: SimRow) => { setRows([...rows, r]); setSims("list"); };
   const next = (): string => {                              // a new row starts after the last IMSI (same network code)
     const last = rows[rows.length - 1];
-    if (last && /^\d{15}$/.test(last.imsi)) return String(Number(last.imsi) + (Number(last.count) || 1)).padStart(15, "0");
+    const li = last ? imsiOf(last, plmn) : "";
+    if (/^\d{15}$/.test(li)) return String(Number(li) + (Number(last.count) || 1)).padStart(15, "0");
     return plmn ? (plmn + "0".repeat(15)).slice(0, 14) + "1" : "";
   };
   return (
     <div className="t-cfgbox__sims">
       <Pick label="Subscribers (SIMs allowed on this network)" value={sims} set={setSims}
-        opts={[{ v: "keep", label: "Keep what the core has" }, { v: "none", label: "No SIMs (add them later in the NMS)" }, { v: "list", label: "Enter SIMs" }]} />
+        opts={[{ v: "list", label: "These SIMs" }, { v: "none", label: "No SIMs (add them later in the NMS)" }]} />
       {sims === "list" && (
         <>
           <div className="t-simtable" role="table" aria-label="SIMs">
@@ -403,45 +413,104 @@ function SimEditor({ sims, setSims, rows, setRows, presets, plmn, showKeys, setS
             </div>
             {rows.map((r, i) => {
               const bad = rowProblems(r, plmn);
+              const imsi = imsiOf(r, plmn);
               return (
                 <div key={r.id} className={`t-simtable__row${bad.length ? " is-bad" : ""}`} role="row">
                   <input className="t-input t-mono" aria-label={`SIM ${i + 1} IMSI`} inputMode="numeric" maxLength={15} placeholder={plmn ? `${plmn}0000000001` : "15 digits"}
-                    value={r.imsi} onChange={(e) => set(r.id, { imsi: e.target.value.replace(/\D/g, "") })} />
-                  {r.preset ? (
-                    <span className="t-simtable__preset" title="Public test values, filled in on the server: the NMS never holds them">{r.label}: its public test K and OPc</span>
-                  ) : (<>
-                    <input className="t-input t-mono" aria-label={`SIM ${i + 1} K`} type={showKeys ? "text" : "password"} autoComplete="off" maxLength={32} placeholder="32 hex characters"
-                      value={r.key} onChange={(e) => set(r.id, { key: e.target.value.trim() })} />
-                    <input className="t-input t-mono" aria-label={`SIM ${i + 1} OPc`} type={showKeys ? "text" : "password"} autoComplete="off" maxLength={32} placeholder="32 hex characters"
-                      value={r.opc} onChange={(e) => set(r.id, { opc: e.target.value.trim() })} />
-                  </>)}
+                    value={imsi} onChange={(e) => set(r.id, { imsi: e.target.value.replace(/\D/g, ""), msin: undefined })} />
+                  <input className="t-input t-mono" aria-label={`SIM ${i + 1} K`} type={showKeys ? "text" : "password"} autoComplete="off" maxLength={32} placeholder="32 hex characters"
+                    value={r.key} onChange={(e) => set(r.id, { key: e.target.value.trim() })} />
+                  <input className="t-input t-mono" aria-label={`SIM ${i + 1} OPc`} type={showKeys ? "text" : "password"} autoComplete="off" maxLength={32} placeholder="32 hex characters"
+                    value={r.opc} onChange={(e) => set(r.id, { opc: e.target.value.trim() })} />
                   <input className="t-input t-mono" aria-label={`SIM ${i + 1} how many`} inputMode="numeric" value={r.count} onChange={(e) => set(r.id, { count: e.target.value.replace(/\D/g, "") })} />
                   <button type="button" className="t-btn t-btn--sm" aria-label={`Remove SIM row ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}><Icon.x size={13} /></button>
-                  {bad.length > 0 && <span className="t-simtable__why">{bad.join(" · ")}</span>}
-                  {!bad.length && Number(r.count) > 1 && <span className="t-simtable__note">{`IMSIs ${r.imsi} to ${String(Number(r.imsi) + Number(r.count) - 1).padStart(15, "0")}, all on the same K and OPc`}</span>}
+                  {bad.length > 0 && <span className="t-simtable__why">{`${r.label ? `${r.label}: ` : ""}${bad.join(" · ")}`}</span>}
+                  {!bad.length && <span className="t-simtable__note">{`${r.label ? `${r.label} · ` : ""}${Number(r.count) > 1 ? `IMSIs ${imsi} to ${String(Number(imsi) + Number(r.count) - 1).padStart(15, "0")}, all on the same K and OPc` : `IMSI ${imsi}`}`}</span>}
                 </div>
               );
             })}
             {!rows.length && <span className="t-faint">No SIMs yet: add your own, or a test SIM.</span>}
           </div>
           <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="t-btn t-btn--sm" onClick={() => add({ imsi: next(), key: "", opc: "", count: "1" })}><Icon.plus size={13} /> Add a SIM (your IMSI, K, OPc)</button>
-            {presets.map((p) => (
-              <button key={p.id} type="button" className="t-btn t-btn--sm" onClick={() => add({ imsi: p.imsi, key: "", opc: "", count: "1", preset: p.id, label: p.label })}>
-                <Icon.plus size={13} /> {p.label} ({p.imsi})
+            <button type="button" className="t-btn t-btn--sm" onClick={() => add({ id: simId++, imsi: next(), key: "", opc: "", count: "1" })}><Icon.plus size={13} /> Add a SIM (your IMSI, K, OPc)</button>
+            {([0, 1] as const).map((i) => (
+              <button key={i} type="button" className="t-btn t-btn--sm" onClick={() => add(testSim(i, "1"))}>
+                <Icon.plus size={13} /> {`Test SIM ${i + 1} (…${TEST_SIMS[i].imsi.slice(-4)})`}
               </button>
             ))}
-            {rows.some((r) => !r.preset) && <button type="button" className="t-btn t-btn--sm" onClick={() => setShowKeys(!showKeys)}>{showKeys ? "Hide K and OPc" : "Show K and OPc"}</button>}
+            {rows.length > 0 && <button type="button" className="t-btn t-btn--sm" onClick={() => setShowKeys(!showKeys)}>{showKeys ? "Hide K and OPc" : "Show K and OPc"}</button>}
           </div>
-          <span className="t-faint">{`Each IMSI starts with the network code (${plmn || "PLMN"}). "How many" > 1 counts the IMSI's last digits up, on the same K and OPc. K and OPc are sent to the deploy and never kept by the NMS.`}</span>
+          <span className="t-faint">{`Each IMSI starts with the network code (${plmn || "PLMN"}); a test SIM's IMSI follows it. "How many" > 1 counts the IMSI's last digits up, on the same K and OPc. K and OPc are sent to the deploy and never kept by the NMS.`}</span>
         </>
       )}
     </div>
   );
 }
 
+// ---- data networks (Q166): internet and IMS from the grid, and any of the operator's own -----------------------------------
+type DnnRow = { dnn: string; ue_pool: string; five_qi: string; arp: string; ambr_dl_mbps: string; ambr_ul_mbps: string };
+const INTERNET_ROW: DnnRow = { dnn: "internet", ue_pool: "172.250.0.0/16", five_qi: "9", arp: "6", ambr_dl_mbps: "1000", ambr_ul_mbps: "200" };
+const IMS_ROW: DnnRow = { dnn: "ims", ue_pool: "172.251.0.0/16", five_qi: "5", arp: "1", ambr_dl_mbps: "100", ambr_ul_mbps: "100" };
+const CIDR = /^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/;
+function dnnProblems(rows: DnnRow[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  rows.forEach((r, i) => {
+    const n = r.dnn || `row ${i + 1}`;
+    if (!/^[a-z0-9][a-z0-9.-]{0,62}$/.test(r.dnn)) out.push(`${n}: the name is lowercase letters, digits, dots and dashes (like internet, ims, oai)`);
+    if (seen.has(r.dnn)) out.push(`${n}: listed twice`);
+    seen.add(r.dnn);
+    if (!CIDR.test(r.ue_pool)) out.push(`${n}: the address pool is like 172.252.0.0/16`);
+    for (const [k, lo, hi] of [["five_qi", 1, 255], ["arp", 1, 15], ["ambr_dl_mbps", 1, 100000], ["ambr_ul_mbps", 1, 100000]] as const) {
+      const v = Number(r[k]);
+      if (!Number.isInteger(v) || v < lo || v > hi) out.push(`${n}: ${k === "five_qi" ? "5QI" : k === "arp" ? "ARP" : k === "ambr_dl_mbps" ? "download" : "upload"} is ${lo} to ${hi}`);
+    }
+  });
+  if (rows.length > 5) out.push("at most 5 data networks");
+  return out;
+}
+
+function DnnEditor({ rows, setRows, fiveQi }: { rows: DnnRow[]; setRows: (r: DnnRow[]) => void; fiveQi: { value: string; label: string }[] }) {
+  const set = (i: number, p: Partial<DnnRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  const freePool = () => {                                   // the next 172.25x.0.0/16 no row uses
+    for (let n = 252; n < 256; n++) { const p = `172.${n}.0.0/16`; if (!rows.some((r) => r.ue_pool === p)) return p; }
+    return "";
+  };
+  const bad = dnnProblems(rows);
+  return (
+    <div className="t-cfgbox__sims">
+      <span className="t-field__label">Data networks (DNN / APN): every SIM gets every one</span>
+      <div className="t-dnntable" role="table" aria-label="Data networks">
+        <div className="t-dnntable__head" role="row"><span>DNN</span><span>Address pool</span><span>5QI</span><span>ARP</span><span>Down Mbit/s</span><span>Up Mbit/s</span><span /></div>
+        {rows.map((r, i) => (
+          <div key={i} className="t-dnntable__row" role="row">
+            <input className="t-input t-mono" aria-label={`DNN ${i + 1} name`} value={r.dnn} placeholder="e.g. oai" onChange={(e) => set(i, { dnn: e.target.value.trim().toLowerCase() })} />
+            <input className="t-input t-mono" aria-label={`DNN ${i + 1} pool`} value={r.ue_pool} onChange={(e) => set(i, { ue_pool: e.target.value.trim() })} />
+            {fiveQi.length ? (
+              <select className="t-input" aria-label={`DNN ${i + 1} 5QI`} value={r.five_qi} onChange={(e) => set(i, { five_qi: e.target.value })}>
+                {fiveQi.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            ) : <input className="t-input t-mono" aria-label={`DNN ${i + 1} 5QI`} value={r.five_qi} onChange={(e) => set(i, { five_qi: e.target.value.replace(/\D/g, "") })} />}
+            <input className="t-input t-mono" aria-label={`DNN ${i + 1} ARP`} value={r.arp} onChange={(e) => set(i, { arp: e.target.value.replace(/\D/g, "") })} />
+            <input className="t-input t-mono" aria-label={`DNN ${i + 1} download`} value={r.ambr_dl_mbps} onChange={(e) => set(i, { ambr_dl_mbps: e.target.value.replace(/\D/g, "") })} />
+            <input className="t-input t-mono" aria-label={`DNN ${i + 1} upload`} value={r.ambr_ul_mbps} onChange={(e) => set(i, { ambr_ul_mbps: e.target.value.replace(/\D/g, "") })} />
+            <button type="button" className="t-btn t-btn--sm" aria-label={`Remove DNN ${i + 1}`} disabled={rows.length < 2} title={rows.length < 2 ? "A core needs one data network at least" : undefined}
+              onClick={() => setRows(rows.filter((_, j) => j !== i))}><Icon.x size={13} /></button>
+          </div>
+        ))}
+      </div>
+      {bad.length > 0 && <span className="t-simtable__why">{bad.join(" · ")}</span>}
+      <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className="t-btn t-btn--sm" disabled={rows.length >= 5} onClick={() => setRows([...rows, { ...INTERNET_ROW, dnn: "", ue_pool: freePool() }])}>
+          <Icon.plus size={13} /> Add a data network (e.g. oai, test)
+        </button>
+      </div>
+      <span className="t-faint">internet and IMS are also picked on the grid above. Each data network has its own address pool (pools must not overlap) and its own QoS.</span>
+    </div>
+  );
+}
+
 // ---- the page -----------------------------------------------------------------------------------------------------------------
-const INTERNET = { dnn: "internet", ue_pool: "172.250.0.0/16", five_qi: 9, arp: 6, ambr_dl_mbps: 1000, ambr_ul_mbps: 200 };
 /** a strong password for UNMS's admin (16 letters and digits, from the browser's secure random) */
 function genPassword(): string {
   const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
@@ -449,7 +518,6 @@ function genPassword(): string {
   crypto.getRandomValues(r);
   return Array.from(r, (x) => abc[x % abc.length]).join("");
 }
-const IMS = { dnn: "ims", ue_pool: "172.251.0.0/16", five_qi: 5, arp: 1, ambr_dl_mbps: 100, ambr_ul_mbps: 100 };
 // short names in the grid cells, the full name on hover (the SMO agent's component list)
 const SHORT: Record<string, string> = {
   pms: "PMS", ics: "ICS", gateway: "Gateway", kong: "Kong", a1sim: "A1 sim", a1controller: "A1 control", topology: "Topology",
@@ -485,7 +553,15 @@ function Builder({ w }: { w: DeployWindows }) {
   const was = (coreHere?.answers ?? null) as { upf_type?: string; upf_mode?: string; dnns?: { dnn: string }[] } | null;
   const [upf, setUpf] = useDraft("upf", "bess");
   const [mode, setMode] = useDraft("mode", "af_packet");
-  const [dnnPick, setDnnPick] = useDraft<string[]>("dnnPick", ["internet"]);    // internet, IMS or both: one at least
+  // the data networks (Q166): rows; the grid's internet / IMS add or take away theirs, the operator adds his own
+  const [dnnRows, setDnnRowsState] = useDraft<DnnRow[]>("dnnRows", [INTERNET_ROW]);
+  const [dnnTouched, setDnnTouched] = useState(false);
+  const setDnnRows = (r: DnnRow[]) => { setDnnRowsState(r); setDnnTouched(true); };
+  const dnnPick: string[] = dnnRows.map((r) => r.dnn).filter((d) => d === "internet" || d === "ims");
+  const setDnnPick = (names: string[]) => setDnnRowsState([
+    ...names.map((n) => dnnRows.find((r) => r.dnn === n) ?? (n === "ims" ? IMS_ROW : INTERNET_ROW)),
+    ...dnnRows.filter((r) => r.dnn !== "internet" && r.dnn !== "ims"),
+  ]);
   const [mcx, setMcx] = useDraft("mcx", false);
   const [senf, setSenf] = useDraft<boolean | null>("senf", null);   // Sensing: null = as it is (on by default), else the choice
   // a window opened again keeps its own choices: what runs only fills a new window
@@ -527,9 +603,13 @@ function Builder({ w }: { w: DeployWindows }) {
   // subscribers (Q156, operator 2026-11-30: "they should get IMSI, key, OPc, not names like test SIM"): keep what the core
   // has, none, or a list the operator sees and edits: each row an IMSI, its K and OPc, and how many SIMs count up from it.
   // K and OPc are used for this deploy and never stored (plain state, not the page's saved choices).
-  const [sims, setSims] = useDraft<"keep" | "none" | "list">("sims", "keep");
-  const [simRows, setSimRows] = useState<SimRow[]>([]);
-  const [showKeys, setShowKeys] = useState(false);
+  // the SIMs (Q165): by default the two test SIM sets; changed = the core is deployed again with them
+  const [sims, setSimsState] = useDraft<"none" | "list">("sims", "list");
+  const [simRows, setSimRowsState] = useState<SimRow[]>(DEFAULT_SIMS);
+  const [showKeys, setShowKeys] = useState(true);
+  const [simsTouched, setSimsTouched] = useState(false);
+  const setSims = (v: "none" | "list") => { setSimsState(v); setSimsTouched(true); };
+  const setSimRows = (r: SimRow[]) => { setSimRowsState(r); setSimsTouched(true); };
   const [k8s, setK8s] = useDraft("k8s", true);
   const [ranSaved, setRanSaved] = useDraft("ranSaved", false);   // the RAN configs were saved here: a running stack is deployed again       // install Kubernetes on a server that has none (SMO / RIC configs)
   const [ranEdits, setRanEdits] = useDraft<Record<string, string>>("ranEdits", {});
@@ -571,33 +651,29 @@ function Builder({ w }: { w: DeployWindows }) {
     .filter((k) => !k.when || knobVal((ranCfgQ.data?.knobs ?? []).find((x) => x.key === k.when![0]) ?? k) === k.when[1])
     .map((k) => ({ key: k.key, label: k.label || k.key, help: k.help, value: k.value, ...(k.choices?.length ? { options: k.choices.map((c) => ({ value: c, label: c })) } : {}) }));
   const typed = (k: string, v: string) => (["tac", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].includes(k) && /^\d+$/.test(v) ? Number(v) : v);
-  const presets = ((qq.data as { presets?: SimPreset[] } | undefined)?.presets) ?? [];
   const plmnNow = coreEdits.plmn ?? coreRows.find((r) => r.key === "plmn")?.value ?? "";
-  const simBad = sims === "list" ? (!simRows.length ? ["add at least one SIM, or pick Keep / No SIMs"] : simRows.flatMap((r, i) => rowProblems(r, plmnNow).map((p) => `SIM row ${i + 1}: ${p}`))) : [];
-  const subscribers = sims === "keep" ? null : {
-    blocks: sims === "list" ? simRows.filter((r) => r.preset || (Number(r.count) || 1) > 1).map((r) => (r.preset
-      ? { preset: r.preset, first_imsi: r.imsi, count: Number(r.count) || 1 }
-      : { first_imsi: r.imsi, key: r.key, opc: r.opc, count: Number(r.count) || 1 })) : [],
-    custom: sims === "list" ? simRows.filter((r) => !r.preset && (Number(r.count) || 1) === 1).map((r) => ({ imsi: r.imsi, key: r.key, opc: r.opc })) : [],
+  const simBad = sims === "list" ? (!simRows.length ? ["add at least one SIM, or pick No SIMs"] : simRows.flatMap((r, i) => rowProblems(r, plmnNow).map((p) => `SIM row ${i + 1}: ${p}`))) : [];
+  const dnnBad = dnnProblems(dnnRows);
+  const subscribers = {
+    blocks: sims === "list" ? simRows.filter((r) => (Number(r.count) || 1) > 1).map((r) => ({ first_imsi: imsiOf(r, plmnNow), key: r.key, opc: r.opc, count: Number(r.count) || 1 })) : [],
+    custom: sims === "list" ? simRows.filter((r) => (Number(r.count) || 1) === 1).map((r) => ({ imsi: imsiOf(r, plmnNow), key: r.key, opc: r.opc })) : [],
     preset: null,
   };
-  const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)])), ...(subscribers ? { subscribers } : {}) };
+  const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)])), subscribers };
 
-  const ims = dnnPick.includes("ims");
-  // internet alone is the core's default data network; IMS alone or both are given as the list
-  // an edited pool / QoS goes to the internet data network when the networks are given as a list
-  const qos = Object.fromEntries(["ue_pool", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].filter((k) => k in coreAns).map((k) => [k, coreAns[k]]));
-  const dnns = ims ? [...(dnnPick.includes("internet") ? [{ ...INTERNET, ...qos }] : []), IMS] : [];
+  // every data network as the agent takes them (its dnns list); the first is the core's default one
+  const dnns = dnnRows.map((r) => ({ dnn: r.dnn, ue_pool: r.ue_pool, five_qi: Number(r.five_qi), arp: Number(r.arp), ambr_dl_mbps: Number(r.ambr_dl_mbps), ambr_ul_mbps: Number(r.ambr_ul_mbps) }));
+  const fiveQi = ((((qq.data as { schema?: Question[] } | undefined)?.schema) ?? []).find((q) => q.id === "five_qi")?.options ?? []).map((o) => ({ value: String(o.value), label: o.label }));
   const wasDnns = (was?.dnns ?? []).map((d) => d.dnn).filter((d) => d === "internet" || d === "ims").sort().join(",") || "internet";
-  const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",") && !Object.keys(coreEdits).length && sims === "keep";
+  const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",") && !Object.keys(coreEdits).length && !simsTouched && !dnnTouched;
   const plan: Plan = useMemo(() => ({
-    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx, ...(senf !== null ? { senf } : {}) },
+    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, dnns, dnn: dnns[0]?.dnn ?? "internet" }, mcx, ...(senf !== null ? { senf } : {}) },
     ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}), ...(ranSaved ? { redeploy: true } : {}) },
     ...(ric ? { ric: { server: ricAt, a1_from: ricA1 === "here" && !smo ? "" : ricA1, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
     ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw, unms_aif: unmsAif } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
     install_kubernetes: k8s,
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, unmsAif, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), ricA1, k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, JSON.stringify(dnnRows), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, unmsAif, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), ricA1, k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -611,7 +687,7 @@ function Builder({ w }: { w: DeployWindows }) {
 
   const running = job.data?.job?.state === "running";
   const block = !admin ? "Only an admin deploys a network" : running ? "A deploy is running" : !plan.ran.stack ? "Pick a RAN stack on its flowchart" :
-    problems.length ? "The choices have problems (see above)" : simBad.length ? `Subscribers: ${simBad[0]}` : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
+    problems.length ? "The choices have problems (see above)" : simBad.length ? `Subscribers: ${simBad[0]}` : dnnBad.length ? `Data networks: ${dnnBad[0]}` : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
   const deploy = async () => {
     setErr("");
     setBusy(true);
@@ -657,7 +733,7 @@ function Builder({ w }: { w: DeployWindows }) {
                  { k: "dpdk", label: "DPDK", hint: "a spare NIC, IOMMU, vfio-pci, hugepages" }, { k: "cndp", label: "CNDP", hint: "two XDP-capable NICs, hugepages" }] },
           // internet, IMS or both; the last one picked cannot be unpicked
           { key: "dnn", label: "DATA NETWORK", picked: dnnPick,
-            onPick: (k) => setDnnPick(dnnPick.includes(k) ? (dnnPick.length > 1 ? dnnPick.filter((x) => x !== k) : dnnPick) : [...dnnPick, k]),
+            onPick: (k) => { setDnnTouched(true); setDnnPick(dnnPick.includes(k) ? (dnnRows.length > 1 ? dnnPick.filter((x) => x !== k) : dnnPick) : [...dnnPick, k]); },
             opts: [{ k: "internet", label: "internet" }, { k: "ims", label: "IMS", hint: "voice over 5G: needs an IMS core" }] },
           { key: "addons", label: "ADD-ONS", picked: [...(mcx ? ["mcx"] : []), ...(senf !== false ? ["senf"] : [])],
             onPick: (k) => (k === "mcx" ? setMcx(!mcx) : setSenf(senf === false)),
@@ -665,15 +741,16 @@ function Builder({ w }: { w: DeployWindows }) {
               { k: "senf", label: "Sensing (SenF)", hint: "the core's sensing function: on by default, untick to deploy without it (or take it away)" }] },
         ]} />
         <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
-        <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={(e) => { setCoreEdits(e); if (!Object.keys(e).length) setSims("keep"); }}
-          note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} extraChanged={sims === "keep" ? 0 : 1}
-          extra={
-            <SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} presets={presets} plmn={plmnNow}
+        <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
+          note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} extraChanged={(simsTouched ? 1 : 0) + (dnnTouched ? 1 : 0)}
+          extra={<>
+            <DnnEditor rows={dnnRows} setRows={setDnnRows} fiveQi={fiveQi} />
+            <SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} plmn={plmnNow}
               showKeys={showKeys} setShowKeys={setShowKeys} />
-          } />
+          </>} />
         <span className="t-faint">
           {coreHere?.deployed ? (same ? "TossiCore runs there with these choices: it is kept as it is." : "TossiCore runs there: it is deployed again with these choices.") :
-            "Subscribers, network code and tracking area: the defaults (change them on TOSSI CORE › Deploy)."}
+            "Network code, data networks and SIMs: as in TossiCore configs (Edit)."}
         </span>
       </Section>
 

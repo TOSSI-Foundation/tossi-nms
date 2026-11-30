@@ -161,6 +161,8 @@ const PRESETS = [
   { id: "set1", label: "Test SIMs · set 1", imsi: "001010100007487", key: "5122250214c33e723a5dd523fc145fc0", opc: "981d464c7c52eb6e5036234984ad0bcf" },
   { id: "set2", label: "Test SIMs · set 2", imsi: "001010000000001", key: "0f0e0d0c0b0a09080706050403020100", opc: "000102030405060708090a0b0c0d0e0f" },
 ];
+/** the two test SIM sets, for the Deploy page too (Q165: Test SIM 1 = set 1, Test SIM 2 = set 2, K and OPc shown) */
+export const TEST_SIMS = PRESETS;
 
 
 // data networks the wizard offers (tbd: planned, shown as To be done and not selectable); the agent takes any DNN name. Each has a private pool of its own (RFC 1918), so none
