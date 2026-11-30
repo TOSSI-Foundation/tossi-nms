@@ -404,8 +404,8 @@ export function NetworkBuilder() {
           // each user plane with its own modes, as TOSSI CORE › Deploy names them
           { key: "mode", label: "UPF MODE", picked: [mode], onPick: setMode,
             opts: upf === "eupf"
-              ? [{ k: "af_xdp", label: "XDP in the NIC driver", hint: "native XDP: a NIC whose driver runs XDP" },
-                 { k: "af_packet", label: "Generic XDP · any NIC", hint: "works on any server" }]
+              ? [{ k: "af_packet", label: "Generic XDP · any NIC", hint: "works on any server" },
+                 { k: "af_xdp", label: "Native XDP · in the NIC driver", hint: "a NIC whose driver runs XDP: faster" }]
               : [{ k: "af_packet", label: "AF_PACKET", hint: "works on any server (recommended)" }, { k: "af_xdp", label: "AF_XDP", hint: "two spare NICs with native XDP" },
                  { k: "dpdk", label: "DPDK", hint: "a spare NIC, IOMMU, vfio-pci, hugepages" }, { k: "cndp", label: "CNDP", hint: "two XDP-capable NICs, hugepages" }] },
           // internet, IMS or both; the last one picked cannot be unpicked
