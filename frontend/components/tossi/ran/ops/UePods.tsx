@@ -860,10 +860,12 @@ export function RanUePods() {
   const refresh = useRanRefresh();
   const { admin, why } = useRanAdmin();
   const [sel, setSel] = useState<number | null>(null);
-  const [tab, setTab] = useState<"UEs" | "Config">("UEs");
+  // Config first (Q191, operator 2026-11-30: "people neglect it"): it opens on Config until UEs run, then on UEs
+  const [picked, setTab] = useState<"UEs" | "Config">();
   const [busy, setBusy] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const ues = q.data?.ues ?? [];
+  const tab = picked ?? (vq.data?.deployed ? "UEs" : "Config");
   const servers = vq.data?.servers ?? [];
   const cur = ues.find((u) => u.id === sel) ?? ues[0];
   const gnbs = vq.data?.gnbs ?? [];
@@ -1013,7 +1015,7 @@ export function RanUePods() {
       />
       <div style={{ marginBottom: 16 }}>
         <Seg
-          options={["UEs", "Config"] as const}
+          options={["Config", "UEs"] as const}
           value={tab}
           onChange={setTab}
           label="UE simulator view"
