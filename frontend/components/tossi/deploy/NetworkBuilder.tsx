@@ -714,7 +714,7 @@ function Builder({ w }: { w: DeployWindows }) {
 
   // configs: what is edited per part (the rest stays the deploy agents' defaults)
   const qq = useQuery({ queryKey: ["deploy", "questions"], queryFn: getQuestions, retry: false, staleTime: 300_000 });
-  const schema = (((qq.data as { schema?: Question[] } | undefined)?.schema) ?? []).filter((q) => CORE_CFG.includes(q.id) && (!IMS_CFG.includes(q.id) || dnnPick.includes("ims")));
+  const schema = (((qq.data as { schema?: Question[] } | undefined)?.schema) ?? []).filter((q) => CORE_CFG.includes(q.id) && (!IMS_CFG.includes(q.id) || (dnnPick.includes("ims") && !imsStack)));
   const coreRows: Cfg[] = schema.map((q) => ({
     key: q.id, label: q.ask, short: SHORT_CFG[q.id], help: q.help, value: String(q.default ?? ""),
     ...(q.options ? { options: q.options.map((o) => ({ value: String(o.value), label: o.label })) } : {}),
@@ -737,7 +737,8 @@ function Builder({ w }: { w: DeployWindows }) {
     custom: sims === "list" ? simRows.filter((r) => (Number(r.count) || 1) === 1).map((r) => ({ imsi: imsiOf(r, plmnNow), key: r.key, opc: r.opc })) : [],
     preset: null,
   };
-  const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)])), subscribers,
+  // with our IMS the P-CSCF and SETU are this server's: an address typed for another IMS is not sent (Q178)
+  const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).filter(([k]) => !(imsStack && IMS_CFG.includes(k))).map(([k, v]) => [k, typed(k, v)])), subscribers,
     ims_stack: imsStack && dnnPick.includes("ims") ? "yes" : "no" };
 
   // every data network as the agent takes them (its dnns list); the first is the core's default one
@@ -791,6 +792,13 @@ function Builder({ w }: { w: DeployWindows }) {
   };
   const otherComps = choices.map((c) => c.key).filter((k) => !NONRT.includes(k));
 
+  // the TossiRAN configs, drawn inside the RAN's own box (Q178)
+  const ranFold = (
+    <Fold title="TossiRAN configs" tone="ran" summary={sel ? `${sel.name}: ${ranSaved ? "settings saved: Deploy deploys it again with them" : "its settings, as on TOSSI RAN › Deploy"}` : "pick a stack on the flowchart above"}>
+        {sel ? <RanConfigs stack={sel.name} onSaved={() => setRanSaved(true)} admin={ranAdmin.admin} why={ranAdmin.why} />
+          : <span className="t-faint">Its settings show here once a stack is picked.</span>}
+    </Fold>
+  );
   return (
     <div className="t-ran-tabs t-stack t-builder" style={{ gap: 16 }}>
       <PageHead title="Deploy a network" sub="TossiCore and TossiRAN, with TOSSI SMO, the Near-RT RIC and xApps when you pick them. Each part is deployed by its own agent and they are connected for you."
@@ -827,9 +835,12 @@ function Builder({ w }: { w: DeployWindows }) {
         <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
         <Configs title="TossiCore configs" tone="core" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
           sections={[{ title: "Network", keys: ["plmn", "tac"] },
-            { title: "IMS", hint: "our IMS: Kamailio + SETU · empty = this server", keys: IMS_CFG }]}
+            ...(imsStack ? [] : [{ title: "IMS", hint: "another IMS that already runs · optional · empty = this server", keys: IMS_CFG }])]}
           note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} extraChanged={(simsTouched ? 1 : 0) + (dnnTouched ? 1 : 0)}
           extra={<>
+            {imsStack && dnnPick.includes("ims") && (
+              <CfgSec title="IMS"><span className="t-faint">Our IMS (Kamailio + SETU) is deployed on this server: phones and the core are pointed at it for you.</span></CfgSec>
+            )}
             <CfgSec title="Data networks" hint="every SIM gets every one"><DnnEditor rows={dnnRows} setRows={setDnnRows} fiveQi={fiveQi} /></CfgSec>
             <CfgSec title="SIMs"><SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} plmn={plmnNow}
               showKeys={showKeys} setShowKeys={setShowKeys} /></CfgSec>
@@ -844,12 +855,9 @@ function Builder({ w }: { w: DeployWindows }) {
         <Section title="TossiRAN" meta="always"><span className="t-faint">Its flowchart shows when the TossiRAN deploy agent runs: turn it on in Deploy agents above.</span></Section>
       ) : (
         <StackPicker stacks={ranStacks} sel={sel} pick={(n) => setStack(n === "__new__" ? "" : n)} details={null}
-          actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />} />
+          actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />}
+          footer={ranFold} />
       )}
-      <Fold title="TossiRAN configs" tone="ran" summary={sel ? `${sel.name}: ${ranSaved ? "settings saved: Deploy deploys it again with them" : "its settings, as on TOSSI RAN › Deploy"}` : "pick a stack on the flowchart above"}>
-        {sel ? <RanConfigs stack={sel.name} onSaved={() => setRanSaved(true)} admin={ranAdmin.admin} why={ranAdmin.why} />
-          : <span className="t-faint">Its settings show here once a stack is picked.</span>}
-      </Fold>
 
       <Section title="TOSSI SMO" meta="optional">
         <Grid rows={[

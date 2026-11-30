@@ -1995,6 +1995,7 @@ export function StackPicker({
   actions,
   details,
   core,
+  footer,
 }: {
   stacks: Stack[];
   sel?: Stack;
@@ -2002,6 +2003,8 @@ export function StackPicker({
   actions: ReactNode;
   details: ReactNode;
   core?: ReactNode;
+  /** drawn inside the card, under the tree (the Deploy page's TossiRAN configs, Q178) */
+  footer?: ReactNode;
 }) {
   const paths = new Map(stacks.map((s) => [s.name, pathOf(s)]));
   const [p, setP] = useState<Sel>({});
@@ -2240,6 +2243,7 @@ export function StackPicker({
             </div>
           )}
         </div>
+        {footer && <div className="t-card__body" style={{ paddingTop: 0 }}>{footer}</div>}
       </Card>
       {on && details}
     </>
