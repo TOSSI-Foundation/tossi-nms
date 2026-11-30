@@ -363,6 +363,82 @@ function DestroyBox({ undo, admin, busy, onDone }: { undo: PlanStep[]; admin: bo
   );
 }
 
+// ---- subscribers: IMSI, K, OPc, how many (Q156) ---------------------------------------------------------------------------
+type SimRow = { id: number; imsi: string; key: string; opc: string; count: string; preset?: string; label?: string };
+type SimPreset = { id: string; label: string; imsi: string };
+const HEX32 = /^[0-9a-fA-F]{32}$/;
+function rowProblems(r: SimRow, plmn: string): string[] {
+  const out: string[] = [];
+  if (!/^\d{15}$/.test(r.imsi)) out.push("the IMSI is 15 digits");
+  else if (plmn && !r.imsi.startsWith(plmn)) out.push(`the IMSI must start with the network code ${plmn}`);
+  if (!r.preset && !HEX32.test(r.key)) out.push("K is 32 hex characters");
+  if (!r.preset && !HEX32.test(r.opc)) out.push("OPc is 32 hex characters");
+  const n = Number(r.count);
+  if (!Number.isInteger(n) || n < 1 || n > 1000) out.push("how many: 1 to 1000");
+  return out;
+}
+let simId = 1;
+
+function SimEditor({ sims, setSims, rows, setRows, presets, plmn, showKeys, setShowKeys }: {
+  sims: "keep" | "none" | "list"; setSims: (v: "keep" | "none" | "list") => void; rows: SimRow[]; setRows: (r: SimRow[]) => void;
+  presets: SimPreset[]; plmn: string; showKeys: boolean; setShowKeys: (v: boolean) => void;
+}) {
+  const set = (id: number, p: Partial<SimRow>) => setRows(rows.map((r) => (r.id === id ? { ...r, ...p } : r)));
+  const add = (r: Omit<SimRow, "id">) => { setRows([...rows, { ...r, id: simId++ }]); setSims("list"); };
+  const next = (): string => {                              // a new row starts after the last IMSI (same network code)
+    const last = rows[rows.length - 1];
+    if (last && /^\d{15}$/.test(last.imsi)) return String(Number(last.imsi) + (Number(last.count) || 1)).padStart(15, "0");
+    return plmn ? (plmn + "0".repeat(15)).slice(0, 14) + "1" : "";
+  };
+  return (
+    <div className="t-cfgbox__sims">
+      <Pick label="Subscribers (SIMs allowed on this network)" value={sims} set={setSims}
+        opts={[{ v: "keep", label: "Keep what the core has" }, { v: "none", label: "No SIMs (add them later in the NMS)" }, { v: "list", label: "Enter SIMs" }]} />
+      {sims === "list" && (
+        <>
+          <div className="t-simtable" role="table" aria-label="SIMs">
+            <div className="t-simtable__head" role="row">
+              <span>IMSI</span><span>K (key)</span><span>OPc</span><span>How many</span><span />
+            </div>
+            {rows.map((r, i) => {
+              const bad = rowProblems(r, plmn);
+              return (
+                <div key={r.id} className={`t-simtable__row${bad.length ? " is-bad" : ""}`} role="row">
+                  <input className="t-input t-mono" aria-label={`SIM ${i + 1} IMSI`} inputMode="numeric" maxLength={15} placeholder={plmn ? `${plmn}0000000001` : "15 digits"}
+                    value={r.imsi} onChange={(e) => set(r.id, { imsi: e.target.value.replace(/\D/g, "") })} />
+                  {r.preset ? (
+                    <span className="t-simtable__preset" title="Public test values, filled in on the server: the NMS never holds them">{r.label}: its public test K and OPc</span>
+                  ) : (<>
+                    <input className="t-input t-mono" aria-label={`SIM ${i + 1} K`} type={showKeys ? "text" : "password"} autoComplete="off" maxLength={32} placeholder="32 hex characters"
+                      value={r.key} onChange={(e) => set(r.id, { key: e.target.value.trim() })} />
+                    <input className="t-input t-mono" aria-label={`SIM ${i + 1} OPc`} type={showKeys ? "text" : "password"} autoComplete="off" maxLength={32} placeholder="32 hex characters"
+                      value={r.opc} onChange={(e) => set(r.id, { opc: e.target.value.trim() })} />
+                  </>)}
+                  <input className="t-input t-mono" aria-label={`SIM ${i + 1} how many`} inputMode="numeric" value={r.count} onChange={(e) => set(r.id, { count: e.target.value.replace(/\D/g, "") })} />
+                  <button type="button" className="t-btn t-btn--sm" aria-label={`Remove SIM row ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}><Icon.x size={13} /></button>
+                  {bad.length > 0 && <span className="t-simtable__why">{bad.join(" · ")}</span>}
+                  {!bad.length && Number(r.count) > 1 && <span className="t-simtable__note">{`IMSIs ${r.imsi} to ${String(Number(r.imsi) + Number(r.count) - 1).padStart(15, "0")}, all on the same K and OPc`}</span>}
+                </div>
+              );
+            })}
+            {!rows.length && <span className="t-faint">No SIMs yet: add your own, or a test SIM.</span>}
+          </div>
+          <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => add({ imsi: next(), key: "", opc: "", count: "1" })}><Icon.plus size={13} /> Add a SIM (your IMSI, K, OPc)</button>
+            {presets.map((p) => (
+              <button key={p.id} type="button" className="t-btn t-btn--sm" onClick={() => add({ imsi: p.imsi, key: "", opc: "", count: "1", preset: p.id, label: p.label })}>
+                <Icon.plus size={13} /> {p.label} ({p.imsi})
+              </button>
+            ))}
+            {rows.some((r) => !r.preset) && <button type="button" className="t-btn t-btn--sm" onClick={() => setShowKeys(!showKeys)}>{showKeys ? "Hide K and OPc" : "Show K and OPc"}</button>}
+          </div>
+          <span className="t-faint">{`Each IMSI starts with the network code (${plmn || "PLMN"}). "How many" > 1 counts the IMSI's last digits up, on the same K and OPc. K and OPc are sent to the deploy and never kept by the NMS.`}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ---- the page -----------------------------------------------------------------------------------------------------------------
 const INTERNET = { dnn: "internet", ue_pool: "172.250.0.0/16", five_qi: 9, arp: 6, ambr_dl_mbps: 1000, ambr_ul_mbps: 200 };
 /** a strong password for UNMS's admin (16 letters and digits, from the browser's secure random) */
@@ -430,9 +506,12 @@ export function NetworkBuilder() {
   const [a1Pick, setA1Pick] = useState<string[]>(["here"]);
 
   const [coreEdits, setCoreEdits] = useState<Record<string, string>>({});
-  const [sims, setSims] = useState<"keep" | "none" | "preset" | "test" | "block">("keep");
-  const [simCount, setSimCount] = useState("4");
-  const [simBlock, setSimBlock] = useState({ first_imsi: "", key: "", opc: "" });
+  // subscribers (Q156, operator 2026-11-30: "they should get IMSI, key, OPc, not names like test SIM"): keep what the core
+  // has, none, or a list the operator sees and edits: each row an IMSI, its K and OPc, and how many SIMs count up from it.
+  // K and OPc are used for this deploy and never stored (plain state, not the page's saved choices).
+  const [sims, setSims] = useState<"keep" | "none" | "list">("keep");
+  const [simRows, setSimRows] = useState<SimRow[]>([]);
+  const [showKeys, setShowKeys] = useState(false);
   const [k8s, setK8s] = useState(true);
   const [ranSaved, setRanSaved] = useState(false);   // the RAN configs were saved here: a running stack is deployed again       // install Kubernetes on a server that has none (SMO / RIC configs)
   const [ranEdits, setRanEdits] = useState<Record<string, string>>({});
@@ -472,11 +551,15 @@ export function NetworkBuilder() {
     .filter((k) => !k.when || knobVal((ranCfgQ.data?.knobs ?? []).find((x) => x.key === k.when![0]) ?? k) === k.when[1])
     .map((k) => ({ key: k.key, label: k.label || k.key, help: k.help, value: k.value, ...(k.choices?.length ? { options: k.choices.map((c) => ({ value: c, label: c })) } : {}) }));
   const typed = (k: string, v: string) => (["tac", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].includes(k) && /^\d+$/.test(v) ? Number(v) : v);
-  const presetId = (((qq.data as { presets?: { id: string; label: string }[] } | undefined)?.presets) ?? [])[0]?.id ?? "";
+  const presets = ((qq.data as { presets?: SimPreset[] } | undefined)?.presets) ?? [];
+  const plmnNow = coreEdits.plmn ?? coreRows.find((r) => r.key === "plmn")?.value ?? "";
+  const simBad = sims === "list" ? (!simRows.length ? ["add at least one SIM, or pick Keep / No SIMs"] : simRows.flatMap((r, i) => rowProblems(r, plmnNow).map((p) => `SIM row ${i + 1}: ${p}`))) : [];
   const subscribers = sims === "keep" ? null : {
-    blocks: sims === "test" ? [{ preset: presetId, count: Number(simCount) || 1 }]
-      : sims === "block" ? [{ ...simBlock, count: Number(simCount) || 1 }] : [],
-    custom: [], preset: sims === "preset" ? presetId : null,
+    blocks: sims === "list" ? simRows.filter((r) => r.preset || (Number(r.count) || 1) > 1).map((r) => (r.preset
+      ? { preset: r.preset, first_imsi: r.imsi, count: Number(r.count) || 1 }
+      : { first_imsi: r.imsi, key: r.key, opc: r.opc, count: Number(r.count) || 1 })) : [],
+    custom: sims === "list" ? simRows.filter((r) => !r.preset && (Number(r.count) || 1) === 1).map((r) => ({ imsi: r.imsi, key: r.key, opc: r.opc })) : [],
+    preset: null,
   };
   const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)])), ...(subscribers ? { subscribers } : {}) };
 
@@ -509,13 +592,13 @@ export function NetworkBuilder() {
   // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
   const startNew = () => {
     setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false); setSenf(null);
-    setRanAt("host"); setStack(""); setRanSaved(false); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimCount("4"); setSimBlock({ first_imsi: "", key: "", opc: "" }); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false); setUnmsAif(true);
+    setRanAt("host"); setStack(""); setRanSaved(false); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimRows([]); setShowKeys(false); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false); setUnmsAif(true);
     setRic(false); setRicAt("host"); setXapps([]); setE2Pick(["here"]); setA1Pick(["here"]); setErr(""); setProblems([]); setPreview([]); setFit([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const running = job.data?.job?.state === "running";
   const block = !admin ? "Only an admin deploys a network" : running ? "A deploy is running" : !plan.ran.stack ? "Pick a RAN stack on its flowchart" :
-    problems.length ? "The choices have problems (see above)" : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
+    problems.length ? "The choices have problems (see above)" : simBad.length ? `Subscribers: ${simBad[0]}` : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
   const deploy = async () => {
     setErr("");
     setBusy(true);
@@ -566,29 +649,8 @@ export function NetworkBuilder() {
         <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={(e) => { setCoreEdits(e); if (!Object.keys(e).length) setSims("keep"); }}
           note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} extraChanged={sims === "keep" ? 0 : 1}
           extra={
-            <div className="t-cfgbox__sims">
-              <span className="t-field__label">Subscribers (SIMs allowed on this network)</span>
-              <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
-                {([["keep", "As they are"], ["none", "None (add in the NMS)"], ["preset", "The test SIM"], ["test", "Test SIMs"], ["block", "My SIM block"]] as const).map(([k, l]) => (
-                  <button key={k} type="button" className={`t-btn t-btn--sm${sims === k ? " t-btn--primary" : ""}`} aria-pressed={sims === k} onClick={() => setSims(k)}>{l}</button>
-                ))}
-              </div>
-              {(sims === "test" || sims === "block") && (
-                <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-                  <label className="t-field" style={{ flex: "0 1 120px" }}><span className="t-field__label">How many</span>
-                    <input className="t-input t-mono" inputMode="numeric" value={simCount} onChange={(e) => setSimCount(e.target.value.replace(/\D/g, ""))} /></label>
-                  {sims === "block" && (<>
-                    <label className="t-field" style={{ flex: "1 1 180px" }}><span className="t-field__label">First IMSI</span>
-                      <input className="t-input t-mono" value={simBlock.first_imsi} onChange={(e) => setSimBlock({ ...simBlock, first_imsi: e.target.value.trim() })} /></label>
-                    <label className="t-field" style={{ flex: "1 1 240px" }}><span className="t-field__label">K</span>
-                      <input className="t-input t-mono" type="password" autoComplete="off" value={simBlock.key} onChange={(e) => setSimBlock({ ...simBlock, key: e.target.value.trim() })} /></label>
-                    <label className="t-field" style={{ flex: "1 1 240px" }}><span className="t-field__label">OPc</span>
-                      <input className="t-input t-mono" type="password" autoComplete="off" value={simBlock.opc} onChange={(e) => setSimBlock({ ...simBlock, opc: e.target.value.trim() })} /></label>
-                  </>)}
-                </div>
-              )}
-              <span className="t-faint">{sims === "test" ? "IMSIs counting up from the test SIM, on its keys (the keys stay on the server)." : sims === "block" ? "The IMSI's last digits count up; K and OPc are used for the deploy and never kept." : ""}</span>
-            </div>
+            <SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} presets={presets} plmn={plmnNow}
+              showKeys={showKeys} setShowKeys={setShowKeys} />
           } />
         <span className="t-faint">
           {coreHere?.deployed ? (same ? "TossiCore runs there with these choices: it is kept as it is." : "TossiCore runs there: it is deployed again with these choices.") :
@@ -628,17 +690,22 @@ export function NetworkBuilder() {
           {runsKept(smoSt, "The SMO", "TOSSI SMO › Deploy")}
           {unms && <>
             <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-              <label className="t-field" style={{ flex: "0 1 160px" }}>
-                <span className="t-field__label">UNMS user</span>
-                <input className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
-              </label>
-              <label className="t-field" style={{ flex: "1 1 260px", maxWidth: 420 }}>
-                <span className="t-field__label">UNMS admin password (8 characters or more)</span>
-                <input className={`t-input t-mono${unmsPw && unmsPw.length < 8 ? " is-bad" : ""}`} type={showPw ? "text" : "password"} value={unmsPw}
-                  autoComplete="new-password" onChange={(e) => setUnmsPw(e.target.value)} placeholder="type one, or press Generate" />
-              </label>
-              <button type="button" className="t-btn t-btn--sm" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
-              <button type="button" className="t-btn t-btn--sm" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
+              <div className="t-field" style={{ flex: "0 1 160px" }}>
+                <label className="t-field__label" htmlFor="nb-unms-user">UNMS user</label>
+                <div className="t-inputrow">
+                  <input id="nb-unms-user" className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
+                </div>
+              </div>
+              <div className="t-field" style={{ flex: "1 1 360px", maxWidth: 560 }}>
+                <label className="t-field__label" htmlFor="nb-unms-pw">UNMS admin password (8 characters or more)</label>
+                {/* the buttons sit in the input's own row: level with it (Q157) */}
+                <div className="t-inputrow">
+                  <input id="nb-unms-pw" className={`t-input t-mono${unmsPw && unmsPw.length < 8 ? " is-bad" : ""}`} type={showPw ? "text" : "password"} value={unmsPw}
+                    autoComplete="new-password" onChange={(e) => setUnmsPw(e.target.value)} placeholder="type one, or press Generate" />
+                  <button type="button" className="t-btn" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
+                  <button type="button" className="t-btn" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
+                </div>
+              </div>
             </div>
             <Pick label="UNMS AI Factory (AIF)" value={unmsAif} set={setUnmsAif} opts={[{ v: true, label: "With AIF" }, { v: false, label: "UNMS only" }]}
               help={unmsAif ? "UNMS and its AI Factory containers" : "UNMS without the AI Factory: fewer containers"} />

@@ -6472,3 +6472,24 @@ button.t-orch__row {
 .t-ov-setup .t-ov-product--whole { display: flex; margin-bottom: 12px; border-left-width: 8px; }
 .t-ov-setup .t-ov-product--whole .t-ov-product__name { font-size: 17px; }
 .t-ov-product__state.is-bad { color: var(--danger-fg); font-weight: 700; }
+
+// Q156: the SIMs of a deploy, as IMSI / K / OPc / how many
+.t-simtable { display: grid; gap: 8px; }
+.t-simtable__head, .t-simtable__row {
+  display: grid; grid-template-columns: minmax(150px, 1.1fr) minmax(170px, 1.4fr) minmax(170px, 1.4fr) 90px 36px; gap: 8px; align-items: center;
+}
+.t-simtable__head span { font-size: 12.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); }
+.t-simtable__preset { grid-column: span 2; font-size: 13.5px; font-weight: 600; color: var(--text-muted); }
+.t-simtable__why, .t-simtable__note { grid-column: 1 / -1; font-size: 13px; font-weight: 600; margin-top: -2px; }
+.t-simtable__why { color: var(--danger-fg); }
+.t-simtable__note { color: var(--text-muted); }
+.t-simtable__row.is-bad .t-input { border-color: var(--danger-fg); }
+@media (max-width: 760px) {
+  .t-simtable__head { display: none; }
+  .t-simtable__row { grid-template-columns: 1fr 1fr; }
+}
+
+// Q157: an input with its buttons in one row, all the same height
+.t-inputrow { display: flex; align-items: stretch; gap: 8px; }
+.t-inputrow > .t-input { flex: 1 1 auto; min-width: 0; margin: 0; }
+.t-inputrow > .t-btn { flex: 0 0 auto; margin: 0; height: auto; align-self: stretch; }
