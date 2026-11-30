@@ -6497,3 +6497,11 @@ button.t-orch__row {
 // Q161: on the Deploy page the stack sections are the outer frame: a little thicker and tinted, so the boxes inside read as inside
 .t-builder .t-builder__sec { --card-line: color-mix(in srgb, var(--selected) 45%, var(--border)); border-width: 2px; border-color: var(--card-line); }
 .t-builder .t-builder__sec > .t-card__head { border-bottom: 2px solid var(--card-line); }
+
+// Q163: the four stack tiles read on one line: text from the top (not centred, so a 2-line tile never shifts its name down),
+// the same sizes in every tile, Deploy › level with the name
+.t-ov-setup .t-ov-products .t-ov-product { align-items: flex-start; }
+.t-ov-setup .t-ov-products .t-ov-product__name { font-size: 16px; line-height: 22px; letter-spacing: 0; }
+.t-ov-setup .t-ov-products .t-ov-product__tag { font-size: 13px; line-height: 18px; }
+.t-ov-setup .t-ov-products .t-ov-product__state { font-size: 12.5px; line-height: 17px; }
+.t-ov-setup .t-ov-products .t-ov-product__go { line-height: 22px; }
