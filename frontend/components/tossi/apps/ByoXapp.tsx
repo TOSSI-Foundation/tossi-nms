@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, Seg } from "@/components/tossi/ui";
 import { xappApi } from "@/utils/xapp/api";
+import { DEPLOY_HREF } from "@/components/tossi/ric/RicParts";
 
 type Way = "Image" | "Descriptor";
 type Answer = { ok: boolean; why?: string; name?: string; version?: string; image?: string; private?: boolean };
@@ -31,7 +32,10 @@ function Field({ label, children, grow = 1 }: { label: string; children: React.R
   );
 }
 
-export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; agentOn: boolean; compact?: boolean }) {
+/** `ricUp`: a Near-RT RIC runs (a just-added xApp can be deployed at once); `onJob`: its deploy job started (the page shows its log).
+ * `inPlan`: on the Deploy page, where the whole-network deploy installs the xApps picked in XAPPS. */
+export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob, inPlan = false }: { admin: boolean; agentOn: boolean;
+  compact?: boolean; ricUp?: boolean; onJob?: (job: { id: string; state: string }, label: string) => void; inPlan?: boolean }) {
   const qc = useQueryClient();
   const [way, setWay] = useState<Way>("Image");
   // the image way
@@ -54,6 +58,8 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [added, setAdded] = useState("");                    // the xApp just added: offered to deploy at once
+  const [deploying, setDeploying] = useState(false);
   const [nameTouched, setNameTouched] = useState(false);
   const [versionTouched, setVersionTouched] = useState(false);
 
@@ -66,8 +72,26 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
     if (!versionTouched) setVersion(/^\d+\.\d+\.\d+/.test(m[2]) ? m[2].replace(/^v/, "") : "1.0.0");
   };
   const ready = way === "Image" ? !!(name.trim() && version.trim() && image.trim()) : !!desc.trim();
+  const deployNow = async () => {
+    setDeploying(true);
+    try {
+      const t = await xappApi<{ selected?: string }>("/targets");
+      const j = await xappApi<{ id?: string; state?: string; ok?: boolean; why?: string }>(`/xapps/${added}/install`, { target: t.selected || "host" });
+      if (j.id) {
+        onJob?.({ id: j.id, state: j.state ?? "running" }, `${added} install`);
+        setMsg({ ok: true, text: `Deploying ${added}: its log shows ${onJob ? "below" : "on the xApps page"}.` });
+        setAdded("");
+      } else setMsg({ ok: false, text: j.why ?? "Refused" });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setDeploying(false);
+      qc.invalidateQueries({ queryKey: ["xapp"] });
+    }
+  };
   const add = async () => {
     setMsg(null);
+    setAdded("");
     setBusy(true);
     try {
       const pull = priv ? { private: true, username: user.trim(), token } : { private: false };
@@ -78,7 +102,8 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
         : { descriptor: json(desc, "config-file.json"), schema: json(schema, "schema.json"), a1_types: json(types, "The A1 policy types"), pull };
       const r = await xappApi<Answer>("/onboard", body);
       if (r.ok) {
-        setMsg({ ok: true, text: `${r.name} ${r.version} is added${r.private ? " (private image: its token is kept by the xApp deploy agent)" : ""}. It is in the xApp list now: deploy it from there.` });
+        setMsg({ ok: true, text: `${r.name} ${r.version} is added${r.private ? " (private image)" : ""}.` });
+        setAdded(r.name ?? "");
         setToken("");
         qc.invalidateQueries({ queryKey: ["xapp"] });
       } else setMsg({ ok: false, text: r.why ?? "Refused" });
@@ -104,11 +129,11 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
         {way === "Image" ? (
           <>
             <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-              <Field label="Image" grow={2}>
+              <Field label="Image *" grow={2}>
                 <input className="t-input t-mono" value={image} placeholder="e.g. ghcr.io/you/my-xapp:1.0.0"
                   onChange={(e) => { setImage(e.target.value); fromImage(e.target.value); }} />
               </Field>
-              <Field label="Name"><input className="t-input" value={name} placeholder="my-xapp" onChange={(e) => { setName(e.target.value); setNameTouched(true); }} /></Field>
+              <Field label="Name *"><input className="t-input" value={name} placeholder="my-xapp" onChange={(e) => { setName(e.target.value); setNameTouched(true); }} /></Field>
             </div>
             <details>
               <summary className="t-faint">More options (version, ports, RMR messages, environment)</summary>
@@ -159,8 +184,8 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
           {priv && (
             <>
               <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-                <Field label="Registry user"><input className="t-input" value={user} autoComplete="off" onChange={(e) => setUser(e.target.value)} /></Field>
-                <Field label="Token or password">
+                <Field label="Registry user *"><input className="t-input" value={user} autoComplete="off" onChange={(e) => setUser(e.target.value)} /></Field>
+                <Field label="Token or password *">
                   <input className="t-input" type="password" value={token} autoComplete="new-password" onChange={(e) => setToken(e.target.value)} />
                 </Field>
               </div>
@@ -172,6 +197,21 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
         </fieldset>
 
         {msg && <div className={`t-banner ${msg.ok ? "t-banner--ok" : "t-banner--warn"}`}><span>{msg.text}</span></div>}
+        {added && (inPlan ? (
+          <span className="t-faint">{`Pick ${added} in XAPPS above: this deploy installs it on the Near-RT RIC.`}</span>
+        ) : ricUp ? (
+          <div className="t-row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={deploying || !!block} onClick={deployNow}>
+              {deploying ? "Starting…" : `Deploy ${added} now`}
+            </button>
+            <span className="t-faint">or later from the xApp list</span>
+          </div>
+        ) : (
+          <span className="t-faint">
+            {`${added} is kept. No Near-RT RIC is running: `}<a href={DEPLOY_HREF}>deploy the Near-RT RIC</a>{` first, then deploy ${added} from the xApp list.`}
+          </span>
+        ))}
+        <span className="t-faint">* needed</span>
         <div>
           <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!!block || busy || !ready || (priv && (!user.trim() || !token))}
             title={block || undefined} onClick={add}>

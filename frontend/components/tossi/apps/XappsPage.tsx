@@ -177,7 +177,7 @@ export function XappsPage() {
 
       {ricUp && <DeployTabs w={w} />}
       {ricUp && <DraftScope w={w}><DeployXapp admin={admin} agentOn={agentOn} onJob={(j, label) => w.setJob(j.id, label)} /></DraftScope>}
-      <ByoXapp admin={admin} agentOn={agentOn} />
+      <ByoXapp admin={admin} agentOn={agentOn} ricUp={ricUp} onJob={(j, label) => w.setJob(j.id, label)} />
       {job ? <JobCard id={job} /> : ricUp && w.list.length > 1 && <span className="t-faint">This deploy has not run yet: its log shows here when it starts.</span>}
     </>
   );

@@ -14,6 +14,7 @@ import { RicServers } from "./RicServers";
 import { LinksCard, RegistrationCard, StateBanner } from "./RicParts";
 import { RicRans, RicXapps } from "./RicE2";
 import { ByoXapp } from "@/components/tossi/apps/ByoXapp";
+import { useRicView } from "@/utils/ric/view";
 import { useXappStatus } from "@/utils/xapp/api";
 import { useAuth } from "@/utils/auth";
 import { RicA1Card } from "@/components/tossi/smo/A1";
@@ -458,5 +459,7 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
 function ByoXappHere() {
   const admin = useAuth().user?.role === 1;
   const st = useXappStatus();
-  return <ByoXapp admin={admin} agentOn={!!st.data} compact />;
+  const rv = useRicView();
+  const ricUp = (rv.status?.components ?? []).some((c) => c.namespace === "ricplt");
+  return <ByoXapp admin={admin} agentOn={!!st.data} ricUp={ricUp} compact />;
 }
