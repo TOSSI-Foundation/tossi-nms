@@ -64,6 +64,9 @@ const DraftCtx = createContext<{ draft: Record<string, unknown>; set: (name: str
 
 /** the open window's choices for the form inside it; key it by the window's id so a switch starts from that window's choices */
 export function DraftScope({ w, children }: { w: DeployWindows; children: ReactNode }) {
+  // only once the saved windows are read (Q193, live 11-30: the form drew with empty defaults first, then wrote those
+  // defaults over the saved choices, so every page change reset the Deploy page)
+  if (!w.ready) return null;
   return <DraftCtx.Provider key={w.cur.id} value={{ draft: w.cur.draft ?? {}, set: w.setDraft }}>{children}</DraftCtx.Provider>;
 }
 

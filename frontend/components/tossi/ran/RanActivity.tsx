@@ -14,7 +14,9 @@ const lines = (j: JobRow) => (Array.isArray(j.log) ? j.log : String(j.log ?? "")
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 /** the step a job is on: its last "== ..." line */
 const stepOf = (j: JobRow) => lines(j).filter((l) => l.startsWith("== ")).pop()?.slice(3) ?? "starting";
-const hrefOf = (stack: string) => (stack.endsWith("-dapp") ? "/dapps?view=deploy" : "/deploy");
+// a job's chip opens that stack's own page (Q192, live 11-30: "deploy ue-sim" opened the main Deploy page)
+const hrefOf = (stack: string) =>
+  stack === "ue-sim" || stack === "rfsim-ho" ? "/ran/uesim" : stack.endsWith("-dapp") ? "/dapps?view=deploy" : "/ran/deploy";
 /** the stacks that run a RAN (gNB, CU/DU, ISAC): two of them on one server collide; the UE simulator does not */
 export const ranStacks = (s: StackRow[]) => s.filter((x) => x.deployed && x.group !== "UE simulator");
 

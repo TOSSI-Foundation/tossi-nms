@@ -571,6 +571,10 @@ function UeConfig({
 }) {
   const refresh = useRanRefresh();
   const cq = useRanPoll<UeCfg>("/api/deploy/ues/config", 15000);
+  // Q195: where the UEs run (the RAN deploy agent's server: its gNB's) and whether they run (to remove them here too)
+  const where = useRanPoll<{ selected?: string }>("/api/deploy/targets", 30000).data?.selected;
+  const live = useRanPoll<{ deployed?: boolean }>("/api/deploy/ues", 10000).data?.deployed;
+  const [sure, setSure] = useState(false);
   // what the operator changed here: absent = as saved, "" = back to the default
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
@@ -649,7 +653,7 @@ function UeConfig({
     <Card>
       <CardHead
         title="UE bring-up"
-        meta={`${c.core ? `core ${c.core} · ` : ""}sends IMSI ${(c.imsis ?? [])[0] ?? "—"}${(c.imsis ?? []).length > 1 ? ` to ${c.imsis[(c.imsis ?? []).length - 1]}` : ""}`}
+        meta={`${where ? `on ${where} · ` : ""}${c.core ? `core ${c.core} · ` : ""}sends IMSI ${(c.imsis ?? [])[0] ?? "—"}${(c.imsis ?? []).length > 1 ? ` to ${c.imsis[(c.imsis ?? []).length - 1]}` : ""}`}
       />
       <div className="t-card__body t-isac-cfg">
         {c.groups.map((g) => (
@@ -718,6 +722,29 @@ function UeConfig({
           >
             Discard
           </button>
+          {live && (
+            <button
+              type="button"
+              className="t-btn t-btn--danger"
+              disabled={!admin || !!busy}
+              title={why || "every UE of the simulator goes; their subscribers on the core stay"}
+              onClick={async () => {
+                if (!sure) { setSure(true); return; }
+                setSure(false);
+                setBusy("stop");
+                try {
+                  await ranApi("/api/deploy/stacks/ue-sim/stop", { method: "POST" });
+                  setMsg("Removing the UEs: their job runs (see Deploy, TossiRAN, Job log).");
+                } catch (e) {
+                  onErr((e as Error).message);
+                }
+                setBusy("");
+                refresh();
+              }}
+            >
+              {busy === "stop" ? "Removing…" : sure ? "Yes, remove all UEs" : "Remove all UEs"}
+            </button>
+          )}
         </div>
         {msg && <span className="t-banner t-banner--ok">{msg}</span>}
       </div>
@@ -1317,7 +1344,9 @@ export function RanUePods() {
           )}
         </>
       )}
-      <DeployAgentCard stack="ue-sim" admin={admin} why={why} />
+      <div style={{ marginTop: 16 }}>{/* Q196: the same gap as the boxes above */}
+        <DeployAgentCard stack="ue-sim" admin={admin} why={why} />
+      </div>
     </>
   );
 }
