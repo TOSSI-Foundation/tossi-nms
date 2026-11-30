@@ -12,6 +12,7 @@ import { ErrLine, useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { RanServerPick } from "@/components/tossi/deploy/RanServerPick";
 import { CatalogGate, useCatalog } from "./Catalog";
+import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 import { type Pkg, GRANTS, dappsText, parseDapps } from "./data";
 
 type Stack = { name: string; group: string; desc: string; radio?: string; dapp?: boolean; variant_of?: string; error?: string | null; deployed?: boolean };
@@ -26,14 +27,25 @@ const RADIOS: { value: Radio; label: string }[] = [
 const radioOf = (s: Stack): Radio =>
   (s.radio as Radio) ?? (/7\.?2|split72|liteon|o-ru|commercial/i.test(`${s.name} ${s.desc}`) ? "commercial" : /rfsim|simulat/i.test(`${s.name} ${s.desc}`) ? "rfsim" : "sdr");
 
+// every deploy is a window (Q153/Q154, operator 2026-11-30): its radio and stack kept; the stack's settings are kept by the
+// RAN deploy agent, its log is the stack's own job there, so every window shows its log again after a page change
 export function Deploy() {
+  const w = useDeployWindows("dapps");
+  return (
+    <DraftScope w={w}>
+      <DeployWindow w={w} />
+    </DraftScope>
+  );
+}
+
+function DeployWindow({ w }: { w: DeployWindows }) {
   const { admin, why } = useRanAdmin();
   const cat = useCatalog();
   const stacks = useRanPoll<{ stacks: Stack[] }>("/api/deploy/stacks", 10000);
   const jobs = useRanPoll<Job[]>("/api/deploy/jobs?limit=30", 3000);
   const mine = (stacks.data?.stacks ?? []).filter((s) => s.dapp);
-  const [radio, setRadio] = useState<Radio>("rfsim");
-  const [pick, setPick] = useState("");
+  const [radio, setRadio] = useDraft<Radio>("radio", "rfsim");
+  const [pick, setPick] = useDraft("pick", "");
   const [err, setErr] = useState("");
   const [ver, setVer] = useState(0);   // bumped when either editor saves: the other reads the settings again
   const shown = mine.filter((s) => radioOf(s) === radio);
@@ -48,7 +60,8 @@ export function Deploy() {
       {/* where every stack below is checked and deployed: the RAN deploy agent's selected server */}
       <RanServerPick />
       <Card bar="teal">
-        <CardHead title="dApp stacks" />
+        <CardHead title="dApp stacks" actions={<NewDeployButton w={w} />} />
+        <DeployTabs w={w} labelOf={(x) => (x.draft?.pick as string) || (x.id === w.cur.id ? stack?.name : undefined)} />
         <RunningStacks admin={admin} why={why} onJob={() => { jobs.refetch(); stacks.refetch(); }} />
         <div className="t-ai-bar">
           <Seg options={RADIOS} value={radio} onChange={(r) => { setRadio(r); setPick(""); }} label="Radio"

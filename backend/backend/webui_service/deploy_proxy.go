@@ -26,6 +26,9 @@ import (
 // admins only (`admin`, the NMS admin check).
 var agentAction = regexp.MustCompile(`^/agents/[a-z0-9.-]+/(start|stop|restart)$`)
 
+// an earlier plan job by its id (the Deploy page's earlier deploy windows, Q154): read-only
+var planJob = regexp.MustCompile(`^/plan/jobs/[A-Za-z0-9_-]{1,40}$`)
+
 func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
 	target := strings.TrimRight(os.Getenv("TOSSI_DEPLOY_URL"), "/")
 	handlers := append([]gin.HandlerFunc{}, middlewares...)
@@ -75,7 +78,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb" || path == "/agents" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/plan"):
+		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/kb" || path == "/agents" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/plan" || planJob.MatchString(path)):
 			forward(c)
 		// a whole-network plan (the network builder, Q104): checking it changes nothing, starting it is an admin's
 		case method == http.MethodPost && (path == "/check" || path == "/plan/check"):

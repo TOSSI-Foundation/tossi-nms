@@ -70,7 +70,7 @@ function ServerPick({ value, onChange, servers }: { value: string; onChange: (v:
 
 function Section({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) {
   return (
-    <Card>
+    <Card className="t-builder__sec">
       <CardHead title={title} meta={meta} />
       <div className="t-card__body" style={{ display: "grid", gap: 14 }}>{children}</div>
     </Card>

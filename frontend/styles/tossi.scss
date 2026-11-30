@@ -6097,7 +6097,7 @@ button.t-orch__row {
 /* dApps page: the core box sits inside the dApps card as one of its sections, not a second framed card, with room
    below it before "dApps the DU loads" (operator 2026-11-27) */
 .t-dapps-core {
-  margin: 4px 0 20px;
+  margin: 4px 16px 20px;   // the same side room as the rows above it (Q152)
   padding-bottom: 16px;
   border-bottom: 1px solid var(--divider);
   > .t-corelink { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; }
@@ -6493,3 +6493,7 @@ button.t-orch__row {
 .t-inputrow { display: flex; align-items: stretch; gap: 8px; }
 .t-inputrow > .t-input { flex: 1 1 auto; min-width: 0; margin: 0; }
 .t-inputrow > .t-btn { flex: 0 0 auto; margin: 0; height: auto; align-self: stretch; }
+
+// Q161: on the Deploy page the stack sections are the outer frame: a little thicker and tinted, so the boxes inside read as inside
+.t-builder .t-builder__sec { --card-line: color-mix(in srgb, var(--selected) 45%, var(--border)); border-width: 2px; border-color: var(--card-line); }
+.t-builder .t-builder__sec > .t-card__head { border-bottom: 2px solid var(--card-line); }

@@ -14,6 +14,7 @@ import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { useAuth } from "@/utils/auth";
 import { useRicView } from "@/utils/ric/view";
 import { xappApi, useXappJob, useXappList, useXappStatus } from "@/utils/xapp/api";
+import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft } from "@/components/tossi/deploy/windows";
 
 const EXAMPLE = `{
   "xapp_name": "my-xapp",
@@ -106,15 +107,16 @@ function JobCard({ id }: { id: string }) {
 type Servers = { targets: string[]; selected: string; servers: { name: string; address?: string; host?: boolean }[] };
 
 /** Deploy an xApp: which one, on which server's RIC, Deploy. Remove one that runs. */
-function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolean; onJob: (j: Started) => void }) {
+function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolean; onJob: (j: Started, label: string) => void }) {
   const qc = useQueryClient();
   const list = useXappList();
   const srv = useQuery({ queryKey: ["xapp", "targets"], queryFn: () => xappApi<Servers>("/targets"), retry: false, enabled: agentOn, refetchInterval: 30_000 });
   const rows = list.data?.xapps ?? [];
   const free = rows.filter((x) => !x.installed);
   const installed = rows.filter((x) => x.installed);
-  const [pick, setPick] = useState("");
-  const [where, setWhere] = useState("");
+  // kept in this deploy window (Q154): going back to it shows what was chosen there
+  const [pick, setPick] = useDraft("xapp", "");
+  const [where, setWhere] = useDraft("where", "");
   const [gone, setGone] = useState("");
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,12 +126,12 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
   const servers = srv.data?.servers ?? [];
   const label = (s: { name: string; address?: string; host?: boolean }) => (s.host ? `${s.address || s.name} (this server)` : s.address || s.name);
   const block = !agentOn ? "The xApp deploy agent is off: turn it on above" : !admin ? "Only admins deploy xApps" : busy ? "Working…" : "";
-  const run = async (path: string, body: object) => {
+  const run = async (path: string, body: object, label: string) => {
     setMsg("");
     setBusy(true);
     try {
       const r = await xappApi<Started & { ok?: boolean; why?: string }>(path, body);
-      if (r.id) onJob(r);
+      if (r.id) onJob(r, label);
       else if (r.ok === false) setMsg(r.why ?? "Refused");
     } catch (e) {
       setMsg((e as Error).message);
@@ -148,7 +150,7 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
           <label className="t-field" style={{ flex: "1 1 220px" }}>
             <span className="t-field__label">xApp</span>
             <select className="t-input" value={xapp?.name ?? ""} disabled={!free.length} onChange={(e) => setPick(e.target.value)}>
-              {!free.length && <option value="">{agentOn ? (list.data ? "every known xApp is deployed" : "Reading…") : "—"}</option>}
+              {!free.length && <option value="">{agentOn ? (list.data ? (rows.length ? "every xApp in the catalogue runs" : "no xApp in the catalogue") : "Reading…") : "—"}</option>}
               {free.map((x) => <option key={x.name} value={x.name}>{`${x.title}${x.version ? ` ${x.version}` : ""}`}</option>)}
             </select>
           </label>
@@ -160,11 +162,14 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
             </select>
           </label>
           <button type="button" className="t-btn t-btn--primary" disabled={!!block || !xapp} title={block || undefined}
-            onClick={() => xapp && run(`/xapps/${xapp.name}/install`, { target })}>
+            onClick={() => xapp && run(`/xapps/${xapp.name}/install`, { target }, `${xapp.title} install`)}>
             {busy ? "Deploying…" : "Deploy"}
           </button>
         </div>
         {xapp && <span className="t-faint">{`${xapp.what} · ${xapp.image}`}</span>}
+        {agentOn && list.data && !free.length && (
+          <span className="t-faint">{`The catalogue has ${rows.length === 1 ? "one xApp" : `${rows.length} xApps`} and ${rows.length === 1 ? "it runs" : "all run"}. To deploy another xApp, add it from its config-file.json under Advanced below; it then shows in this list.`}</span>
+        )}
         {installed.length > 0 && (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
             <label className="t-field" style={{ flex: "1 1 220px" }}>
@@ -175,7 +180,7 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
             </label>
             {sure ? (
               <>
-                <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target })}>Yes, remove it</button>
+                <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target }, `${(installed.find((x) => x.name === (gone || installed[0].name)) ?? installed[0]).title} remove`)}>Yes, remove it</button>
                 <button type="button" className="t-btn" onClick={() => setSure(false)}>Keep</button>
               </>
             ) : (
@@ -198,7 +203,13 @@ export function XappsPage() {
   const admin = useAuth().user?.role === 1;
   const st = useXappStatus();
   const rv = useRicView();
-  const [job, setJob] = useState<string | null>(null);
+  // every deploy is a window of its own (Q151/Q154): its choices and its job; the log is read from the agent by the job's id
+  const w = useDeployWindows("xapps");
+  const jobsQ = useQuery({ queryKey: ["xapp", "jobs"], enabled: !!st.data, retry: false, refetchInterval: 15_000,
+    queryFn: () => xappApi<{ jobs?: { id: string; started?: number }[] } | { id: string; started?: number }[]>("/jobs") });
+  const jobList = (Array.isArray(jobsQ.data) ? jobsQ.data : jobsQ.data?.jobs) ?? [];
+  const newest = [...jobList].sort((a, b) => (b.started ?? 0) - (a.started ?? 0))[0]?.id ?? null;
+  const job = w.cur.job ?? (w.isFirst ? newest : null);
   const agentOn = !!st.data;
   // what runs comes from the cluster (the RIC's components in ricxapp), not from the agent: it shows with the agent off
   const xapps = (rv.status?.components ?? []).filter((c) => c.namespace === "ricxapp");
@@ -209,7 +220,7 @@ export function XappsPage() {
 
   return (
     <>
-      <PageHead title="xApps" sub="Apps on the Near-RT RIC: what runs, deploy one more, remove one." />
+      <PageHead title="xApps" sub="Apps on the Near-RT RIC: what runs, deploy one more, remove one." actions={ricUp ? <NewDeployButton w={w} /> : undefined} />
       <div className="t-grid t-ov-metrics">
         <Stat icon="coordinator" label="Near-RT RIC" value={rv.pending || rv.error ? "—" : <HealthPill h={h} />} sub={ricUp ? undefined : "Deploy it on TOSSI NRT RIC"}
           bar={h === "ok" ? "leaf" : "navy"} />
@@ -239,8 +250,9 @@ export function XappsPage() {
         </div>
       </Card>
 
-      {ricUp && <DeployXapp admin={admin} agentOn={agentOn} onJob={(j) => setJob(j.id)} />}
-      {job && <JobCard id={job} />}
+      {ricUp && <DeployTabs w={w} />}
+      {ricUp && <DraftScope w={w}><DeployXapp admin={admin} agentOn={agentOn} onJob={(j, label) => w.setJob(j.id, label)} /></DraftScope>}
+      {job ? <JobCard id={job} /> : ricUp && w.list.length > 1 && <span className="t-faint">This deploy has not run yet: its log shows here when it starts.</span>}
     </>
   );
 }
