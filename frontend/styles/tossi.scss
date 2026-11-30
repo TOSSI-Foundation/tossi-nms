@@ -6432,3 +6432,38 @@ button.t-orch__row {
 .t-cfgbox__sum { font-size: 13px; color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
 .t-cfgbox__body { display: grid; gap: 12px; }
 .t-cfgbox__sims { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+
+// ---- Deploy page (Q145-Q147, operator 2026-11-30): bolder text in every box, a clear two-way pick, facts, the running part ----
+.t-builder {
+  color: var(--heading);
+  .t-faint, .t-cfgbox__sum, .t-cfgbox__label, .t-muted { color: var(--text-muted); font-weight: 500; }
+  .t-field__label, .t-ran-tree__label { color: var(--heading); font-weight: 650; }
+  .t-ran-tree__cells button, .t-ran-tree__cells span { font-weight: 550; }
+  .t-cfgbox__head b { font-weight: 750; }
+  .t-banner span { font-weight: 500; }
+  li { font-weight: 500; }
+}
+.t-pickrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.t-pickrow__help { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+.t-seg2 { display: inline-flex; align-items: stretch; padding: 0; margin: 0; min-height: 0; height: auto; gap: 0; border: 1.5px solid var(--selected); border-radius: 8px; overflow: hidden; }
+.t-seg2__opt {
+  margin: 0; min-height: 0; height: auto; align-self: stretch; display: inline-flex; align-items: center; border-radius: 0; box-shadow: none;
+  border: 0; background: transparent; color: var(--selected); font-weight: 650; font-size: 13.5px; padding: 6px 14px; cursor: pointer;
+  & + & { border-left: 1.5px solid var(--selected); }
+  &.is-on { background: var(--selected); color: #fff; }
+  &:focus-visible { outline: 2px solid var(--selected); outline-offset: 2px; }
+}
+.t-cfgfacts { border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 6px; }
+.t-cfgfacts__title { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.t-cfgfacts__lead { font-size: 14px; color: var(--text-muted); font-weight: 500; }
+.t-cfgfacts dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 6px 18px; margin: 0; }
+.t-cfgfacts dl > div { display: flex; gap: 8px; min-width: 0; }
+.t-cfgfacts dt { color: var(--text-muted); font-weight: 600; flex: 0 0 auto; }
+.t-cfgfacts dd { margin: 0; color: var(--heading); font-weight: 600; overflow-wrap: anywhere; }
+.t-steppart {
+  display: inline-block; min-width: 9.5em; margin-right: 8px; font-size: 12px; letter-spacing: .04em; color: var(--selected); font-weight: 750;
+}
+.t-builder li.is-running { font-weight: 700; }
+.t-builder li.is-failed .t-steppart { color: var(--danger-fg); }
+.t-jobline { font-size: 15px; }
+.t-jobline.is-run { border-left: 4px solid var(--selected); }

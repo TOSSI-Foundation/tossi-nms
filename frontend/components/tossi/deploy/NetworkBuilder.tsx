@@ -14,7 +14,8 @@ import { useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { useAuth } from "@/utils/auth";
 import { getQuestions, getTargets, type DeployTarget } from "@/utils/deploy";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
-import { smoApi, useChoices } from "@/utils/smo/api";
+import { smoApi, useChoices, useSmoStatus } from "@/utils/smo/api";
+import { useRicStatus } from "@/utils/ric/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
 import { useXappList } from "@/utils/xapp/api";
@@ -213,15 +214,48 @@ const CORE_CFG = ["plmn", "tac", "ue_pool", "five_qi", "arp", "ambr_dl_mbps", "a
 const SHORT_CFG: Record<string, string> = { plmn: "PLMN", tac: "TAC", ue_pool: "Pool", five_qi: "5QI", arp: "ARP", ambr_dl_mbps: "DL", ambr_ul_mbps: "UL", pcscf: "P-CSCF" };
 type RanKnob = { key: string; label: string; help: string; value: string; choices: string[]; when: [string, string] | null };
 
-function K8sChoice({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+/** a choice of two or three, the chosen one filled (Q145: the old chosen button looked disabled) */
+function Pick<T extends string | boolean>({ label, value, set, opts, help }: {
+  label: string; value: T; set: (v: T) => void; opts: { v: T; label: string }[]; help?: string;
+}) {
   return (
-    <div className="t-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-      <span className="t-field__label">A server without Kubernetes</span>
-      <button type="button" className={`t-btn t-btn--sm${on ? " t-btn--primary" : ""}`} aria-pressed={on} onClick={() => set(true)}>Install it there</button>
-      <button type="button" className={`t-btn t-btn--sm${!on ? " t-btn--primary" : ""}`} aria-pressed={!on} onClick={() => set(false)}>Never install</button>
+    <div className="t-pickrow">
+      <span className="t-field__label">{label}</span>
+      <span className="t-seg2" role="radiogroup" aria-label={label}>
+        {opts.map((o) => (
+          <button key={String(o.v)} type="button" role="radio" aria-checked={o.v === value} className={`t-seg2__opt${o.v === value ? " is-on" : ""}`} onClick={() => set(o.v)}>
+            {o.label}
+          </button>
+        ))}
+      </span>
+      {help && <span className="t-pickrow__help">{help}</span>}
     </div>
   );
 }
+
+function K8sChoice({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+  return <Pick label="A server without Kubernetes" value={on} set={set} opts={[{ v: true, label: "Install Kubernetes there" }, { v: false, label: "Never install it" }]}
+    help={on ? "the agent installs Kubernetes first, then the part" : "a server without Kubernetes is refused"} />;
+}
+
+/** what a deploy agent installs and does not take per deploy: shown as facts (read from the agent), not as fields */
+function Facts({ title, rows }: { title: string; rows: [string, ReactNode][] }) {
+  if (!rows.length) return null;
+  return (
+    <div className="t-cfgfacts">
+      <div className="t-cfgfacts__title">{title}</div>
+      <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+    </div>
+  );
+}
+
+type AgentStatus = { phase?: string; deployed?: boolean; release?: string; sha?: string; flavour?: string | null; image_hub?: string;
+  ports?: Record<string, number>; namespaces?: { name: string }[]; components?: unknown[];
+  registration?: { name?: string } | null; links?: { links?: { label: string; url: string }[] } };
+const runsKept = (st: AgentStatus | undefined, what: string, page: string) =>
+  st && (st.phase === "healthy" || st.phase === "degraded") && st.deployed !== false ? (
+    <div className="t-banner t-banner--ok"><span><b>{what} runs on that server already ({st.phase}).</b> This deploy keeps it as it is: what is below applies when it is deployed new. Changing a running one is Reinstall on {page}.</span></div>
+  ) : null;
 
 // ---- fit, steps ------------------------------------------------------------------------------------------------------------
 const FIT_BANNER = { ok: "t-banner--ok", low: "t-banner--warn", no: "t-banner--down", unknown: "" } as const;
@@ -249,14 +283,42 @@ function Steps({ steps }: { steps: PlanStep[] }) {
   return (
     <ol className="t-stack" style={{ gap: 6, margin: 0, paddingLeft: 20 }}>
       {steps.map((s) => (
-        <li key={s.id}>
-          <span>{s.title}</span>{" "}
+        <li key={s.id} className={s.state === "running" ? "is-running" : s.state === "failed" ? "is-failed" : undefined}>
+          {s.part && <b className="t-steppart">{s.part}</b>}<span>{s.title}</span>{" "}
           {s.state && <Pill tone={TONE[s.state] ?? "idle"} dot={false}>{s.state}</Pill>}
           {s.said && <div className="t-faint" style={{ wordBreak: "break-word" }}>{s.said}</div>}
         </li>
       ))}
     </ol>
   );
+}
+
+/** one line over the log: the part running now, the part that failed, or everything deployed (Q147) */
+function JobBanner({ j }: { j: { kind?: string; state: string; steps: PlanStep[] } }) {
+  const n = j.steps.length;
+  const at = j.steps.findIndex((s) => s.state === "running");
+  const name = (s: PlanStep) => s.part || s.title;
+  const real = (s: PlanStep) => s.id !== "agents" && s.id !== "check";
+  const parts = (st: string) => Array.from(new Set(j.steps.filter((s) => s.state === st && real(s)).map(name)));
+  const what = j.kind === "destroy" ? "Destroy" : "Deploy";
+  if (j.state === "running") {
+    const s = j.steps[at];
+    return <div className="t-banner t-jobline is-run"><span><b>{what} running · step {at + 1} of {n}: {s ? name(s) : "starting"}</b>{s ? ` · ${s.title}` : ""}</span></div>;
+  }
+  const bad = j.steps.filter((s) => s.state === "failed");
+  if (bad.length) {
+    return (
+      <div className="t-banner t-banner--down t-jobline"><span>
+        <b>{what} failed in {bad.map(name).join(", ")}.</b> {bad.map((s) => `${name(s)}: ${s.said || s.title}`).join(" · ")}
+        {parts("ok").length > 0 && <> · done: {parts("ok").join(", ")}</>}
+        {parts("skipped").length > 0 && <> · skipped: {parts("skipped").join(", ")}</>}
+      </span></div>
+    );
+  }
+  if (j.state === "ok") {
+    return <div className="t-banner t-banner--ok t-jobline"><span><b>{j.kind === "destroy" ? "Destroyed:" : "Everything is deployed:"}</b> {parts("ok").join(", ")}</span></div>;
+  }
+  return null;
 }
 
 // ---- take down what the last deploy made (Q143): each part by its own agent, in reverse; asks first ----------------------------
@@ -356,6 +418,7 @@ export function NetworkBuilder() {
   // UNMS signs in as admin with a password of 8+ characters: no default can work, so it is asked (operator 2026-11-29)
   const [unmsPw, setUnmsPw] = useState("");
   const [showPw, setShowPw] = useState(false);
+  const [unmsAif, setUnmsAif] = useState(true);         // UNMS with its AI Factory (the SMO agent's own choice)
   // ric + xApps
   const [ric, setRic] = useState(false);
   const [ricAt, setRicAt] = useState("host");
@@ -383,6 +446,8 @@ export function NetworkBuilder() {
   const runningQ = useRanPoll<{ running: { stack: string; server: string; address: string; state: string }[] }>(ric ? "/api/deploy/running" : null, 30_000);
   const a1Q = useQuery({ queryKey: ["smo", "a1"], enabled: smo, retry: false, refetchInterval: 30_000,
     queryFn: () => smoApi<{ rics: { name: string; server: string; address: string; available: boolean; chosen: boolean; held_by: string[] }[] }>("/a1") });
+  const smoSt = useSmoStatus(smo ? smoAt : undefined, 30_000).data as AgentStatus | undefined;
+  const ricSt = useRicStatus(ric ? ricAt : undefined, 30_000).data as AgentStatus | undefined;
   const flip = (xs: string[], k: string) => (xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k]);
   const sel = ranStacks.find((s) => s.name === stack);
   const choices = choicesQ.data?.components ?? [];
@@ -426,10 +491,10 @@ export function NetworkBuilder() {
     core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx, ...(senf !== null ? { senf } : {}) },
     ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}), ...(ranSaved ? { redeploy: true } : {}) },
     ...(ric ? { ric: { server: ricAt, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
-    ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
+    ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw, unms_aif: unmsAif } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
     install_kubernetes: k8s,
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, unmsAif, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -444,7 +509,7 @@ export function NetworkBuilder() {
   // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
   const startNew = () => {
     setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false); setSenf(null);
-    setRanAt("host"); setStack(""); setRanSaved(false); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimCount("4"); setSimBlock({ first_imsi: "", key: "", opc: "" }); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
+    setRanAt("host"); setStack(""); setRanSaved(false); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimCount("4"); setSimBlock({ first_imsi: "", key: "", opc: "" }); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false); setUnmsAif(true);
     setRic(false); setRicAt("host"); setXapps([]); setE2Pick(["here"]); setA1Pick(["here"]); setErr(""); setProblems([]); setPreview([]); setFit([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -471,7 +536,7 @@ export function NetworkBuilder() {
   const otherComps = choices.map((c) => c.key).filter((k) => !NONRT.includes(k));
 
   return (
-    <div className="t-ran-tabs t-stack" style={{ gap: 16 }}>
+    <div className="t-ran-tabs t-stack t-builder" style={{ gap: 16 }}>
       <PageHead title="Deploy a network" sub="TossiCore and TossiRAN, with TOSSI SMO, the Near-RT RIC and xApps when you pick them. Each part is deployed by its own agent and they are connected for you."
         actions={<button type="button" className="t-btn" onClick={startNew}><Icon.plus size={15} /> Start a new deploy</button>} />
 
@@ -559,21 +624,34 @@ export function NetworkBuilder() {
         ]} />
         {smo && unms && unmsPw.length < 8 && <span className="t-faint">UNMS needs its admin password: set it in SMO configs below.</span>}
         {smo && (
-          <Fold title="SMO configs" summary={`${unms ? (unmsPw.length >= 8 ? "UNMS login set" : "UNMS login needed") : "no UNMS"} · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
-          {unms && <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-            <label className="t-field" style={{ flex: "0 1 160px" }}>
-              <span className="t-field__label">UNMS user</span>
-              <input className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
-            </label>
-            <label className="t-field" style={{ flex: "1 1 260px", maxWidth: 420 }}>
-              <span className="t-field__label">UNMS admin password (8 characters or more)</span>
-              <input className={`t-input t-mono${unmsPw && unmsPw.length < 8 ? " is-bad" : ""}`} type={showPw ? "text" : "password"} value={unmsPw}
-                autoComplete="new-password" onChange={(e) => setUnmsPw(e.target.value)} placeholder="type one, or press Generate" />
-            </label>
-            <button type="button" className="t-btn t-btn--sm" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
-            <button type="button" className="t-btn t-btn--sm" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
-          </div>}
+          <Fold title="SMO configs" summary={`${unms ? `UNMS ${unmsAif ? "+ AIF" : "without AIF"} · ${unmsPw.length >= 8 ? "login set" : "login needed"}` : "no UNMS"} · ${Object.values(chosenComps).filter(Boolean).length} components · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
+          {runsKept(smoSt, "The SMO", "TOSSI SMO › Deploy")}
+          {unms && <>
+            <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <label className="t-field" style={{ flex: "0 1 160px" }}>
+                <span className="t-field__label">UNMS user</span>
+                <input className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
+              </label>
+              <label className="t-field" style={{ flex: "1 1 260px", maxWidth: 420 }}>
+                <span className="t-field__label">UNMS admin password (8 characters or more)</span>
+                <input className={`t-input t-mono${unmsPw && unmsPw.length < 8 ? " is-bad" : ""}`} type={showPw ? "text" : "password"} value={unmsPw}
+                  autoComplete="new-password" onChange={(e) => setUnmsPw(e.target.value)} placeholder="type one, or press Generate" />
+              </label>
+              <button type="button" className="t-btn t-btn--sm" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
+              <button type="button" className="t-btn t-btn--sm" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
+            </div>
+            <Pick label="UNMS AI Factory (AIF)" value={unmsAif} set={setUnmsAif} opts={[{ v: true, label: "With AIF" }, { v: false, label: "UNMS only" }]}
+              help={unmsAif ? "UNMS and its AI Factory containers" : "UNMS without the AI Factory: fewer containers"} />
+          </>}
           <K8sChoice on={k8s} set={setK8s} />
+          <Facts title="Set by the TOSSI SMO deploy agent (the same on every deploy)" rows={[
+            ["Release", "O-RAN SC it/dep, the agent's pinned release"],
+            ...(smoSt?.flavour ? [["Flavour", smoSt.flavour] as [string, ReactNode]] : []),
+            ...(smoSt?.image_hub ? [["Images", `docker.io/${smoSt.image_hub}`] as [string, ReactNode]] : []),
+            ["Components", "picked on the grid above"],
+            ...(smoSt?.namespaces?.length ? [["Namespaces", smoSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
+            ...(smoSt?.links?.links?.length ? [["Opens at", <span key="l" className="t-links">{smoSt.links.links.slice(0, 4).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</span>] as [string, ReactNode]] : []),
+          ]} />
           </Fold>
         )}
         {smo && !choices.length && <span className="t-faint">Its components show when the TOSSI SMO deploy agent runs: turn it on in Deploy agents above.</span>}
@@ -596,9 +674,21 @@ export function NetworkBuilder() {
         {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
         {ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}
         {ric && (
-          <Fold title="NRT RIC configs" summary={`M release (O-RAN SC ric-dep) · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
-            <span className="t-faint">Release: M (O-RAN SC ric-dep, the RIC deploy agent&apos;s pinned release).</span>
+          <Fold title="NRT RIC configs" summary={`${ricSt?.release ?? "M release"} · E2 port ${ricSt?.ports?.e2term_sctp ?? "…"} · ${xapps.length} xApps · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
+            {runsKept(ricSt, "The Near-RT RIC", "TOSSI NRT RIC › Deploy")}
+            <span className="t-cfgfacts__lead">Chosen per deploy: which RAN stacks connect over E2 and which xApps run (the grid above), and Kubernetes here. The rest is the RIC deploy agent&apos;s one tested release:</span>
             <K8sChoice on={k8s} set={setK8s} />
+            <Facts title="Set by the TOSSI NRT RIC deploy agent (the same on every deploy)" rows={[
+              ["Release", ricSt?.release ? `${ricSt.release} (O-RAN SC ric-dep${ricSt.sha ? ` ${ricSt.sha.slice(0, 7)}` : ""})` : "M release (O-RAN SC ric-dep)"],
+              ...(ricSt?.ports ? [
+                ["E2 (RAN → RIC)", `SCTP port ${ricSt.ports.e2term_sctp}`] as [string, ReactNode],
+                ["RIC API (Kong)", `HTTP ${ricSt.ports.kong_http} · HTTPS ${ricSt.ports.kong_tls}`] as [string, ReactNode],
+                ["O1 (NETCONF)", `port ${ricSt.ports.o1_netconf}`] as [string, ReactNode],
+              ] : []),
+              ...(ricSt?.registration?.name ? [["Name to the SMO (A1)", ricSt.registration.name] as [string, ReactNode]] : []),
+              ...(ricSt?.namespaces?.length ? [["Namespaces", ricSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
+              ...(ricSt?.components?.length ? [["Platform parts", `${ricSt.components.length} (E2 manager, E2 term, A1 mediator, routing, subscriptions…)`] as [string, ReactNode]] : []),
+            ]} />
           </Fold>
         )}
       </Section>
@@ -622,6 +712,7 @@ export function NetworkBuilder() {
 
       {j && (
         <Section title={j.kind === "destroy" ? "Last destroy" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{j.state}</Pill>}>
+          <JobBanner j={j} />
           <Steps steps={j.steps} />
           <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
           <RicTerm title={`deploy ${j.id}`} state={j.state === "running" ? "running" : undefined} text={j.lines.join("\n")} />

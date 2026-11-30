@@ -6,11 +6,11 @@ export type Plan = {
   core: { server: string; answers: Record<string, unknown> | null; mcx?: boolean; senf?: boolean };
   ran: { server: string; stack: string };
   ric?: { server: string; e2?: { stack: string; server: string }[] };
-  smo?: { server: string; unms?: boolean; unms_password?: string; components?: Record<string, unknown>; a1?: string[] };
+  smo?: { server: string; unms?: boolean; unms_password?: string; unms_aif?: boolean; components?: Record<string, unknown>; a1?: string[] };
   xapps: string[];
   install_kubernetes?: boolean;
 };
-export type PlanStep = { id: string; title: string; state?: string; said?: string };
+export type PlanStep = { id: string; title: string; part?: string; state?: string; said?: string };
 /** a server and what the plan places on it: ok (>= recommended), low (runs, may be slow), no (cannot run), unknown */
 export type Fit = { server: string; parts: string[]; level: "ok" | "low" | "no" | "unknown"; says: string; estimate: boolean;
   facts: { cpus: number; mem_gb: number; disk_free_gb: number } | null; min: number[]; rec: number[] };

@@ -25,8 +25,10 @@ type Section = { id: string; label?: string; items: Item[]; groups?: Group[]; gr
 const allItems = (s: Section) => [...s.items, ...(s.groups ?? []).flatMap((g) => g.items)];
 
 // Which labelled sections are open, as { [section id]: boolean }; a missing id is CLOSED (operator 2026-11-26: every
-// section starts closed, one click opens it, and it stays as the operator left it).
-const SECTIONS_KEY = "tossi-nav-sections";
+// section starts closed, one click opens it). Kept for this browser tab only (sessionStorage), so a new tab or sign-in starts
+// with every section closed again (operator 2026-11-30: "my headers should be closed by default"); the old saved key is dropped.
+const SECTIONS_KEY = "tossi-nav-open";
+const OLD_SECTIONS_KEY = "tossi-nav-sections";
 // "collapsed" when the sidebar is icon-only.
 const COLLAPSED_KEY = "tossi-sidebar";
 
@@ -161,11 +163,12 @@ export function pageName(pathname: string): string | undefined {
 
 // every labelled section is folded on the first paint unless the operator opened it (true in the saved state)
 const NAV_IDS = NAV.filter((x) => x.label).flatMap((x) => [x.id, ...(x.groups ?? []).map((g) => g.id)]);
-const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(localStorage.getItem(${JSON.stringify(SECTIONS_KEY)})||"{}"),ids=${JSON.stringify(NAV_IDS)},f=[];if(!s||typeof s!=="object")s={};for(var i=0;i<ids.length;i++)if(s[ids[i]]!==true)f.push(ids[i]);d.setAttribute("data-nav-folded",f.join(" "));if(localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)})==="collapsed")d.setAttribute("data-nav-collapsed","");else d.removeAttribute("data-nav-collapsed")}catch(e){}`;
+const NAV_INIT = `try{var d=document.documentElement,s=JSON.parse(sessionStorage.getItem(${JSON.stringify(SECTIONS_KEY)})||"{}"),ids=${JSON.stringify(NAV_IDS)},f=[];if(!s||typeof s!=="object")s={};for(var i=0;i<ids.length;i++)if(s[ids[i]]!==true)f.push(ids[i]);d.setAttribute("data-nav-folded",f.join(" "));if(localStorage.getItem(${JSON.stringify(COLLAPSED_KEY)})==="collapsed")d.setAttribute("data-nav-collapsed","");else d.removeAttribute("data-nav-collapsed")}catch(e){}`;
 
 function readSections(): Record<string, boolean> {
   try {
-    const v = JSON.parse(localStorage.getItem(SECTIONS_KEY) || "{}");
+    try { localStorage.removeItem(OLD_SECTIONS_KEY); } catch {}
+    const v = JSON.parse(sessionStorage.getItem(SECTIONS_KEY) || "{}");
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch {
     return {};
@@ -235,7 +238,7 @@ export default function Sidebar() {
     const next = { ...openState, [id]: openState[id] !== true };
     setOpenState(next);
     try {
-      localStorage.setItem(SECTIONS_KEY, JSON.stringify(next));
+      sessionStorage.setItem(SECTIONS_KEY, JSON.stringify(next));
     } catch {}
   };
 

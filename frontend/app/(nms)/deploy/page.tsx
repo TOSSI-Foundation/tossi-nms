@@ -1324,44 +1324,6 @@ function DeployView() {
       )}
       {targets.isSuccess && <CoreRanLinks />}
 
-      {tlist.some((t) => t.deployed) && (
-        <Card className="t-deploycard t-boxcard" style={{ marginBottom: 16 }}>
-          <CardHead title="Running" meta="TossiCore deployed by this NMS" />
-          <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
-            {tlist
-              .filter((t) => t.deployed)
-              .map((t) => (
-                <div key={t.name} style={{ display: "grid", gap: 10 }}>
-                  <div className="t-row" style={{ gap: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
-                    <button type="button" className="t-runrow" onClick={() => setNfsOf(t.name)} title="Its network functions, live">
-                      <span>
-                        <b>TossiCore on {t.name}</b>
-                        {t.host && <span className="t-faint"> · this server</span>}
-                        {t.address && !sameAddr(t) && <span className="t-mono t-faint"> · {t.address}</span>}
-                      </span>
-                      <span className="t-runrow__go">
-                        Network functions <Icon.chevronRight size={15} />
-                      </span>
-                    </button>
-                    {isAdmin && (
-                      <button
-                        className="t-btn t-btn--danger t-btn--sm"
-                        disabled={removing || (!!removal && removeOn === t.name) || deployingOn === t.name}
-                        title={deployingOn === t.name ? `A deploy is running on ${t.name}: Destroy turns on when it ends` : undefined}
-                        onClick={() => askRemove(t.name)}
-                      >
-                        <Icon.x size={15} /> Destroy
-                      </button>
-                    )}
-                  </div>
-                  {removal && removeOn === t.name && confirmBox}
-                </div>
-              ))}
-            {removeErr && removeDeployed && <div className="t-banner t-banner--down" role="alert">{removeErr}</div>}
-          </div>
-        </Card>
-      )}
-
       <CoreDrawer t={tlist.find((t) => t.name === nfsOf) ?? null} onClose={() => setNfsOf("")} />
 
       {wins && wins.list.length > 1 && (
@@ -2077,6 +2039,44 @@ function DeployView() {
           </div>
         </Card>
         </div>
+      )}
+      {/* what runs, with its Destroy: at the bottom, as on every other page (operator 2026-11-30) */}
+      {tlist.some((t) => t.deployed) && (
+        <Card className="t-deploycard t-boxcard" style={{ marginTop: 16 }}>
+          <CardHead title="Running" meta="TossiCore deployed by this NMS" />
+          <div className="t-card__body" style={{ display: "grid", gap: 10 }}>
+            {tlist
+              .filter((t) => t.deployed)
+              .map((t) => (
+                <div key={t.name} style={{ display: "grid", gap: 10 }}>
+                  <div className="t-row" style={{ gap: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
+                    <button type="button" className="t-runrow" onClick={() => setNfsOf(t.name)} title="Its network functions, live">
+                      <span>
+                        <b>TossiCore on {t.name}</b>
+                        {t.host && <span className="t-faint"> · this server</span>}
+                        {t.address && !sameAddr(t) && <span className="t-mono t-faint"> · {t.address}</span>}
+                      </span>
+                      <span className="t-runrow__go">
+                        Network functions <Icon.chevronRight size={15} />
+                      </span>
+                    </button>
+                    {isAdmin && (
+                      <button
+                        className="t-btn t-btn--danger t-btn--sm"
+                        disabled={removing || (!!removal && removeOn === t.name) || deployingOn === t.name}
+                        title={deployingOn === t.name ? `A deploy is running on ${t.name}: Destroy turns on when it ends` : undefined}
+                        onClick={() => askRemove(t.name)}
+                      >
+                        <Icon.x size={15} /> Destroy
+                      </button>
+                    )}
+                  </div>
+                  {removal && removeOn === t.name && confirmBox}
+                </div>
+              ))}
+            {removeErr && removeDeployed && <div className="t-banner t-banner--down" role="alert">{removeErr}</div>}
+          </div>
+        </Card>
       )}
     </>
   );
