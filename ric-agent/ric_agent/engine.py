@@ -1231,6 +1231,57 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             self._set(route_repairs=done)
         return restarted
 
+    # live 2026-11-30: E2 Termination announces itself to the E2 Manager once, at start; that announcement was lost (the
+    # E2 Manager was not ready), so the E2 Manager knew no E2T ("E2TInstance not found") and dropped every gNB's E2
+    # Setup: the gNB reached E2T, no E2 node was ever CONNECTED. A restart makes E2T announce itself again.
+    E2T_GRACE_S = 120              # E2T runs but is unknown to the E2 Manager this long before it is restarted
+    E2T_EVERY_S = 600              # one restart per 10 minutes at most (never a loop)
+
+    def _e2t_repair(self, log=None) -> list[str]:
+        """E2 Termination running but unknown to the E2 Manager (its e2t/list empty) for E2T_GRACE_S: restarted.
+        -> the restarted deployments."""
+        st = self.state()
+        if not st.get("installed") or st.get("phase") not in ("healthy", "degraded") or self.job:
+            return []
+        ns = self.cfg.namespaces[0]
+        ip = self.node_ip()
+        if not ip:
+            return []
+        rc, body = self.sh(f"curl -s -m 8 -w '\\n%{{http_code}}' http://{ip}:{self.cfg.kong_http}/e2mgr/v1/e2t/list", 20)
+        lines = (body or "").rstrip("\n").split("\n")
+        if rc != 0 or not lines or lines[-1].strip() != "200":
+            return []                                  # no answer: nothing known, nothing done
+        try:
+            known = json.loads("\n".join(lines[:-1]) or "null")
+        except ValueError:
+            return []
+        rc, out = self.sh(f"kubectl get deploy -n {ns} -o name 2>/dev/null | grep e2term", 30)
+        deps = [x.strip().split("/")[-1] for x in (out or "").splitlines() if x.strip()]
+        if not isinstance(known, list) or known or not deps:
+            if st.get("e2t_unknown_since") is not None:
+                self._set(e2t_unknown_since=None)
+            return []
+        now = self.clock()
+        since = st.get("e2t_unknown_since")
+        if since is None:
+            self._set(e2t_unknown_since=now)
+            return []
+        last = (st.get("e2t_repairs") or {}).get("e2term")
+        if now - float(since) < self.E2T_GRACE_S or (last is not None and now - float(last) < self.E2T_EVERY_S):
+            return []
+        restarted = []
+        for dep in deps:
+            rc2, _ = self.sh(f"kubectl rollout restart deployment/{dep} -n {ns}", 60)
+            if rc2 == 0:
+                restarted.append(dep)
+        if restarted:
+            msg = (", ".join(restarted) + f" restarted: E2 Termination ran but the E2 Manager did not know it for "
+                   f"{int(now - float(since))} s, so every gNB's E2 Setup was dropped (it announces itself on start)")
+            (log or (lambda s: None))(msg)
+            self._tell_master(True, None, "ric-e2t-repair", msg)
+            self._set(e2t_repairs={"e2term": now}, e2t_unknown_since=None)
+        return restarted
+
     def watch_all(self) -> None:
         """One look at every server that has a RIC of this agent's (each with its own state)."""
         if self.clock() - getattr(self, "_introduced_at", 0.0) >= master.INTRODUCE_S:
@@ -1243,6 +1294,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
                     if not self.cfg.ops_unit:          # no RIC ops agent installed: the repairs run here, as before
                         self._a1_repair()
                         self._route_repair()
+                        self._e2t_repair()
                     if self.clock() - self._announced.get(name, 0) >= master.ANNOUNCE_S:
                         st = self.state()          # said again: a master that was down or restarted still learns it
                         self._tell_master(bool(st.get("installed")) and st.get("phase") != "idle")
@@ -1554,6 +1606,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
                     if self.state().get("phase") in ("healthy", "degraded"):
                         self._a1_repair()
                         self._route_repair()
+                        self._e2t_repair()
             except Exception:  # noqa: BLE001 - one server's trouble never stops the others
                 pass
 
