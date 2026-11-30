@@ -48,6 +48,7 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
   const [pick, setPick] = useDraft("xapp", "");
   const [where, setWhere] = useDraft("where", "");
   const [gone, setGone] = useState("");
+  const [forget, setForget] = useState("");               // an added xApp to take out of the list (asked once)
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -97,6 +98,23 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
           </button>
         </div>
         {xapp && <span className="t-faint">{`${xapp.what} · ${xapp.image}`}</span>}
+        {xapp?.onboarded && (
+          <div className="t-row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {forget === xapp.name ? (
+              <>
+                <span className="t-faint">{`Take ${xapp.name} out of the list? (its image and token are forgotten here; add it again any time)`}</span>
+                <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={!!block}
+                  onClick={() => xappApi<{ ok: boolean; why?: string }>(`/xapps/${xapp.name}/forget`, { confirm: "forget" })
+                    .then((r) => { if (!r.ok) setMsg(r.why ?? "Refused"); setForget(""); setPick(""); qc.invalidateQueries({ queryKey: ["xapp"] }); })
+                    .catch((e) => setMsg((e as Error).message))}>Yes, remove it from the list</button>
+                <button type="button" className="t-btn t-btn--sm" onClick={() => setForget("")}>Keep</button>
+              </>
+            ) : (
+              <button type="button" className="t-btn t-btn--sm" disabled={!!block} title={block || "Your own xApp: take it out of this list"}
+                onClick={() => setForget(xapp.name)}>Remove from list</button>
+            )}
+          </div>
+        )}
         {agentOn && list.data && !free.length && (
           <span className="t-faint">{`${rows.length === 1 ? "The one xApp in the list runs" : `All ${rows.length} xApps in the list run`}. To deploy another, add your own under Bring your own xApp below; it then shows in this list.`}</span>
         )}
