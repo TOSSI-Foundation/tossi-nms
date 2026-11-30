@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { token } from "@/utils/smo/api";
 
 export type Plan = {
-  core: { server: string; answers: Record<string, unknown> | null; mcx?: boolean };
+  core: { server: string; answers: Record<string, unknown> | null; mcx?: boolean; senf?: boolean };
   ran: { server: string; stack: string };
   ric?: { server: string; e2?: { stack: string; server: string }[] };
   smo?: { server: string; unms?: boolean; unms_password?: string; components?: Record<string, unknown>; a1?: string[] };

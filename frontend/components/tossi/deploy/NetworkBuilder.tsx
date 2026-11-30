@@ -270,6 +270,7 @@ export function NetworkBuilder() {
   const [mode, setMode] = useState("af_packet");
   const [dnnPick, setDnnPick] = useState<string[]>(["internet"]);    // internet, IMS or both: one at least
   const [mcx, setMcx] = useState(false);
+  const [senf, setSenf] = useState<boolean | null>(null);   // Sensing: null = as it is (on by default), else the choice
   useEffect(() => {                                    // a core that runs: its grid starts from what it runs
     if (!was) return;
     if (was.upf_type) setUpf(was.upf_type);
@@ -343,12 +344,12 @@ export function NetworkBuilder() {
   const wasDnns = (was?.dnns ?? []).map((d) => d.dnn).filter((d) => d === "internet" || d === "ims").sort().join(",") || "internet";
   const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",") && !Object.keys(coreEdits).length;
   const plan: Plan = useMemo(() => ({
-    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx },
+    core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx, ...(senf !== null ? { senf } : {}) },
     ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}) },
     ...(ric ? { ric: { server: ricAt, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
     ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -362,7 +363,7 @@ export function NetworkBuilder() {
 
   // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
   const startNew = () => {
-    setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false);
+    setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false); setSenf(null);
     setRanAt("host"); setStack(""); setCoreEdits({}); setRanEdits({}); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
     setRic(false); setRicAt("host"); setXapps([]); setE2Pick(["here"]); setA1Pick(["here"]); setErr(""); setProblems([]); setPreview([]); setFit([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -411,9 +412,10 @@ export function NetworkBuilder() {
           { key: "dnn", label: "DATA NETWORK", picked: dnnPick,
             onPick: (k) => setDnnPick(dnnPick.includes(k) ? (dnnPick.length > 1 ? dnnPick.filter((x) => x !== k) : dnnPick) : [...dnnPick, k]),
             opts: [{ k: "internet", label: "internet" }, { k: "ims", label: "IMS", hint: "voice over 5G: needs an IMS core" }] },
-          { key: "addons", label: "ADD-ONS", picked: [...(mcx ? ["mcx"] : []), "senf"], onPick: (k) => k === "mcx" && setMcx(!mcx),
+          { key: "addons", label: "ADD-ONS", picked: [...(mcx ? ["mcx"] : []), ...(senf !== false ? ["senf"] : [])],
+            onPick: (k) => (k === "mcx" ? setMcx(!mcx) : setSenf(senf === false)),
             opts: [{ k: "mcx", label: "MCX", hint: "mission-critical push-to-talk, messages and video" },
-              { k: "senf", label: "Sensing (SenF)", hint: "comes with every TossiCore in this release" }] },
+              { k: "senf", label: "Sensing (SenF)", hint: "the core's sensing function: on by default, untick to deploy without it (or take it away)" }] },
         ]} />
         <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
         <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
