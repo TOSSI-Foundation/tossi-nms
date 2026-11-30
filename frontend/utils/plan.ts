@@ -5,7 +5,7 @@ import { token } from "@/utils/smo/api";
 export type Plan = {
   core: { server: string; answers: Record<string, unknown> | null; mcx?: boolean; senf?: boolean };
   ran: { server: string; stack: string };
-  ric?: { server: string; e2?: { stack: string; server: string }[] };
+  ric?: { server: string; a1_from?: string; e2?: { stack: string; server: string }[] };
   smo?: { server: string; unms?: boolean; unms_password?: string; unms_aif?: boolean; components?: Record<string, unknown>; a1?: string[] };
   xapps: string[];
   install_kubernetes?: boolean;

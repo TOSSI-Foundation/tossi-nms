@@ -14,7 +14,7 @@ import { useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { useAuth } from "@/utils/auth";
 import { getQuestions, getTargets, type DeployTarget } from "@/utils/deploy";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
-import { smoApi, useChoices, useSmoStatus } from "@/utils/smo/api";
+import { smoApi, useChoices, useServers as useSmoServers, useSmoStatus } from "@/utils/smo/api";
 import { useRicStatus } from "@/utils/ric/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
@@ -519,6 +519,9 @@ function Builder({ w }: { w: DeployWindows }) {
   // never a stack TOSSI did not deploy (operator 2026-11-29: security)
   const [e2Pick, setE2Pick] = useDraft<string[]>("e2Pick", ["here"]);
   const [a1Pick, setA1Pick] = useDraft<string[]>("a1Pick", ["here"]);
+  // A1 seen from the RIC (Q158): which SMO controls this deploy's RIC: "" none, "here" this deploy's SMO, else the server of
+  // an SMO of ours that runs. One link with the SMO's "A1 TO": a RIC answers to one SMO, so the two are kept in step.
+  const [ricA1, setRicA1] = useDraft("ricA1", "");
 
   const [coreEdits, setCoreEdits] = useDraft<Record<string, string>>("coreEdits", {});
   // subscribers (Q156, operator 2026-11-30: "they should get IMSI, key, OPc, not names like test SIM"): keep what the core
@@ -541,6 +544,8 @@ function Builder({ w }: { w: DeployWindows }) {
   const a1Q = useQuery({ queryKey: ["smo", "a1"], enabled: smo, retry: false, refetchInterval: 30_000,
     queryFn: () => smoApi<{ rics: { name: string; server: string; address: string; available: boolean; chosen: boolean; held_by: string[] }[] }>("/a1") });
   const smoSt = useSmoStatus(smo ? smoAt : undefined, 30_000).data as AgentStatus | undefined;
+  const smoSrv = useSmoServers();
+  const smosUp = (smoSrv.data?.servers ?? []).filter((x) => x.facts?.phase && x.facts.phase !== "idle");
   const ricSt = useRicStatus(ric ? ricAt : undefined, 30_000).data as AgentStatus | undefined;
   const flip = (xs: string[], k: string) => (xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k]);
   const sel = ranStacks.find((s) => s.name === stack);
@@ -588,11 +593,11 @@ function Builder({ w }: { w: DeployWindows }) {
   const plan: Plan = useMemo(() => ({
     core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx, ...(senf !== null ? { senf } : {}) },
     ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}), ...(ranSaved ? { redeploy: true } : {}) },
-    ...(ric ? { ric: { server: ricAt, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
+    ...(ric ? { ric: { server: ricAt, a1_from: ricA1 === "here" && !smo ? "" : ricA1, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
     ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw, unms_aif: unmsAif } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
     install_kubernetes: k8s,
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, unmsAif, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, unmsAif, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), ricA1, k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -692,7 +697,10 @@ function Builder({ w }: { w: DeployWindows }) {
             opts: [{ k: "off", label: "Off" }, { k: "on", label: "UNMS + AIF" }] }] : []),
           // A1: which of OUR Near-RT RICs this SMO controls (one RIC, one SMO)
           ...(smo && (ric || (a1Q.data?.rics ?? []).length) ? [{ key: "a1", label: "A1 TO", picked: a1Pick.filter((k) => k !== "here" || ric),
-            onPick: (k: string) => setA1Pick(flip(a1Pick, k)),
+            onPick: (k: string) => {
+              setA1Pick(flip(a1Pick, k));
+              if (k === "here") setRicA1(a1Pick.includes("here") ? (ricA1 === "here" ? "" : ricA1) : "here");
+            },
             opts: [...(ric ? [{ k: "here", label: "the RIC of this deploy" }] : []),
               ...(a1Q.data?.rics ?? []).filter((r) => r.server !== ricAt || !ric).map((r) => ({
                 k: r.name, label: `${r.name} · ${r.address || r.server}`,
@@ -748,10 +756,24 @@ function Builder({ w }: { w: DeployWindows }) {
             opts: [{ k: "here", label: sel ? `${sel.name} (this deploy)` : "this deploy's RAN" },
               ...(runningQ.data?.running ?? []).filter((x) => !(sel && x.stack === sel.name && x.server === ranAt)).map((x) => ({
                 k: `${x.server}|${x.stack}`, label: `${x.stack} · ${x.address || x.server}`, hint: "a RAN stack TOSSI deployed, running now" }))] }] : []),
+          ...(ric && (smo || smosUp.length) ? [{ key: "a1from", label: "A1 FROM", picked: ricA1 === "here" && !smo ? [] : [ricA1],
+            onPick: (k: string) => {
+              const next = k === ricA1 ? "" : k;                // the same again: no SMO (the operator may leave it)
+              setRicA1(next);
+              if (next === "here" && !a1Pick.includes("here")) setA1Pick([...a1Pick, "here"]);
+              if (next !== "here" && a1Pick.includes("here")) setA1Pick(a1Pick.filter((x) => x !== "here"));
+            },
+            opts: [...(smo ? [{ k: "here", label: "the SMO of this deploy" }] : []),
+              ...smosUp.filter((x) => !(smo && x.name === smoAt)).map((x) => ({ k: x.name, label: `SMO · ${x.address || x.name}`, hint: "an SMO TOSSI deployed, running now" }))] }] : []),
           ...(ric && knownX.length ? [{ key: "xapps", label: "XAPPS", picked: xapps,
             onPick: (k: string) => setXapps(xapps.includes(k) ? xapps.filter((x) => x !== k) : [...xapps, k]),
             opts: knownX.map((x) => ({ k: x.name, label: x.title, hint: x.what })) }] : []),
         ]} />
+        {ric && (smo || smosUp.length > 0) && (
+          <span className="t-faint">{ricA1 === "here" && smo ? "One A1 link: the SMO of this deploy controls this RIC. It is the same choice as A1 TO in the TOSSI SMO section, so it shows in both."
+            : ricA1 && ricA1 !== "here" ? `The SMO on ${smosUp.find((x) => x.name === ricA1)?.address || ricA1} controls this RIC. A Near-RT RIC answers to one SMO, so the SMO of this deploy leaves it out of its A1 TO.`
+            : "No SMO controls this RIC over A1. Pick one above, or leave it: an SMO can take it later (TOSSI SMO › Deploy › A1)."}</span>
+        )}
         {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
         {ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}
         {ric && (
@@ -768,6 +790,7 @@ function Builder({ w }: { w: DeployWindows }) {
               ] : []),
               ...(ricSt?.registration?.name ? [["Name to the SMO (A1)", ricSt.registration.name] as [string, ReactNode]] : []),
               ...(ricSt?.namespaces?.length ? [["Namespaces", ricSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
+              ...knownX.filter((x) => xapps.includes(x.name)).map((x) => [`xApp ${x.title}`, `${x.image || x.name}: ${x.what}. Its settings change after install on Intelligent RAN Apps › xApps`] as [string, ReactNode]),
               ...(ricSt?.components?.length ? [["Platform parts", `${ricSt.components.length} (E2 manager, E2 term, A1 mediator, routing, subscriptions…)`] as [string, ReactNode]] : []),
             ]} />
           </Fold>

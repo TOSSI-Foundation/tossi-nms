@@ -99,7 +99,7 @@ export function DeployTabs({ w, stateOf, labelOf }: { w: DeployWindows; stateOf?
           <div key={x.id} className={`t-wintab${on ? " is-on" : ""}`}>
             <button type="button" role="tab" aria-selected={on} className="t-wintab__btn" onClick={() => w.open(x.id)}>
               <span className="t-wintab__n">{i + 1}</span>
-              <span className="t-wintab__name">{labelOf?.(x) || x.label || (x.job ? "deploy" : "New deploy")}</span>
+              <span className="t-wintab__name">{labelOf?.(x) || x.label || (x.job ? "deploy" : i === 0 ? "Last deploy" : "New deploy")}</span>
               <span className="t-wintab__state">{stateOf ? stateOf(x.job, i === 0) : x.job ? "ran" : "new"}</span>
             </button>
             <button type="button" className="t-wintab__x" aria-label={`Close deploy ${i + 1}`} title="Close this window (nothing is removed from the server)" onClick={() => w.close(x.id)}>
