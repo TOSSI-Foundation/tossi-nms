@@ -105,7 +105,9 @@ class Config:
     master_url: str = ""
     ops_unit: str = ""             # the RIC ops agent unit that runs the repairs while a RIC is up (TOSSI_RIC_OPS_UNIT)
     master_token: str = ""
-    xapp_registry: str = "docker.io/adityagairola23"   # the only registry/account an onboarded xApp's image may come from
+    # an onboarded (bring your own) xApp's image may come from any registry; a site that allows only one sets it here
+    # (TOSSI_XAPP_REGISTRY, e.g. docker.io/myorg). Our own xApps' images stay on our Docker Hub (the catalog).
+    xapp_registry: str = ""
     ssh_dir: str = "/var/lib/tossi-anaf/ssh"
 
     def __post_init__(self):

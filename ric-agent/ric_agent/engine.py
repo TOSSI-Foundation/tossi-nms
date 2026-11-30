@@ -1495,10 +1495,18 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
     def _xapp_view(x: dict, releases: list[dict], pods: list[dict]) -> dict:
         return {**xapps.view(x, releases, pods), "onboarded": bool(x.get("descriptor")), "version": x.get("version", "")}
 
-    def xapp_onboard(self, descriptor, schema=None, a1_types=None, user: str = "admin") -> dict:
+    def xapp_onboard(self, descriptor, schema=None, a1_types=None, user: str = "admin", form=None, pull=None) -> dict:
         """Check an xApp's descriptor (config-file.json, schema.json, the A1 policy types it serves) and keep it; nothing is
-        installed yet. A catalog name cannot be taken."""
+        installed yet. A catalog name cannot be taken. `form` instead of a descriptor: name, version, image, ports, RMR
+        messages, environment (the descriptor is written from it). `pull`: {private, username, token} for an image in a
+        private registry; kept by this agent only (root-only file), never shown, used as the pull secret at install."""
+        if form is not None and descriptor is None:
+            try:
+                descriptor = xapp_onboard.descriptor_from_form(form)
+            except (ValueError, TypeError) as e:
+                return {"ok": False, "why": str(e)}
         bad = xapp_onboard.check_descriptor(descriptor, schema, registry=self.cfg.xapp_registry)
+        bad += xapp_onboard.check_pull(pull)
         types = a1_types or []
         if not isinstance(types, list) or not all(isinstance(t, dict) and isinstance(t.get("policy_type_id"), int) and t.get("name")
                                                   for t in types):
@@ -1514,9 +1522,17 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
              "schema": schema if isinstance(schema, dict) else xapp_onboard.DEFAULT_SCHEMA}
         d = self._onboard_dir() / name
         d.mkdir(parents=True, exist_ok=True)
+        x["private"] = bool(pull and pull.get("private"))
         (d / "xapp.json").write_text(json.dumps(x))
+        cred = d / "pull.json"
+        if x["private"]:
+            fd = os.open(cred, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as fh:
+                json.dump({"username": str(pull["username"]).strip(), "token": str(pull["token"]).strip()}, fh)
+        elif cred.exists():
+            cred.unlink()
         self._tell_master(True, None, "xapp-onboard", f"{user} onboarded the xApp {name} {version}")
-        return {"ok": True, "name": name, "version": version}
+        return {"ok": True, "name": name, "version": version, "image": x["image"], "private": x["private"]}
 
     def xapp_forget(self, name: str, user: str = "admin") -> dict:
         """Drop an onboarded xApp's descriptor (only when it is not installed)."""
@@ -1525,7 +1541,7 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             return {"ok": False, "why": f"no onboarded xApp {name!r}"}
         if any(v["name"] == name and v["installed"] for v in self.xapps().get("xapps", [])):
             return {"ok": False, "why": f"{name} is installed: remove it first"}
-        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(d, ignore_errors=True)            # its pull credentials (pull.json) go with it
         return {"ok": True}
 
     def _xapp_install_descriptor(self, job: Job, x: dict) -> bool:
@@ -1539,10 +1555,13 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         self._run(job, f"rm -rf {q(d)}", 30)
         for rel, text in files:
             self.fs.write(f"{d}/{rel}", text)
+        if not self._xapp_pull_secret(job, x):
+            return False
         job.step(f"install {x['name']} into {xapps.NAMESPACE} ({x['image']})")
         rc, _ = self._run(job, f"helm upgrade --install {q(x['name'])} {q(d)} -n {xapps.NAMESPACE} --create-namespace "
                                f"--wait --timeout 10m", 900)
         if rc:
+            self._xapp_pull_said(job, x)
             return False
         ok = True
         if x.get("a1_types"):
@@ -1550,6 +1569,44 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             ok = self._a1_types(job.log, x)
         job.step("registered with the RIC's App Manager")
         return self._xapp_registered(job, x["name"]) and ok
+
+    def _xapp_pull_secret(self, job: Job, x: dict) -> bool:
+        """A private image's pull secret in ricxapp (the name the chart's template uses), from the kept credentials. The
+        token goes through a root-only file on the server that is removed at once: never in a command line or the log."""
+        cred = self._onboard_dir() / x["name"] / "pull.json"
+        if not x.get("private"):
+            return True
+        if not cred.exists():
+            job.log(f"!! {x['name']} is a private image but its registry credentials are gone: onboard it again with them")
+            return False
+        c = json.loads(cred.read_text())
+        q, ns = shlex.quote, xapps.NAMESPACE
+        regs = sorted({str(k["image"]["registry"]) for k in x["descriptor"].get("containers", []) if isinstance(k.get("image"), dict)})
+        tmp = f"{self.cfg.remote_dir}/.pull-{x['name']}"
+        self._run(job, f"kubectl create namespace {ns} --dry-run=client -o yaml | kubectl apply -f - >/dev/null; "
+                       f"rm -rf {q(tmp)}; install -d -m 700 {q(tmp)}", 60)
+        ok = True
+        for reg in regs:
+            name = xapp_onboard.secret_name(reg)
+            job.step(f"the pull secret {name} for {reg} (user {c['username']})")
+            f = f"{tmp}/{name}.json"
+            self.fs.write(f, xapp_onboard.dockerconfig(reg, c["username"], c["token"]), mode="0600")
+            rc, _ = self._run(job, f"kubectl -n {ns} create secret generic {q(name)} --type=kubernetes.io/dockerconfigjson "
+                                   f"--from-file=.dockerconfigjson={q(f)} --dry-run=client -o yaml | kubectl apply -f -", 60)
+            ok = ok and rc == 0
+        self._run(job, f"rm -rf {q(tmp)}", 30)
+        return ok
+
+    def _xapp_pull_said(self, job: Job, x: dict) -> None:
+        """When the install failed because the image could not be pulled: said plainly, with what to do."""
+        rc, out = self.sh(f"kubectl get pods -n {xapps.NAMESPACE} --no-headers -o custom-columns=N:.metadata.name,R:.status.containerStatuses[*].state.waiting.reason,M:.status.containerStatuses[*].state.waiting.message", 30)
+        lines = [ln for ln in (out or "").splitlines() if ln.startswith(x["name"]) and ("ImagePull" in ln or "ErrImage" in ln)]
+        if not lines:
+            return
+        why = ("the registry refused the credentials kept for it, or the token cannot read this image" if x.get("private")
+               else "it is not public (onboard it again as a private image with a user name and token), or the name or tag is wrong")
+        job.log(f"!! the image {x['image']} could not be pulled: {why}")
+        job.log("   " + lines[0][:300])
 
     def _xapp_registered(self, job: Job, name: str, tries: int = 6) -> bool:
         """The xApp told the App Manager it is up (it must, or no route reaches it): asked through Kong, a few times."""

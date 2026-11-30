@@ -13,6 +13,9 @@ import { RicProblem, RicTerm } from "./common";
 import { RicServers } from "./RicServers";
 import { LinksCard, RegistrationCard, StateBanner } from "./RicParts";
 import { RicRans, RicXapps } from "./RicE2";
+import { ByoXapp } from "@/components/tossi/apps/ByoXapp";
+import { useXappStatus } from "@/utils/xapp/api";
+import { useAuth } from "@/utils/auth";
 import { RicA1Card } from "@/components/tossi/smo/A1";
 import { Running } from "@/components/tossi/deploy/Running";
 import {
@@ -432,6 +435,7 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
       )}
 
       <RicXapps />
+      <ByoXappHere />
 
       <Card>
         <CardHead title="Job" />
@@ -448,4 +452,11 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
       </Card>
     </div>
   );
+}
+
+/** Bring your own xApp on the NRT RIC page (Q205): added here, it is in the xApp list above and on the xApps page */
+function ByoXappHere() {
+  const admin = useAuth().user?.role === 1;
+  const st = useXappStatus();
+  return <ByoXapp admin={admin} agentOn={!!st.data} compact />;
 }

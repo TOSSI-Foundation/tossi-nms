@@ -2,8 +2,8 @@
 
 // INTELLIGENT RAN APPS › xApps (operator 2026-11-28/29): the xApps of the Near-RT RIC, kept simple (Q121, 2026-11-29):
 // what runs (read from the cluster, so it shows when the xApp deploy agent is off: Q124), "Deploy an xApp" = which xApp +
-// where + Deploy (again for a 2nd and 3rd one), Remove, and the agent's on/off switch. An own xApp from its descriptor
-// only under Advanced. No E2 box (Q123: the gNBs are on the NRT RIC page).
+// where + Deploy (again for a 2nd and 3rd one), Remove, and the agent's on/off switch. An own xApp: Bring your own xApp
+// (ByoXapp, Q205). No E2 box (Q123: the gNBs are on the NRT RIC page).
 import { PlanBanner } from "@/components/tossi/deploy/PlanBanner";
 import Link from "next/link";
 import { useState } from "react";
@@ -15,81 +15,10 @@ import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { useAuth } from "@/utils/auth";
 import { useRicView } from "@/utils/ric/view";
 import { xappApi, useXappJob, useXappList, useXappStatus } from "@/utils/xapp/api";
+import { ByoXapp } from "@/components/tossi/apps/ByoXapp";
 import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft } from "@/components/tossi/deploy/windows";
 
-const EXAMPLE = `{
-  "xapp_name": "my-xapp",
-  "version": "1.0.0",
-  "containers": [{ "name": "my-xapp", "image": { "registry": "docker.io", "name": "adityagairola23/my-xapp", "tag": "1.0.0" } }],
-  "messaging": { "ports": [
-    { "name": "http", "container": "my-xapp", "port": 8080 },
-    { "name": "rmrroute", "container": "my-xapp", "port": 4561 },
-    { "name": "rmrdata", "container": "my-xapp", "port": 4560, "rxMessages": [], "txMessages": [], "policies": [] }
-  ] },
-  "rmr": { "protPort": "tcp:4560", "maxSize": 2072, "numWorkers": 1, "rxMessages": [], "txMessages": [], "policies": [] },
-  "appenv": {}
-}`;
-
 type Started = { id: string; state: string };
-
-function parse(text: string, what: string): unknown {
-  if (!text.trim()) return undefined;
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`${what} is not valid JSON`);
-  }
-}
-
-function AddXapp({ admin, onDone }: { admin: boolean; onDone: () => void }) {
-  const [desc, setDesc] = useState("");
-  const [schema, setSchema] = useState("");
-  const [types, setTypes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const load = (f: File | undefined) => f && f.text().then(setDesc);
-  const onboard = async () => {
-    setMsg(null);
-    setBusy(true);
-    try {
-      const body = { descriptor: parse(desc, "config-file.json"), schema: parse(schema, "schema.json"), a1_types: parse(types, "The A1 policy types") };
-      const r = await xappApi<{ ok: boolean; why?: string; name?: string; version?: string }>("/onboard", body);
-      setMsg(r.ok ? { ok: true, text: `${r.name} ${r.version} is onboarded: install it from the list above.` } : { ok: false, text: r.why ?? "Refused" });
-      if (r.ok) { setDesc(""); setSchema(""); setTypes(""); onDone(); }
-    } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Card>
-      <CardHead title="Add an xApp" meta="from its descriptor, the O-RAN SC way" />
-      <div className="t-card__body t-stack" style={{ gap: 10 }}>
-        <span className="t-faint">
-          Its descriptor (<span className="t-mono">config-file.json</span>): name, version, image, ports and RMR messages. The image must be on Docker Hub
-          under <span className="t-mono">docker.io/adityagairola23</span>. Nothing is installed until you press Install in the list.
-        </span>
-        <textarea className="t-input t-mono" rows={10} value={desc} placeholder={EXAMPLE} onChange={(e) => setDesc(e.target.value)} aria-label="config-file.json" />
-        <label className="t-faint">Or load the file: <input type="file" accept=".json,application/json" onChange={(e) => load(e.target.files?.[0])} /></label>
-        <details>
-          <summary className="t-faint">Optional: schema.json and the A1 policy types it serves</summary>
-          <div className="t-stack" style={{ gap: 8, marginTop: 8 }}>
-            <textarea className="t-input t-mono" rows={4} value={schema} placeholder='schema.json, e.g. {"type": "object"}' onChange={(e) => setSchema(e.target.value)} aria-label="schema.json" />
-            <textarea className="t-input t-mono" rows={4} value={types} placeholder='A1 policy types: [{"policy_type_id": 20100, "name": "...", "description": "...", "create_schema": {}}]'
-              onChange={(e) => setTypes(e.target.value)} aria-label="A1 policy types" />
-          </div>
-        </details>
-        {msg && <div className={`t-banner ${msg.ok ? "t-banner--ok" : "t-banner--warn"}`}><span>{msg.text}</span></div>}
-        <div>
-          <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || busy || !desc.trim()} title={admin ? undefined : "Only admins add xApps"} onClick={onboard}>
-            {busy ? "Checking…" : "Onboard"}
-          </button>
-        </div>
-      </div>
-    </Card>
-  );
-}
 
 function JobCard({ id }: { id: string }) {
   const j = useXappJob(id);
@@ -169,7 +98,7 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
         </div>
         {xapp && <span className="t-faint">{`${xapp.what} · ${xapp.image}`}</span>}
         {agentOn && list.data && !free.length && (
-          <span className="t-faint">{`The catalogue has ${rows.length === 1 ? "one xApp" : `${rows.length} xApps`} and ${rows.length === 1 ? "it runs" : "all run"}. To deploy another xApp, add it from its config-file.json under Advanced below; it then shows in this list.`}</span>
+          <span className="t-faint">{`${rows.length === 1 ? "The one xApp in the list runs" : `All ${rows.length} xApps in the list run`}. To deploy another, add your own under Bring your own xApp below; it then shows in this list.`}</span>
         )}
         {installed.length > 0 && (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
@@ -189,12 +118,6 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
             )}
           </div>
         )}
-        <details>
-          <summary className="t-faint">Advanced: add your own xApp (its config-file.json)</summary>
-          <div style={{ marginTop: 10 }}>
-            <AddXapp admin={admin && agentOn} onDone={() => qc.invalidateQueries({ queryKey: ["xapp"] })} />
-          </div>
-        </details>
       </div>
     </Card>
   );
@@ -254,6 +177,7 @@ export function XappsPage() {
 
       {ricUp && <DeployTabs w={w} />}
       {ricUp && <DraftScope w={w}><DeployXapp admin={admin} agentOn={agentOn} onJob={(j, label) => w.setJob(j.id, label)} /></DraftScope>}
+      <ByoXapp admin={admin} agentOn={agentOn} />
       {job ? <JobCard id={job} /> : ricUp && w.list.length > 1 && <span className="t-faint">This deploy has not run yet: its log shows here when it starts.</span>}
     </>
   );

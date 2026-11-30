@@ -18,6 +18,7 @@ import { useRicStatus } from "@/utils/ric/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
 import { useXappList } from "@/utils/xapp/api";
+import { ByoXapp } from "@/components/tossi/apps/ByoXapp";
 import { cancelPlan, checkPlan, destroyPlan, startPlan, usePlanJob, usePlanJobById, type Fit, type Plan, type PlanStep } from "@/utils/plan";
 import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 
@@ -1019,6 +1020,11 @@ function Builder({ w }: { w: DeployWindows }) {
             : "No SMO controls this RIC over A1. Pick one above, or leave it: an SMO can take it later (TOSSI SMO › Deploy › A1)."}</span>
         )}
         {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
+        {ric && knownX.length > 0 && (
+          <Fold title="Bring your own xApp" tone="ric" summary="your image from any registry, public or private: then pick it in XAPPS above">
+            <ByoXapp admin={admin} agentOn compact />
+          </Fold>
+        )}
         {ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}
         {ric && (
           <Fold title="NRT RIC configs" tone="ric" summary={`${ricSt?.release ?? "M release"} · E2 port ${ricSt?.ports?.e2term_sctp ?? "…"} · ${xapps.length} xApps · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>

@@ -125,3 +125,75 @@ def build_chart(cfg: dict, schema: dict | None, workdir: Path) -> Path:
     meta.update(name=name, version=version)
     (chart / "Chart.yaml").write_text(yaml.safe_dump(meta, default_flow_style=False))
     return chart
+
+
+# ---- bring your own xApp (Q205, operator 2026-11-30): an image from any registry, public or private --------------------
+DOCKER_HUB = "docker.io"
+DOCKER_HUB_AUTH = "https://index.docker.io/v1/"          # the server name Docker Hub's credentials are kept under
+IMAGE_REF = re.compile(r"^(?:(?P<reg>[a-z0-9.-]+(?::\d+)?)/)?(?P<name>[a-z0-9]+(?:[._/-][a-z0-9]+)*):(?P<tag>[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})$")
+
+
+def parse_image(ref: str) -> dict:
+    """{'registry', 'name', 'tag'} from 'ghcr.io/you/x:1.0', 'you/x:1.0' or 'x:1.0' (both Docker Hub). Raises ValueError."""
+    m = IMAGE_REF.match((ref or "").strip())
+    if not m:
+        raise ValueError(f"the image must be written as registry/name:tag, e.g. ghcr.io/you/my-xapp:1.0.0 (got {ref!r})")
+    reg, name, tag = m.group("reg"), m.group("name"), m.group("tag")
+    if reg and "." not in reg and ":" not in reg and reg != "localhost":
+        name, reg = f"{reg}/{name}", None                  # 'you/x:1.0': the first part is a Docker Hub account
+    if not reg:
+        reg = DOCKER_HUB
+        if "/" not in name:
+            name = f"library/{name}"
+    return {"registry": reg, "name": name, "tag": tag}
+
+
+def secret_name(registry: str) -> str:
+    """The pull secret the chart template names for a registry (templates/deployment.yaml: . : / -> -, 63 characters)."""
+    return re.sub(r"[.:/]", "-", registry)[:63].rstrip("-")
+
+
+def _msgs(v) -> list[str]:
+    if isinstance(v, str):
+        v = [x for x in re.split(r"[\s,]+", v) if x]
+    return [str(x) for x in (v or []) if str(x).strip()]
+
+
+def descriptor_from_form(f: dict) -> dict:
+    """The standard O-RAN SC descriptor (config-file.json) for an xApp given as a form: name, version, image (one reference),
+    the http port, the RMR data/route ports, the RMR messages it receives and sends, its environment. Raises ValueError."""
+    name, version = str(f.get("name") or "").strip(), str(f.get("version") or "").strip()
+    im = parse_image(str(f.get("image") or ""))
+    rx, tx = _msgs(f.get("rx_messages")), _msgs(f.get("tx_messages"))
+    data, route = int(f.get("rmr_data_port") or 4560), int(f.get("rmr_route_port") or 4561)
+    ports = [{"name": "rmrroute", "container": name, "port": route},
+             {"name": "rmrdata", "container": name, "port": data, "rxMessages": rx, "txMessages": tx, "policies": []}]
+    if f.get("http_port"):
+        ports.insert(0, {"name": "http", "container": name, "port": int(f["http_port"])})
+    env = f.get("env") or {}
+    if isinstance(env, str):
+        env = dict(ln.split("=", 1) for ln in env.splitlines() if "=" in ln)
+    return {"xapp_name": name, "version": version, "containers": [{"name": name, "image": im}],
+            "messaging": {"ports": ports},
+            "rmr": {"protPort": f"tcp:{data}", "maxSize": 2072, "numWorkers": 1, "rxMessages": rx, "txMessages": tx, "policies": []},
+            "appenv": {str(k).strip(): str(v).strip() for k, v in env.items() if str(k).strip()}}
+
+
+def check_pull(pull) -> list[str]:
+    """Why these image-pull settings cannot be used ([] when they can). {'private': false} or none = a public image."""
+    if not pull or not pull.get("private"):
+        return []
+    bad = []
+    if not str(pull.get("username") or "").strip():
+        bad.append("A private image needs the registry user name.")
+    if not str(pull.get("token") or "").strip():
+        bad.append("A private image needs a token or password (for Docker Hub: a personal access token with read access).")
+    return bad
+
+
+def dockerconfig(registry: str, username: str, token: str) -> str:
+    """The .dockerconfigjson of a pull secret for one registry."""
+    import base64
+    server = DOCKER_HUB_AUTH if registry == DOCKER_HUB else registry
+    auth = base64.b64encode(f"{username}:{token}".encode()).decode()
+    return json.dumps({"auths": {server: {"username": username, "password": token, "auth": auth}}})

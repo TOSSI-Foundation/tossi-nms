@@ -54,7 +54,8 @@ def _route(d: Deployer, method: str, path: str, q: dict, body: dict) -> tuple[in
         if method == "GET" and p == "/xapps":
             return 200, d.xapps()
         if method == "POST" and p == "/onboard":
-            return 200, d.xapp_onboard(body.get("descriptor"), body.get("schema"), body.get("a1_types"), user)
+            return 200, d.xapp_onboard(body.get("descriptor"), body.get("schema"), body.get("a1_types"), user,
+                                       form=body.get("form"), pull=body.get("pull"))
         mm = re.fullmatch(r"/xapps/([a-z0-9-]+)/(install|remove|forget)", p)
         if mm and method == "POST":
             name, what = mm.groups()

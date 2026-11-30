@@ -18,7 +18,8 @@ class Onboard(unittest.TestCase):
 
     def test_a_good_descriptor_is_kept_and_listed_beside_the_catalog(self):
         out = self.d.xapp_onboard(DESC, None, [{"policy_type_id": 20100, "name": "handover", "description": "", "create_schema": {}}])
-        self.assertEqual(out, {"ok": True, "name": "kpimon", "version": "1.2.0"})
+        self.assertEqual({k: out[k] for k in ("ok", "name", "version", "private")},
+                         {"ok": True, "name": "kpimon", "version": "1.2.0", "private": False})
         kept = self.d.onboarded()
         self.assertEqual([x["name"] for x in kept], ["kpimon"])
         self.assertEqual(kept[0]["image"], "docker.io/adityagairola23/kpimon:1.2.0")
@@ -26,7 +27,36 @@ class Onboard(unittest.TestCase):
         self.assertIn("handover-xapp", names)
         self.assertIn("kpimon", names)
 
-    def test_a_bad_descriptor_is_refused_with_its_reasons_and_nothing_is_kept(self):
+    def test_an_image_from_any_registry_is_taken(self):
+        own = copy.deepcopy(DESC)
+        own["containers"][0]["image"].update(registry="ghcr.io", name="someone/kpimon")
+        self.assertTrue(self.d.xapp_onboard(own)["ok"])
+
+    def test_a_private_image_keeps_its_token_in_a_root_only_file_never_in_the_record(self):
+        import json
+        import os
+        own = copy.deepcopy(DESC)
+        own["containers"][0]["image"].update(registry="ghcr.io", name="someone/kpimon")
+        self.assertFalse(self.d.xapp_onboard(own, pull={"private": True})["ok"])          # user and token needed
+        out = self.d.xapp_onboard(own, pull={"private": True, "username": "me", "token": "s3cret"})
+        self.assertTrue(out["ok"] and out["private"])
+        d = self.d._onboard_dir() / "kpimon"
+        self.assertNotIn("s3cret", (d / "xapp.json").read_text())
+        self.assertEqual(json.loads((d / "pull.json").read_text())["token"], "s3cret")
+        self.assertEqual(os.stat(d / "pull.json").st_mode & 0o777, 0o600)
+        self.assertNotIn("s3cret", json.dumps(self.d.onboarded()))
+        self.d.xapp_onboard(own)                                                         # public again: the token goes
+        self.assertFalse((d / "pull.json").exists())
+
+    def test_a_form_becomes_the_standard_descriptor(self):
+        out = self.d.xapp_onboard(None, form={"name": "kpi-watch", "version": "0.1.0", "image": "acme/kpi-watch:0.1.0",
+                                              "http_port": 8080, "rx_messages": "RIC_INDICATION"})
+        self.assertTrue(out["ok"], out)
+        self.assertEqual(out["image"], "docker.io/acme/kpi-watch:0.1.0")
+        self.assertFalse(self.d.xapp_onboard(None, form={"name": "x", "version": "1.0.0", "image": "no tag"})["ok"])
+
+    def test_a_site_that_allows_one_registry_refuses_others_and_keeps_nothing(self):
+        self.d.cfg.xapp_registry = "docker.io/adityagairola23"
         bad = copy.deepcopy(DESC)
         bad["containers"][0]["image"].update(registry="ghcr.io", name="someone/kpimon")
         out = self.d.xapp_onboard(bad)
