@@ -481,7 +481,7 @@ class Deployer:
         phase = st.get("phase", "idle")
         t = self.cur
         out = {"target": t.name, "host": bool(t.info.get("host")), "address": t.info.get("address", ""), "phase": phase,
-               "deployed": phase in ("healthy", "degraded"), "deploying": phase == "deploying", "flavour": st.get("flavour"),
+               "deployed": phase in ("healthy", "degraded"), "deploying": phase == "deploying" and st.get("reason") != "removing", "stopping": phase == "deploying" and st.get("reason") == "removing", "flavour": st.get("flavour"),
                "since": st.get("healthy_at") or st.get("since"), "cycle": st.get("cycle", 0), "max_cycles": self.cfg.max_cycles,
                "reason": st.get("reason", ""), "healthy_once": bool(st.get("healthy_once")), "attempts": st.get("attempts", [])[-6:],
                "namespaces": [], "problems": [], "accepted": bool(st.get("accepted")), "components": [], "release": self.cfg.ref, "sha": self.cfg.sha,

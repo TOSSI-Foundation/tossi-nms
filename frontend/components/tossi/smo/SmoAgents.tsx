@@ -90,8 +90,8 @@ function SmoDeployAgent() {
   const answering = !!t.data;
   return (
     <SmoCard name="SMO deploy agent" role="Installs the SMO"
-      state={!answering ? (t.isPending ? "Reading" : "Not answering") : s?.deploying ? "Deploying" : problem(s?.phase) || "Reporting"}
-      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying ? "info" : problem(s?.phase) ? "warn" : "ok"}
+      state={!answering ? (t.isPending ? "Reading" : "Not answering") : s?.stopping ? "Stopping" : s?.deploying ? "Deploying" : problem(s?.phase) || "Reporting"}
+      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying || s?.stopping ? "info" : problem(s?.phase) ? "warn" : "ok"}
       rows={answering ? [
         { label: "Server", value: where(target) },
         { label: "SMO", value: s?.deployed ? s.flavour ?? "deployed" : "not deployed" },
@@ -108,8 +108,8 @@ function RicDeployAgent() {
   const answering = !!t.data;
   return (
     <SmoCard name="Near-RT RIC deploy agent" role="Installs the Near-RT RIC"
-      state={!answering ? (t.isPending ? "Reading" : "Not answering") : s?.deploying ? "Deploying" : problem(s?.phase) || "Reporting"}
-      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying ? "info" : problem(s?.phase) ? "warn" : "ok"}
+      state={!answering ? (t.isPending ? "Reading" : "Not answering") : s?.stopping ? "Stopping" : s?.deploying ? "Deploying" : problem(s?.phase) || "Reporting"}
+      tone={!answering ? (t.isPending ? "idle" : "warn") : s?.deploying || s?.stopping ? "info" : problem(s?.phase) ? "warn" : "ok"}
       rows={answering ? [
         { label: "Server", value: where(target) },
         { label: "In the SMO", value: rics.length ? `${rics.filter((r) => r.available).length} of ${rics.length} available` : "none registered" },

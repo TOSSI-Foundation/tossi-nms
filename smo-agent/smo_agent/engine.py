@@ -313,7 +313,7 @@ class Deployer:
         st = self.state()
         phase = st.get("phase", "idle")
         tgt = self.target()
-        out = {"target": tgt, "phase": phase, "deployed": phase in ("healthy", "degraded"), "deploying": phase == "deploying",
+        out = {"target": tgt, "phase": phase, "deployed": phase in ("healthy", "degraded"), "deploying": phase == "deploying" and st.get("reason") != "removing", "stopping": phase == "deploying" and st.get("reason") == "removing",
                "flavour": st.get("flavour"), "since": st.get("healthy_at") or st.get("since"), "cycle": st.get("cycle", 0),
                "max_cycles": self.cfg.max_cycles, "reason": st.get("reason", ""), "healthy_once": bool(st.get("healthy_once")),
                "selection": st.get("selection"), "attempts": st.get("attempts", [])[-6:], "namespaces": [], "problems": [],

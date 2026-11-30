@@ -62,6 +62,8 @@ export type Status = {
   deployed: boolean;
   /** a deploy job is installing it now: the pods that exist so far */
   deploying?: boolean;
+  /** a stop runs (the phase stays "deploying" inside the agent so nothing else starts; Q162) */
+  stopping?: boolean;
   flavour?: string;
   /** the components the SMO was deployed with (its choice), as the agent keeps it */
   selection?: Record<string, boolean>;
