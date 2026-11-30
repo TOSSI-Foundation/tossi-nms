@@ -38,6 +38,7 @@ function Field({ label, children, grow = 1 }: { label: string; children: React.R
 export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob, inPlan = false }: { admin: boolean; agentOn: boolean;
   compact?: boolean; ricUp?: boolean; onJob?: (job: { id: string; state: string }, label: string) => void; inPlan?: boolean }) {
   const qc = useQueryClient();
+  const [open, setOpen] = useState(false);                  // folded by default: the form opens on demand
   const [way, setWay] = useState<Way>("Image");
   // the image way
   const [name, setName] = useState("");
@@ -120,9 +121,20 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
     }
   };
 
+  if (!open)
+    return (
+      <Card>
+        <CardHead title="Bring your own xApp" meta="optional" />
+        <div className="t-card__body t-row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <span className="t-faint" style={{ flex: "1 1 260px" }}>Your own xApp image, from any registry, public or private.</span>
+          <button type="button" className="t-btn t-btn--sm" onClick={() => setOpen(true)}>Add your own xApp</button>
+        </div>
+      </Card>
+    );
   return (
     <Card>
-      <CardHead title="Bring your own xApp" meta="your image, from any registry" />
+      <CardHead title="Bring your own xApp" meta="optional"
+        actions={<button type="button" className="t-btn t-btn--sm" onClick={() => setOpen(false)}>Close</button>} />
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         {!compact && (
           <span className="t-faint">

@@ -1021,9 +1021,7 @@ function Builder({ w }: { w: DeployWindows }) {
         )}
         {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
         {ric && knownX.length > 0 && (
-          <Fold title="Bring your own xApp" tone="ric" summary="your image from any registry, public or private: then pick it in XAPPS above">
-            <ByoXapp admin={admin} agentOn compact inPlan />
-          </Fold>
+          <ByoXapp admin={admin} agentOn compact inPlan />
         )}
         {ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}
         {ric && (
