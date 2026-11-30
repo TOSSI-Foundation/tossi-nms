@@ -6,6 +6,7 @@
 // config-file.json. A private image: the registry user and a token, kept by the xApp deploy agent only (a root-only file),
 // used as the image pull secret at install, never shown again. The token stays in plain page state (never useDraft).
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, Seg } from "@/components/tossi/ui";
 import { xappApi } from "@/utils/xapp/api";
@@ -60,6 +61,12 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [added, setAdded] = useState("");                    // the xApp just added: offered to deploy at once
   const [deploying, setDeploying] = useState(false);
+  // which Near-RT RIC: each server with a RIC is one choice; the xApp joins only the RIC it is deployed on
+  const srv = useQuery({ queryKey: ["xapp", "targets"], enabled: !!added && agentOn, retry: false,
+    queryFn: () => xappApi<{ selected?: string; servers?: { name: string; address?: string; host?: boolean }[] }>("/targets") });
+  const [where, setWhere] = useState("");
+  const servers = srv.data?.servers ?? [];
+  const target = where || srv.data?.selected || "host";
   const [nameTouched, setNameTouched] = useState(false);
   const [versionTouched, setVersionTouched] = useState(false);
 
@@ -75,8 +82,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
   const deployNow = async () => {
     setDeploying(true);
     try {
-      const t = await xappApi<{ selected?: string }>("/targets");
-      const j = await xappApi<{ id?: string; state?: string; ok?: boolean; why?: string }>(`/xapps/${added}/install`, { target: t.selected || "host" });
+      const j = await xappApi<{ id?: string; state?: string; ok?: boolean; why?: string }>(`/xapps/${added}/install`, { target });
       if (j.id) {
         onJob?.({ id: j.id, state: j.state ?? "running" }, `${added} install`);
         setMsg({ ok: true, text: `Deploying ${added}: its log shows ${onJob ? "below" : "on the xApps page"}.` });
@@ -204,6 +210,11 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
             <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={deploying || !!block} onClick={deployNow}>
               {deploying ? "Starting…" : `Deploy ${added} now`}
             </button>
+            {servers.length > 1 && (
+              <select className="t-input" style={{ width: "auto" }} value={target} onChange={(e) => setWhere(e.target.value)} aria-label="Which Near-RT RIC">
+                {servers.map((x) => <option key={x.name} value={x.name}>{`RIC on ${x.host ? `${x.address || x.name} (this server)` : x.address || x.name}`}</option>)}
+              </select>
+            )}
             <span className="t-faint">or later from the xApp list</span>
           </div>
         ) : (

@@ -1626,7 +1626,21 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
             if i < tries - 1:
                 self.sleep(10)
         job.log(f"!! {name} did not register with the App Manager: its image must register itself (the xApp frameworks do)")
+        self._xapp_own_log(job, name)
         return False
+
+    def _xapp_own_log(self, job: Job, name: str) -> None:
+        """What the xApp's own log says when it did not register (live 2026-11-30: a sample xApp crashed at start
+        reading the RIC's database, the install only said "did not register"): its error lines, or its last lines."""
+        rc, out = self.sh(f"kubectl logs -n {xapps.NAMESPACE} -l app={xapps.NAMESPACE}-{name} --tail=80 2>&1", 30)
+        lines = [ln for ln in (out or "").splitlines() if ln.strip() and " sends: ts=" not in ln]
+        if rc != 0 or not lines:
+            return
+        err = [i for i, ln in enumerate(lines) if re.search(r"Traceback|panic:|Error|ERROR|Exception|FATAL", ln)]
+        shown = lines[err[0]:][-12:] if err else lines[-6:]
+        job.log(f"   the xApp's own log says ({'it crashed' if err else 'its last lines'}):")
+        for ln in shown:
+            job.log("   | " + ln[:220])
 
     def _a1_types(self, say, x: dict) -> bool:
         """Create every A1 policy type `x` serves that the RIC's A1 mediator lacks (through Kong on the RIC's node)."""
