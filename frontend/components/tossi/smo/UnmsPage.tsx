@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, type DeployWindows } from "@/components/tossi/deploy/windows";
 import { PageHead } from "@/components/tossi/ui";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { SmoProblem, SourceActions, TargetPick } from "./common";
@@ -24,7 +25,17 @@ function Body({ st, act, fresh }: { st: UStatus; act: Act; fresh: boolean }) {
   );
 }
 
+// every UNMS deploy is a window (Q154, operator 2026-11-30): its job kept, its log read from the SMO agent by the job's id
 export function UnmsPage() {
+  const w = useDeployWindows("unms");
+  return (
+    <DraftScope w={w}>
+      <UnmsWindow w={w} />
+    </DraftScope>
+  );
+}
+
+function UnmsWindow({ w }: { w: DeployWindows }) {
   const t = useTargets();
   const target = t.data?.selected ?? "";
   const jobsQ = useUJobs();
@@ -34,7 +45,8 @@ export function UnmsPage() {
   const issuesQ = useIssues(!running);
   const { admin, why } = useSmoAdmin();
   const refresh = useSmoRefresh();
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked = w.cur.job ?? (w.isFirst ? null : "");
+  const setPicked = (id: string | null) => { if (id) w.setJob(id); };
   const [open, setOpen] = useState(false);
   const was = useRef(false);
   useEffect(() => {
@@ -50,7 +62,8 @@ export function UnmsPage() {
   const id = pickJob(jobs, picked);
   return (
     <>
-      <PageHead title="UNMS overview" sub={SUB} actions={<SourceActions agentDown={false} fromCluster={false} agent="SMO" missing={MISSING} pick={<TargetPick disabled={!!running} />} />} />
+      <PageHead title="UNMS overview" sub={SUB} actions={<><NewDeployButton w={w} /><SourceActions agentDown={false} fromCluster={false} agent="SMO" missing={MISSING} pick={<TargetPick disabled={!!running} />} /></>} />
+      <DeployTabs w={w} />
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <IssueChip n={issues.length} onClick={() => setOpen(true)} />
       </div>

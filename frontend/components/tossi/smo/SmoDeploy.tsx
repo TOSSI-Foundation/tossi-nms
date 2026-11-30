@@ -2,7 +2,8 @@
 
 import { AgentSwitch } from "./AgentSwitch";
 import { failed } from "@/utils/cluster/view";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 import { Running } from "@/components/tossi/deploy/Running";
 import { SmoA1Card } from "./A1";
 import { UNMS_DEFAULT, UnmsCard, UnmsWithSmo, unmsWhy, useUnms, type UnmsChoice } from "./Unms";
@@ -207,7 +208,18 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
 
 /** TOSSI SMO, Deploy: choose what to install, check the cluster, start the deploy, watch its job, stop it.
  *  `tabs`: the Deploy page's switch (TossiCore, TossiRAN, Tossi SMO, Tossi NRT RIC) when this is its tab. */
+// every deploy is a window (Q154, operator 2026-11-30): its server, its choices and its job; opening a window again selects
+// its server in the agent, and its log is read from the agent by the job's id
 export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
+  const w = useDeployWindows("smo");
+  return (
+    <DraftScope w={w}>
+      <SmoDeployWindow tabs={tabs} w={w} />
+    </DraftScope>
+  );
+}
+
+function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   const fl = useFlavours();
   const ch = useChoices();
   const t = useTargets();
@@ -220,7 +232,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const jobs = useJobs();
   const refresh = useSmoRefresh();
   const { admin, why } = useSmoAdmin();
-  const [picks, setPicks] = useState<Record<string, boolean>>({});
+  const [picks, setPicks] = useDraft<Record<string, boolean>>("picks", {});
   const installK8s = true;               // the deploy agent decides (operator 2026-11-26)
   // the UNMS choice outlives a re-draw of this page (a deploy starting re-mounted it and the tick was lost: operator
   // 2026-11-27); kept in this page's memory only, never stored (it holds the password)
@@ -231,7 +243,21 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const smoElsewhere = (servers.data?.servers ?? [])
     .filter((x) => x.name !== target && x.facts?.phase && x.facts.phase !== "idle")
     .map((x) => ({ name: x.name, label: x.address || serverLabel(x.name) }));
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked = w.cur.job ?? null;
+  const setPicked = (id: string) => w.setJob(id);
+  // this window's server: kept with it; opening the window again selects it in the agent (once)
+  const [winTarget, setWinTarget] = useDraft("target", "");
+  const switched = useRef(false);
+  useEffect(() => {
+    if (!target) return;
+    if (!switched.current && winTarget && winTarget !== target) {
+      switched.current = true;
+      smoApi("/targets", { name: winTarget }).then(refresh).catch(() => undefined);
+      return;
+    }
+    switched.current = true;
+    if (target !== winTarget) setWinTarget(target);
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
   const [report, setReport] = useState<Report | null>(null);
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState("");
@@ -261,7 +287,7 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
   const rep = report && (report as Report & { key?: string }).key === key ? report : null;
   const list = jobs.data ?? [];
   const running = list.find((j) => j.state === "running");
-  const shown = picked ?? list[0]?.id ?? null;
+  const shown = picked ?? (w.isFirst ? list[0]?.id ?? null : null);
   const st = status.data;
   const h = healthOf(st);
 
@@ -304,7 +330,8 @@ export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
 
   return (
     <div className="t-deploy-page">
-      <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
+      <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} actions={<NewDeployButton w={w} />} />
+      <DeployTabs w={w} labelOf={(x) => (x.draft?.target as string) || undefined} />
       {tabs}
       <div className="t-grid t-ov-metrics"><AgentSwitch /></div>
       <Running what="SMO" servers={servers.data?.servers} label={serverLabel} selected={target}

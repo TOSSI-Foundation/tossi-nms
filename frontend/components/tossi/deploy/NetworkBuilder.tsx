@@ -4,7 +4,7 @@
 // xApps when picked. Every stack is chosen on a grid like the RAN flowchart (the RAN's own flowchart here); one box runs
 // the deploy agents these choices need; one Deploy. The core deploy agent runs the plan (deploy_agent/plan.py): each part
 // by its own deploy agent, the links (core<->RAN, E2, A1) made because both ends are picked.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, PageHead, Pill } from "@/components/tossi/ui";
 import { RicTerm } from "@/components/tossi/ric/common";
@@ -19,7 +19,8 @@ import { useRicStatus } from "@/utils/ric/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
 import { useXappList } from "@/utils/xapp/api";
-import { checkPlan, destroyPlan, startPlan, usePlanJob, type Fit, type Plan, type PlanStep } from "@/utils/plan";
+import { checkPlan, destroyPlan, startPlan, usePlanJob, usePlanJobById, type Fit, type Plan, type PlanStep } from "@/utils/plan";
+import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 
 const TONE: Record<string, "ok" | "warn" | "info" | "idle" | "danger"> = {
   ok: "ok", running: "info", waiting: "idle", skipped: "idle", failed: "danger", interrupted: "warn",
@@ -457,7 +458,18 @@ const SHORT: Record<string, string> = {
 };
 const NONRT = ["pms", "ics", "gateway", "kong", "a1sim", "a1controller", "topology", "dmaap", "dme", "rappmanager", "capif", "servicemanager", "ranpm"];
 
+// every deploy is a window (Q154, operator 2026-11-30): "Start a new deploy" opens a new one, the earlier ones stay as tabs
+// with their choices (useDraft; never a password or a SIM key) and their own log (the plan job by its id)
 export function NetworkBuilder() {
+  const w = useDeployWindows("network");
+  return (
+    <DraftScope w={w}>
+      <Builder w={w} />
+    </DraftScope>
+  );
+}
+
+function Builder({ w }: { w: DeployWindows }) {
   const admin = useAuth().user?.role === 1;
   const qc = useQueryClient();
   const tq = useQuery({ queryKey: ["deploy", "targets"], queryFn: getTargets, retry: false, refetchInterval: 30_000 });
@@ -468,53 +480,56 @@ export function NetworkBuilder() {
   const job = usePlanJob();
 
   // core
-  const [coreAt, setCoreAt] = useState("host");
+  const [coreAt, setCoreAt] = useDraft("coreAt", "host");
   const coreHere = (tq.data ?? []).find((t) => t.name === coreAt);
   const was = (coreHere?.answers ?? null) as { upf_type?: string; upf_mode?: string; dnns?: { dnn: string }[] } | null;
-  const [upf, setUpf] = useState("bess");
-  const [mode, setMode] = useState("af_packet");
-  const [dnnPick, setDnnPick] = useState<string[]>(["internet"]);    // internet, IMS or both: one at least
-  const [mcx, setMcx] = useState(false);
-  const [senf, setSenf] = useState<boolean | null>(null);   // Sensing: null = as it is (on by default), else the choice
+  const [upf, setUpf] = useDraft("upf", "bess");
+  const [mode, setMode] = useDraft("mode", "af_packet");
+  const [dnnPick, setDnnPick] = useDraft<string[]>("dnnPick", ["internet"]);    // internet, IMS or both: one at least
+  const [mcx, setMcx] = useDraft("mcx", false);
+  const [senf, setSenf] = useDraft<boolean | null>("senf", null);   // Sensing: null = as it is (on by default), else the choice
+  // a window opened again keeps its own choices: what runs only fills a new window
+  const restored = useRef(Object.keys(w.cur.draft ?? {}).length > 0);
   useEffect(() => {                                    // a core that runs: its grid starts from what it runs
     if (!was) return;
+    if (restored.current) { restored.current = false; return; }
     if (was.upf_type) setUpf(was.upf_type);
     if (was.upf_mode) setMode(was.upf_mode);
     const names = (was.dnns ?? []).map((d) => d.dnn).filter((d) => d === "internet" || d === "ims");
     setDnnPick(names.length ? names : ["internet"]);
   }, [coreAt, !!was]); // eslint-disable-line react-hooks/exhaustive-deps
   // ran
-  const [ranAt, setRanAt] = useState("host");
-  const [stack, setStack] = useState("");
+  const [ranAt, setRanAt] = useDraft("ranAt", "host");
+  const [stack, setStack] = useDraft("stack", "");
   // smo
-  const [smo, setSmo] = useState(false);
-  const [smoAt, setSmoAt] = useState("host");
-  const [comps, setComps] = useState<Record<string, boolean>>({});
-  const [unms, setUnms] = useState(false);
+  const [smo, setSmo] = useDraft("smo", false);
+  const [smoAt, setSmoAt] = useDraft("smoAt", "host");
+  const [comps, setComps] = useDraft<Record<string, boolean>>("comps", {});
+  const [unms, setUnms] = useDraft("unms", false);
   // UNMS signs in as admin with a password of 8+ characters: no default can work, so it is asked (operator 2026-11-29)
   const [unmsPw, setUnmsPw] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [unmsAif, setUnmsAif] = useState(true);         // UNMS with its AI Factory (the SMO agent's own choice)
+  const [unmsAif, setUnmsAif] = useDraft("unmsAif", true);         // UNMS with its AI Factory (the SMO agent's own choice)
   // ric + xApps
-  const [ric, setRic] = useState(false);
-  const [ricAt, setRicAt] = useState("host");
-  const [xapps, setXapps] = useState<string[]>([]);
+  const [ric, setRic] = useDraft("ric", false);
+  const [ricAt, setRicAt] = useDraft("ricAt", "host");
+  const [xapps, setXapps] = useDraft<string[]>("xapps", []);
   // E2: the RAN stacks the RIC serves ("here" = this deploy's stack; "server|stack" = one of ours that runs);
   // A1: the RICs the SMO controls ("here" = this deploy's RIC; else a RIC our RIC agent deployed). Only our own stacks:
   // never a stack TOSSI did not deploy (operator 2026-11-29: security)
-  const [e2Pick, setE2Pick] = useState<string[]>(["here"]);
-  const [a1Pick, setA1Pick] = useState<string[]>(["here"]);
+  const [e2Pick, setE2Pick] = useDraft<string[]>("e2Pick", ["here"]);
+  const [a1Pick, setA1Pick] = useDraft<string[]>("a1Pick", ["here"]);
 
-  const [coreEdits, setCoreEdits] = useState<Record<string, string>>({});
+  const [coreEdits, setCoreEdits] = useDraft<Record<string, string>>("coreEdits", {});
   // subscribers (Q156, operator 2026-11-30: "they should get IMSI, key, OPc, not names like test SIM"): keep what the core
   // has, none, or a list the operator sees and edits: each row an IMSI, its K and OPc, and how many SIMs count up from it.
   // K and OPc are used for this deploy and never stored (plain state, not the page's saved choices).
-  const [sims, setSims] = useState<"keep" | "none" | "list">("keep");
+  const [sims, setSims] = useDraft<"keep" | "none" | "list">("sims", "keep");
   const [simRows, setSimRows] = useState<SimRow[]>([]);
   const [showKeys, setShowKeys] = useState(false);
-  const [k8s, setK8s] = useState(true);
-  const [ranSaved, setRanSaved] = useState(false);   // the RAN configs were saved here: a running stack is deployed again       // install Kubernetes on a server that has none (SMO / RIC configs)
-  const [ranEdits, setRanEdits] = useState<Record<string, string>>({});
+  const [k8s, setK8s] = useDraft("k8s", true);
+  const [ranSaved, setRanSaved] = useDraft("ranSaved", false);   // the RAN configs were saved here: a running stack is deployed again       // install Kubernetes on a server that has none (SMO / RIC configs)
+  const [ranEdits, setRanEdits] = useDraft<Record<string, string>>("ranEdits", {});
   const [problems, setProblems] = useState<string[]>([]);
   const [preview, setPreview] = useState<PlanStep[]>([]);
   const [fit, setFit] = useState<Fit[]>([]);
@@ -589,13 +604,6 @@ export function NetworkBuilder() {
     return () => clearTimeout(t);
   }, [plan]);
 
-  // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
-  const startNew = () => {
-    setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false); setSenf(null);
-    setRanAt("host"); setStack(""); setRanSaved(false); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimRows([]); setShowKeys(false); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false); setUnmsAif(true);
-    setRic(false); setRicAt("host"); setXapps([]); setE2Pick(["here"]); setA1Pick(["here"]); setErr(""); setProblems([]); setPreview([]); setFit([]);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
   const running = job.data?.job?.state === "running";
   const block = !admin ? "Only an admin deploys a network" : running ? "A deploy is running" : !plan.ran.stack ? "Pick a RAN stack on its flowchart" :
     problems.length ? "The choices have problems (see above)" : simBad.length ? `Subscribers: ${simBad[0]}` : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
@@ -603,14 +611,19 @@ export function NetworkBuilder() {
     setErr("");
     setBusy(true);
     try {
-      await startPlan(plan);
+      const r = await startPlan(plan);
+      if (r.job?.id) w.setJob(r.job.id, `${plan.ran.stack}${plan.smo ? " + SMO" : ""}${plan.ric ? " + RIC" : ""}`);
       qc.invalidateQueries({ queryKey: ["deploy", "plan"] });
     } catch (e) {
       setErr((e as Error).message);
     }
     setBusy(false);
   };
-  const j = job.data?.job;
+  // the open window's job: its own (read by id; the newest one live), or, in the first window, the agent's newest
+  const latest = job.data?.job ?? null;
+  const own = usePlanJobById(w.cur.job && latest?.id !== w.cur.job && latest?.of !== w.cur.job ? w.cur.job : null);
+  const j = w.cur.job ? (latest && (latest.id === w.cur.job || latest.of === w.cur.job) ? latest : own.data?.job ?? null) : w.isFirst ? latest : null;
+  const isLatest = !!j && j.id === latest?.id;
   const knownX = xq.data?.xapps ?? [];
   const smoRows = (keys: string[], label: string): Row | null => {
     const opts = keys.filter((k) => choices.some((c) => c.key === k)).map((k) => { const full = choices.find((c) => c.key === k)!.name; return { k, label: SHORT[k] ?? full, hint: full }; });
@@ -621,7 +634,8 @@ export function NetworkBuilder() {
   return (
     <div className="t-ran-tabs t-stack t-builder" style={{ gap: 16 }}>
       <PageHead title="Deploy a network" sub="TossiCore and TossiRAN, with TOSSI SMO, the Near-RT RIC and xApps when you pick them. Each part is deployed by its own agent and they are connected for you."
-        actions={<button type="button" className="t-btn" onClick={startNew}><Icon.plus size={15} /> Start a new deploy</button>} />
+        actions={<NewDeployButton w={w} />} />
+      <DeployTabs w={w} stateOf={(id, first) => (id && id === latest?.id ? latest.state : id ? "ran" : first && latest ? latest.state : "new")} />
 
       <AgentsBox picks={{ smo, ric, xapps }} />
 
@@ -781,7 +795,8 @@ export function NetworkBuilder() {
         <Section title={j.kind === "destroy" ? "Last destroy" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{j.state}</Pill>}>
           <JobBanner j={j} />
           <Steps steps={j.steps} />
-          <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
+          {isLatest ? <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
+            : <span className="t-faint">An earlier deploy: Destroy takes down only what the newest deploy made.</span>}
           <RicTerm title={`deploy ${j.id}`} state={j.state === "running" ? "running" : undefined} text={j.lines.join("\n")} />
         </Section>
       )}

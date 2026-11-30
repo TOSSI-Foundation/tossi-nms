@@ -2,7 +2,8 @@
 
 import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { failed } from "@/utils/cluster/view";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 import { Card, CardHead, Empty, Kv, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
@@ -185,7 +186,18 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
 
 /** TOSSI NRT RIC, Deploy: choose the server, see what is installed, check the server, deploy, reinstall, keep or stop the RIC, and watch the job.
  *  `tabs`: the Deploy page's switch (TossiCore, TossiRAN, Tossi SMO, Tossi NRT RIC) when this is its tab. */
+// every deploy is a window (Q154, operator 2026-11-30): its server, its choices and its job; opening a window again selects
+// its server in the agent, and its log is read from the agent by the job's id
 export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
+  const w = useDeployWindows("ric");
+  return (
+    <DraftScope w={w}>
+      <RicDeployWindow tabs={tabs} w={w} />
+    </DraftScope>
+  );
+}
+
+function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   const fl = useFlavours();
   const t = useTargets();
   const target = t.data?.selected;
@@ -198,7 +210,21 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
   const refresh = useRicRefresh();
   const { admin, why } = useRicAdmin();
   const installK8s = true;               // the deploy agent decides (operator 2026-11-26)
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked = w.cur.job ?? null;
+  const setPicked = (id: string) => w.setJob(id);
+  // this window's server: kept with it; opening the window again selects it in the agent (once)
+  const [winTarget, setWinTarget] = useDraft("target", "");
+  const switched = useRef(false);
+  useEffect(() => {
+    if (!target) return;
+    if (!switched.current && winTarget && winTarget !== target) {
+      switched.current = true;
+      ricApi("/targets", { name: winTarget }).then(refresh).catch(() => undefined);
+      return;
+    }
+    switched.current = true;
+    if (target !== winTarget) setWinTarget(target);
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
   const [report, setReport] = useState<(Report & { key?: string }) | null>(null);
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState("");
@@ -225,7 +251,7 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
   const rep = report && report.key === key ? report : null;
   const list = jobs.data ?? [];
   const running = list.find((j) => j.state === "running");
-  const shown = picked ?? list[0]?.id ?? null;
+  const shown = picked ?? (w.isFirst ? list[0]?.id ?? null : null);
   const st = status.data;
   const h = healthOf(st);
 
@@ -261,7 +287,8 @@ export function RicDeploy({ tabs }: { tabs?: ReactNode }) {
 
   return (
     <div className="t-deploy-page">
-      <PageHead title={tabs ? "Deploy" : "Deploy Near-RT RIC"} sub={tabs ? SUB_TAB : SUB} />
+      <PageHead title={tabs ? "Deploy" : "Deploy Near-RT RIC"} sub={tabs ? SUB_TAB : SUB} actions={<NewDeployButton w={w} />} />
+      <DeployTabs w={w} labelOf={(x) => (x.draft?.target as string) || undefined} />
       {tabs}
       <div className="t-grid t-ov-metrics">
         <ServiceSwitch unit="tossi-ric-deploy" what="the Near-RT RIC deploy agent" invalidate={["ric"]}

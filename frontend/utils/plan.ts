@@ -14,7 +14,7 @@ export type PlanStep = { id: string; title: string; part?: string; state?: strin
 /** a server and what the plan places on it: ok (>= recommended), low (runs, may be slow), no (cannot run), unknown */
 export type Fit = { server: string; parts: string[]; level: "ok" | "low" | "no" | "unknown"; says: string; estimate: boolean;
   facts: { cpus: number; mem_gb: number; disk_free_gb: number } | null; min: number[]; rec: number[] };
-export type PlanJob = { id: string; kind?: string; state: string; started: number; ended: number | null; lines: string[]; steps: PlanStep[]; plan: Plan };
+export type PlanJob = { id: string; kind?: string; of?: string; state: string; started: number; ended: number | null; lines: string[]; steps: PlanStep[]; plan: Plan };
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/deploy${path}`, {
@@ -32,7 +32,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 export const checkPlan = (plan: Plan) => call<{ ok: boolean; problems: string[]; steps: PlanStep[]; fit?: Fit[] }>("/plan/check", { plan });
 
 export async function startPlan(plan: Plan) {
-  const r = await call<{ ok: boolean; problems?: string[]; why?: string }>("/plan", { plan });
+  const r = await call<{ ok: boolean; problems?: string[]; why?: string; job?: PlanJob }>("/plan", { plan });
   if (!r.ok) throw new Error(r.problems?.join("; ") || r.why || "The plan was refused.");
   return r;
 }
@@ -50,4 +50,14 @@ export const usePlanJob = () =>
     queryFn: () => call<{ job: PlanJob | null; destroy?: PlanStep[] }>("/plan"),
     retry: false,
     refetchInterval: (q) => (q.state.data?.job?.state === "running" ? 3000 : 30_000),
+  });
+
+/** an earlier plan job by its id (a deploy window's own log, Q154): read again while it runs */
+export const usePlanJobById = (id: string | null) =>
+  useQuery({
+    queryKey: ["deploy", "plan", "job", id],
+    queryFn: () => call<{ job: PlanJob }>(`/plan/jobs/${encodeURIComponent(id as string)}`),
+    enabled: !!id,
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.job?.state === "running" ? 3000 : false),
   });
