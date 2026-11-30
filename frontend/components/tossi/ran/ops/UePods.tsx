@@ -233,7 +233,11 @@ function RunUes({
   const [first, setFirst] = useState<string>();
   const [more, setMore] = useState("2");
   const [busy, setBusy] = useState("");
-  const g = gnb ?? v.rfsim ?? v.servers[0]?.addr ?? "";
+  // the gNB the UEs attach to: the one picked, else the saved one only while it still runs (Q190, live 11-30: a stale saved
+  // "rfsim-gnb-rfsim.default" was sent while the list showed the running one), else the first running one
+  const g = gnb ?? (v.servers.some((x) => x.addr === v.rfsim) ? v.rfsim : v.servers[0]?.addr) ?? "";
+  // where they run: the RAN deploy agent's server, the one the gNB runs on (the UEs reach it inside that cluster)
+  const where = useRanPoll<{ selected?: string }>("/api/deploy/targets", 30000).data?.selected;
   const count = n ?? v.ues;
   const running = v.job?.state === "running";
   const now = Number(v.ues) || 0;
