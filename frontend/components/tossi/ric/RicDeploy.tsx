@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanBanner } from "@/components/tossi/deploy/PlanBanner";
 import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
 import { failed } from "@/utils/cluster/view";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -288,6 +289,7 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   return (
     <div className="t-deploy-page">
       <PageHead title={tabs ? "Deploy" : "Deploy Near-RT RIC"} sub={tabs ? SUB_TAB : SUB} actions={<NewDeployButton w={w} />} />
+      <PlanBanner parts={["TOSSI NRT RIC", "E2 RAN-RIC", "A1 SMO-RIC", "XAPP"]} name="TOSSI NRT RIC" />
       <DeployTabs w={w} labelOf={(x) => (x.draft?.target as string) || undefined} />
       {tabs}
       <div className="t-grid t-ov-metrics">

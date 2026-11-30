@@ -6559,3 +6559,41 @@ button.t-orch__row {
 
 // Q182: a cancelled deploy's lines
 .t-planterm__end.is-cancel { color: #0b1220; background: #f6c177; }
+
+// Q187: the deploy's steps as aligned rows: number, part, what, state, time; the result under "what"
+.t-steps { display: grid; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.t-steps__row {
+  display: grid; grid-template-columns: 2.2em 11.5em minmax(0, 1fr) 6.5em 6.5em; column-gap: 12px; row-gap: 2px;
+  align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 14px;
+  &:first-child { border-top: 0; }
+  &.is-running { background: color-mix(in srgb, var(--selected) 8%, var(--surface)); }
+  &.is-failed { background: color-mix(in srgb, var(--danger-fg) 6%, var(--surface)); }
+  &.is-skipped, &.is-waiting { color: var(--text-muted); }
+}
+.t-steps__n { color: var(--text-muted); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.t-steps__part { font-size: 11.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-steps__part.is-core { color: #0f9c8e; } .t-steps__part.is-ran { color: #2f7fc1; } .t-steps__part.is-ric { color: #7c55c7; }
+.t-steps__part.is-smo { color: #c9861a; } .t-steps__part.is-xapp { color: #c2417e; } .t-steps__part.is-link, .t-steps__part.is-plain { color: var(--text-muted); }
+.t-steps__title { font-weight: 600; color: var(--heading); min-width: 0; }
+.t-steps__row.is-running .t-steps__title { font-weight: 800; }
+.t-steps__time { text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.t-steps__said { grid-column: 3 / -1; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .t-steps__row { grid-template-columns: 2em minmax(0, 1fr) auto; }
+  .t-steps__part { grid-column: 2; } .t-steps__title { grid-column: 2 / -1; } .t-steps__time { display: none; }
+  .t-steps__said { grid-column: 2 / -1; }
+}
+
+// Q189 (operator 2026-11-30: "too much colouring"): calmer log. A part header is bold text with a thin coloured edge, not a
+// coloured chip; the lines under it are grey; OK stays a soft green, FAILED red; the last line is outlined, not filled
+.t-planterm__part { background: transparent !important; color: #e6edf3; padding: 0 0 0 8px; border-left: 3px solid #a0aec0; border-radius: 0; font-size: 14.5px; }
+.t-planterm__part.is-core { border-left-color: #4fd1c5; } .t-planterm__part.is-ran { border-left-color: #63b3ed; }
+.t-planterm__part.is-ric { border-left-color: #b794f4; } .t-planterm__part.is-smo { border-left-color: #f6c177; }
+.t-planterm__part.is-xapp { border-left-color: #f687b3; }
+.t-planterm__tag, .t-planterm__tag[class*="is-"] { color: #8b98a5 !important; font-weight: 600; }
+.t-planterm__ok { color: #8fd19e; } .t-planterm__ok b { font-weight: 700; }
+.t-planterm__end.is-ok { background: transparent; color: #8fd19e; border: 1px solid #3f7f50; }
+.t-planterm__end.is-bad { background: transparent; color: #ff9b94; border: 1px solid #8e3a35; }
+.t-planterm__end.is-cancel { background: transparent; color: #f6c177; border: 1px solid #8a6a2f; }
+.t-steps__part[class*="is-"] { color: var(--text-muted); }
+.t-steps__row.is-running .t-steps__part { color: var(--selected); }

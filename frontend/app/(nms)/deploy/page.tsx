@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanBanner } from "@/components/tossi/deploy/PlanBanner";
 import { DeployOnly } from "@/components/tossi/deploy/scope";
 import { NetworkBuilder } from "@/components/tossi/deploy/NetworkBuilder";
 import { CoreAgentTile } from "@/components/tossi/smo/AgentSwitch";
@@ -1309,6 +1310,7 @@ function DeployView() {
           </button>
         }
       />
+      <PlanBanner parts={["TOSSI CORE"]} name="TossiCore" />
       <AssistBox domain="core" label="TossiCore" />
 
       {tabs}

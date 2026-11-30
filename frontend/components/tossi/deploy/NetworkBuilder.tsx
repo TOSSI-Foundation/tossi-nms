@@ -297,17 +297,26 @@ function FitRows({ fit, servers }: { fit: Fit[]; servers: DeployTarget[] }) {
   );
 }
 
+/** the deploy's steps as aligned rows (Q187): number · part · what · state · time, its result on the line under it */
 function Steps({ steps }: { steps: PlanStep[] }) {
+  const running = steps.some((s) => s.state === "running");
+  const now = useNow(running);
   return (
-    <ol className="t-stack" style={{ gap: 6, margin: 0, paddingLeft: 20 }}>
-      {steps.map((s) => (
-        <li key={s.id} className={s.state === "running" ? "is-running" : s.state === "failed" ? "is-failed" : undefined}>
-          {s.part && <b className="t-steppart">{s.part}</b>}<span>{s.title}</span>{" "}
-          {s.state && <Pill tone={TONE[s.state] ?? "idle"} dot={false}>{s.state}</Pill>}
-          {s.said && <div className="t-faint" style={{ wordBreak: "break-word" }}>{s.said}</div>}
-        </li>
-      ))}
-    </ol>
+    <div className="t-steps" role="list">
+      {steps.map((s, i) => {
+        const t = s.started ? (s.ended ?? (s.state === "running" ? now : undefined)) : undefined;
+        return (
+          <div key={s.id} role="listitem" className={`t-steps__row${s.state ? ` is-${s.state}` : ""}`}>
+            <span className="t-steps__n">{i + 1}</span>
+            <span className={`t-steps__part ${partTone(s.part || "")}`}>{s.part || ""}</span>
+            <span className="t-steps__title">{s.title}</span>
+            <span className="t-steps__state">{s.state && <Pill tone={TONE[s.state] ?? "idle"} dot={false}>{s.state}</Pill>}</span>
+            <span className="t-steps__time">{t && s.started ? took(t - s.started) : ""}</span>
+            {s.said && <span className="t-steps__said">{s.said}</span>}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

@@ -4,6 +4,7 @@
 // what runs (read from the cluster, so it shows when the xApp deploy agent is off: Q124), "Deploy an xApp" = which xApp +
 // where + Deploy (again for a 2nd and 3rd one), Remove, and the agent's on/off switch. An own xApp from its descriptor
 // only under Advanced. No E2 box (Q123: the gNBs are on the NRT RIC page).
+import { PlanBanner } from "@/components/tossi/deploy/PlanBanner";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -221,6 +222,7 @@ export function XappsPage() {
   return (
     <>
       <PageHead title="xApps" sub="Apps on the Near-RT RIC: what runs, deploy one more, remove one." actions={ricUp ? <NewDeployButton w={w} /> : undefined} />
+      <PlanBanner parts={["XAPP"]} name="xApps" />
       <div className="t-grid t-ov-metrics">
         <Stat icon="coordinator" label="Near-RT RIC" value={rv.pending || rv.error ? "—" : <HealthPill h={h} />} sub={ricUp ? undefined : "Deploy it on TOSSI NRT RIC"}
           bar={h === "ok" ? "leaf" : "navy"} />

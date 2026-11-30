@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanBanner } from "@/components/tossi/deploy/PlanBanner";
 import { AgentSwitch } from "./AgentSwitch";
 import { failed } from "@/utils/cluster/view";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -331,6 +332,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   return (
     <div className="t-deploy-page">
       <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} actions={<NewDeployButton w={w} />} />
+      <PlanBanner parts={["TOSSI SMO", "A1 SMO-RIC"]} name="TOSSI SMO" />
       <DeployTabs w={w} labelOf={(x) => (x.draft?.target as string) || undefined} />
       {tabs}
       <div className="t-grid t-ov-metrics"><AgentSwitch /></div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanBanner } from "@/components/tossi/deploy/PlanBanner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, type DeployWindows } from "@/components/tossi/deploy/windows";
 import { PageHead } from "@/components/tossi/ui";
@@ -63,6 +64,7 @@ function UnmsWindow({ w }: { w: DeployWindows }) {
   return (
     <>
       <PageHead title="UNMS overview" sub={SUB} actions={<><NewDeployButton w={w} /><SourceActions agentDown={false} fromCluster={false} agent="SMO" missing={MISSING} pick={<TargetPick disabled={!!running} />} /></>} />
+      <PlanBanner parts={["TOSSI SMO UNMS"]} name="UNMS + AIF" />
       <DeployTabs w={w} />
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         <IssueChip n={issues.length} onClick={() => setOpen(true)} />

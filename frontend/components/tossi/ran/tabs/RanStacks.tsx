@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanBanner } from "@/components/tossi/deploy/PlanBanner";
 import { RadioBox } from "@/components/tossi/ran/RadioBox";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -2422,7 +2423,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
       .then(refresh)
       .catch((e: Error) => setErr(e.message));
 
-  const head = <PageHead title="Deploy" />;
+  const head = <><PageHead title="Deploy" /><PlanBanner parts={["TOSSI RAN", "CORE-RAN LINK", "E2 RAN-RIC"]} name="TossiRAN" /></>;
   const PickerOf = isac ? IsacPicker : StackPicker;
   if (!data)
     return (
