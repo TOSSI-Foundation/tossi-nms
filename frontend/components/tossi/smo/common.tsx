@@ -95,8 +95,9 @@ export const HEALTH_TEXT: Record<Health, string> = {
 export const COMPONENT_TONE: Record<"running" | "starting" | "failed", Tone> = { running: "ok", starting: "warn", failed: "danger" };
 export const COMPONENT_TEXT: Record<"running" | "starting" | "failed", string> = { running: "Up", starting: "Starting", failed: "Failed" };
 
-export function HealthPill({ h }: { h: Health }) {
-  return <Pill tone={HEALTH_TONE[h]}>{HEALTH_TEXT[h]}</Pill>;
+export function HealthPill({ h, stopping = false }: { h: Health; stopping?: boolean }) {
+  // a stop keeps the agent's phase "deploying" (nothing else starts meanwhile): said as Stopping, not Installing (Q162)
+  return stopping ? <Pill tone="info">Stopping</Pill> : <Pill tone={HEALTH_TONE[h]}>{HEALTH_TEXT[h]}</Pill>;
 }
 
 // how a job log line reads: a section, a command, an error

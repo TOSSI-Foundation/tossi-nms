@@ -44,7 +44,7 @@ export function RicOverview() {
       <PageHead title="Near-RT RIC" sub={SUB} actions={<SourceActions agentDown={agentDown} fromCluster={fromCluster} agent="Near-RT RIC" missing="deploying, registration with the SMO and the server list" pick={<TargetPick />} />} />
       <AssistBox domain="ric" label="the Near-RT RIC" />
       <div className="t-grid t-ov-metrics">
-        <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here ? (st?.release ? `Release ${st.release}` : "Read from the cluster") : st?.foreign ? "A RIC is here that this agent did not install" : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
+        <Stat icon="coordinator" label="State" value={<HealthPill h={h} stopping={!!st?.stopping} />} sub={here ? (st?.release ? `Release ${st.release}` : "Read from the cluster") : st?.foreign ? "A RIC is here that this agent did not install" : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
         <Stat icon="servers" label="Components" value={here ? upText(comps).replace(" components up", "") : "—"} sub={here ? "up" : undefined} />
         <Stat icon="clock" label={h === "starting" ? "Installing for" : "Up for"} value={here ? since(st?.since) : "—"} sub={st?.accepted ? "kept as it is by the operator" : undefined} />
       </div>

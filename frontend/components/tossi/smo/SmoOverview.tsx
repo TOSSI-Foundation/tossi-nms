@@ -25,7 +25,7 @@ export function SmoOverview() {
       <PageHead title="SMO" sub={SUB} actions={<SourceActions agentDown={agentDown} fromCluster={fromCluster} agent="SMO" missing="deploying, the server list and the install history" pick={<TargetPick />} />} />
       <AssistBox domain="smo" label="the SMO" />
       <div className="t-grid t-ov-metrics">
-        <Stat icon="coordinator" label="State" value={<HealthPill h={h} />} sub={here ? (st?.flavour ? `Flavour ${st.flavour}` : "Read from the cluster") : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
+        <Stat icon="coordinator" label="State" value={<HealthPill h={h} stopping={!!st?.stopping} />} sub={here ? (st?.flavour ? `Flavour ${st.flavour}` : "Read from the cluster") : "Nothing deployed here"} bar={h === "failing" ? "rose" : h === "ok" ? "leaf" : "navy"} />
         <Stat icon="servers" label="Components" value={here ? upText(comps).replace(" components up", "") : "—"} sub={here ? "up" : undefined} />
         <Stat icon="clock" label={h === "starting" ? "Installing for" : "Up for"} value={here ? since(st?.since) : "—"} sub={st?.accepted ? "kept as it is by the operator" : undefined} />
       </div>
