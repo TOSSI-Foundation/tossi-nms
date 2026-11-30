@@ -86,7 +86,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		// an agent or TOSSI service started / stopped / restarted (agent_control): an admin's
 		case method == http.MethodPost && (agentAction.MatchString(path) || path == "/change" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/mcx/users"):
 			adminForward(c)
-		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run" || path == "/kubernetes" || path == "/plan"):
+		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kb/run" || path == "/kubernetes" || path == "/plan" || path == "/plan/destroy"):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"ok": false, "why": "no such deploy endpoint"})

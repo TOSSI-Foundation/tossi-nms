@@ -18,7 +18,7 @@ import { smoApi, useChoices } from "@/utils/smo/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
 import { useXappList } from "@/utils/xapp/api";
-import { checkPlan, startPlan, usePlanJob, type Fit, type Plan, type PlanStep } from "@/utils/plan";
+import { checkPlan, destroyPlan, startPlan, usePlanJob, type Fit, type Plan, type PlanStep } from "@/utils/plan";
 
 const TONE: Record<string, "ok" | "warn" | "info" | "idle" | "danger"> = {
   ok: "ok", running: "info", waiting: "idle", skipped: "idle", failed: "danger", interrupted: "warn",
@@ -259,6 +259,48 @@ function Steps({ steps }: { steps: PlanStep[] }) {
   );
 }
 
+// ---- take down what the last deploy made (Q143): each part by its own agent, in reverse; asks first ----------------------------
+function DestroyBox({ undo, admin, busy, onDone }: { undo: PlanStep[]; admin: boolean; busy: boolean; onDone: () => void }) {
+  const [ask, setAsk] = useState(false);
+  const [err, setErr] = useState("");
+  const [working, setWorking] = useState(false);
+  if (!undo.length) return null;
+  const go = async () => {
+    setErr("");
+    setWorking(true);
+    try {
+      await destroyPlan("destroy");
+      setAsk(false);
+      onDone();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setWorking(false);
+  };
+  return (
+    <div className="t-stack" style={{ gap: 8 }}>
+      {!ask ? (
+        <div>
+          <button type="button" className="t-btn t-btn--danger" disabled={!admin || busy} title={admin ? undefined : "Only an admin destroys"} onClick={() => setAsk(true)}>
+            Destroy what this deploy made
+          </button>
+        </div>
+      ) : (
+        <div className="t-banner t-banner--warn t-stack" style={{ gap: 8, display: "grid" }}>
+          <b>These are taken down, in this order, each by its own agent:</b>
+          <ol style={{ margin: 0, paddingLeft: 20 }}>{undo.map((u) => <li key={u.id}>{u.title}</li>)}</ol>
+          <span>What this deploy only kept (it ran already) stays as it is.</span>
+          <span className="t-row" style={{ gap: 6 }}>
+            <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={working} onClick={go}>{working ? "Starting…" : "Yes, destroy"}</button>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => setAsk(false)}>Keep</button>
+          </span>
+        </div>
+      )}
+      {err && <div className="t-banner t-banner--warn"><span>{err}</span></div>}
+    </div>
+  );
+}
+
 // ---- the page -----------------------------------------------------------------------------------------------------------------
 const INTERNET = { dnn: "internet", ue_pool: "172.250.0.0/16", five_qi: 9, arp: 6, ambr_dl_mbps: 1000, ambr_ul_mbps: 200 };
 /** a strong password for UNMS's admin (16 letters and digits, from the browser's secure random) */
@@ -328,7 +370,8 @@ export function NetworkBuilder() {
   const [sims, setSims] = useState<"keep" | "none" | "preset" | "test" | "block">("keep");
   const [simCount, setSimCount] = useState("4");
   const [simBlock, setSimBlock] = useState({ first_imsi: "", key: "", opc: "" });
-  const [k8s, setK8s] = useState(true);       // install Kubernetes on a server that has none (SMO / RIC configs)
+  const [k8s, setK8s] = useState(true);
+  const [ranSaved, setRanSaved] = useState(false);   // the RAN configs were saved here: a running stack is deployed again       // install Kubernetes on a server that has none (SMO / RIC configs)
   const [ranEdits, setRanEdits] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<string[]>([]);
   const [preview, setPreview] = useState<PlanStep[]>([]);
@@ -381,12 +424,12 @@ export function NetworkBuilder() {
   const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",") && !Object.keys(coreEdits).length && sims === "keep";
   const plan: Plan = useMemo(() => ({
     core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx, ...(senf !== null ? { senf } : {}) },
-    ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}) },
+    ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}), ...(ranSaved ? { redeploy: true } : {}) },
     ...(ric ? { ric: { server: ricAt, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
     ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
     install_kubernetes: k8s,
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), k8s]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -401,7 +444,7 @@ export function NetworkBuilder() {
   // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
   const startNew = () => {
     setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false); setSenf(null);
-    setRanAt("host"); setStack(""); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimCount("4"); setSimBlock({ first_imsi: "", key: "", opc: "" }); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
+    setRanAt("host"); setStack(""); setRanSaved(false); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimCount("4"); setSimBlock({ first_imsi: "", key: "", opc: "" }); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
     setRic(false); setRicAt("host"); setXapps([]); setE2Pick(["here"]); setA1Pick(["here"]); setErr(""); setProblems([]); setPreview([]); setFit([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -494,8 +537,8 @@ export function NetworkBuilder() {
         <StackPicker stacks={ranStacks} sel={sel} pick={(n) => setStack(n === "__new__" ? "" : n)} details={null}
           actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />} />
       )}
-      <Fold title="TossiRAN configs" summary={sel ? `${sel.name}: its settings, as on TOSSI RAN › Deploy` : "pick a stack on the flowchart above"}>
-        {sel ? <RanConfigs stack={sel.name} onSaved={() => undefined} admin={ranAdmin.admin} why={ranAdmin.why} />
+      <Fold title="TossiRAN configs" summary={sel ? `${sel.name}: ${ranSaved ? "settings saved: Deploy deploys it again with them" : "its settings, as on TOSSI RAN › Deploy"}` : "pick a stack on the flowchart above"}>
+        {sel ? <RanConfigs stack={sel.name} onSaved={() => setRanSaved(true)} admin={ranAdmin.admin} why={ranAdmin.why} />
           : <span className="t-faint">Its settings show here once a stack is picked.</span>}
       </Fold>
 
@@ -570,12 +613,17 @@ export function NetworkBuilder() {
             {busy ? "Starting…" : "Deploy"}
           </button>
         </div>
-        <span className="t-faint">Deploying the same choices again skips what already runs. A part that fails does not undo TossiCore and TossiRAN.</span>
+        <span className="t-faint">
+          Deploying again changes only what you changed: TossiCore is deployed again when its choices or configs change, a TossiRAN
+          stack when its configs were saved here; an SMO or NRT RIC that runs is kept as it is (changing it means Reinstall on its
+          own deploy page, which wipes its data). A part that fails does not undo TossiCore and TossiRAN.
+        </span>
       </Section>
 
       {j && (
-        <Section title="Last deploy" meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{j.state}</Pill>}>
+        <Section title={j.kind === "destroy" ? "Last destroy" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{j.state}</Pill>}>
           <Steps steps={j.steps} />
+          <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
           <RicTerm title={`deploy ${j.id}`} state={j.state === "running" ? "running" : undefined} text={j.lines.join("\n")} />
         </Section>
       )}

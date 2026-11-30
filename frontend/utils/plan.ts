@@ -14,7 +14,7 @@ export type PlanStep = { id: string; title: string; state?: string; said?: strin
 /** a server and what the plan places on it: ok (>= recommended), low (runs, may be slow), no (cannot run), unknown */
 export type Fit = { server: string; parts: string[]; level: "ok" | "low" | "no" | "unknown"; says: string; estimate: boolean;
   facts: { cpus: number; mem_gb: number; disk_free_gb: number } | null; min: number[]; rec: number[] };
-export type PlanJob = { id: string; state: string; started: number; ended: number | null; lines: string[]; steps: PlanStep[]; plan: Plan };
+export type PlanJob = { id: string; kind?: string; state: string; started: number; ended: number | null; lines: string[]; steps: PlanStep[]; plan: Plan };
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/deploy${path}`, {
@@ -37,10 +37,17 @@ export async function startPlan(plan: Plan) {
   return r;
 }
 
+/** the last deploy taken down: {} = what would go, "destroy" = do it (each part by its own agent, Q143) */
+export async function destroyPlan(confirm: "" | "destroy") {
+  const r = await call<{ ok: boolean; why?: string; would_remove?: PlanStep[] }>("/plan/destroy", { confirm });
+  if (!r.ok) throw new Error(r.why || "The destroy was refused.");
+  return r;
+}
+
 export const usePlanJob = () =>
   useQuery({
     queryKey: ["deploy", "plan"],
-    queryFn: () => call<{ job: PlanJob | null }>("/plan"),
+    queryFn: () => call<{ job: PlanJob | null; destroy?: PlanStep[] }>("/plan"),
     retry: false,
     refetchInterval: (q) => (q.state.data?.job?.state === "running" ? 3000 : 30_000),
   });
