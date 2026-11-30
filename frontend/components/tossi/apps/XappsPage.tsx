@@ -37,6 +37,16 @@ function JobCard({ id }: { id: string }) {
 type Servers = { targets: string[]; selected: string; servers: { name: string; address?: string; host?: boolean }[] };
 
 /** Deploy an xApp: which one, on which server's RIC, Deploy. Remove one that runs. */
+/** a button cell lined up with the fields beside it: the same empty label line above, then the buttons */
+function BtnCell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="t-field" style={{ flex: "0 0 auto", width: "auto" }}>
+      <span className="t-field__label" aria-hidden="true">&nbsp;</span>
+      <div className="t-row" style={{ gap: 8, height: 36, alignItems: "stretch" }}>{children}</div>
+    </div>
+  );
+}
+
 function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolean; onJob: (j: Started, label: string) => void }) {
   const qc = useQueryClient();
   const list = useXappList();
@@ -49,6 +59,10 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
   const [where, setWhere] = useDraft("where", "");
   const [gone, setGone] = useState("");
   const [forget, setForget] = useState("");               // an added xApp to take out of the list (asked once)
+  // your own added xApps that do not run: they can leave the list (a running one is stopped first, below)
+  const mine = free.filter((x) => x.onboarded);
+  const [dropPick, setDrop] = useState("");
+  const drop = mine.find((x) => x.name === dropPick)?.name ?? mine[0]?.name ?? "";
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -77,11 +91,11 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
       <CardHead title="Deploy an xApp" meta="one at a time; deploy the next the same way" />
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         {msg && <div className="t-banner t-banner--warn"><span>{msg}</span></div>}
-        <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+        <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
           <label className="t-field" style={{ flex: "1 1 220px" }}>
             <span className="t-field__label">xApp</span>
             <select className="t-input" value={xapp?.name ?? ""} disabled={!free.length} onChange={(e) => setPick(e.target.value)}>
-              {!free.length && <option value="">{agentOn ? (list.data ? (rows.length ? "every xApp in the catalogue runs" : "no xApp in the catalogue") : "Reading…") : "—"}</option>}
+              {!free.length && <option value="">{agentOn ? (list.data ? (rows.length ? "every xApp in the list runs" : "no xApp in the list") : "Reading…") : "—"}</option>}
               {free.map((x) => <option key={x.name} value={x.name}>{`${x.title}${x.version ? ` ${x.version}` : ""}`}</option>)}
             </select>
           </label>
@@ -92,48 +106,59 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
               {servers.map((s) => <option key={s.name} value={s.name}>{label(s)}</option>)}
             </select>
           </label>
-          <button type="button" className="t-btn t-btn--primary" disabled={!!block || !xapp} title={block || undefined}
-            onClick={() => xapp && run(`/xapps/${xapp.name}/install`, { target }, `${xapp.title} install`)}>
-            {busy ? "Deploying…" : "Deploy"}
-          </button>
+          <BtnCell>
+            <button type="button" className="t-btn t-btn--primary" disabled={!!block || !xapp} title={block || undefined}
+              onClick={() => xapp && run(`/xapps/${xapp.name}/install`, { target }, `${xapp.title} install`)}>
+              {busy ? "Deploying…" : "Deploy"}
+            </button>
+          </BtnCell>
         </div>
         {xapp && <span className="t-faint">{`${xapp.what} · ${xapp.image}`}</span>}
-        {xapp?.onboarded && (
-          <div className="t-row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            {forget === xapp.name ? (
-              <>
-                <span className="t-faint">{`Take ${xapp.name} out of the list? (its image and token are forgotten here; add it again any time)`}</span>
-                <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={!!block}
-                  onClick={() => xappApi<{ ok: boolean; why?: string }>(`/xapps/${xapp.name}/forget`, { confirm: "forget" })
-                    .then((r) => { if (!r.ok) setMsg(r.why ?? "Refused"); setForget(""); setPick(""); qc.invalidateQueries({ queryKey: ["xapp"] }); })
-                    .catch((e) => setMsg((e as Error).message))}>Yes, remove it from the list</button>
-                <button type="button" className="t-btn t-btn--sm" onClick={() => setForget("")}>Keep</button>
-              </>
-            ) : (
-              <button type="button" className="t-btn t-btn--sm" disabled={!!block} title={block || "Your own xApp: take it out of this list"}
-                onClick={() => setForget(xapp.name)}>Remove from list</button>
-            )}
+        {agentOn && list.data && !free.length && (
+          <span className="t-faint">{`${rows.length === 1 ? "The one xApp in the list runs" : `All ${rows.length} xApps in the list run`}. To deploy another, add your own under Bring your own xApp below.`}</span>
+        )}
+        {mine.length > 0 && (
+          <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
+            <label className="t-field" style={{ flex: "1 1 220px" }}>
+              <span className="t-field__label">Remove from list (your own xApps)</span>
+              <select className="t-input" value={drop} onChange={(e) => { setDrop(e.target.value); setForget(""); }}>
+                {mine.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
+              </select>
+            </label>
+            <BtnCell>
+              {forget === drop ? (
+                <>
+                  <button type="button" className="t-btn t-btn--danger" disabled={!!block}
+                    onClick={() => xappApi<{ ok: boolean; why?: string }>(`/xapps/${drop}/forget`, { confirm: "forget" })
+                      .then((r) => { if (!r.ok) setMsg(r.why ?? "Refused"); setForget(""); setPick(""); qc.invalidateQueries({ queryKey: ["xapp"] }); })
+                      .catch((e) => setMsg((e as Error).message))}>Yes, remove from list</button>
+                  <button type="button" className="t-btn" onClick={() => setForget("")}>Keep</button>
+                </>
+              ) : (
+                <button type="button" className="t-btn" disabled={!!block} title={block || "Its image and token are forgotten here; add it again any time"}
+                  onClick={() => setForget(drop)}>Remove from list</button>
+              )}
+            </BtnCell>
           </div>
         )}
-        {agentOn && list.data && !free.length && (
-          <span className="t-faint">{`${rows.length === 1 ? "The one xApp in the list runs" : `All ${rows.length} xApps in the list run`}. To deploy another, add your own under Bring your own xApp below; it then shows in this list.`}</span>
-        )}
         {installed.length > 0 && (
-          <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
+          <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
             <label className="t-field" style={{ flex: "1 1 220px" }}>
               <span className="t-field__label">Stop a running xApp</span>
               <select className="t-input" value={gone || installed[0].name} onChange={(e) => { setGone(e.target.value); setSure(false); }}>
                 {installed.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
               </select>
             </label>
-            {sure ? (
-              <>
-                <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target }, `${(installed.find((x) => x.name === (gone || installed[0].name)) ?? installed[0]).title} remove`)}>Yes, stop it</button>
-                <button type="button" className="t-btn" onClick={() => setSure(false)}>Keep</button>
-              </>
-            ) : (
-              <button type="button" className="t-btn" disabled={!!block} title={block || "It is deleted from the RIC; it stays in the list"} onClick={() => setSure(true)}>Stop</button>
-            )}
+            <BtnCell>
+              {sure ? (
+                <>
+                  <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target }, `${(installed.find((x) => x.name === (gone || installed[0].name)) ?? installed[0]).title} stop`)}>Yes, stop it</button>
+                  <button type="button" className="t-btn" onClick={() => setSure(false)}>Keep</button>
+                </>
+              ) : (
+                <button type="button" className="t-btn" disabled={!!block} title={block || "It is deleted from the RIC; it stays in the list"} onClick={() => setSure(true)}>Stop</button>
+              )}
+            </BtnCell>
           </div>
         )}
       </div>
