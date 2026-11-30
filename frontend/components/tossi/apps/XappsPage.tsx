@@ -121,18 +121,18 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
         {installed.length > 0 && (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
             <label className="t-field" style={{ flex: "1 1 220px" }}>
-              <span className="t-field__label">Remove an xApp</span>
+              <span className="t-field__label">Stop a running xApp</span>
               <select className="t-input" value={gone || installed[0].name} onChange={(e) => { setGone(e.target.value); setSure(false); }}>
                 {installed.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
               </select>
             </label>
             {sure ? (
               <>
-                <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target }, `${(installed.find((x) => x.name === (gone || installed[0].name)) ?? installed[0]).title} remove`)}>Yes, remove it</button>
+                <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target }, `${(installed.find((x) => x.name === (gone || installed[0].name)) ?? installed[0]).title} remove`)}>Yes, stop it</button>
                 <button type="button" className="t-btn" onClick={() => setSure(false)}>Keep</button>
               </>
             ) : (
-              <button type="button" className="t-btn" disabled={!!block} title={block || undefined} onClick={() => setSure(true)}>Remove</button>
+              <button type="button" className="t-btn" disabled={!!block} title={block || "It is deleted from the RIC; it stays in the list"} onClick={() => setSure(true)}>Stop</button>
             )}
           </div>
         )}

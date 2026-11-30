@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { ErrLine, useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
+import { xappApi } from "@/utils/xapp/api";
 import { ricApi, useE2Nodes, useRicAdmin, useTargets, useXapps } from "@/utils/ric/api";
 import { useE2 } from "@/utils/cluster/hooks";
 import { targetIsLocal, failed } from "@/utils/cluster/view";
@@ -124,6 +125,15 @@ export function RicXapps() {
   const [sure, setSure] = useState("");
   const [err, setErr] = useState("");
   const [open, setOpen] = useState("");
+  const [forget, setForget] = useState("");        // an added xApp to take out of the list (asked once)
+  const drop = (name: string) => {
+    setErr("");
+    setBusy(name);
+    xappApi<{ ok: boolean; why?: string }>(`/xapps/${name}/forget`, { confirm: "forget" })
+      .then((r) => { if (!r.ok) setErr(r.why ?? "Refused"); return q.refetch(); })
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => { setBusy(""); setForget(""); });
+  };
   const act = (name: string, what: "install" | "remove") => {
     setErr("");
     setBusy(name);
@@ -151,14 +161,27 @@ export function RicXapps() {
               </span>
               {q.data?.ok && (
                 <span className="t-row" style={{ gap: 6 }}>
-                  {!x.installed ? (
-                    <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Install ${x.title}`} onClick={() => act(x.name, "install")}>
-                      {busy === x.name ? "Installing…" : "Install"}
-                    </button>
+                  {!x.installed && forget === x.name ? (
+                    <>
+                      <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={!admin || !!busy} onClick={() => drop(x.name)}>
+                        {busy === x.name ? "Removing…" : "Yes, remove from list"}
+                      </button>
+                      <button type="button" className="t-btn t-btn--sm" onClick={() => setForget("")}>Keep</button>
+                    </>
+                  ) : !x.installed ? (
+                    <>
+                      {(x as { onboarded?: boolean }).onboarded && (
+                        <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : "Your own xApp: take it out of this list"}
+                          onClick={() => setForget(x.name)}>Remove from list</button>
+                      )}
+                      <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Install ${x.title}`} onClick={() => act(x.name, "install")}>
+                        {busy === x.name ? "Installing…" : "Install"}
+                      </button>
+                    </>
                   ) : sure === x.name ? (
                     <>
                       <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={!admin || !!busy} onClick={() => act(x.name, "remove")}>
-                        {busy === x.name ? "Removing…" : "Remove it"}
+                        {busy === x.name ? "Stopping…" : "Yes, stop it"}
                       </button>
                       <button type="button" className="t-btn t-btn--sm" onClick={() => setSure("")}>Keep</button>
                     </>
@@ -167,8 +190,8 @@ export function RicXapps() {
                       <button type="button" className="t-btn t-btn--sm" aria-expanded={open === x.name} onClick={() => setOpen(open === x.name ? "" : x.name)}>
                         Settings
                       </button>
-                      <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Remove ${x.title}`} onClick={() => setSure(x.name)}>
-                        Remove
+                      <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Stop ${x.title}: it is deleted from the RIC (it stays in the list)`} onClick={() => setSure(x.name)}>
+                        Stop
                       </button>
                     </>
                   )}
