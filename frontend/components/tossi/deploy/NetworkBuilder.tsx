@@ -7,7 +7,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, PageHead, Pill } from "@/components/tossi/ui";
-import { RicTerm } from "@/components/tossi/ric/common";
 import { Icon } from "@/components/tossi/Icon";
 import { Configs as RanConfigs, StackPicker, type Stack } from "@/components/tossi/ran/tabs/RanStacks";
 import { useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
@@ -292,6 +291,68 @@ function Steps({ steps }: { steps: PlanStep[] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+// ---- the deploy's log (Q174, operator 2026-11-30: "make the part starts a little bigger, with colour") -------------------------
+/** the colour of a part: TossiCore, TossiRAN, the RIC, the SMO, xApps, the links between them, the rest */
+function partTone(part: string): string {
+  const p = part.toUpperCase();
+  if (/CORE-RAN|^E2|^A1/.test(p)) return "is-link";
+  if (p.startsWith("TOSSI CORE")) return "is-core";
+  if (p.startsWith("TOSSI RAN")) return "is-ran";
+  if (p.includes("NRT RIC")) return "is-ric";
+  if (p.includes("SMO")) return "is-smo";
+  if (p.startsWith("XAPP")) return "is-xapp";
+  return "is-plain";
+}
+
+function PlanLine({ l }: { l: string }) {
+  let m = l.match(/^=== \[(\d+)\/(\d+)\] (.+?): (.*)$/);
+  if (m) {
+    return (
+      <div className="t-planterm__head">
+        <span className={`t-planterm__part ${partTone(m[3])}`}>{m[3]}</span>
+        <span className="t-planterm__n">{`${m[1]}/${m[2]}`}</span>
+        <span>{m[4]}</span>
+      </div>
+    );
+  }
+  if ((m = l.match(/^--- \[(\d+)\/(\d+)\] (.+?): skipped (.*)$/))) {
+    return <div className="t-planterm__skip"><span className={`t-planterm__tag ${partTone(m[3])}`}>{m[3]}</span> skipped {m[4]}</div>;
+  }
+  if ((m = l.match(/^--- (.+?) OK in (.+?): (.*)$/))) {
+    return <div className="t-planterm__ok"><b>{`${m[1]} OK`}</b>{` in ${m[2]}: ${m[3]}`}</div>;
+  }
+  if ((m = l.match(/^!!! (.+?) FAILED after (.+?): (.*)$/))) {
+    return <div className="t-planterm__bad"><b>{`${m[1]} FAILED`}</b>{` after ${m[2]}: ${m[3]}`}</div>;
+  }
+  if (/^=== (DONE|DESTROY DONE)/.test(l)) return <div className="t-planterm__end is-ok">{l.replace(/^=== /, "")}</div>;
+  if (/^=== (FAILED|DESTROY FAILED)/.test(l)) return <div className="t-planterm__end is-bad">{l.replace(/^=== /, "")}</div>;
+  if ((m = l.match(/^ {2}(.+?) \| (.*)$/))) {
+    return <div className="t-planterm__sub"><span className={`t-planterm__tag ${partTone(m[1])}`}>{m[1]}</span>{m[2]}</div>;
+  }
+  return <div>{l || " "}</div>;
+}
+
+/** the plan's log in the dark terminal, a part's lines under its coloured header; follows the end unless scrolled up */
+function PlanTerm({ lines, title, running }: { lines: string[]; title: string; running: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useEffect(() => {
+    if (follow.current && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [lines.length]);
+  return (
+    <div className="t-term">
+      <div className="t-term__head">
+        <span className="t-ran-term__title">{title}</span>
+        {running && <span className="t-term__state">running</span>}
+      </div>
+      <div ref={ref} className="t-term__body t-planterm" tabIndex={0} aria-label={title}
+        onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>
+        {lines.length ? lines.map((l, i) => <PlanLine key={i} l={l} />) : "—"}
+      </div>
+    </div>
   );
 }
 
@@ -900,7 +961,7 @@ function Builder({ w }: { w: DeployWindows }) {
           <Steps steps={j.steps} />
           {isLatest ? <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
             : <span className="t-faint">An earlier deploy: Destroy takes down only what the newest deploy made.</span>}
-          <RicTerm title={`deploy ${j.id}`} state={j.state === "running" ? "running" : undefined} text={j.lines.join("\n")} />
+          <PlanTerm title={`${j.kind === "destroy" ? "destroy" : "deploy"} ${j.id}`} running={j.state === "running"} lines={j.lines} />
         </Section>
       )}
     </div>

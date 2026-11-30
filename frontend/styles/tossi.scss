@@ -6513,3 +6513,27 @@ button.t-orch__row {
 }
 .t-dnntable__head span { font-size: 12.5px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); }
 @media (max-width: 900px) { .t-dnntable__head { display: none; } .t-dnntable__row { grid-template-columns: 1fr 1fr; } }
+
+// Q174: the deploy's log: a part's header bigger and in its colour, OK green, FAILED red, the last line large
+.t-planterm { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 480px; overflow: auto; }
+.t-planterm__head { display: flex; align-items: baseline; gap: 10px; margin-top: 10px; font-size: 14px; color: #e6edf3; }
+.t-planterm__head:first-child { margin-top: 0; }
+.t-planterm__part { font-size: 15.5px; font-weight: 800; letter-spacing: .03em; padding: 1px 8px; border-radius: 5px; color: #0b1220; }
+.t-planterm__n { color: #8b98a5; font-weight: 600; }
+.t-planterm__part.is-core { background: #4fd1c5; }
+.t-planterm__part.is-ran { background: #63b3ed; }
+.t-planterm__part.is-ric { background: #b794f4; }
+.t-planterm__part.is-smo { background: #f6c177; }
+.t-planterm__part.is-xapp { background: #f687b3; }
+.t-planterm__part.is-link { background: #a0aec0; }
+.t-planterm__part.is-plain { background: #cbd5e0; }
+.t-planterm__tag { font-weight: 700; margin-right: 8px; }
+.t-planterm__tag.is-core { color: #4fd1c5; } .t-planterm__tag.is-ran { color: #63b3ed; } .t-planterm__tag.is-ric { color: #b794f4; }
+.t-planterm__tag.is-smo { color: #f6c177; } .t-planterm__tag.is-xapp { color: #f687b3; } .t-planterm__tag.is-link, .t-planterm__tag.is-plain { color: #a0aec0; }
+.t-planterm__sub { color: #c9d1d9; padding-left: 14px; }
+.t-planterm__ok { color: #7ee787; padding-left: 14px; }
+.t-planterm__bad { color: #ff7b72; padding-left: 14px; }
+.t-planterm__skip { color: #6e7681; padding-left: 14px; }
+.t-planterm__end { margin-top: 12px; padding: 6px 10px; border-radius: 6px; font-size: 15px; font-weight: 800; }
+.t-planterm__end.is-ok { color: #0b1220; background: #7ee787; }
+.t-planterm__end.is-bad { color: #fff; background: #da3633; }
