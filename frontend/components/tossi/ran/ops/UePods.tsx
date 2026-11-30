@@ -1048,6 +1048,7 @@ export function RanUePods() {
           label="UE simulator view"
         />
       </div>
+      <div style={{ display: "grid", gap: 16 }}>{/* Q197: one 16px gap between every box of the view */}
       {tab === "Config" ? (
         <>
           {err && <div className="t-banner t-banner--down">{err}</div>}
@@ -1344,6 +1345,7 @@ export function RanUePods() {
           )}
         </>
       )}
+      </div>
       <div style={{ marginTop: 16 }}>{/* Q196: the same gap as the boxes above */}
         <DeployAgentCard stack="ue-sim" admin={admin} why={why} />
       </div>
