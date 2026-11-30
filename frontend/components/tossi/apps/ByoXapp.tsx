@@ -54,8 +54,17 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [versionTouched, setVersionTouched] = useState(false);
 
   const block = !agentOn ? "The xApp deploy agent is off: turn it on first" : !admin ? "Only admins add xApps" : "";
+  // the name and version follow the image until the user changes them: ghcr.io/you/kpi-watch:1.2.0 -> kpi-watch, 1.2.0
+  const fromImage = (ref: string) => {
+    const m = ref.trim().match(/([^/:]+):([^/:]+)$/);
+    if (!m) return;
+    if (!nameTouched) setName(m[1].toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 42));
+    if (!versionTouched) setVersion(/^\d+\.\d+\.\d+/.test(m[2]) ? m[2].replace(/^v/, "") : "1.0.0");
+  };
   const ready = way === "Image" ? !!(name.trim() && version.trim() && image.trim()) : !!desc.trim();
   const add = async () => {
     setMsg(null);
@@ -86,8 +95,8 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         {!compact && (
           <span className="t-faint">
-            Your xApp runs on the Near-RT RIC like any other: it must speak RMR and register with the RIC&apos;s App Manager (an xApp built on an
-            O-RAN SC xApp framework, for Go, Python or C++, does both). Add it here, then deploy it from the xApp list.
+            Add your xApp, then deploy it from the xApp list. It is connected like any other xApp: RMR routes, App Manager, A1 policy types.
+            It must be built on an O-RAN SC xApp framework (Go, Python or C++).
           </span>
         )}
         <Seg options={["Image", "Descriptor"] as const} value={way} onChange={setWay} label="How to add the xApp" />
@@ -95,23 +104,24 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
         {way === "Image" ? (
           <>
             <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-              <Field label="Name"><input className="t-input" value={name} placeholder="my-xapp" onChange={(e) => setName(e.target.value)} /></Field>
-              <Field label="Version"><input className="t-input" value={version} placeholder="1.0.0" onChange={(e) => setVersion(e.target.value)} /></Field>
               <Field label="Image" grow={2}>
-                <input className="t-input t-mono" value={image} placeholder="registry/name:tag, e.g. ghcr.io/you/my-xapp:1.0.0" onChange={(e) => setImage(e.target.value)} />
+                <input className="t-input t-mono" value={image} placeholder="e.g. ghcr.io/you/my-xapp:1.0.0"
+                  onChange={(e) => { setImage(e.target.value); fromImage(e.target.value); }} />
               </Field>
-            </div>
-            <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-              <Field label="HTTP port (health, API)"><input className="t-input" value={http} inputMode="numeric" onChange={(e) => setHttp(e.target.value)} /></Field>
-              <Field label="RMR messages it receives" grow={2}>
-                <input className="t-input t-mono" value={rx} placeholder="e.g. RIC_SUB_RESP, RIC_INDICATION" onChange={(e) => setRx(e.target.value)} />
-              </Field>
-              <Field label="RMR messages it sends" grow={2}>
-                <input className="t-input t-mono" value={tx} placeholder="e.g. RIC_SUB_REQ" onChange={(e) => setTx(e.target.value)} />
-              </Field>
+              <Field label="Name"><input className="t-input" value={name} placeholder="my-xapp" onChange={(e) => { setName(e.target.value); setNameTouched(true); }} /></Field>
             </div>
             <details>
-              <summary className="t-faint">More: its environment and RMR ports</summary>
+              <summary className="t-faint">More options (version, ports, RMR messages, environment)</summary>
+              <div className="t-row" style={{ gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+                <Field label="Version"><input className="t-input" value={version} onChange={(e) => { setVersion(e.target.value); setVersionTouched(true); }} /></Field>
+                <Field label="HTTP port"><input className="t-input" value={http} inputMode="numeric" onChange={(e) => setHttp(e.target.value)} /></Field>
+                <Field label="RMR messages it receives" grow={2}>
+                  <input className="t-input t-mono" value={rx} placeholder="e.g. RIC_SUB_RESP, RIC_INDICATION" onChange={(e) => setRx(e.target.value)} />
+                </Field>
+                <Field label="RMR messages it sends" grow={2}>
+                  <input className="t-input t-mono" value={tx} placeholder="e.g. RIC_SUB_REQ" onChange={(e) => setTx(e.target.value)} />
+                </Field>
+              </div>
               <div className="t-row" style={{ gap: 10, flexWrap: "wrap", marginTop: 8 }}>
                 <Field label="Environment (one KEY=value a line)" grow={2}>
                   <textarea className="t-input t-mono" rows={3} value={env} placeholder="LOG_LEVEL=info" onChange={(e) => setEnv(e.target.value)} />
@@ -155,9 +165,7 @@ export function ByoXapp({ admin, agentOn, compact = false }: { admin: boolean; a
                 </Field>
               </div>
               <span className="t-faint">
-                Docker Hub: a personal access token with read access (Account settings › Personal access tokens). GitHub (ghcr.io): a token with
-                read:packages. Other registries: a user with pull rights. The xApp deploy agent keeps it in a root-only file, makes the image pull
-                secret from it at install, and never shows it again.
+                Docker Hub: a personal access token (read). GitHub: a token with read:packages. Kept by the agent only, never shown again.
               </span>
             </>
           )}
