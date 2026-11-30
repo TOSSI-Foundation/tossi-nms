@@ -148,12 +148,23 @@ function AgentsBox({ picks }: { picks: Picks }) {
 type Cfg = { key: string; label: string; short?: string; value: string; options?: { value: string; label: string }[]; help?: string };
 
 /** A part's configs: a small box (title, a one-line summary, Edit); Edit opens everything the part can change (Q141). */
-function Fold({ title, summary, changed = 0, onReset, children }: {
-  title: string; summary: ReactNode; changed?: number; onReset?: () => void; children: ReactNode;
+type Tone = "core" | "ran" | "smo" | "ric";
+/** a sub-section inside a configs box: a small heading, then its fields (Q175: the box reads in parts, not one wall) */
+function CfgSec({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="t-cfgsec">
+      <div className="t-cfgsec__title">{title}{hint && <span className="t-cfgsec__hint">{hint}</span>}</div>
+      {children}
+    </section>
+  );
+}
+
+function Fold({ title, summary, changed = 0, onReset, children, tone }: {
+  title: string; summary: ReactNode; changed?: number; onReset?: () => void; children: ReactNode; tone?: Tone;
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={`t-cfgbox${open ? " is-open" : ""}`}>
+    <div className={`t-cfgbox${open ? " is-open" : ""}${tone ? ` t-cfgbox--${tone}` : ""}`}>
       <div className="t-cfgbox__head">
         <b>{title}</b>
         <span className="t-cfgbox__sum">{changed ? `${changed} changed · ` : ""}{summary}</span>
@@ -167,9 +178,9 @@ function Fold({ title, summary, changed = 0, onReset, children }: {
   );
 }
 
-function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0 }: {
+function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0, tone, sections }: {
   title: string; rows: Cfg[]; edits: Record<string, string>; onEdit: (e: Record<string, string>) => void; note?: string;
-  extra?: ReactNode; extraChanged?: number;
+  extra?: ReactNode; extraChanged?: number; tone?: Tone; sections?: { title: string; hint?: string; keys: string[] }[];
 }) {
   const changed = Object.keys(edits).length + extraChanged;
   const summary = rows.length
@@ -177,10 +188,13 @@ function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0 }: 
       (rows.length > 4 ? ` · +${rows.length - 4} more` : "")
     : note ?? "Reading…";
   return (
-    <Fold title={title} summary={summary} changed={changed} onReset={() => onEdit({})}>
-      {rows.length > 0 && (
+    <Fold title={title} summary={summary} changed={changed} onReset={() => onEdit({})} tone={tone}>
+      {(sections ?? [{ title: "", keys: rows.map((r) => r.key) }]).map((sec) => {
+        const mine = rows.filter((r) => sec.keys.includes(r.key));
+        if (!mine.length) return null;
+        const grid = (
         <div className="t-cfgbox__rows">
-          {rows.map((r) => {
+          {mine.map((r) => {
             const v = edits[r.key] ?? r.value;
             const set = (x: string) => {
               const next = { ...edits };
@@ -202,7 +216,9 @@ function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0 }: 
             );
           })}
         </div>
-      )}
+        );
+        return sec.title ? <CfgSec key={sec.title} title={sec.title} hint={sec.hint}>{grid}</CfgSec> : <div key="rows">{grid}</div>;
+      })}
       {extra}
     </Fold>
   );
@@ -211,8 +227,9 @@ function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0 }: 
 type Question = { id: string; ask: string; default: unknown; type: string; options?: { value: unknown; label: string }[]; help?: string };
 // the core's settings shown in its Configs (the rest come from the grid, or TOSSI CORE › Deploy for subscribers)
 // the core's own settings; the address pool and QoS are per data network now (the DNN rows, Q166)
-const CORE_CFG = ["plmn", "tac", "pcscf"];
-const SHORT_CFG: Record<string, string> = { plmn: "PLMN", tac: "TAC", ue_pool: "Pool", five_qi: "5QI", arp: "ARP", ambr_dl_mbps: "DL", ambr_ul_mbps: "UL", pcscf: "P-CSCF" };
+const CORE_CFG = ["plmn", "tac", "pcscf", "setu"];
+const IMS_CFG = ["pcscf", "setu"];
+const SHORT_CFG: Record<string, string> = { plmn: "PLMN", tac: "TAC", ue_pool: "Pool", five_qi: "5QI", arp: "ARP", ambr_dl_mbps: "DL", ambr_ul_mbps: "UL", pcscf: "P-CSCF", setu: "SETU" };
 type RanKnob = { key: string; label: string; help: string; value: string; choices: string[]; when: [string, string] | null };
 
 /** a choice of two or three, the chosen one filled (Q145: the old chosen button looked disabled) */
@@ -464,7 +481,7 @@ function SimEditor({ sims, setSims, rows, setRows, plmn, showKeys, setShowKeys }
   };
   return (
     <div className="t-cfgbox__sims">
-      <Pick label="Subscribers (SIMs allowed on this network)" value={sims} set={setSims}
+      <Pick label="SIMs allowed on this network" value={sims} set={setSims}
         opts={[{ v: "list", label: "These SIMs" }, { v: "none", label: "No SIMs (add them later in the NMS)" }]} />
       {sims === "list" && (
         <>
@@ -501,7 +518,7 @@ function SimEditor({ sims, setSims, rows, setRows, plmn, showKeys, setShowKeys }
             ))}
             {rows.length > 0 && <button type="button" className="t-btn t-btn--sm" onClick={() => setShowKeys(!showKeys)}>{showKeys ? "Hide K and OPc" : "Show K and OPc"}</button>}
           </div>
-          <span className="t-faint">{`Each IMSI starts with the network code (${plmn || "PLMN"}); a test SIM's IMSI follows it. "How many" > 1 counts the IMSI's last digits up, on the same K and OPc. K and OPc are sent to the deploy and never kept by the NMS.`}</span>
+          <span className="t-faint">{`IMSIs start with the network code (${plmn || "PLMN"}). K and OPc are used for this deploy only.`}</span>
         </>
       )}
     </div>
@@ -540,7 +557,6 @@ function DnnEditor({ rows, setRows, fiveQi }: { rows: DnnRow[]; setRows: (r: Dnn
   const bad = dnnProblems(rows);
   return (
     <div className="t-cfgbox__sims">
-      <span className="t-field__label">Data networks (DNN / APN): every SIM gets every one</span>
       <div className="t-dnntable" role="table" aria-label="Data networks">
         <div className="t-dnntable__head" role="row"><span>DNN</span><span>Address pool</span><span>5QI</span><span>ARP</span><span>Down Mbit/s</span><span>Up Mbit/s</span><span /></div>
         {rows.map((r, i) => (
@@ -566,7 +582,7 @@ function DnnEditor({ rows, setRows, fiveQi }: { rows: DnnRow[]; setRows: (r: Dnn
           <Icon.plus size={13} /> Add a data network (e.g. oai, test)
         </button>
       </div>
-      <span className="t-faint">internet and IMS are also picked on the grid above. Each data network has its own address pool (pools must not overlap) and its own QoS.</span>
+      <span className="t-faint">Pools must not overlap. internet and IMS are also on the grid above.</span>
     </div>
   );
 }
@@ -697,7 +713,7 @@ function Builder({ w }: { w: DeployWindows }) {
 
   // configs: what is edited per part (the rest stays the deploy agents' defaults)
   const qq = useQuery({ queryKey: ["deploy", "questions"], queryFn: getQuestions, retry: false, staleTime: 300_000 });
-  const schema = (((qq.data as { schema?: Question[] } | undefined)?.schema) ?? []).filter((q) => CORE_CFG.includes(q.id) && (q.id !== "pcscf" || dnnPick.includes("ims")));
+  const schema = (((qq.data as { schema?: Question[] } | undefined)?.schema) ?? []).filter((q) => CORE_CFG.includes(q.id) && (!IMS_CFG.includes(q.id) || dnnPick.includes("ims")));
   const coreRows: Cfg[] = schema.map((q) => ({
     key: q.id, label: q.ask, short: SHORT_CFG[q.id], help: q.help, value: String(q.default ?? ""),
     ...(q.options ? { options: q.options.map((o) => ({ value: String(o.value), label: o.label })) } : {}),
@@ -802,12 +818,14 @@ function Builder({ w }: { w: DeployWindows }) {
               { k: "senf", label: "Sensing (SenF)", hint: "the core's sensing function: on by default, untick to deploy without it (or take it away)" }] },
         ]} />
         <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
-        <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
+        <Configs title="TossiCore configs" tone="core" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
+          sections={[{ title: "Network", keys: ["plmn", "tac"] },
+            { title: "IMS", hint: "our IMS: Kamailio + SETU · empty = this server", keys: IMS_CFG }]}
           note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} extraChanged={(simsTouched ? 1 : 0) + (dnnTouched ? 1 : 0)}
           extra={<>
-            <DnnEditor rows={dnnRows} setRows={setDnnRows} fiveQi={fiveQi} />
-            <SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} plmn={plmnNow}
-              showKeys={showKeys} setShowKeys={setShowKeys} />
+            <CfgSec title="Data networks" hint="every SIM gets every one"><DnnEditor rows={dnnRows} setRows={setDnnRows} fiveQi={fiveQi} /></CfgSec>
+            <CfgSec title="SIMs"><SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} plmn={plmnNow}
+              showKeys={showKeys} setShowKeys={setShowKeys} /></CfgSec>
           </>} />
         <span className="t-faint">
           {coreHere?.deployed ? (same ? "TossiCore runs there with these choices: it is kept as it is." : "TossiCore runs there: it is deployed again with these choices.") :
@@ -821,7 +839,7 @@ function Builder({ w }: { w: DeployWindows }) {
         <StackPicker stacks={ranStacks} sel={sel} pick={(n) => setStack(n === "__new__" ? "" : n)} details={null}
           actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />} />
       )}
-      <Fold title="TossiRAN configs" summary={sel ? `${sel.name}: ${ranSaved ? "settings saved: Deploy deploys it again with them" : "its settings, as on TOSSI RAN › Deploy"}` : "pick a stack on the flowchart above"}>
+      <Fold title="TossiRAN configs" tone="ran" summary={sel ? `${sel.name}: ${ranSaved ? "settings saved: Deploy deploys it again with them" : "its settings, as on TOSSI RAN › Deploy"}` : "pick a stack on the flowchart above"}>
         {sel ? <RanConfigs stack={sel.name} onSaved={() => setRanSaved(true)} admin={ranAdmin.admin} why={ranAdmin.why} />
           : <span className="t-faint">Its settings show here once a stack is picked.</span>}
       </Fold>
@@ -846,7 +864,7 @@ function Builder({ w }: { w: DeployWindows }) {
         ]} />
         {smo && unms && unmsPw.length < 8 && <span className="t-faint">UNMS needs its admin password: set it in SMO configs below.</span>}
         {smo && (
-          <Fold title="SMO configs" summary={`${unms ? `UNMS ${unmsAif ? "+ AIF" : "without AIF"} · ${unmsPw.length >= 8 ? "login set" : "login needed"}` : "no UNMS"} · ${Object.values(chosenComps).filter(Boolean).length} components · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
+          <Fold title="SMO configs" tone="smo" summary={`${unms ? `UNMS ${unmsAif ? "+ AIF" : "without AIF"} · ${unmsPw.length >= 8 ? "login set" : "login needed"}` : "no UNMS"} · ${Object.values(chosenComps).filter(Boolean).length} components · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
           {runsKept(smoSt, "The SMO", "TOSSI SMO › Deploy")}
           {unms && <>
             <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -915,7 +933,7 @@ function Builder({ w }: { w: DeployWindows }) {
         {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
         {ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}
         {ric && (
-          <Fold title="NRT RIC configs" summary={`${ricSt?.release ?? "M release"} · E2 port ${ricSt?.ports?.e2term_sctp ?? "…"} · ${xapps.length} xApps · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
+          <Fold title="NRT RIC configs" tone="ric" summary={`${ricSt?.release ?? "M release"} · E2 port ${ricSt?.ports?.e2term_sctp ?? "…"} · ${xapps.length} xApps · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
             {runsKept(ricSt, "The Near-RT RIC", "TOSSI NRT RIC › Deploy")}
             <span className="t-cfgfacts__lead">E2 and xApps are picked on the grid above.</span>
             <K8sChoice on={k8s} set={setK8s} />

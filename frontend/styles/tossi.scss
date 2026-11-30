@@ -6537,3 +6537,18 @@ button.t-orch__row {
 .t-planterm__end { margin-top: 12px; padding: 6px 10px; border-radius: 6px; font-size: 15px; font-weight: 800; }
 .t-planterm__end.is-ok { color: #0b1220; background: #7ee787; }
 .t-planterm__end.is-bad { color: #fff; background: #da3633; }
+
+// Q175: the domain sections a little bolder; a configs box sits inside its domain (its colour on the left, its title in it);
+// open, its parts are short labelled sections
+.t-builder .t-builder__sec { --card-line: color-mix(in srgb, var(--selected) 70%, var(--border)); border-width: 2.5px; }
+.t-builder .t-builder__sec > .t-card__head { border-bottom-width: 2.5px; }
+.t-cfgbox { border-left-width: 5px !important; }
+.t-cfgbox--core { --cfg-tone: #0f9c8e; } .t-cfgbox--ran { --cfg-tone: #2f7fc1; } .t-cfgbox--smo { --cfg-tone: #c9861a; } .t-cfgbox--ric { --cfg-tone: #7c55c7; }
+.t-cfgbox[class*="t-cfgbox--"] { border-left-color: var(--cfg-tone) !important; }
+.t-cfgbox[class*="t-cfgbox--"] .t-cfgbox__head > b { color: var(--cfg-tone); font-size: 15px; }
+.t-cfgbox.is-open { background: color-mix(in srgb, var(--cfg-tone, var(--selected)) 5%, var(--surface)); }
+.t-cfgsec { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.t-cfgbox__body > .t-cfgsec:first-child, .t-cfgbox__body > div:first-child + .t-cfgsec { }
+.t-cfgsec__title { font-size: 12.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--cfg-tone, var(--heading)); }
+.t-cfgsec__hint { margin-left: 10px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+.t-cfgsec .t-cfgbox__sims { padding-top: 0; border-top: 0; }
