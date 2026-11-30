@@ -60,6 +60,8 @@ export interface DeployRequest {
   ran: boolean;
   /** the router on the UPF's core link, asked only when the UPF takes whole NICs */
   core_gateway: string;
+  /** our IMS (Kamailio + SETU) deployed with the core, with the ims data network (Q177) */
+  ims_stack?: boolean;
 }
 
 export interface DeployOptions {
@@ -238,6 +240,7 @@ export function fromAnswers(a: Json, base: DeployRequest): DeployRequest {
     tac: Number.isInteger(Number(a.tac)) && Number(a.tac) > 0 ? Number(a.tac) : base.tac,
     upf: a.upf_mode ? { type: a.upf_type === "eupf" ? "eupf" : "bess", mode: a.upf_mode as UpfMode } : base.upf,
     dnns: dnns.length ? dnns : base.dnns,
+    ims_stack: a.ims_stack === "yes",
     core_gateway: String(a.core_gateway ?? base.core_gateway ?? ""),
   };
 }
@@ -271,6 +274,7 @@ export function toAnswers(req: DeployRequest, own: { first: Sim; count: number }
     ambr_ul_mbps: d.qos.uplink_mbps,
     dnns: req.dnns.map((x) => ({ dnn: x.name, ue_pool: x.ue_pool, five_qi: x.qos.five_qi, arp: x.qos.arp, ambr_dl_mbps: x.qos.downlink_mbps, ambr_ul_mbps: x.qos.uplink_mbps })),
     subscribers: { blocks, custom: req.subscribers.extra.map((s) => ({ imsi: s.imsi, key: s.key, opc: s.opc })), preset: null },
+    ims_stack: req.ims_stack && req.dnns.some((x) => x.name === "ims") ? "yes" : "no",
   };
 }
 

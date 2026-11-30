@@ -1598,6 +1598,16 @@ function DeployView() {
                   ))}
                 </div>
                 <div className="t-muted" style={{ fontSize: 14.5 }}>Pick one or more. Each network gets its own address pool and speed.</div>
+                {dnnOn("ims") && (
+                  <div className="t-choices" role="radiogroup" aria-label="The IMS for voice">
+                    {([[true, "Our IMS here", "Kamailio (P/I/S-CSCF) and SETU, deployed with the core on this server."],
+                      [false, "Another IMS", "Phones are told its P-CSCF; nothing more is deployed."]] as const).map(([v, t, w]) => (
+                      <button key={t} type="button" role="radio" aria-checked={!!req.ims_stack === v} className={`t-choice${!!req.ims_stack === v ? " is-on" : ""}`} onClick={() => set({ ims_stack: v })}>
+                        <b>{t}</b><span>{w}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {!o.multi_dnn && req.dnns.length > 1 && (
                   <div className="t-banner t-banner--warn">
                     <Icon.info size={18} style={{ flex: "0 0 auto" }} />

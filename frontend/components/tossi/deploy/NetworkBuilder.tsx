@@ -640,7 +640,8 @@ function Builder({ w }: { w: DeployWindows }) {
     ...dnnRows.filter((r) => r.dnn !== "internet" && r.dnn !== "ims"),
   ]);
   const [mcx, setMcx] = useDraft("mcx", false);
-  const [senf, setSenf] = useDraft<boolean | null>("senf", null);   // Sensing: null = as it is (on by default), else the choice
+  const [senf, setSenf] = useDraft<boolean | null>("senf", null);
+  const [imsStack, setImsStack] = useDraft("imsStack", false);   // our IMS (Kamailio + SETU) with the core (Q177)   // Sensing: null = as it is (on by default), else the choice
   // a window opened again keeps its own choices: what runs only fills a new window
   const restored = useRef(Object.keys(w.cur.draft ?? {}).length > 0);
   useEffect(() => {                                    // a core that runs: its grid starts from what it runs
@@ -736,7 +737,8 @@ function Builder({ w }: { w: DeployWindows }) {
     custom: sims === "list" ? simRows.filter((r) => (Number(r.count) || 1) === 1).map((r) => ({ imsi: imsiOf(r, plmnNow), key: r.key, opc: r.opc })) : [],
     preset: null,
   };
-  const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)])), subscribers };
+  const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)])), subscribers,
+    ims_stack: imsStack && dnnPick.includes("ims") ? "yes" : "no" };
 
   // every data network as the agent takes them (its dnns list); the first is the core's default one
   const dnns = dnnRows.map((r) => ({ dnn: r.dnn, ue_pool: r.ue_pool, five_qi: Number(r.five_qi), arp: Number(r.arp), ambr_dl_mbps: Number(r.ambr_dl_mbps), ambr_ul_mbps: Number(r.ambr_ul_mbps) }));
@@ -750,7 +752,7 @@ function Builder({ w }: { w: DeployWindows }) {
     ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw, unms_aif: unmsAif } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
     install_kubernetes: k8s,
-  }), [coreAt, coreHere?.deployed, same, upf, mode, JSON.stringify(dnnRows), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, unmsAif, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), ricA1, k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [coreAt, coreHere?.deployed, same, upf, mode, JSON.stringify(dnnRows), imsStack, mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, unmsAif, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), ricA1, k8s, ranSaved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -812,10 +814,15 @@ function Builder({ w }: { w: DeployWindows }) {
           { key: "dnn", label: "DATA NETWORK", picked: dnnPick,
             onPick: (k) => { setDnnTouched(true); setDnnPick(dnnPick.includes(k) ? (dnnRows.length > 1 ? dnnPick.filter((x) => x !== k) : dnnPick) : [...dnnPick, k]); },
             opts: [{ k: "internet", label: "internet" }, { k: "ims", label: "IMS", hint: "voice over 5G: needs an IMS core" }] },
-          { key: "addons", label: "ADD-ONS", picked: [...(mcx ? ["mcx"] : []), ...(senf !== false ? ["senf"] : [])],
-            onPick: (k) => (k === "mcx" ? setMcx(!mcx) : setSenf(senf === false)),
+          { key: "addons", label: "ADD-ONS", picked: [...(mcx ? ["mcx"] : []), ...(senf !== false ? ["senf"] : []), ...(imsStack ? ["ims"] : [])],
+            onPick: (k) => {
+              if (k === "mcx") setMcx(!mcx);
+              else if (k === "senf") setSenf(senf === false);
+              else { setImsStack(!imsStack); setDnnTouched(true); if (!imsStack && !dnnPick.includes("ims")) setDnnPick([...dnnPick, "ims"]); }
+            },
             opts: [{ k: "mcx", label: "MCX", hint: "mission-critical push-to-talk, messages and video" },
-              { k: "senf", label: "Sensing (SenF)", hint: "the core's sensing function: on by default, untick to deploy without it (or take it away)" }] },
+              { k: "senf", label: "Sensing (SenF)", hint: "the core's sensing function: on by default, untick to deploy without it (or take it away)" },
+              { k: "ims", label: "IMS (Kamailio + SETU)", hint: "our IMS for voice and SMS, on the core's server: adds the ims data network" }] },
         ]} />
         <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
         <Configs title="TossiCore configs" tone="core" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
