@@ -115,7 +115,7 @@ function AgentsBox({ picks }: { picks: Picks }) {
           </button>
         )} />
       <div className="t-card__body">
-        {down && <div className="t-banner t-banner--down"><span>The TOSSI switch does not answer: on the server run <span className="t-mono">sudo systemctl restart tossi-switch.socket</span>.</span></div>}
+        {down && <div className="t-banner t-banner--down"><span>TOSSI Agent Control does not answer: on the server run <span className="t-mono">sudo systemctl restart tossi-agent-control.socket</span>.</span></div>}
         <div className="t-agentlist">
           {need.map((a) => {
             const st = stateOf(a.unit);

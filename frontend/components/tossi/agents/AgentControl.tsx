@@ -2,13 +2,13 @@
 
 // Agents › Control (Q135, operator 2026-11-29: "clean, an on/off toggle instead of start / restart / stop, the Why column shows
 // nothing"): every agent and TOSSI service on this server, grouped, each with its state and one on/off toggle, through the TOSSI
-// switch (/api/switch, not an agent: it works when every agent is down, which is when this page is needed). A reason shows under
+// Agent Control (/api/agent-control, not an agent: it works when every agent is down, which is when this page is needed). A reason shows under
 // an agent only when there is one; an agent the MDO's fleet gives to a running stack says so (the MDO starts it again).
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead } from "@/components/tossi/ui";
 import { failed } from "@/utils/cluster/view";
-import { serviceAction, useSwitch, type SwitchAgent } from "@/utils/services";
+import { serviceAction, useAgentControl, type ControlledAgent } from "@/utils/services";
 
 type Row = { id: string; name: string; tech: string; on: boolean; state: string; why: string; fleet: boolean };
 
@@ -60,7 +60,7 @@ function Group({ title, rows, admin, busy, onToggle }: { title: string; rows: Ro
 }
 
 export function AgentControl({ admin }: { admin: boolean }) {
-  const q = useSwitch();
+  const q = useAgentControl();
   const qc = useQueryClient();
   const [busy, setBusy] = useState("");
   const [ask, setAsk] = useState<Row | null>(null);
@@ -84,7 +84,7 @@ export function AgentControl({ admin }: { admin: boolean }) {
     const unit = s.name.replace(/\.service$/, "");
     return { id: s.name, name: SERVICES[unit] ?? unit, tech: s.name, on: s.on, state: s.state, why: s.why ?? "", fleet: false };
   });
-  const asRow = (a: SwitchAgent): Row => {
+  const asRow = (a: ControlledAgent): Row => {
     const n = a.name.split("/")[1] ?? a.name;
     return { id: a.name, name: agentName(n), tech: a.name, on: a.on, state: a.state, why: a.why, fleet: a.fleet };
   };
@@ -95,7 +95,7 @@ export function AgentControl({ admin }: { admin: boolean }) {
     <Card style={{ marginTop: 16 }}>
       <CardHead title="Control" meta={<span className="t-faint">every agent on this server, on or off; works when the agents themselves are down</span>} />
       <div className="t-card__body t-stack" style={{ gap: 18 }}>
-        {failed(q) && <div className="t-banner t-banner--down"><span>{(q.error as Error)?.message}. On the server: <span className="t-mono">sudo systemctl restart tossi-switch.socket</span>.</span></div>}
+        {failed(q) && <div className="t-banner t-banner--down"><span>{(q.error as Error)?.message}. On the server: <span className="t-mono">sudo systemctl restart tossi-agent-control.socket</span>.</span></div>}
         {(q.data?.errors ?? []).map((e) => <div key={e} className="t-banner t-banner--warn"><span>{e}</span></div>)}
         {note && <div className={`t-banner ${note.ok ? "t-banner--ok" : "t-banner--warn"}`}><span>{note.text}</span></div>}
         {ask && (

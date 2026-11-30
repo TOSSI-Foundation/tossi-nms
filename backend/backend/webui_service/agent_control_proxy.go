@@ -16,26 +16,26 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AddSwitchProxy forwards /api/switch to the TOSSI switch (deps/switch, Q137: every agent and TOSSI service on and off,
-// not an agent itself) at TOSSI_SWITCH_URL, adding its token (TOSSI_SWITCH_TOKEN) server side. The caller's NMS token
+// AddAgentControlProxy forwards /api/agent-control to TOSSI Agent Control (deps/agent-control, Q137: every agent and TOSSI service on and off,
+// not an agent itself) at TOSSI_AGENT_CONTROL_URL, adding its token (TOSSI_AGENT_CONTROL_TOKEN) server side. The caller's NMS token
 // and cookie are not passed on. Any signed-in user reads the list (GET); turning something on or off (POST) is for
-// admins only. Without TOSSI_SWITCH_URL every call answers 503 in plain words.
-func AddSwitchProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
-	target := strings.TrimRight(os.Getenv("TOSSI_SWITCH_URL"), "/")
+// admins only. Without TOSSI_AGENT_CONTROL_URL every call answers 503 in plain words.
+func AddAgentControlProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
+	target := strings.TrimRight(os.Getenv("TOSSI_AGENT_CONTROL_URL"), "/")
 	handlers := append([]gin.HandlerFunc{}, middlewares...)
 	if target == "" {
 		handlers = append(handlers, func(c *gin.Context) {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false, "why": "the TOSSI switch is not connected to this NMS (TOSSI_SWITCH_URL)"})
+			c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false, "why": "TOSSI Agent Control is not connected to this NMS (TOSSI_AGENT_CONTROL_URL)"})
 		})
-		engine.Any("/api/switch", handlers...)
+		engine.Any("/api/agent-control", handlers...)
 		return
 	}
 	upstream, err := url.Parse(target)
 	if err != nil || upstream.Scheme == "" || upstream.Host == "" {
-		logger.WebUILog.Errorw("TOSSI_SWITCH_URL not valid", "url", target, "error", err)
+		logger.WebUILog.Errorw("TOSSI_AGENT_CONTROL_URL not valid", "url", target, "error", err)
 		return
 	}
-	token := os.Getenv("TOSSI_SWITCH_TOKEN")
+	token := os.Getenv("TOSSI_AGENT_CONTROL_TOKEN")
 	proxy := httputil.NewSingleHostReverseProxy(upstream)
 	base := proxy.Director
 	proxy.Director = func(r *http.Request) {
@@ -50,9 +50,9 @@ func AddSwitchProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadGateway)
-		_, _ = w.Write([]byte(`{"ok":false,"why":"the TOSSI switch does not answer on this server (systemctl status tossi-switch.socket)"}`))
+		_, _ = w.Write([]byte(`{"ok":false,"why":"TOSSI Agent Control does not answer on this server (systemctl status tossi-agent-control.socket)"}`))
 	}
-	logger.WebUILog.Infow("TOSSI switch API", "url", target)
+	logger.WebUILog.Infow("TOSSI Agent Control API", "url", target)
 
 	forward := func(c *gin.Context) {
 		if c.Request.Method == http.MethodPost {
@@ -78,8 +78,8 @@ func AddSwitchProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		case http.MethodPost:
 			adminForward(c)
 		default:
-			c.JSON(http.StatusNotFound, gin.H{"ok": false, "why": "no such switch endpoint"})
+			c.JSON(http.StatusNotFound, gin.H{"ok": false, "why": "no such Agent Control endpoint"})
 		}
 	})
-	engine.Any("/api/switch", handlers...)
+	engine.Any("/api/agent-control", handlers...)
 }
