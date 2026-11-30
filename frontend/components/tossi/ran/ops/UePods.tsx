@@ -295,7 +295,7 @@ function RunUes({
             gap: 12,
           }}
         >
-          <Field label="gNB">
+          <Field label={where ? `gNB (on ${where})` : "gNB"}>
             <select
               className="t-input"
               value={g}
