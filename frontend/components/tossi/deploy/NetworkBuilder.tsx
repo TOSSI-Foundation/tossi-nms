@@ -810,7 +810,7 @@ function Builder({ w }: { w: DeployWindows }) {
               help={unmsAif ? "UNMS and its AI Factory containers" : "UNMS without the AI Factory: fewer containers"} />
           </>}
           <K8sChoice on={k8s} set={setK8s} />
-          <Facts title="Set by the TOSSI SMO deploy agent (the same on every deploy)" rows={[
+          <Facts title="Fixed by the SMO deploy agent" rows={[
             ["Release", "O-RAN SC it/dep, the agent's pinned release"],
             ...(smoSt?.flavour ? [["Flavour", smoSt.flavour] as [string, ReactNode]] : []),
             ...(smoSt?.image_hub ? [["Images", `docker.io/${smoSt.image_hub}`] as [string, ReactNode]] : []),
@@ -856,9 +856,9 @@ function Builder({ w }: { w: DeployWindows }) {
         {ric && (
           <Fold title="NRT RIC configs" summary={`${ricSt?.release ?? "M release"} · E2 port ${ricSt?.ports?.e2term_sctp ?? "…"} · ${xapps.length} xApps · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
             {runsKept(ricSt, "The Near-RT RIC", "TOSSI NRT RIC › Deploy")}
-            <span className="t-cfgfacts__lead">Chosen per deploy: which RAN stacks connect over E2 and which xApps run (the grid above), and Kubernetes here. The rest is the RIC deploy agent&apos;s one tested release:</span>
+            <span className="t-cfgfacts__lead">E2 and xApps are picked on the grid above.</span>
             <K8sChoice on={k8s} set={setK8s} />
-            <Facts title="Set by the TOSSI NRT RIC deploy agent (the same on every deploy)" rows={[
+            <Facts title="Fixed by the RIC deploy agent" rows={[
               ["Release", ricSt?.release ? `${ricSt.release} (O-RAN SC ric-dep${ricSt.sha ? ` ${ricSt.sha.slice(0, 7)}` : ""})` : "M release (O-RAN SC ric-dep)"],
               ...(ricSt?.ports ? [
                 ["E2 (RAN → RIC)", `SCTP port ${ricSt.ports.e2term_sctp}`] as [string, ReactNode],
@@ -867,8 +867,11 @@ function Builder({ w }: { w: DeployWindows }) {
               ] : []),
               ...(ricSt?.registration?.name ? [["Name to the SMO (A1)", ricSt.registration.name] as [string, ReactNode]] : []),
               ...(ricSt?.namespaces?.length ? [["Namespaces", ricSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
-              ...knownX.filter((x) => xapps.includes(x.name)).map((x) => [`xApp ${x.title}`, `${x.image || x.name}: ${x.what}. Its settings change after install on Intelligent RAN Apps › xApps`] as [string, ReactNode]),
-              ...(ricSt?.components?.length ? [["Platform parts", `${ricSt.components.length} (E2 manager, E2 term, A1 mediator, routing, subscriptions…)`] as [string, ReactNode]] : []),
+              // one short line per picked xApp: its name and where it comes from (Q169)
+              ...knownX.filter((x) => xapps.includes(x.name)).map((x) => ["xApp", x.source
+                ? <a key={x.name} href={x.source} target="_blank" rel="noreferrer">{`${x.title} · ${x.source.replace(/^https?:\/\/(www\.)?github\.com\//, "")}`}</a>
+                : x.title] as [string, ReactNode]),
+              ...(ricSt?.components?.length ? [["Platform parts", String(ricSt.components.length)] as [string, ReactNode]] : []),
             ]} />
           </Fold>
         )}

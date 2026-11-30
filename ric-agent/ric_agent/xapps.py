@@ -39,7 +39,8 @@ CATALOG = [
     {"name": "handover-xapp", "title": "Handover xApp",
      "what": "Reads cell and per-phone measurements over E2 (KPM) and hands a phone over to another cell (E2SM-RC) when an "
              "A1 handover policy (type 20100) asks for it.",
-     "chart": "handover-xapp", "image": "docker.io/adityagairola23/handover-xapp:1.0.2", "a1_types": [HANDOVER_TYPE]},
+     "chart": "handover-xapp", "image": "docker.io/adityagairola23/handover-xapp:1.0.2", "a1_types": [HANDOVER_TYPE],
+     "source": "https://github.com/coranlabs/Handover_xapp"},
 ]
 BY_NAME = {x["name"]: x for x in CATALOG}
 
@@ -76,7 +77,7 @@ def view(x: dict, releases: list[dict], pods: list[dict]) -> dict:
     rel = next((r for r in releases if r.get("name") == x["name"]), None)
     mine = [p for p in pods if (p.get("metadata", {}).get("labels") or {}).get("release") == x["name"]]
     ready = sum(1 for p in mine if all(c.get("ready") for c in p.get("status", {}).get("containerStatuses") or [{}]))
-    return {"name": x["name"], "title": x["title"], "what": x["what"], "image": x["image"],
+    return {"name": x["name"], "title": x["title"], "what": x["what"], "image": x["image"], "source": x.get("source", ""),
             "a1_types": [t["policy_type_id"] for t in x.get("a1_types", [])],
             "installed": bool(rel), "release_status": (rel or {}).get("status", ""), "chart": (rel or {}).get("chart", ""),
             "pods": len(mine), "ready": ready}
