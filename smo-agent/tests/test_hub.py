@@ -423,8 +423,11 @@ class Render(unittest.TestCase):
             raise unittest.SkipTest(f"the charts could not be downloaded ({str(e)[:120]}): no network, or the repositories are down")
         dep = cls.tmp / "dep"
         shutil.copytree(FIX / "it-dep", dep, dirs_exist_ok=True)
-        data = {"onap": images._data()["onap"], "oran": images._data()["oran"]}
-        sub = lambda o: json.loads(json.dumps(o).replace("@HUB@", HUB))  # noqa: E731
+        # the values exactly as the agent writes them (components.write_flavour -> images.overrides): the raw file plus the
+        # replaced images' own names and tags (MinIO, RANPM); the raw file alone left mc:<old tag> (Q173)
+        hub_onap, hub_oran = images.overrides(HUB)
+        data = {"onap": hub_onap, "oran": hub_oran}
+        sub = lambda o: o  # noqa: E731 — overrides() has put the hub in already
         # the post-renderer exactly as the patch ships it
         body = images.patch_text(HUB).split("+++ b/smo-install/scripts/sub-scripts/tossi-image-hub.sh\n")[1]
         cls.post = cls.tmp / "tossi-image-hub.sh"
