@@ -9,7 +9,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, PageHead, Pill } from "@/components/tossi/ui";
 import { RicTerm } from "@/components/tossi/ric/common";
 import { Icon } from "@/components/tossi/Icon";
-import { StackPicker, type Stack } from "@/components/tossi/ran/tabs/RanStacks";
+import { Configs as RanConfigs, StackPicker, type Stack } from "@/components/tossi/ran/tabs/RanStacks";
+import { useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { useAuth } from "@/utils/auth";
 import { getQuestions, getTargets, type DeployTarget } from "@/utils/deploy";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
@@ -143,26 +144,40 @@ function AgentsBox({ picks }: { picks: Picks }) {
 }
 
 // ---- a part's configs: the defaults the deploy agents use, each one editable (Q137 d) --------------------------------------------
-type Cfg = { key: string; label: string; value: string; options?: { value: string; label: string }[]; help?: string };
+type Cfg = { key: string; label: string; short?: string; value: string; options?: { value: string; label: string }[]; help?: string };
 
-function Configs({ title, rows, edits, onEdit, note }: {
-  title: string; rows: Cfg[]; edits: Record<string, string>; onEdit: (e: Record<string, string>) => void; note?: string;
+/** A part's configs: a small box (title, a one-line summary, Edit); Edit opens everything the part can change (Q141). */
+function Fold({ title, summary, changed = 0, onReset, children }: {
+  title: string; summary: ReactNode; changed?: number; onReset?: () => void; children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const changed = Object.keys(edits).length;
   return (
-    <div className="t-cfgbox">
+    <div className={`t-cfgbox${open ? " is-open" : ""}`}>
       <div className="t-cfgbox__head">
         <b>{title}</b>
-        <span className="t-faint">{changed ? `${changed} changed` : "defaults: the deploy agent handles them"}</span>
+        <span className="t-cfgbox__sum">{changed ? `${changed} changed · ` : ""}{summary}</span>
         <span className="t-row" style={{ gap: 6, marginLeft: "auto" }}>
-          {changed > 0 && <button type="button" className="t-btn t-btn--sm" onClick={() => onEdit({})}>Reset</button>}
+          {changed > 0 && onReset && <button type="button" className="t-btn t-btn--sm" onClick={onReset}>Reset</button>}
           <button type="button" className="t-btn t-btn--sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}</button>
         </span>
       </div>
-      {!rows.length ? (
-        <div className="t-faint">{note ?? "Reading…"}</div>
-      ) : (
+      {open && <div className="t-cfgbox__body">{children}</div>}
+    </div>
+  );
+}
+
+function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0 }: {
+  title: string; rows: Cfg[]; edits: Record<string, string>; onEdit: (e: Record<string, string>) => void; note?: string;
+  extra?: ReactNode; extraChanged?: number;
+}) {
+  const changed = Object.keys(edits).length + extraChanged;
+  const summary = rows.length
+    ? rows.slice(0, 4).map((r) => { const v = edits[r.key] ?? r.value; return `${r.short ?? r.label} ${(r.options?.find((o) => o.value === v)?.label ?? v) || "—"}`; }).join(" · ") +
+      (rows.length > 4 ? ` · +${rows.length - 4} more` : "")
+    : note ?? "Reading…";
+  return (
+    <Fold title={title} summary={summary} changed={changed} onReset={() => onEdit({})}>
+      {rows.length > 0 && (
         <div className="t-cfgbox__rows">
           {rows.map((r) => {
             const v = edits[r.key] ?? r.value;
@@ -175,9 +190,7 @@ function Configs({ title, rows, edits, onEdit, note }: {
             return (
               <label key={r.key} className={`t-cfgbox__row${r.key in edits ? " is-changed" : ""}`} title={r.help}>
                 <span className="t-cfgbox__label">{r.label}</span>
-                {!open ? (
-                  <span className="t-mono">{(r.options?.find((o) => o.value === v)?.label ?? v) || "—"}</span>
-                ) : r.options ? (
+                {r.options ? (
                   <select className="t-input" value={v} onChange={(e) => set(e.target.value)}>
                     {r.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
@@ -189,14 +202,26 @@ function Configs({ title, rows, edits, onEdit, note }: {
           })}
         </div>
       )}
-    </div>
+      {extra}
+    </Fold>
   );
 }
 
 type Question = { id: string; ask: string; default: unknown; type: string; options?: { value: unknown; label: string }[]; help?: string };
 // the core's settings shown in its Configs (the rest come from the grid, or TOSSI CORE › Deploy for subscribers)
 const CORE_CFG = ["plmn", "tac", "ue_pool", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps", "pcscf"];
+const SHORT_CFG: Record<string, string> = { plmn: "PLMN", tac: "TAC", ue_pool: "Pool", five_qi: "5QI", arp: "ARP", ambr_dl_mbps: "DL", ambr_ul_mbps: "UL", pcscf: "P-CSCF" };
 type RanKnob = { key: string; label: string; help: string; value: string; choices: string[]; when: [string, string] | null };
+
+function K8sChoice({ on, set }: { on: boolean; set: (v: boolean) => void }) {
+  return (
+    <div className="t-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <span className="t-field__label">A server without Kubernetes</span>
+      <button type="button" className={`t-btn t-btn--sm${on ? " t-btn--primary" : ""}`} aria-pressed={on} onClick={() => set(true)}>Install it there</button>
+      <button type="button" className={`t-btn t-btn--sm${!on ? " t-btn--primary" : ""}`} aria-pressed={!on} onClick={() => set(false)}>Never install</button>
+    </div>
+  );
+}
 
 // ---- fit, steps ------------------------------------------------------------------------------------------------------------
 const FIT_BANNER = { ok: "t-banner--ok", low: "t-banner--warn", no: "t-banner--down", unknown: "" } as const;
@@ -300,6 +325,10 @@ export function NetworkBuilder() {
   const [a1Pick, setA1Pick] = useState<string[]>(["here"]);
 
   const [coreEdits, setCoreEdits] = useState<Record<string, string>>({});
+  const [sims, setSims] = useState<"keep" | "none" | "preset" | "test" | "block">("keep");
+  const [simCount, setSimCount] = useState("4");
+  const [simBlock, setSimBlock] = useState({ first_imsi: "", key: "", opc: "" });
+  const [k8s, setK8s] = useState(true);       // install Kubernetes on a server that has none (SMO / RIC configs)
   const [ranEdits, setRanEdits] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<string[]>([]);
   const [preview, setPreview] = useState<PlanStep[]>([]);
@@ -322,9 +351,10 @@ export function NetworkBuilder() {
   const qq = useQuery({ queryKey: ["deploy", "questions"], queryFn: getQuestions, retry: false, staleTime: 300_000 });
   const schema = (((qq.data as { schema?: Question[] } | undefined)?.schema) ?? []).filter((q) => CORE_CFG.includes(q.id) && (q.id !== "pcscf" || dnnPick.includes("ims")));
   const coreRows: Cfg[] = schema.map((q) => ({
-    key: q.id, label: q.ask, help: q.help, value: String(q.default ?? ""),
+    key: q.id, label: q.ask, short: SHORT_CFG[q.id], help: q.help, value: String(q.default ?? ""),
     ...(q.options ? { options: q.options.map((o) => ({ value: String(o.value), label: o.label })) } : {}),
   }));
+  const ranAdmin = useRanAdmin();
   const ranCfgQ = useQuery({
     queryKey: ["ran", "cfg", sel?.name], enabled: !!sel?.name, retry: false, staleTime: 60_000,
     queryFn: () => ranApi<{ knobs: RanKnob[]; settings?: Record<string, string> }>(`/api/deploy/stacks/${sel?.name}/configs`),
@@ -334,7 +364,13 @@ export function NetworkBuilder() {
     .filter((k) => !k.when || knobVal((ranCfgQ.data?.knobs ?? []).find((x) => x.key === k.when![0]) ?? k) === k.when[1])
     .map((k) => ({ key: k.key, label: k.label || k.key, help: k.help, value: k.value, ...(k.choices?.length ? { options: k.choices.map((c) => ({ value: c, label: c })) } : {}) }));
   const typed = (k: string, v: string) => (["tac", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].includes(k) && /^\d+$/.test(v) ? Number(v) : v);
-  const coreAns = Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)]));
+  const presetId = (((qq.data as { presets?: { id: string; label: string }[] } | undefined)?.presets) ?? [])[0]?.id ?? "";
+  const subscribers = sims === "keep" ? null : {
+    blocks: sims === "test" ? [{ preset: presetId, count: Number(simCount) || 1 }]
+      : sims === "block" ? [{ ...simBlock, count: Number(simCount) || 1 }] : [],
+    custom: [], preset: sims === "preset" ? presetId : null,
+  };
+  const coreAns: Record<string, unknown> = { ...Object.fromEntries(Object.entries(coreEdits).map(([k, v]) => [k, typed(k, v)])), ...(subscribers ? { subscribers } : {}) };
 
   const ims = dnnPick.includes("ims");
   // internet alone is the core's default data network; IMS alone or both are given as the list
@@ -342,14 +378,15 @@ export function NetworkBuilder() {
   const qos = Object.fromEntries(["ue_pool", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].filter((k) => k in coreAns).map((k) => [k, coreAns[k]]));
   const dnns = ims ? [...(dnnPick.includes("internet") ? [{ ...INTERNET, ...qos }] : []), IMS] : [];
   const wasDnns = (was?.dnns ?? []).map((d) => d.dnn).filter((d) => d === "internet" || d === "ims").sort().join(",") || "internet";
-  const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",") && !Object.keys(coreEdits).length;
+  const same = !!was && was.upf_type === upf && was.upf_mode === mode && wasDnns === [...dnnPick].sort().join(",") && !Object.keys(coreEdits).length && sims === "keep";
   const plan: Plan = useMemo(() => ({
     core: { server: coreAt, answers: coreHere?.deployed && same ? null : { ...coreAns, upf_type: upf, upf_mode: mode, ...(ims ? { dnns, dnn: dnns[0].dnn } : {}) }, mcx, ...(senf !== null ? { senf } : {}) },
     ran: { server: ranAt, stack: sel?.name ?? "", ...(Object.keys(ranEdits).length ? { settings: ranEdits } : {}) },
     ...(ric ? { ric: { server: ricAt, e2: e2Pick.map((k) => (k === "here" ? { stack: "here", server: "here" } : { server: k.split("|")[0], stack: k.split("|")[1] })) } } : {}),
     ...(smo ? { smo: { server: smoAt, unms, ...(unms ? { unms_password: unmsPw } : {}), components: chosenComps, a1: a1Pick.filter((k) => k !== "here" || ric) } } : {}),
     xapps: ric ? xapps : [],
-  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+    install_kubernetes: k8s,
+  }), [coreAt, coreHere?.deployed, same, upf, mode, dnnPick.join(), mcx, senf, ranAt, sel?.name, ric, ricAt, smo, smoAt, unms, unmsPw, JSON.stringify(chosenComps), xapps, JSON.stringify(coreAns), JSON.stringify(ranEdits), e2Pick.join(), a1Pick.join(), k8s]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plan.ran.stack) { setPreview([]); setFit([]); setProblems([]); return; }
@@ -364,7 +401,7 @@ export function NetworkBuilder() {
   // another deploy after one: every choice back to its start (the last deploy's log stays below until a new one starts)
   const startNew = () => {
     setCoreAt("host"); setUpf("bess"); setMode("af_packet"); setDnnPick(["internet"]); setMcx(false); setSenf(null);
-    setRanAt("host"); setStack(""); setCoreEdits({}); setRanEdits({}); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
+    setRanAt("host"); setStack(""); setCoreEdits({}); setRanEdits({}); setSims("keep"); setSimCount("4"); setSimBlock({ first_imsi: "", key: "", opc: "" }); setK8s(true); setSmo(false); setSmoAt("host"); setComps({}); setUnms(false); setUnmsPw(""); setShowPw(false);
     setRic(false); setRicAt("host"); setXapps([]); setE2Pick(["here"]); setA1Pick(["here"]); setErr(""); setProblems([]); setPreview([]); setFit([]);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -418,8 +455,33 @@ export function NetworkBuilder() {
               { k: "senf", label: "Sensing (SenF)", hint: "the core's sensing function: on by default, untick to deploy without it (or take it away)" }] },
         ]} />
         <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
-        <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
-          note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} />
+        <Configs title="TossiCore configs" rows={coreRows} edits={coreEdits} onEdit={(e) => { setCoreEdits(e); if (!Object.keys(e).length) setSims("keep"); }}
+          note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} extraChanged={sims === "keep" ? 0 : 1}
+          extra={
+            <div className="t-cfgbox__sims">
+              <span className="t-field__label">Subscribers (SIMs allowed on this network)</span>
+              <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
+                {([["keep", "As they are"], ["none", "None (add in the NMS)"], ["preset", "The test SIM"], ["test", "Test SIMs"], ["block", "My SIM block"]] as const).map(([k, l]) => (
+                  <button key={k} type="button" className={`t-btn t-btn--sm${sims === k ? " t-btn--primary" : ""}`} aria-pressed={sims === k} onClick={() => setSims(k)}>{l}</button>
+                ))}
+              </div>
+              {(sims === "test" || sims === "block") && (
+                <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+                  <label className="t-field" style={{ flex: "0 1 120px" }}><span className="t-field__label">How many</span>
+                    <input className="t-input t-mono" inputMode="numeric" value={simCount} onChange={(e) => setSimCount(e.target.value.replace(/\D/g, ""))} /></label>
+                  {sims === "block" && (<>
+                    <label className="t-field" style={{ flex: "1 1 180px" }}><span className="t-field__label">First IMSI</span>
+                      <input className="t-input t-mono" value={simBlock.first_imsi} onChange={(e) => setSimBlock({ ...simBlock, first_imsi: e.target.value.trim() })} /></label>
+                    <label className="t-field" style={{ flex: "1 1 240px" }}><span className="t-field__label">K</span>
+                      <input className="t-input t-mono" type="password" autoComplete="off" value={simBlock.key} onChange={(e) => setSimBlock({ ...simBlock, key: e.target.value.trim() })} /></label>
+                    <label className="t-field" style={{ flex: "1 1 240px" }}><span className="t-field__label">OPc</span>
+                      <input className="t-input t-mono" type="password" autoComplete="off" value={simBlock.opc} onChange={(e) => setSimBlock({ ...simBlock, opc: e.target.value.trim() })} /></label>
+                  </>)}
+                </div>
+              )}
+              <span className="t-faint">{sims === "test" ? "IMSIs counting up from the test SIM, on its keys (the keys stay on the server)." : sims === "block" ? "The IMSI's last digits count up; K and OPc are used for the deploy and never kept." : ""}</span>
+            </div>
+          } />
         <span className="t-faint">
           {coreHere?.deployed ? (same ? "TossiCore runs there with these choices: it is kept as it is." : "TossiCore runs there: it is deployed again with these choices.") :
             "Subscribers, network code and tracking area: the defaults (change them on TOSSI CORE › Deploy)."}
@@ -430,12 +492,12 @@ export function NetworkBuilder() {
         <Section title="TossiRAN" meta="always"><span className="t-faint">Its flowchart shows when the TossiRAN deploy agent runs: turn it on in Deploy agents above.</span></Section>
       ) : (
         <StackPicker stacks={ranStacks} sel={sel} pick={(n) => setStack(n === "__new__" ? "" : n)} details={null}
-          actions={<>
-            <ServerPick value={ranAt} onChange={setRanAt} servers={servers} />
-            <Configs title={`${sel?.name ?? "Stack"} configs`} rows={ranRows} edits={ranEdits} onEdit={setRanEdits}
-              note={ranCfgQ.isError ? "Its configs show when the TossiRAN deploy agent answers." : ranCfgQ.data ? "This stack has no settings to change." : undefined} />
-          </>} />
+          actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />} />
       )}
+      <Fold title="TossiRAN configs" summary={sel ? `${sel.name}: its settings, as on TOSSI RAN › Deploy` : "pick a stack on the flowchart above"}>
+        {sel ? <RanConfigs stack={sel.name} onSaved={() => undefined} admin={ranAdmin.admin} why={ranAdmin.why} />
+          : <span className="t-faint">Its settings show here once a stack is picked.</span>}
+      </Fold>
 
       <Section title="TOSSI SMO" meta="optional">
         <Grid rows={[
@@ -452,8 +514,10 @@ export function NetworkBuilder() {
                 k: r.name, label: `${r.name} · ${r.address || r.server}`,
                 off: r.held_by.length ? `controlled by the SMO on ${r.held_by.join(", ")}` : !r.available ? "not available" : undefined }))] }] : []),
         ]} />
-        {smo && unms && (
-          <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+        {smo && unms && unmsPw.length < 8 && <span className="t-faint">UNMS needs its admin password: set it in SMO configs below.</span>}
+        {smo && (
+          <Fold title="SMO configs" summary={`${unms ? (unmsPw.length >= 8 ? "UNMS login set" : "UNMS login needed") : "no UNMS"} · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
+          {unms && <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
             <label className="t-field" style={{ flex: "0 1 160px" }}>
               <span className="t-field__label">UNMS user</span>
               <input className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
@@ -465,7 +529,9 @@ export function NetworkBuilder() {
             </label>
             <button type="button" className="t-btn t-btn--sm" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
             <button type="button" className="t-btn t-btn--sm" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
-          </div>
+          </div>}
+          <K8sChoice on={k8s} set={setK8s} />
+          </Fold>
         )}
         {smo && !choices.length && <span className="t-faint">Its components show when the TOSSI SMO deploy agent runs: turn it on in Deploy agents above.</span>}
         {smo && <ServerPick value={smoAt} onChange={setSmoAt} servers={servers} />}
@@ -486,6 +552,12 @@ export function NetworkBuilder() {
         ]} />
         {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
         {ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}
+        {ric && (
+          <Fold title="NRT RIC configs" summary={`M release (O-RAN SC ric-dep) · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
+            <span className="t-faint">Release: M (O-RAN SC ric-dep, the RIC deploy agent&apos;s pinned release).</span>
+            <K8sChoice on={k8s} set={setK8s} />
+          </Fold>
+        )}
       </Section>
 
       <Section title="Deploy" meta={preview.length ? `${preview.length} steps` : undefined}>

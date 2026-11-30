@@ -6425,3 +6425,10 @@ button.t-orch__row {
 .t-ctl__ask { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
 .t-ran-tabswitch .t-seg { border-color: var(--border-strong); }
 .t-ran-tabswitch .t-seg__opt.is-active { font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+
+/* Q141: the configs box is small; Edit opens it */
+.t-cfgbox { gap: 6px; padding: 8px 12px; }
+.t-cfgbox.is-open { gap: 12px; padding: 12px 14px; }
+.t-cfgbox__sum { font-size: 13px; color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+.t-cfgbox__body { display: grid; gap: 12px; }
+.t-cfgbox__sims { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
