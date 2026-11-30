@@ -6556,3 +6556,6 @@ button.t-orch__row {
 // Q179: the running deploy's timers, at the right of its line
 .t-jobline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .t-jobline__time { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+
+// Q182: a cancelled deploy's lines
+.t-planterm__end.is-cancel { color: #0b1220; background: #f6c177; }

@@ -37,6 +37,13 @@ export async function startPlan(plan: Plan) {
   return r;
 }
 
+/** stop the running deploy and take down what it made so far (Q182): "cancel" = do it */
+export async function cancelPlan() {
+  const r = await call<{ ok: boolean; why?: string }>("/plan/cancel", { confirm: "cancel" });
+  if (!r.ok) throw new Error(r.why || "The cancel was refused.");
+  return r;
+}
+
 /** the last deploy taken down: {} = what would go, "destroy" = do it (each part by its own agent, Q143) */
 export async function destroyPlan(confirm: "" | "destroy") {
   const r = await call<{ ok: boolean; why?: string; would_remove?: PlanStep[] }>("/plan/destroy", { confirm });

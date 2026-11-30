@@ -18,11 +18,11 @@ import { useRicStatus } from "@/utils/ric/api";
 import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
 import { useXappList } from "@/utils/xapp/api";
-import { checkPlan, destroyPlan, startPlan, usePlanJob, usePlanJobById, type Fit, type Plan, type PlanStep } from "@/utils/plan";
+import { cancelPlan, checkPlan, destroyPlan, startPlan, usePlanJob, usePlanJobById, type Fit, type Plan, type PlanStep } from "@/utils/plan";
 import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 
 const TONE: Record<string, "ok" | "warn" | "info" | "idle" | "danger"> = {
-  ok: "ok", running: "info", waiting: "idle", skipped: "idle", failed: "danger", interrupted: "warn",
+  ok: "ok", running: "info", waiting: "idle", skipped: "idle", failed: "danger", interrupted: "warn", cancelled: "warn",
 };
 
 // ---- a choice grid, the RAN flowchart's look: a row per choice, a cell per option -----------------------------------------
@@ -346,6 +346,7 @@ function PlanLine({ l }: { l: string }) {
   }
   if (/^=== (DONE|DESTROY DONE)/.test(l)) return <div className="t-planterm__end is-ok">{l.replace(/^=== /, "")}</div>;
   if (/^=== (FAILED|DESTROY FAILED)/.test(l)) return <div className="t-planterm__end is-bad">{l.replace(/^=== /, "")}</div>;
+  if (/^=== CANCEL/.test(l)) return <div className="t-planterm__end is-cancel">{l.replace(/^=== /, "")}</div>;
   if ((m = l.match(/^ {2}(.+?) \| (.*)$/))) {
     return <div className="t-planterm__sub"><span className={`t-planterm__tag ${partTone(m[1])}`}>{m[1]}</span>{m[2]}</div>;
   }
@@ -415,10 +416,53 @@ function JobBanner({ j }: { j: { kind?: string; state: string; steps: PlanStep[]
       </span></div>
     );
   }
+  if (j.state === "cancelled") {
+    return <div className="t-banner t-banner--warn t-jobline"><span><b>Deploy cancelled.</b> {parts("ok").length ? `What it had made is taken down: ${parts("ok").join(", ")}` : "It had made nothing yet."}</span></div>;
+  }
   if (j.state === "ok") {
     return <div className="t-banner t-banner--ok t-jobline"><span><b>{j.kind === "destroy" ? "Destroyed:" : "Everything is deployed:"}</b> {parts("ok").join(", ")}</span></div>;
   }
   return null;
+}
+
+// ---- stop the running deploy (Q182): the running step ends first, then what it made is taken down ---------------------------
+function CancelBox({ admin, onDone }: { admin: boolean; onDone: () => void }) {
+  const [ask, setAsk] = useState(false);
+  const [err, setErr] = useState("");
+  const [working, setWorking] = useState(false);
+  const go = async () => {
+    setErr("");
+    setWorking(true);
+    try {
+      await cancelPlan();
+      setAsk(false);
+      onDone();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setWorking(false);
+  };
+  return (
+    <div className="t-stack" style={{ gap: 8 }}>
+      {!ask ? (
+        <div>
+          <button type="button" className="t-btn t-btn--danger" disabled={!admin} title={admin ? undefined : "Only an admin cancels"} onClick={() => setAsk(true)}>
+            Cancel this deploy
+          </button>
+        </div>
+      ) : (
+        <div className="t-banner t-banner--warn t-stack" style={{ gap: 8, display: "grid" }}>
+          <b>Stop this deploy?</b>
+          <span>The step that runs now ends first (TossiCore cannot stop half-way; a deploy agent&apos;s job is cancelled). Then what this deploy made is taken down, each part by its own agent.</span>
+          <span className="t-row" style={{ gap: 6 }}>
+            <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={working} onClick={go}>{working ? "Stopping…" : "Yes, cancel it"}</button>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => setAsk(false)}>Keep it running</button>
+          </span>
+        </div>
+      )}
+      {err && <div className="t-banner t-banner--warn"><span>{err}</span></div>}
+    </div>
+  );
 }
 
 // ---- take down what the last deploy made (Q143): each part by its own agent, in reverse; asks first ----------------------------
@@ -1012,6 +1056,7 @@ function Builder({ w }: { w: DeployWindows }) {
         <Section title={j.kind === "destroy" ? "Last destroy" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{j.state}</Pill>}>
           <JobBanner j={j} />
           <Steps steps={j.steps} />
+          {j.state === "running" && j.kind !== "destroy" && isLatest && <CancelBox admin={admin} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />}
           {isLatest ? <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
             : <span className="t-faint">An earlier deploy: Destroy takes down only what the newest deploy made.</span>}
           <PlanTerm title={`${j.kind === "destroy" ? "destroy" : "deploy"} ${j.id}`} running={j.state === "running"} lines={j.lines} started={j.started} ended={j.ended} />
