@@ -68,7 +68,6 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
   const [where, setWhere] = useState("");
   const servers = srv.data?.servers ?? [];
   const target = where || srv.data?.selected || "host";
-  const [nameTouched, setNameTouched] = useState(false);
   const [versionTouched, setVersionTouched] = useState(false);
 
   const block = !agentOn ? "The xApp deploy agent is off: turn it on first" : !admin ? "Only admins add xApps" : "";
@@ -76,7 +75,6 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
   const fromImage = (ref: string) => {
     const m = ref.trim().match(/([^/:]+):([^/:]+)$/);
     if (!m) return;
-    if (!nameTouched) setName(m[1].toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 42));
     if (!versionTouched) setVersion(/^\d+\.\d+\.\d+/.test(m[2]) ? m[2].replace(/^v/, "") : "1.0.0");
   };
   const ready = way === "Image" ? !!(name.trim() && version.trim() && image.trim()) : !!desc.trim();
@@ -151,7 +149,10 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
                 <input className="t-input t-mono" value={image} placeholder="e.g. ghcr.io/you/my-xapp:1.0.0"
                   onChange={(e) => { setImage(e.target.value); fromImage(e.target.value); }} />
               </Field>
-              <Field label="Name *"><input className="t-input" value={name} placeholder="my-xapp" onChange={(e) => { setName(e.target.value); setNameTouched(true); }} /></Field>
+              <Field label="Name *">
+                <input className="t-input" value={name} placeholder="the xApp's own name, e.g. hw-go" onChange={(e) => setName(e.target.value)} />
+                <span className="t-faint" style={{ fontSize: 13 }}>The name the xApp uses for itself (xapp_name in its config-file.json), not the image name: else it cannot register.</span>
+              </Field>
             </div>
             <details>
               <summary className="t-faint">More options (version, ports, RMR messages, environment)</summary>

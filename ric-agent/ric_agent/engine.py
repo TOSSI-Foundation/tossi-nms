@@ -1636,11 +1636,29 @@ cd {q(c.remote_dir)}/work && bash {q(c.dep_dir + '/bin/install')} -f {q(recipe_p
         lines = [ln for ln in (out or "").splitlines() if ln.strip() and " sends: ts=" not in ln]
         if rc != 0 or not lines:
             return
-        err = [i for i, ln in enumerate(lines) if re.search(r"Traceback|panic:|Error|ERROR|Exception|FATAL", ln)]
-        shown = lines[err[0]:][-12:] if err else lines[-6:]
-        job.log(f"   the xApp's own log says ({'it crashed' if err else 'its last lines'}):")
+        # a crash: a Python traceback, a Go panic, or a log record of level ERROR/FATAL (not any line with the word "error")
+        err = [i for i, ln in enumerate(lines) if re.search(r'Traceback \(most recent|^panic:|"crit":\s*"(ERROR|FATAL)"|Exception:', ln)]
+        shown = lines[err[0]:][-12:] if err else lines[-40:]
+        if not err:                                       # running: each different message once (a repeated wait shows once)
+            seen, uniq = set(), []
+            for ln in shown:
+                m = re.search(r'"msg":"([^"]{0,160})', ln)
+                k = m.group(1) if m else ln[:160]
+                if k not in seen:
+                    seen.add(k)
+                    uniq.append(ln)
+            shown = uniq[-8:]
+        job.log(f"   the xApp's own log says ({'it crashed' if err else 'it runs but did not register'}):")
         for ln in shown:
-            job.log("   | " + ln[:220])
+            try:                                          # a JSON log record: its level and message only
+                rec = json.loads(ln)
+                ln = f"{rec.get('crit', '')} {rec.get('msg', ln)}".strip() if isinstance(rec, dict) else ln
+            except ValueError:
+                pass
+            job.log("   | " + str(ln)[:220])
+        if not err:
+            job.log(f"   a running xApp that does not register is most often added under another name than its own (its "
+                    f"config-file.json xapp_name): {name} must be the name it uses for itself")
 
     def _a1_types(self, say, x: dict) -> bool:
         """Create every A1 policy type `x` serves that the RIC's A1 mediator lacks (through Kong on the RIC's node)."""
