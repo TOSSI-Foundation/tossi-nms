@@ -170,7 +170,15 @@ class Ops:
                 events = " ".join(e.get("message", "") for e in kube.events(inc["namespace"], inc["pods"][0]["name"]))
             except KubeError:
                 pass
+        if inc["cause"] == "crash-loop" and inc["pods"]:
+            # the crashed container's own last words: a known cause is read there, never guessed (Q139 Keycloak realms)
+            try:
+                events = kube.logs(inc["namespace"], inc["pods"][0]["name"], tail=300, previous=True)
+            except KubeError:
+                events = ""
         prop = catalogue.known(f, events)
+        if prop and prop.get("action") == "restore_keycloak_realms":
+            inc["logs_read"] = True            # the log was read AND it proved this cause; other fixes keep their own guard
         src = "the catalogue"
         if prop is None:
             prop, src = self._learned_for(inc), "a fix learned earlier"
@@ -197,7 +205,9 @@ class Ops:
     @staticmethod
     def _waits(inc: dict) -> bool:
         """These never proceed on a countdown: a workload with a data volume, and a removal of dead pods (the operator may want to look first)."""
-        return bool(inc.get("data") or (inc.get("proposal") or {}).get("ask_first"))
+        prop = inc.get("proposal") or {}
+        # data_safe: the fix never touches the volume (it restarts a pod that is not serving; Q139)
+        return bool((inc.get("data") and not prop.get("data_safe")) or prop.get("ask_first"))
 
     def _timer_words(self, inc: dict, gov: dict) -> str:
         if self._waits(inc):

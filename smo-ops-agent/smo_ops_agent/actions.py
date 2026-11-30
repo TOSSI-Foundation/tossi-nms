@@ -83,6 +83,12 @@ def execute(cfg: Config, kube: Kube, proposal: dict, *, operator_approved: bool,
         check_rate(cfg, history, key, now)
     if action in ("clear_rapp_leftovers", "release_acm_instance"):
         return _rapp_change(cfg, kube, proposal, sleep)
+    if action == "restore_keycloak_realms":
+        from . import keycloak
+        try:
+            return keycloak.restore(cfg, kube, proposal, sleep=sleep)
+        except ValueError as e:
+            raise Refused(str(e)) from None
     pods = [p for p in kube.pods() if (p.get("metadata") or {}).get("namespace") == ns and perceive.owner(p) == (kind, name)]
     if not pods:
         raise Refused(f"no pod of {kind} {name} exists in {ns} any more")

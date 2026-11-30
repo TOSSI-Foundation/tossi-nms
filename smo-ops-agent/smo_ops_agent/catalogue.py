@@ -44,6 +44,9 @@ def known(finding: dict, events_text: str = "") -> dict | None:
     """-> a proposal for a known issue, or None (unknown). The proposal: {action, label, cls, why, note?}."""
     cause = finding["cause"]
     ns, name, kind = finding["namespace"], finding["workload"], finding["kind"]
+    if cause == "crash-loop":                    # events_text carries the pod's previous log here (engine._classify)
+        from . import keycloak
+        return keycloak.proposal(finding, events_text)
     if cause == "image-pull":
         text = f"{finding['detail']} {events_text}"
         if MISSING.search(text):
@@ -66,4 +69,6 @@ ACTIONS = {
     "set_emptydir_limit": {"cls": "guarded", "needs_logs": True},
     "clear_rapp_leftovers": {"cls": "guarded", "needs_logs": False},      # its footprint and the logs are REQUIRED reads instead
     "release_acm_instance": {"cls": "guarded", "needs_logs": False},
+    # Keycloak lost its realms (Q139): the install's own keycloak-init Job made again, after the live evidence is read (keycloak.py)
+    "restore_keycloak_realms": {"cls": "guarded", "needs_logs": True},
 }
