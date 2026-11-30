@@ -408,8 +408,6 @@ export type KbLocalView = {
   loaded: { version?: string; packs?: string[]; pieces?: number; at?: number; source?: string };
   job: KbJob | null;
 };
-export const getKbLocal = () => call<KbLocalView>("/kb", undefined, false, 30000);
-export const runKbLocal = (packs: string[]) => call<{ ok: boolean; job: KbJob; why?: string }>("/kb/run", { packs });
 export const connectLink = (id: string) => call<{ ok: boolean; job: LinkJob }>("/links/connect", { id });
 // a RAN stack set up for a deployed TossiCore before its deploy (ranlink prepare): the cores it can use, the values each
 // gives it (never a key), and whether its saved settings already reach one

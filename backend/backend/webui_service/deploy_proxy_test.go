@@ -100,23 +100,16 @@ func TestCoreRanLinksAreReadByAllAndConnectedByAdminsOnly(t *testing.T) {
 	if res.StatusCode != http.StatusForbidden {
 		t.Fatalf("prepare by a non-admin: %d, want 403", res.StatusCode)
 	}
-	// TossiKB on this server: its state is open to read, running it is an admin's
-	res, err = http.Get(srv.URL + "/api/deploy/kb")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ = io.ReadAll(res.Body)
-	res.Body.Close()
-	if res.StatusCode != http.StatusOK || string(b) != "GET /api/deploy/kb" {
-		t.Fatalf("kb read: %d %q", res.StatusCode, b)
-	}
-	res, err = http.Post(srv.URL+"/api/deploy/kb/run", "application/json", strings.NewReader(`{}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	if res.StatusCode != http.StatusForbidden {
-		t.Fatalf("kb run by a non-admin: %d, want 403", res.StatusCode)
+	// TossiKB is the KB team's service (Q171, 2026-11-30): the NMS never runs one, so these are no deploy endpoints any more
+	for _, p := range []string{"/api/deploy/kb", "/api/deploy/kb/run"} {
+		res, err = http.Get(srv.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusNotFound {
+			t.Fatalf("%s: %d, want 404", p, res.StatusCode)
+		}
 	}
 }
 
