@@ -10,7 +10,7 @@ export type Plan = {
   xapps: string[];
   install_kubernetes?: boolean;
 };
-export type PlanStep = { id: string; title: string; part?: string; state?: string; said?: string };
+export type PlanStep = { id: string; title: string; part?: string; state?: string; said?: string; started?: number };
 /** a server and what the plan places on it: ok (>= recommended), low (runs, may be slow), no (cannot run), unknown */
 export type Fit = { server: string; parts: string[]; level: "ok" | "low" | "no" | "unknown"; says: string; estimate: boolean;
   facts: { cpus: number; mem_gb: number; disk_free_gb: number } | null; min: number[]; rec: number[] };

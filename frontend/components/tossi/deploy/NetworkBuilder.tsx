@@ -353,7 +353,8 @@ function PlanLine({ l }: { l: string }) {
 }
 
 /** the plan's log in the dark terminal, a part's lines under its coloured header; follows the end unless scrolled up */
-function PlanTerm({ lines, title, running }: { lines: string[]; title: string; running: boolean }) {
+function PlanTerm({ lines, title, running, started, ended }: { lines: string[]; title: string; running: boolean; started?: number; ended?: number | null }) {
+  const now = useNow(running);
   const ref = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   useEffect(() => {
@@ -363,7 +364,7 @@ function PlanTerm({ lines, title, running }: { lines: string[]; title: string; r
     <div className="t-term">
       <div className="t-term__head">
         <span className="t-ran-term__title">{title}</span>
-        {running && <span className="t-term__state">running</span>}
+        {started ? <span className="t-term__state">{running ? `running · ${took(now - started)}` : ended ? `took ${took(ended - started)}` : ""}</span> : running && <span className="t-term__state">running</span>}
       </div>
       <div ref={ref} className="t-term__body t-planterm" tabIndex={0} aria-label={title}
         onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>
@@ -373,8 +374,22 @@ function PlanTerm({ lines, title, running }: { lines: string[]; title: string; r
   );
 }
 
+/** "4 min 12 s" for a number of seconds */
+const took = (s: number) => { const x = Math.max(0, Math.floor(s)); return x >= 60 ? `${Math.floor(x / 60)} min ${x % 60} s` : `${x} s`; };
+/** now, in seconds, every second while `on` (a running deploy's timer, Q179) */
+function useNow(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now() / 1000), 1000);
+    return () => clearInterval(t);
+  }, [on]);
+  return now;
+}
+
 /** one line over the log: the part running now, the part that failed, or everything deployed (Q147) */
-function JobBanner({ j }: { j: { kind?: string; state: string; steps: PlanStep[] } }) {
+function JobBanner({ j }: { j: { kind?: string; state: string; steps: PlanStep[]; started?: number; ended?: number | null } }) {
+  const now = useNow(j.state === "running");
   const n = j.steps.length;
   const at = j.steps.findIndex((s) => s.state === "running");
   const name = (s: PlanStep) => s.part || s.title;
@@ -383,7 +398,12 @@ function JobBanner({ j }: { j: { kind?: string; state: string; steps: PlanStep[]
   const what = j.kind === "destroy" ? "Destroy" : "Deploy";
   if (j.state === "running") {
     const s = j.steps[at];
-    return <div className="t-banner t-jobline is-run"><span><b>{what} running · step {at + 1} of {n}: {s ? name(s) : "starting"}</b>{s ? ` · ${s.title}` : ""}</span></div>;
+    return (
+      <div className="t-banner t-jobline is-run">
+        <span><b>{what} running · step {at + 1} of {n}: {s ? name(s) : "starting"}</b>{s ? ` · ${s.title}` : ""}</span>
+        <span className="t-jobline__time">{s?.started ? `this step ${took(now - s.started)} · ` : ""}{j.started ? `in all ${took(now - j.started)}` : ""}</span>
+      </div>
+    );
   }
   const bad = j.steps.filter((s) => s.state === "failed");
   if (bad.length) {
@@ -994,7 +1014,7 @@ function Builder({ w }: { w: DeployWindows }) {
           <Steps steps={j.steps} />
           {isLatest ? <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
             : <span className="t-faint">An earlier deploy: Destroy takes down only what the newest deploy made.</span>}
-          <PlanTerm title={`${j.kind === "destroy" ? "destroy" : "deploy"} ${j.id}`} running={j.state === "running"} lines={j.lines} />
+          <PlanTerm title={`${j.kind === "destroy" ? "destroy" : "deploy"} ${j.id}`} running={j.state === "running"} lines={j.lines} started={j.started} ended={j.ended} />
         </Section>
       )}
     </div>

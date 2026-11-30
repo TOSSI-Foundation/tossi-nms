@@ -6552,3 +6552,7 @@ button.t-orch__row {
 .t-cfgsec__title { font-size: 12.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--cfg-tone, var(--heading)); }
 .t-cfgsec__hint { margin-left: 10px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 .t-cfgsec .t-cfgbox__sims { padding-top: 0; border-top: 0; }
+
+// Q179: the running deploy's timers, at the right of its line
+.t-jobline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.t-jobline__time { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
