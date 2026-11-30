@@ -57,6 +57,21 @@ REPLACED = {"minio/minio:RELEASE.2025-06-13T11-33-47Z": ("minio", "2025.6.13-deb
 REPLACED_VALUES = ((("common", "minio", "image", "minio"), REPLACED["minio/minio:RELEASE.2025-06-13T11-33-47Z"]),
                    (("common", "minio", "image", "minioclient"), REPLACED["minio/mc:RELEASE.2025-08-13T08-35-41Z"]))
 
+# RANPM built from the SMO team's own source (TOSSI-SMO/nonrtric-plt-ranpm, operator 2026-11-30, Q120): newer than the release
+# images the chart names, so on our hub under their own versions with "-tossi1" (built by tossi-build/ranpm-build.sh).
+RANPM = {"o-ran-sc/nonrtric-plt-pmlog:1.1.0": ("nonrtric-plt-pmlog", "1.2.0-tossi1"),
+         "o-ran-sc/nonrtric-plt-pmproducer:1.1.0": ("nonrtric-plt-pmproducer", "1.2.0-tossi1"),
+         "o-ran-sc/nonrtric-plt-ranpm-datafilecollector:1.2.0": ("nonrtric-plt-ranpm-datafilecollector", "1.2.1-tossi1"),
+         "o-ran-sc/nonrtric-plt-ranpm-pm-file-converter:1.2.0": ("nonrtric-plt-ranpm-pm-file-converter", "1.2.1-tossi1")}
+REPLACED.update(RANPM)
+_PFC = RANPM["o-ran-sc/nonrtric-plt-ranpm-pm-file-converter:1.2.0"]
+REPLACED_VALUES += ((("ranpm", "nrt-pm-log", "image", "pmlog"), RANPM["o-ran-sc/nonrtric-plt-pmlog:1.1.0"]),
+                    (("ranpm", "nrt-pm-producer-json2kafka", "image", "pmproducer"), RANPM["o-ran-sc/nonrtric-plt-pmproducer:1.1.0"]),
+                    (("ranpm", "nrt-dfc", "image", "dfc"), RANPM["o-ran-sc/nonrtric-plt-ranpm-datafilecollector:1.2.0"]),
+                    (("ranpm", "nrt-kafka-producer-pm-json2influx", "image"), _PFC),
+                    (("ranpm", "nrt-kafka-producer-pm-json2kafka", "image"), _PFC),
+                    (("ranpm", "nrt-kafka-producer-pm-xml2json", "image"), _PFC))
+
 
 def replaced(ref: str) -> tuple[str, str] | None:
     """(name, tag) on our hub for an image whose source is gone, else None."""
