@@ -19,6 +19,7 @@ import { serviceAction, useServices } from "@/utils/services";
 import { failed } from "@/utils/cluster/view";
 import { useXappList } from "@/utils/xapp/api";
 import { ByoXapp } from "@/components/tossi/apps/ByoXapp";
+import { xappApi } from "@/utils/xapp/api";
 import { cancelPlan, checkPlan, destroyPlan, startPlan, usePlanJob, usePlanJobById, type Fit, type Plan, type PlanStep } from "@/utils/plan";
 import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 
@@ -1020,6 +1021,10 @@ function Builder({ w }: { w: DeployWindows }) {
             : "No SMO controls this RIC over A1. Pick one above, or leave it: an SMO can take it later (TOSSI SMO › Deploy › A1)."}</span>
         )}
         {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
+        {ric && knownX.some((x) => x.onboarded && !x.installed) && (
+          <OwnXapps rows={knownX.filter((x) => x.onboarded && !x.installed)} admin={admin}
+            onGone={(n) => { setXapps(xapps.filter((x) => x !== n)); qc.invalidateQueries({ queryKey: ["xapp"] }); }} />
+        )}
         {ric && knownX.length > 0 && (
           <ByoXapp admin={admin} agentOn compact inPlan />
         )}
@@ -1075,6 +1080,37 @@ function Builder({ w }: { w: DeployWindows }) {
           <PlanTerm title={`${j.kind === "destroy" ? "destroy" : "deploy"} ${j.id}`} running={j.state === "running"} lines={j.lines} started={j.started} ended={j.ended} />
         </Section>
       )}
+    </div>
+  );
+}
+
+/** The xApps the operator added (Bring your own xApp) that do not run: each can leave the list here, asked once. A running
+ * one is stopped first on the xApps page. Our own xApps are never in it. */
+function OwnXapps({ rows, admin, onGone }: { rows: { name: string; title: string }[]; admin: boolean; onGone: (name: string) => void }) {
+  const [sure, setSure] = useState("");
+  const [err, setErr] = useState("");
+  const drop = (name: string) =>
+    xappApi<{ ok: boolean; why?: string }>(`/xapps/${name}/forget`, { confirm: "forget" })
+      .then((r) => { if (r.ok) onGone(name); else setErr(r.why ?? "Refused"); })
+      .catch((e: Error) => setErr(e.message))
+      .finally(() => setSure(""));
+  return (
+    <div className="t-stack" style={{ gap: 6 }}>
+      <span className="t-faint">Your own xApps:</span>
+      {rows.map((x) => (
+        <div key={x.name} className="t-row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span className="t-mono">{x.title}</span>
+          {sure === x.name ? (
+            <>
+              <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={!admin} onClick={() => drop(x.name)}>Yes, remove from list</button>
+              <button type="button" className="t-btn t-btn--sm" onClick={() => setSure("")}>Keep</button>
+            </>
+          ) : (
+            <button type="button" className="t-btn t-btn--sm" disabled={!admin} title={admin ? "Take it out of the list" : "Only admins"} onClick={() => setSure(x.name)}>Remove from list</button>
+          )}
+        </div>
+      ))}
+      {err && <span className="t-faint">{err}</span>}
     </div>
   );
 }
