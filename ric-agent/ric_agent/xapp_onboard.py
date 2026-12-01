@@ -173,7 +173,14 @@ def descriptor_from_form(f: dict) -> dict:
     env = f.get("env") or {}
     if isinstance(env, str):
         env = dict(ln.split("=", 1) for ln in env.splitlines() if "=" in ln)
-    return {"xapp_name": name, "version": version, "containers": [{"name": name, "image": im}],
+    # the O-RAN SC xApp frameworks register with the App Manager only after Kubernetes asked their readiness URL (live
+    # 2026-12-01: without probes ric-app-hw-go waited forever, "not ready yet"); "name" is the key the frameworks read
+    probes = {}
+    if f.get("http_port"):
+        port = int(f["http_port"])
+        probes = {p: {"httpGet": {"path": f"ric/v1/health/{w}", "port": port}, "initialDelaySeconds": 5, "periodSeconds": 15}
+                  for p, w in (("readinessProbe", "ready"), ("livenessProbe", "alive"))}
+    return {"name": name, "xapp_name": name, "version": version, "containers": [{"name": name, "image": im}], **probes,
             "messaging": {"ports": ports},
             "rmr": {"protPort": f"tcp:{data}", "maxSize": 2072, "numWorkers": 1, "rxMessages": rx, "txMessages": tx, "policies": []},
             "appenv": {str(k).strip(): str(v).strip() for k, v in env.items() if str(k).strip()}}

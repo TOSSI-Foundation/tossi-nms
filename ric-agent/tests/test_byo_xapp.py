@@ -31,6 +31,13 @@ class Form(unittest.TestCase):
         self.assertEqual(rmr["rxMessages"], ["RIC_SUB_RESP", "RIC_INDICATION"])
         self.assertEqual(d["appenv"], {"LOG_LEVEL": "debug", "MODE": "a"})
 
+    def test_the_frameworks_readiness_probe_and_name_are_there(self):
+        d = xo.descriptor_from_form(self.FORM)
+        self.assertEqual(d["name"], "kpi-watch")
+        self.assertEqual(d["readinessProbe"]["httpGet"], {"path": "ric/v1/health/ready", "port": 8080})
+        self.assertEqual(d["livenessProbe"]["httpGet"], {"path": "ric/v1/health/alive", "port": 8080})
+        self.assertNotIn("readinessProbe", xo.descriptor_from_form({**self.FORM, "http_port": None}))
+
     def test_a_site_can_still_allow_one_registry_only(self):
         d = xo.descriptor_from_form(self.FORM)
         self.assertTrue(xo.check_descriptor(d, None, registry="docker.io/myorg"))
