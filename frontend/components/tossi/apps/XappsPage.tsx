@@ -91,7 +91,7 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
           </label>
           <div className="t-field" style={{ flex: "1 1 220px" }}>
             <span className="t-field__label">Where (the RIC of this server)</span>
-            <div className="t-row" style={{ gap: 8, alignItems: "stretch" }}>
+            <div className="t-row" style={{ gap: 16, alignItems: "stretch" }}>
             <select className="t-input" style={{ flex: "1 1 auto", minWidth: 0 }} value={target} disabled={servers.length < 2} onChange={(e) => setWhere(e.target.value)}>
               {!servers.length && <option value={target}>{agentOn ? "this server" : "—"}</option>}
               {servers.map((s) => <option key={s.name} value={s.name}>{label(s)}</option>)}
@@ -111,7 +111,7 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
             <div className="t-field" style={{ flex: "1 1 220px" }}>
               <span className="t-field__label">Remove from list (your own xApps)</span>
-              <div className="t-row" style={{ gap: 8, alignItems: "stretch" }}>
+              <div className="t-row" style={{ gap: 16, alignItems: "stretch" }}>
               <select className="t-input" style={{ flex: "1 1 auto", minWidth: 0 }} value={drop} onChange={(e) => { setDrop(e.target.value); setForget(""); }}>
                 {mine.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
               </select>
@@ -135,7 +135,7 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
             <div className="t-field" style={{ flex: "1 1 220px" }}>
               <span className="t-field__label">Stop a running xApp</span>
-              <div className="t-row" style={{ gap: 8, alignItems: "stretch" }}>
+              <div className="t-row" style={{ gap: 16, alignItems: "stretch" }}>
               <select className="t-input" style={{ flex: "1 1 auto", minWidth: 0 }} value={gone || installed[0].name} onChange={(e) => { setGone(e.target.value); setSure(false); }}>
                 {installed.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
               </select>
