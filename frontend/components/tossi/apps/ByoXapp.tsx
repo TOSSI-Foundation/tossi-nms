@@ -144,7 +144,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
 
         {way === "Image" ? (
           <>
-            <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+            <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
               <Field label="Image *" grow={2}>
                 <input className="t-input t-mono" value={image} placeholder="e.g. ghcr.io/you/my-xapp:1.0.0"
                   onChange={(e) => { setImage(e.target.value); fromImage(e.target.value); }} />
@@ -156,7 +156,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
             </div>
             <details>
               <summary className="t-faint">More options (version, ports, RMR messages, environment)</summary>
-              <div className="t-row" style={{ gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+              <div className="t-row" style={{ gap: 10, flexWrap: "wrap", marginTop: 8, alignItems: "flex-start" }}>
                 <Field label="Version"><input className="t-input" value={version} onChange={(e) => { setVersion(e.target.value); setVersionTouched(true); }} /></Field>
                 <Field label="HTTP port"><input className="t-input" value={http} inputMode="numeric" onChange={(e) => setHttp(e.target.value)} /></Field>
                 <Field label="RMR messages it receives" grow={2}>
@@ -166,7 +166,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
                   <input className="t-input t-mono" value={tx} placeholder="e.g. RIC_SUB_REQ" onChange={(e) => setTx(e.target.value)} />
                 </Field>
               </div>
-              <div className="t-row" style={{ gap: 10, flexWrap: "wrap", marginTop: 8 }}>
+              <div className="t-row" style={{ gap: 10, flexWrap: "wrap", marginTop: 8, alignItems: "flex-start" }}>
                 <Field label="Environment (one KEY=value a line)" grow={2}>
                   <textarea className="t-input t-mono" rows={3} value={env} placeholder="LOG_LEVEL=info" onChange={(e) => setEnv(e.target.value)} />
                 </Field>
@@ -202,7 +202,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
           </div>
           {priv && (
             <>
-              <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+              <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
                 <Field label="Registry user *"><input className="t-input" value={user} autoComplete="off" onChange={(e) => setUser(e.target.value)} /></Field>
                 <Field label="Token or password *">
                   <input className="t-input" type="password" value={token} autoComplete="new-password" onChange={(e) => setToken(e.target.value)} />
