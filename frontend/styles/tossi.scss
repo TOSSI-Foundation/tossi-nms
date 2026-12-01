@@ -5950,6 +5950,8 @@ button.t-orch__row {
 /* Overview (operator 2026-11-26): Build your network with bolder lines, four products, four setup tiles */
 /* Build your network: one bold line on all four sides of the box and of every tile in it (operator 2026-11-27) */
 .t-ov-setup.t-card { border-width: 3px; border-color: var(--primary); }
+/* the Overview's title sits closer to Build your network (operator 2026-12-01); other pages keep the full head */
+.t-pagehead:has(~ .t-ov-setup) { min-height: 72px; padding-bottom: 8px; }
 .t-ov-setup .t-ov-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1200px) { .t-ov-setup .t-ov-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .t-ov-setup .t-ov-products { grid-template-columns: minmax(0, 1fr); } }

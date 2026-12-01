@@ -1368,13 +1368,18 @@ export default function OverviewPage() {
         );
         const activity = A ? <Activity key="a" journal={A.journal} unread={A.journalUnread} here={here} site={selected ? site : ""} now={now} /> : agentsPending ? <Activity key="a" journal={null} here={here} site="" now={now} /> : null;
         if (deployed === false) {
+          // no core here: the stacks that do run (RAN, SMO, Near-RT RIC, xApps) are still shown (operator 2026-12-01)
           const left = queue.length ? queueCard : null;
-          if (!left && !activity) return null;
           return (
-            <div className={left && activity ? "t-ov-split" : "t-ov-col"}>
-              {left && <div className="t-ov-col">{left}</div>}
-              {activity && <div className="t-ov-col">{activity}</div>}
-            </div>
+            <>
+              {(left || activity) && (
+                <div className={left && activity ? "t-ov-split" : "t-ov-col"}>
+                  {left && <div className="t-ov-col">{left}</div>}
+                  {activity && <div className="t-ov-col">{activity}</div>}
+                </div>
+              )}
+              <RunningStacks core={null} />
+            </>
           );
         }
         const work = !offline ? (
