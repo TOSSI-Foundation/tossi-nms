@@ -572,7 +572,8 @@ function UeConfig({
   const refresh = useRanRefresh();
   const cq = useRanPoll<UeCfg>("/api/deploy/ues/config", 15000);
   // Q195: where the UEs run (the RAN deploy agent's server: its gNB's) and whether they run (to remove them here too)
-  const where = useRanPoll<{ selected?: string }>("/api/deploy/targets", 30000).data?.selected;
+  const tq = useRanPoll<{ targets?: string[]; selected?: string }>("/api/deploy/targets", 30000);
+  const where = tq.data?.selected;
   const live = useRanPoll<{ deployed?: boolean }>("/api/deploy/ues", 10000).data?.deployed;
   const [sure, setSure] = useState(false);
   // what the operator changed here: absent = as saved, "" = back to the default
@@ -589,6 +590,22 @@ function UeConfig({
       </Card>
     );
   const changed = Object.keys(draft).length > 0;
+  // Q231: the server is picked here too, the same choice as RAN Deploy's (the UEs run beside their gNB, in its cluster)
+  const servers = [...(tq.data?.targets ?? [])].sort((x, y) => Number(y === "host") - Number(x === "host") || x.localeCompare(y));
+  const serverLabel = (x: string) => (x === "host" ? "This server" : /^\d+-\d+-\d+-\d+$/.test(x) ? x.replace(/-/g, ".") : x);
+  const moveTo = async (name: string) => {
+    onErr("");
+    setMsg("");
+    setBusy("server");
+    try {
+      await ranApi("/api/deploy/targets", { method: "POST", json: { name } });
+      await tq.refetch();
+      setMsg(`The UEs deploy on ${serverLabel(name)} now (the RAN Deploy page picks the same server).`);
+    } catch (e) {
+      onErr((e as Error).message);
+    }
+    setBusy("");
+  };
   const save = async (deploy: boolean) => {
     onErr("");
     setMsg("");
@@ -656,6 +673,33 @@ function UeConfig({
         meta={`${where ? `on ${where} · ` : ""}${c.core ? `core ${c.core} · ` : ""}sends IMSI ${(c.imsis ?? [])[0] ?? "—"}${(c.imsis ?? []).length > 1 ? ` to ${c.imsis[(c.imsis ?? []).length - 1]}` : ""}`}
       />
       <div className="t-card__body t-isac-cfg">
+        {servers.length > 0 && (
+          <div>
+            <b>Server</b>
+            <div className="t-isac-cfg__grid" style={{ marginTop: 8 }}>
+              <label className="t-isac-cfg__f" title="the UEs run on the server of their gNB">
+                <span>Run the UEs on</span>
+                <select
+                  className="t-input"
+                  value={where ?? ""}
+                  onChange={(e) => moveTo(e.target.value)}
+                  disabled={!admin || !!live || !!busy}
+                  title={!admin ? why : live ? "UEs run there now: remove them to move them" : undefined}
+                >
+                  {!where && <option value="">—</option>}
+                  {servers.map((x) => (
+                    <option key={x} value={x}>
+                      {serverLabel(x)}
+                    </option>
+                  ))}
+                </select>
+                <small className="t-faint">
+                  {live ? "UEs run there now: remove them to move them" : "the server of their gNB; RAN Deploy uses the same choice"}
+                </small>
+              </label>
+            </div>
+          </div>
+        )}
         {c.groups.map((g) => (
           <div key={g.title}>
             <b>{g.title}</b>

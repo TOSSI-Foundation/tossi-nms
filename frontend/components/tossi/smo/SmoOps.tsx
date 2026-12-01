@@ -6,7 +6,7 @@ import { Card, CardHead, Empty, PageHead, Pill, Seg, Stat, dur, stamp, useNow, t
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { failed } from "@/utils/cluster/view";
-import { autonomyMove, useSmoAdmin } from "@/utils/smo/api";
+import { autonomyMove, useServers, useSmoAdmin } from "@/utils/smo/api";
 import {
   AUTONOMY_NAME, opsApi, secondsLeft, useOpsActivity, useOpsIncident, useOpsIncidents, useOpsLearned, useOpsNotifications, useOpsRefresh, useOpsStatus,
   type Autonomy, type IncidentStatus, type OpsIncident, type OpsNotification, type OpsStatus,
@@ -29,11 +29,27 @@ const VERDICT_TEXT: Record<string, string> = {
 /** TOSSI SMO, Ops agent: what the agent found, its announced fixes with their countdown, its questions, and its settings. */
 export function SmoOps() {
   const st = useOpsStatus();
+  const sq = useServers();
   const { admin, why } = useSmoAdmin();
   const refresh = useOpsRefresh();
   const [err, setErr] = useState("");
   const s = st.data;
   if (failed(st) && !s) {
+    // Q234: the ops agent starts with an SMO and stops when it is gone: with no SMO anywhere, that is the reason
+    const noSmo = sq.isSuccess && !(sq.data?.servers ?? []).some((x) => !!x.facts?.phase && x.facts.phase !== "idle");
+    if (noSmo)
+      return (
+        <>
+          <PageHead title="SMO ops agent" sub={SUB} />
+          <Card>
+            <CardHead title="No SMO deployed" />
+            <Empty icon="coordinator" title="The ops agent starts with an SMO">
+              The SMO ops agent runs while an SMO runs: the SMO deploy agent starts it with the SMO and stops it when the
+              SMO is removed. <Link href="/smo/deploy">Deploy an SMO</Link> and it starts with it.
+            </Empty>
+          </Card>
+        </>
+      );
     return (
       <>
         <PageHead title="SMO ops agent" sub={SUB} />
