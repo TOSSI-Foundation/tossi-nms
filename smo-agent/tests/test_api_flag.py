@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """A1 choice over the API: 'on' read strictly (a plan step may send text)."""
 import unittest
 

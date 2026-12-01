@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
 "use client";
 
 // Bring your own xApp (Q205, operator 2026-11-30): an xApp of the user's, from its image in any registry. Shown on the xApps

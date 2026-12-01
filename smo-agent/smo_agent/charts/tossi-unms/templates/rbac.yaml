@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 {{- /* what the UNMS backend calls in the cluster (its HANDOVER.md section 8) */ -}}
 apiVersion: v1
 kind: ServiceAccount

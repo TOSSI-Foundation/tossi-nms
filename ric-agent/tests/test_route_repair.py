@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """A part the Routing Manager cannot push routes to is restarted, so it asks for them again (once per 10 min)."""
 import types
 import unittest

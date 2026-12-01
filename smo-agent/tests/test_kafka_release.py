@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """A clean-up never hangs on Kafka objects Strimzi can no longer delete (its broker down): their hold is released first."""
 import types
 import unittest

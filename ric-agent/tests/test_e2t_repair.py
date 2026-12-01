@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """E2 Termination running but unknown to the E2 Manager is restarted after a grace time, once per 10 min (live 2026-11-30)."""
 import types
 import unittest

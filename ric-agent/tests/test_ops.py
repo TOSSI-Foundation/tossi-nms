@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """The RIC ops agent (2026-11-28): its round repairs only the RICs that are up, never during a deploy; its unit runs
 while any RIC of the deploy agent's is up and stops when none is."""
 import contextlib

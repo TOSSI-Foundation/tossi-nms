@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """A private xApp image's pull secret at install (Q205): made from the kept token through a private file that goes at once;
 the token is never in a command line or the job's log."""
 import copy

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """A1 policies and xApp settings changed by hand from the NMS: values checked against the type's schema before they are sent,
 and only the A1 mediator's own paths called."""
 import json

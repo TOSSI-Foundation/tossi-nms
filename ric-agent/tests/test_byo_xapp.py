@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """Bring your own xApp (Q205): any registry, public or private (a token kept by the agent only), a form or a descriptor."""
 import base64
 import json

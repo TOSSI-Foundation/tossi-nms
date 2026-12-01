@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """The RIC from our own Docker Hub: the ONLY source of its images. Every image is docker.io/<hub>/<name>:<same tag>; there is no "off" mode and
 no fallback to the ONAP, O-RAN SC, quay or GHCR registries.
 

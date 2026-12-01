@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """The SMO ops agent follows the SMO (2026-11-28): started with it on this host's cluster, pointed at that cluster,
 stopped when it goes; nothing when its unit is not installed; a remote SMO is said, never guessed at."""
 import tempfile
