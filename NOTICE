@@ -1,16 +1,13 @@
 TOSSI NMS
 Copyright 2026 TOSSI Foundation
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Parts of the backend carry this notice, which their license (Apache-2.0) requires to be kept:
 
-This product includes software derived from the following projects, each licensed under the Apache License,
-Version 2.0. Their copyright notices are kept in the files they came with (see also backend/LICENSES):
+webconsole
+Copyright 2021 Open Networking Foundation
+SPDX-License-Identifier: Apache-2.0
 
-- SD-Core NMS (https://github.com/canonical/sdcore-nms), Copyright Canonical Ltd.
-- SD-Core webconsole (https://github.com/omec-project/webconsole), Copyright Open Networking Foundation, which
-  itself includes software from free5GC (https://github.com/free5gc), Copyright free5GC.org.
-- O-RAN Software Community ric-plt-appmgr (https://gerrit.o-ran-sc.org/r/ric-plt/appmgr): the standard xApp Helm
-  chart template in ric-agent/ric_agent/xapp_std/ and the charts built from it (ric-agent/ric_agent/xapp_charts/),
-  Copyright AT&T Intellectual Property and Nokia.
-- O-RAN Software Community it/dep and ric-plt/ric-dep (https://gerrit.o-ran-sc.org): the example recipe in
-  ric-agent/tests/golden/, Copyright AT&T Intellectual Property and Nokia.
+The Initial Developer of the work is free5GC (https://www.free5gc.org/).
+At the time of forking, no copyright statements were found in the free5GC
+ files or directories.
+Copyright 2019 free5GC.org.
