@@ -37,16 +37,6 @@ function JobCard({ id }: { id: string }) {
 type Servers = { targets: string[]; selected: string; servers: { name: string; address?: string; host?: boolean }[] };
 
 /** Deploy an xApp: which one, on which server's RIC, Deploy. Remove one that runs. */
-/** a button cell lined up with the fields beside it: the same empty label line above, then the buttons */
-function BtnCell({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ display: "grid", gap: 6, alignContent: "start", flex: "0 0 auto" }}>
-      <span className="t-field__label" aria-hidden="true">&nbsp;</span>
-      <div className="t-row" style={{ gap: 8, height: 36, alignItems: "stretch" }}>{children}</div>
-    </div>
-  );
-}
-
 function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolean; onJob: (j: Started, label: string) => void }) {
   const qc = useQueryClient();
   const list = useXappList();
@@ -99,19 +89,19 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
               {free.map((x) => <option key={x.name} value={x.name}>{`${x.title}${x.version ? ` ${x.version}` : ""}`}</option>)}
             </select>
           </label>
-          <label className="t-field" style={{ flex: "1 1 220px" }}>
+          <div className="t-field" style={{ flex: "1 1 220px" }}>
             <span className="t-field__label">Where (the RIC of this server)</span>
-            <select className="t-input" value={target} disabled={servers.length < 2} onChange={(e) => setWhere(e.target.value)}>
+            <div className="t-row" style={{ gap: 8, alignItems: "stretch" }}>
+            <select className="t-input" style={{ flex: "1 1 auto", minWidth: 0 }} value={target} disabled={servers.length < 2} onChange={(e) => setWhere(e.target.value)}>
               {!servers.length && <option value={target}>{agentOn ? "this server" : "—"}</option>}
               {servers.map((s) => <option key={s.name} value={s.name}>{label(s)}</option>)}
             </select>
-          </label>
-          <BtnCell>
-            <button type="button" className="t-btn t-btn--primary" disabled={!!block || !xapp} title={block || undefined}
-              onClick={() => xapp && run(`/xapps/${xapp.name}/install`, { target }, `${xapp.title} install`)}>
-              {busy ? "Deploying…" : "Deploy"}
-            </button>
-          </BtnCell>
+          <button type="button" className="t-btn t-btn--primary" disabled={!!block || !xapp} title={block || undefined}
+            onClick={() => xapp && run(`/xapps/${xapp.name}/install`, { target }, `${xapp.title} install`)}>
+            {busy ? "Deploying…" : "Deploy"}
+          </button>
+            </div>
+          </div>
         </div>
         {xapp && <span className="t-faint">{`${xapp.what} · ${xapp.image}`}</span>}
         {agentOn && list.data && !free.length && (
@@ -119,46 +109,46 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
         )}
         {mine.length > 0 && (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
-            <label className="t-field" style={{ flex: "1 1 220px" }}>
+            <div className="t-field" style={{ flex: "1 1 220px" }}>
               <span className="t-field__label">Remove from list (your own xApps)</span>
-              <select className="t-input" value={drop} onChange={(e) => { setDrop(e.target.value); setForget(""); }}>
+              <div className="t-row" style={{ gap: 8, alignItems: "stretch" }}>
+              <select className="t-input" style={{ flex: "1 1 auto", minWidth: 0 }} value={drop} onChange={(e) => { setDrop(e.target.value); setForget(""); }}>
                 {mine.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
               </select>
-            </label>
-            <BtnCell>
-              {forget === drop ? (
-                <>
-                  <button type="button" className="t-btn t-btn--danger" disabled={!!block}
-                    onClick={() => xappApi<{ ok: boolean; why?: string }>(`/xapps/${drop}/forget`, { confirm: "forget" })
-                      .then((r) => { if (!r.ok) setMsg(r.why ?? "Refused"); setForget(""); setPick(""); qc.invalidateQueries({ queryKey: ["xapp"] }); })
-                      .catch((e) => setMsg((e as Error).message))}>Yes, remove from list</button>
-                  <button type="button" className="t-btn" onClick={() => setForget("")}>Keep</button>
-                </>
-              ) : (
-                <button type="button" className="t-btn" disabled={!!block} title={block || "Its image and token are forgotten here; add it again any time"}
-                  onClick={() => setForget(drop)}>Remove from list</button>
-              )}
-            </BtnCell>
+            {forget === drop ? (
+              <>
+                <button type="button" className="t-btn t-btn--danger" disabled={!!block}
+                  onClick={() => xappApi<{ ok: boolean; why?: string }>(`/xapps/${drop}/forget`, { confirm: "forget" })
+                    .then((r) => { if (!r.ok) setMsg(r.why ?? "Refused"); setForget(""); setPick(""); qc.invalidateQueries({ queryKey: ["xapp"] }); })
+                    .catch((e) => setMsg((e as Error).message))}>Yes, remove from list</button>
+                <button type="button" className="t-btn" onClick={() => setForget("")}>Keep</button>
+              </>
+            ) : (
+              <button type="button" className="t-btn" disabled={!!block} title={block || "Its image and token are forgotten here; add it again any time"}
+                onClick={() => setForget(drop)}>Remove from list</button>
+            )}
+              </div>
+            </div>
           </div>
         )}
         {installed.length > 0 && (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
-            <label className="t-field" style={{ flex: "1 1 220px" }}>
+            <div className="t-field" style={{ flex: "1 1 220px" }}>
               <span className="t-field__label">Stop a running xApp</span>
-              <select className="t-input" value={gone || installed[0].name} onChange={(e) => { setGone(e.target.value); setSure(false); }}>
+              <div className="t-row" style={{ gap: 8, alignItems: "stretch" }}>
+              <select className="t-input" style={{ flex: "1 1 auto", minWidth: 0 }} value={gone || installed[0].name} onChange={(e) => { setGone(e.target.value); setSure(false); }}>
                 {installed.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
               </select>
-            </label>
-            <BtnCell>
-              {sure ? (
-                <>
-                  <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target }, `${(installed.find((x) => x.name === (gone || installed[0].name)) ?? installed[0]).title} stop`)}>Yes, stop it</button>
-                  <button type="button" className="t-btn" onClick={() => setSure(false)}>Keep</button>
-                </>
-              ) : (
-                <button type="button" className="t-btn" disabled={!!block} title={block || "It is deleted from the RIC; it stays in the list"} onClick={() => setSure(true)}>Stop</button>
-              )}
-            </BtnCell>
+            {sure ? (
+              <>
+                <button type="button" className="t-btn t-btn--danger" disabled={!!block} onClick={() => run(`/xapps/${gone || installed[0].name}/remove`, { confirm: "remove", target }, `${(installed.find((x) => x.name === (gone || installed[0].name)) ?? installed[0]).title} stop`)}>Yes, stop it</button>
+                <button type="button" className="t-btn" onClick={() => setSure(false)}>Keep</button>
+              </>
+            ) : (
+              <button type="button" className="t-btn" disabled={!!block} title={block || "It is deleted from the RIC; it stays in the list"} onClick={() => setSure(true)}>Stop</button>
+            )}
+              </div>
+            </div>
           </div>
         )}
       </div>
