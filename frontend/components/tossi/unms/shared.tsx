@@ -22,10 +22,11 @@ const remember = (aif: boolean) => {
 };
 
 export function useUnmsSite() {
-  const q = useQuery({ queryKey: ["smo", "unms-site"], queryFn: () => smoApi<{ url?: string; aif?: boolean; host_ips?: string[] }>("/unms"), retry: false, staleTime: 60_000, refetchInterval: 60_000 });
+  const q = useQuery({ queryKey: ["smo", "unms-site"], queryFn: () => smoApi<{ url?: string; aif?: boolean; aif_containers?: number; host_ips?: string[] }>("/unms"), retry: false, staleTime: 60_000, refetchInterval: 60_000 });
   const here = typeof window === "undefined" ? "" : `${window.location.protocol}//${window.location.hostname}:3000`;
   const url = typeof q.data?.url === "string" && q.data.url ? hereLink(q.data.url, q.data.host_ips) : here;
-  const aif = q.data ? q.data.aif === true : failed(q) && remembered();
+  // AIF chosen with UNMS AND its containers running now (not only chosen at install): the sidebar badge says it protects
+  const aif = q.data ? q.data.aif === true && (q.data.aif_containers ?? 1) > 0 : failed(q) && remembered();
   useEffect(() => {
     if (q.data) remember(aif);
   }, [q.data, aif]);
