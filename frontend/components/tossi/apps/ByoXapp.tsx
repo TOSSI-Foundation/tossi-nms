@@ -75,7 +75,9 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
   const fromImage = (ref: string) => {
     const m = ref.trim().match(/([^/:]+):([^/:]+)$/);
     if (!m) return;
-    if (!versionTouched) setVersion(/^\d+\.\d+\.\d+/.test(m[2]) ? m[2].replace(/^v/, "") : "1.0.0");
+    // the version is the x.y.z part of the tag only (v1.2.0 -> 1.2.0); a tag without one gives 1.0.0 (More options changes it)
+    const sv = m[2].match(/^v?(\d+\.\d+\.\d+)/);
+    if (!versionTouched) setVersion(sv ? sv[1] : "1.0.0");
   };
   const ready = way === "Image" ? !!(name.trim() && version.trim() && image.trim()) : !!desc.trim();
   const deployNow = async () => {
