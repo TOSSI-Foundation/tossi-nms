@@ -40,7 +40,7 @@ type Servers = { targets: string[]; selected: string; servers: { name: string; a
 /** a button cell lined up with the fields beside it: the same empty label line above, then the buttons */
 function BtnCell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="t-field" style={{ flex: "0 0 auto", width: "auto" }}>
+    <div style={{ display: "grid", gap: 6, alignContent: "start", flex: "0 0 auto" }}>
       <span className="t-field__label" aria-hidden="true">&nbsp;</span>
       <div className="t-row" style={{ gap: 8, height: 36, alignItems: "stretch" }}>{children}</div>
     </div>
