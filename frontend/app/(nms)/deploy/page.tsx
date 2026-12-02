@@ -1600,16 +1600,24 @@ function DeployView() {
                   ))}
                 </div>
                 <div className="t-muted" style={{ fontSize: 14.5 }}>Pick one or more. Each network gets its own address pool and speed.</div>
-                {dnnOn("ims") && (
-                  <div className="t-choices" role="radiogroup" aria-label="The IMS for voice">
-                    {([[true, "Our IMS here", "Kamailio (P/I/S-CSCF) and SETU, deployed with the core on this server."],
-                      [false, "Another IMS", "Phones are told its P-CSCF; nothing more is deployed."]] as const).map(([v, t, w]) => (
-                      <button key={t} type="button" role="radio" aria-checked={!!req.ims_stack === v} className={`t-choice${!!req.ims_stack === v ? " is-on" : ""}`} onClick={() => set({ ims_stack: v })}>
-                        <b>{t}</b><span>{w}</span>
-                      </button>
-                    ))}
+                {/* Q241: the add-ons the End-to-End deploy offers, here too */}
+                <div style={{ display: "grid", gap: 8 }}>
+                  <div style={{ fontWeight: 600 }}>Add-ons</div>
+                  <div className="t-choices" role="group" aria-label="Add-ons">
+                    <button type="button" aria-pressed={!!req.ims_stack} className={`t-choice${req.ims_stack ? " is-on" : ""}`}
+                      onClick={() => { const on = !req.ims_stack; set({ ims_stack: on }); if (on && !dnnOn("ims")) pickDnn("ims"); }}>
+                      <b>IMS (Kamailio + SETU)</b>
+                      <span>Our IMS for voice and SMS, on the core&apos;s server: adds the ims data network.</span>
+                      <span style={{ fontWeight: 600, color: req.ims_stack ? "var(--ink)" : "var(--text-faint)" }}>{req.ims_stack ? "Included" : "Not included"}</span>
+                    </button>
+                    <button type="button" aria-pressed={!!req.mcx} className={`t-choice${req.mcx ? " is-on" : ""}`} onClick={() => set({ mcx: !req.mcx })}>
+                      <b>MCX</b>
+                      <span>Mission-critical push-to-talk, messages and video, with the core. Phones sign in with users from the MCX page.</span>
+                      <span style={{ fontWeight: 600, color: req.mcx ? "var(--ink)" : "var(--text-faint)" }}>{req.mcx ? "Included" : "Not included"}</span>
+                    </button>
                   </div>
-                )}
+                </div>
+                {/* the IMS add-on above says it: on = our IMS here, off with the ims network = another IMS (its P-CSCF) */}
                 {!o.multi_dnn && req.dnns.length > 1 && (
                   <div className="t-banner t-banner--warn">
                     <Icon.info size={18} style={{ flex: "0 0 auto" }} />
@@ -1759,6 +1767,7 @@ function DeployView() {
                     ...ranges.map((r): [string, string] => [r.label, `${r.count} · ${imsiOk(r.first) ? (r.count > 1 ? `${r.first} to ${imsiPlus(r.first, r.count - 1)}` : r.first) : "—"}`]),
                     ...req.dnns.map((x, i): [string, string] => [`Data network ${x.name}`, `${x.ue_pool} · 5QI ${x.qos.five_qi} · ARP ${x.qos.arp} · ${x.qos.downlink_mbps}/${x.qos.uplink_mbps} Mbit/s down/up${!o.multi_dnn && i > 0 ? " (not in this deploy yet)" : ""}`]),
                     ["User plane", `${req.upf.type === "eupf" ? "eUPF" : "BESS"} · ${modeName(req.upf.mode)}${check?.upf_fallback ? ` — ${modeName(check.upf_fallback.mode || "af_packet")} on ${tname}` : ""}`],
+                    ["Add-ons", [req.ims_stack && dnnOn("ims") ? "IMS (Kamailio + SETU)" : "", req.mcx ? "MCX" : ""].filter(Boolean).join(" · ") || "None"],
                     ["Runs on", tgt ? `${tgt.name}${tgt.host ? " (this server)" : ""}${tgt.address && !sameAddr(tgt) ? ` · ${tgt.address}` : ""}` : gone ? `${gone}: no longer one of the deploy agent's servers` : targets.data ? "No server picked yet" : "Not known yet: the deploy agent has not listed its servers"],
                   ]}
                 />
