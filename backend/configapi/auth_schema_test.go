@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 coRAN LABS Private Limited
 // Copyright 2026 TOSSI Foundation
 
 package configapi

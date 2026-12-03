@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2021 Open Networking Foundation <info@opennetworking.org>
 // SPDX-FileCopyrightText: 2019 free5GC.org
 // SPDX-FileCopyrightText: 2024 Canonical Ltd
+// SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // Copyright 2019 free5GC.org
 //
