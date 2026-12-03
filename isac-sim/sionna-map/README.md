@@ -5,7 +5,6 @@ with **RF-design tools** that turn a map area into a **Sionna RT scene manifest*
 area, drop gNB / RAN-tower / UE nodes on buildings or ground, edit or replace buildings, and
 export a manifest the Python scene-builder turns into a Mitsuba/Sionna scene.
 
-See **[SIONNA_INTEGRATION_PLAN.md](SIONNA_INTEGRATION_PLAN.md)** for the full Sionna pipeline.
 
 ## Run
 
@@ -51,7 +50,6 @@ sionna-map/
     terrain.py          #   optional terrarium DEM sampler / ground mesh
     requirements.txt    #   shapely, trimesh, mapbox_earcut (+ duckdb for --fetch-overture)
     examples/           #   munich_test_package.json (validated end-to-end)
-  SIONNA_INTEGRATION_PLAN.md
 ```
 
 ## One-command run (recommended)
@@ -80,7 +78,6 @@ python sionna-map/scene_builder/run_scene.py   <scene_package.json> --scene scen
 ```
 Validated on Sionna RT 2.0.1 / Mitsuba 3.8.0: the scene loads, ray tracing runs, and
 `OCUDU-RAN/utils/sionna/live_channel.py --scene scenes/mine/scene.xml …` streams CIR to the O-DU.
-See [SIONNA_INTEGRATION_PLAN.md](SIONNA_INTEGRATION_PLAN.md) §7 for the full commands.
 
 ## Cities — any place in the world, plus four curated quick-jumps
 Type any city, address or landmark into the search box top-left — it flies there in 3D
