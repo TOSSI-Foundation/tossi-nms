@@ -1,12 +1,11 @@
 TOSSI NMS
-Copyright 2026 coRAN LABS Private Limited
 Copyright 2026 TOSSI Foundation
 
 This product is derived from the Canonical SD-Core NMS (Copyright 2023 Canonical Ltd.,
 Apache-2.0, see LICENSE) and the Aether SD-Core webconsole (https://github.com/omec-project/webconsole,
 Apache-2.0). The exact upstream versions were not recorded when it was imported.
 
-Modified by coRAN LABS Private Limited and the TOSSI Foundation, 2026; every change is
+Modified by the TOSSI Foundation, 2026; every change is
 recorded in the git history.
 
 Third-party components in the built web UI include vanilla-framework (Canonical,
