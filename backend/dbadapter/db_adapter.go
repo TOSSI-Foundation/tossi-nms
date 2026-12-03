@@ -10,10 +10,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/TOSSI-Foundation/tossi-nms/mongoapi"
 	"github.com/TOSSI-Foundation/tossi-nms/backend/factory"
 	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/TOSSI-Foundation/tossi-nms/configmodels"
+	"github.com/TOSSI-Foundation/tossi-nms/mongoapi"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -118,7 +118,7 @@ func CheckTransactionsSupport(client *DBInterface) error {
 	if client == nil || *client == nil {
 		return fmt.Errorf("mongoDB client has not been initialized")
 	}
-	ticker := time.NewTicker(60 * time.Second)
+	ticker := time.NewTicker(2 * time.Second) // MongoDB starting: asked again soon, not a minute later
 	defer func() { ticker.Stop() }()
 	timer := time.After(180 * time.Second)
 	logger.DbLog.Infow("Checking that MongoDB is a replica set or sharded")

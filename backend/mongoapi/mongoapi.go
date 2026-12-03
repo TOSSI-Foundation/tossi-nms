@@ -858,7 +858,10 @@ func (c *MongoClient) StartSession() (mongo.Session, error) {
 
 func (c *MongoClient) SupportsTransactions() (bool, error) {
 	command := bson.D{{Key: "hello", Value: 1}}
-	result := c.Client.Database(c.dbName).RunCommand(context.Background(), command)
+	// a short answer: while MongoDB is starting the caller asks again in 2 s, rather than waiting the driver's 30 s
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	result := c.Client.Database(c.dbName).RunCommand(ctx, command)
 	var status bson.M
 	if err := result.Decode(&status); err != nil {
 		return false, fmt.Errorf("failed to get server status: %v", err)
