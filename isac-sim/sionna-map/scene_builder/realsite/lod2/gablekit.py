@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """gablekit.py - finishing for slate-roofed gable buildings (generalised from campbell_v4.py).
 
 A building script sets: K.configure(model, vols, zb, street_n, extra_solids=[]) where vols are Gable

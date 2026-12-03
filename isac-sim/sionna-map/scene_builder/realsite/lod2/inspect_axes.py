@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Burruss Hall in its own axes at 0.4 m: highest roof return per cell, ground returns inside
 the outline (courtyards / light wells), and point density - to see what is roof, what is open."""
 import json, math, sys

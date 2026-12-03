@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """tree_clash.py - which trees of a site interfere with its buildings (read-only).
 
 Obstacles, in UTM 17N metres:

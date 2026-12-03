@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Animated TOSSI logo (animated WebP) built from the flat PNG.
 The swan and the lotus are cut out pixel by pixel, the spots they leave are
 inpainted, the sea ripples underneath, then the swan glides/bobs and the lotus

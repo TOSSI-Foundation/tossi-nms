@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { allowedActions, detailMs, needsConfirm, orderRuns, pollMs, runSeconds, waitingCount } from "./agentsModel";
 import type { AgentRun } from "./agentsModel";
 

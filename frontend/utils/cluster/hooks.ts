@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { ClusterError, clusterGet } from "./api";
 import { PLATFORMS, a1View, alarmsView, countOf, e2View, nodeView, platformView, podsOf, rappsView, tableRows, warningsView, xappsView, type PlatformKey, type Row, type Table } from "./model";

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """lod2b.py - a building's shape from its LiDAR, as clean architecture: every roof face a measured
 plane, every edge on the building's own axes, every wall vertical.
 

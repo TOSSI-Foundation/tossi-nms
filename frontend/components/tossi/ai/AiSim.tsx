@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // AI studio › Simulation: an AI-RAN stack over a scene's Sionna ray-traced channel (the ISAC simulation service,
 // isac-sim app/ai_ran.py): keep the scene's channel, run the stack's CU + DU + UEs over it (the RAN deploy agent deploys

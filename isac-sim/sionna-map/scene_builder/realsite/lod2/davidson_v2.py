@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """davidson_v2.py - Davidson Hall as clean measured volumes + finish (v1 drew raw LiDAR roof regions).
 
 All heights from the 2017 USGS LiDAR (above 619.78 m NAVD88; sections and gable fits in this script's

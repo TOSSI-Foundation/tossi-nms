@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Sandy Hall wall lines from roof-height single returns (work/sandy_wide)."""
 import json, math
 import numpy as np

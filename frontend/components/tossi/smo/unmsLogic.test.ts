@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { readStored } from "./unmsApi";
 import { deployedRecently, operatorsText, gatewayName, leftText, lifeDays, logSource, pickLines, pickJob, withDefaults, barTone, daysLeft, instState, issueChip, jobLabel, jobPct, logFor, newPasswordWhy, splitLog, type UStatus } from "./unmsLogic";
 

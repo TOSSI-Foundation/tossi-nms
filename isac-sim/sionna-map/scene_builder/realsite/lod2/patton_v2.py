@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """patton_v2.py - Patton Hall: v1's measured roofs (patton_v1.py, unchanged) with a clean outline and a
 finished facade after the user's photographs (front and back alike).
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import {
   EMPTY_FORM, HOP_ORDER, VERIFY_WARNING, canForget, firstProblem, formOf, hopCounts, mergeJob, orderHops, ranBody, since, validateRan, whoText,
   type Hop, type HopId, type HopState, type Job, type Ran, type RanForm,

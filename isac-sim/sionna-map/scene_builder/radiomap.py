@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Reading a radio map: what it says at a point, where the cells meet, and whether it was right.
 
 coverage.py already solves one. What it does with the result is take the best server's path

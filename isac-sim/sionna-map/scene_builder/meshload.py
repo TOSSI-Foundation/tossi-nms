@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Read a building model into a mesh, whatever it was exported as.
 
 One reader, shared by the map (which needs a footprint to draw) and the scene builder

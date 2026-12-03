@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Line fits for the court walls and terrace edges, cenotaph size, plaza back edges, corner-wall centrelines."""
 import json, math, sys
 import numpy as np

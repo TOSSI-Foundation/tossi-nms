@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Unbiased pylon size (pooled second moments: a uniformly sampled interval of length L has std L/sqrt(12)),
 common orientation, and fine plans of the front corners and the back terrace."""
 import json, math, sys

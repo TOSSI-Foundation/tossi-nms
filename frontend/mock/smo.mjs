@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI SMO sample: what the SMO deploy agent (smo-agent/) answers under /api/smo/... A deploy is a timed simulation that
 // installs nothing, so the pages can be walked through from the first click to the end, and the end is the real one: with the
 // common services chosen the SMO comes up with problems (MinIO's two images no longer exist upstream), and with them left out

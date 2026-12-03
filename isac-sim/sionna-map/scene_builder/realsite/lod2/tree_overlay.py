@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """tree_overlay.py <out.png> <lon> <lat> [half_m] - our trees (crown circles) and building outlines over the
 NAIP aerial photograph (USDA, public domain; 1 m/px, UTM 17N georeferenced) - for checking placement."""
 import json, sys, numpy as np, rasterio

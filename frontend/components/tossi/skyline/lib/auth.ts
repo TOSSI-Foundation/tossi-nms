@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Auth, in the TOSSI NMS: the browser holds no token of the ISAC simulation service. Its calls carry the NMS sign-in
  * cookie; the NMS (dev gate, Go RAN proxy) checks it and adds the service's token. skyline's password login is gone.

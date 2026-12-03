@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * panelKit — the vocabulary the Builder's step column speaks, in one place.
  *

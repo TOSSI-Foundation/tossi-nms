@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI O1: the O1 integration agent, reached through the NMS backend at /api/o1/* (TOSSI_O1_URL, with its token added there; the

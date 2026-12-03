@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """newman_v1.py - Newman Library (VT 0177, OSM relation 548450, 1980), modelled from measurements.
 
 Read from the 2017 USGS LiDAR in the building's axes (work/newman_library: survey.sh, bldg_seg.py);

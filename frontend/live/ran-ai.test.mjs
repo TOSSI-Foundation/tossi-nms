@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // node --test live/ran-ai.test.mjs : AI studio's data lake over a runs folder as ran-logs.mjs writes it
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* mapcore.js — the reusable 3D-map engine, parameterised by a city preset.
  * Exposes SM.mapcore.create(city) -> { map, api }.
  * `api` holds the map-level actions the UI and the Sionna tools call.

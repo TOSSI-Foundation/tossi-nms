@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Numbers for the War Memorial court: each pylon's top (extent, orientation, height), the low side walls,
 the cenotaph, and the deck outline (runs of deck-level points per slice). Heights relative to axes ground_m."""
 import json, math, sys

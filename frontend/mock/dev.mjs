@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // One command for theme work: the mock backend (sample data) + the NMS UI with hot reload on port 3005 of every
 // interface (0.0.0.0). The mock backend itself stays on 127.0.0.1: only the UI proxies to it.
 import { spawn } from "node:child_process";

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """sense_coverage.py - where the scene's gNBs would detect a target of one class at one height.
 
 For every cell of a grid at the target's height (above the ground under it, on a terrain scene),

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* meshlayer.js — draw an uploaded building model on the map as the thing it actually is.
  *
  * A model used to be shown as its footprint extruded to its height: a box. For a real

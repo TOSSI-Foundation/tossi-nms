@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Rectified facade textures for Burruss Hall from the front photograph supplied by the user.
 
 Corners are picked by eye on the 2000 px-wide view of the photo and scaled to its full size

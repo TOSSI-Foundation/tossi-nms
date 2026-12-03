@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { nodePorts, a1View, alarmsView, attentionRows, componentName, countOf, dashboardLinks, dashboards, e2View, nodeView, platformView, podState, podsOf, quantity, rappsView, tableRows, warningsView, type Table } from "./model";
 
 const COLS = ["Name", "Ready", "Status", "Restarts", "Age", "IP", "Node"].map((name) => ({ name }));

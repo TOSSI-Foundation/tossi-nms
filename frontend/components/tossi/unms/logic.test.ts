@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { sessionFrom, tokenClaims } from "./api";
 import { ageText, auditPath, hostOf, logPath, mostAccessed, overview, pickLines, pickTab, pollMs, portalText, rappLink, rappStatus, toRapps, type Comp } from "./logic";
 

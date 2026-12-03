@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """detail_buildings.py - give chosen buildings of a site their measured LoD2 shape.
 
     detail_buildings.py <site_dir> "Burruss Hall" ["Pamplin Hall" ...]

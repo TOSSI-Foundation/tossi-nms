@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 import json, math, numpy as np
 d = "/home/master/realsite/lod2/work/sandy_wide"
 P = dict(np.load(d + "/points.npz")); A = json.load(open(d + "/axes.json"))

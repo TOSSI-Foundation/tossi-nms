@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """overture_fetch.py — #7: fetch complete building footprints for a bbox straight from the
 Overture Maps GeoParquet on S3 (via DuckDB), as an alternative to the tile-clipped buildings
 the browser exports. Network + duckdb required.

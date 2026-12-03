@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """williams_v2.py - Williams Hall: v1's measurements (williams_v1.py: roof 11.07, measured parapets,
 roof screens, units) on a squared outline, with a finished facade after the user's photographs.
 

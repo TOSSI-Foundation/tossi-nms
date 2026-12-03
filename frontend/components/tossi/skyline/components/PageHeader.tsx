@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /** The header of a work page (Live Simulation, Sionna Simulation, Scenario Builder).
  *
  *  One row, in the Dashboard's type (user 2026-11-05): the heading and the scene on the left, the tabs and

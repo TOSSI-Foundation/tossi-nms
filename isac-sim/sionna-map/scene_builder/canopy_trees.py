@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """canopy_trees.py - trees anywhere, from the Meta / WRI global 1 m canopy height map (Tolan et al. 2024).
 
 The site model of Virginia Tech has a surveyed tree inventory; most places have none. This finds the trees in

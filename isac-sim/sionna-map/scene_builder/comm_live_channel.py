@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """comm_live_channel.py — a scene's gNB -> UE channel, live into a sionna DU (AI studio, Simulation).
 
 isac_live_channel.py feeds the DU a sensing channel (the mast's own TX -> RX coupling and the targets' echoes). An

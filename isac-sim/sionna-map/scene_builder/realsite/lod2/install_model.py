@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """install_model.py - put an architectural model of a building into a site.
 
     install_model.py <site_dir> <bid> <model_dir> <stem> "<sources>"

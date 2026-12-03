@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { RAN_RULE, healthOf, isRanServer, mergeJob, notUp, orderChecks, orderServers, podCounts, ricLinks, serverBadge, serverLabel, since, sharedNotice, upText, type Check, type Component, type Job, type Pod, type Registration, type ServerLook, type Status } from "./model";
 
 const pod = (state: Pod["state"], name = "p"): Pod => ({ name, ready: state === "running" ? "1/1" : "0/1", state, restarts: 0 });

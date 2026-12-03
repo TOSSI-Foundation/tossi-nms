@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Tell one agent "this problem is happening" (operator 2026-11-28): the MDO hands the words to this agent over A2A-T; it

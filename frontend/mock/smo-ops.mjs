@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI SMO ops agent sample: what the ops agent (smo-ops-agent/) answers under /api/smo-ops/... Nothing is changed anywhere: an
 // "applied" fix only moves the sample incident along (applied, then resolved a few seconds later), so the page can be walked
 // through. The shapes are the agent's own (smo-ops-agent/smo_ops_agent/engine.py: notifications(), view(), status()).

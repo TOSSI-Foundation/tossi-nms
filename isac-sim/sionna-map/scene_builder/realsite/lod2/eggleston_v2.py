@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """eggleston_v2.py - Eggleston Hall (main, west, east wings): measured gables + finish (gablekit).
 
     eggleston_v2.py main|west|east <out_dir>

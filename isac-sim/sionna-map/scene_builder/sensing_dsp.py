@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """sensing_dsp.py - the radar half of ISAC, in numpy.
 
 Sionna RT 2.2 traces the echoes (RCSSolver: transmitter -> target -> receiver, with delay,

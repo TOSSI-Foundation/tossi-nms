@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """hutcheson_v2.py - Hutcheson Hall (VT 0103, OSM way 55760103, 1940): clean measured blocks + finish.
 
 v1 drew each roof level as a segmented LiDAR region (ragged edges) and the parapets in 2 m chunks.

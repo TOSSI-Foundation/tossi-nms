@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """war_memorial_v1.py - War Memorial Chapel and Memorial Court (the Pylons), modelled from measurements.
 
 Every dimension was read off the 2017 USGS LiDAR in the building's own axes (wm_extract.py,

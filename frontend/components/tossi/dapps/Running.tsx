@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // dApps › Running and Live: what runs on each dApp DU now (ran-live asks each pod's ocudu-dappctl): its instances, health,
 // incidents, an instance's counters and its live config, changed at once by an admin or proposed through the RAN agents'

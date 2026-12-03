@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The Overview's top panel, built on the stacks (operator 2026-11-28: "always 'degraded', not useful: show our stacks"):

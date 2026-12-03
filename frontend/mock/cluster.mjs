@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { request } from "node:https";
 import { execFileSync } from "node:child_process";
 import { accessSync, constants, readFileSync } from "node:fs";

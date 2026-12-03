@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """hutcheson_v4.py - Hutcheson Hall with real window openings.
 
 The measured massing, roof levels, parapets, tower, units and entrance stair are v3's

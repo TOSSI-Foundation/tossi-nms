@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The deploy agent's run log, parsed into numbered steps for the Deploy page (operator 2026-11-27).
 export type TermLine = { t: string; text: string; indent: number };
 export type TermStep = { n: number; title: string; at: string; end?: string; lines: TermLine[]; result?: "ok" | "kept" | "bad"; words?: string };

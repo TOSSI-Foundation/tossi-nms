@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """tree_fix.py - move campus trees off the buildings (buildings are not touched).
 
     tree_fix.py <site_dir> [--dry]

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Agents › Control (Q135, operator 2026-11-29: "clean, an on/off toggle instead of start / restart / stop, the Why column shows

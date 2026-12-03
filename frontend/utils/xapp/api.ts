@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The TOSSI xApp deploy agent (tossi-xapp-deploy) through the NMS proxy /api/xapp (operator 2026-11-29): any xApp from
 // its descriptor, installed on the Near-RT RIC the RIC deploy agent runs.
 import { useQuery, useQueryClient } from "@tanstack/react-query";

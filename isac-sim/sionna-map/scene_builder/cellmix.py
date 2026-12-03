@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Combining several cells into the one signal a receiver actually hears.
 
 The proxy has always given a UE one cell at a time, choosing the strongest. That is enough to

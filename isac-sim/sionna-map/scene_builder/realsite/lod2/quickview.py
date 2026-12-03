@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """quickview.py <skm> <out.png> <azimuth_deg> <elev_deg>: flat-shaded offline render of an SKM2 mesh."""
 import json, struct, sys
 import numpy as np

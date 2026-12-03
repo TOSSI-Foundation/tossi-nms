@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI NRT RIC: the Near-RT RIC deploy agent, reached through the NMS backend at /api/ric/* (TOSSI_RIC_URL, with its token added

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI CORE › Components (operator 2026-11-28: "like the SMO components, in core too, working without agents"): every

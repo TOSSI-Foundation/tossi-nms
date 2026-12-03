@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Deploy (Q104, operator 2026-11-29): THE integrated deploy. TossiCore + TossiRAN always; TOSSI SMO, the Near-RT RIC and

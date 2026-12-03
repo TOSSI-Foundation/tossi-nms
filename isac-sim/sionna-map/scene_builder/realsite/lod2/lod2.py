@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """lod2.py - a building's measured shape as a mesh: its roof as the LiDAR saw it, walls down
 to the ground.
 

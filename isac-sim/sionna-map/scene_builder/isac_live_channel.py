@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """isac_live_channel.py - the pseudo-monostatic ISAC channel, streamed live to a running OCUDU DU.
 
 The Live Simulation runs the real stack: OCUDU CU + DU (Sionna radio driver) and an OAI UE carrying the

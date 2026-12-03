@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* A link drawn as an arc that leaves the ground.
  *
  * A MapLibre line layer is flat by construction: it takes lon/lat and draws on the terrain, so

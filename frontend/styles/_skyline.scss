@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The pages ported from skyline (components/tossi/skyline): TossiRAN > Scenes, Scenario builder, ISAC > Simulation,
 // RT simulation. They keep skyline's own look (inline styles, its panelKit tokens); here only the classes and keyframes
 // they use from its global.css, under .t-skyline so nothing of skyline restyles the rest of the NMS.

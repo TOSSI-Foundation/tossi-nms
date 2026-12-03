@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """enrich.py — recover the channel detail a recorded run did not keep.
 
 The live publisher reports a gain, a path count and a position, and that is all the recorder

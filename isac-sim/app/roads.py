@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """A scene's roads, for placing background movers where people and cars really go.
 
 From the basemap the map itself draws - OpenFreeMap's vector tiles (OpenMapTiles schema, OpenStreetMap

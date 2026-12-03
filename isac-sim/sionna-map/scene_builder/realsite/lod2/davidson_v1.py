@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """davidson_v1.py - Davidson Hall (VT 0156, OSM way 26210244, 2014), modelled from measurements.
 
 Read from the 2017 USGS LiDAR in the building's axes (work/davidson_hall: survey.sh, bldg_seg.py,

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """hutcheson_v1.py - Hutcheson Hall (VT 0103, OSM way 55760103, 1940), modelled from measurements.
 
 Read from the 2017 USGS LiDAR in the building's axes (work/hutcheson_hall: survey.sh, bldg_seg.py at

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """sandy_v3.py - Sandy Hall: v2's measured geometry (sandy_v2.py, unchanged) plus the finish read
 from the user's street photograph of the south front, scaled against the measured wall height:
 

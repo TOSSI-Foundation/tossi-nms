@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
                       
 """Live range-Doppler map from the nrUE ISAC sensing tap.
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """AI studio › Simulation: an AI-RAN stack over a scene's Sionna channel, and the datasets it leaves (TOSSI NMS).
 
     POST /api/ai/channel-export {scene_id, subcarriers?}   keep the scene's traced channel (a, tau, paths CSV, link KPIs): a job

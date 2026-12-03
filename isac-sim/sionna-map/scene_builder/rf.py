@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """rf.py — shared RF helpers used by run_scene / orchestrate / coverage.
 Keeps the carrier/array/tap logic in one place so every entry point stays consistent.
 """

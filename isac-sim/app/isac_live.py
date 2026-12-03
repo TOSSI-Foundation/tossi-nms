@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Live Simulation: the ISAC chain running for real (ISAC > Simulation in the TOSSI NMS).
 
 The CU, DU and UE run from the TOSSI RAN images through Helm: the deploy agent's stack isac-live-sim (tossi-ran-helm),

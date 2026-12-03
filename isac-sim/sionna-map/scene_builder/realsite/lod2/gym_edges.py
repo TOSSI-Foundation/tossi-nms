@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """gym_edges.py - where the LiDAR puts each outer wall of the War Memorial Gymnasium, against the survey outline.
 
 For every edge of the surveyed outline (building axes, > 4 m long): single-return roof points

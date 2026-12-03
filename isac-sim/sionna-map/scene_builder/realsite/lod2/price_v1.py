@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """price_v1.py - Price Hall (VT 0102, OSM way 32953605, 1907), modelled from measurements.
 
 Read from the 2017 USGS LiDAR in the building's axes (work/price_hall: survey.sh, roof_vs_dist.py):

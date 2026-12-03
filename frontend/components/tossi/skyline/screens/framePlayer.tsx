@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * The run as a playable sequence of frames: a timeline strip (one cell per frame, coloured by its outcome), the scene
  * from above at the current frame (gNB, each target's path so far and where it truly is, where the radar put it, the

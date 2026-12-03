@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """burruss_model.py - Burruss Hall as an architectural model.
 
 Massing and heights are the LiDAR's (work/burruss_hall/sections.png, read in the building's own

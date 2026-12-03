@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """bldg_seg.py <work_dir> [step_m] [min_area_m2] [median_cells] - split a building's roof into regions of one height, in its axes.
 
 0.5 m grid on the building axes of the highest single/first roof return; empty cells take the

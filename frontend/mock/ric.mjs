@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI NRT RIC sample: what the Near-RT RIC deploy agent (ric-agent/) answers under /api/ric/... A deploy is a timed simulation that
 // installs nothing, so the pages can be walked through from the first click to the end.
 //

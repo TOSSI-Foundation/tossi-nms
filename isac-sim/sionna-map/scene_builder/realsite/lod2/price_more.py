@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Price Hall details: pooled dormer shape, front stair, fire escape, west link (work/price_wide)."""
 import json, math
 import numpy as np

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """rcs_view.py - the monostatic radar cross-section of a sensing-target class, as the sensing run
 uses it (Sionna's TR 38.901 clause 7.9.2 models, the same objects sense.py builds).
 

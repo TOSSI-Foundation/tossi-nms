@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Sensing setup - what a sensing run is made of, set where the scene is made.
  *
  * The Scenario Builder holds it: which way each gNB antenna faces, the targets (drones, people,

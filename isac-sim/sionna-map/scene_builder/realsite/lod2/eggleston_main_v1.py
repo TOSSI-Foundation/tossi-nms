@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """eggleston_main_v1.py - Eggleston Hall, Main Wing (VT 0021, OSM relation 1360469, 1935), from measurements.
 
 Read from the 2017 USGS LiDAR in the building's axes (work/eggleston_main: survey.sh, bldg_sect.py,

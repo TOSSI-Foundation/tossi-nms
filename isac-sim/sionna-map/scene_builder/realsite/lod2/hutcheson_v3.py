@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """hutcheson_v3.py - Hutcheson Hall: v2's measured blocks (hutcheson_v2.py, unchanged) with the front,
 entrance and south-east tower redone after the user's street photographs (Nov 2024):
 

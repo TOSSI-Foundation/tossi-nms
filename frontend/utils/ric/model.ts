@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI NRT RIC: the shapes the Near-RT RIC deploy agent answers, and the plain-words helpers the pages share (no React, no fetch:
 // unit-tested in model.test.ts). The routes themselves are in api.ts. The shapes follow ric-agent/ric_agent/engine.py (status,
 // survey, registration, job) and preflight.py (the check report).

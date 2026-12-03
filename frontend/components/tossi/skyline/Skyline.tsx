@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // The pages ported from skyline, client side only: they read window, localStorage and the map iframe as they render,
 // and three.js and portals need the DOM. Each sits in .t-skyline (styles/_skyline.scss).

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Plan of the War Memorial court: single-return (hard) points coloured by height, multi-return (trees) grey."""
 import json, math, sys
 import numpy as np

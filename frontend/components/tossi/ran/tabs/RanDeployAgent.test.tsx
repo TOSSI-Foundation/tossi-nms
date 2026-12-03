@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { renderToStaticMarkup } from "react-dom/server";
 import { md } from "./RanDeployAgent";
 

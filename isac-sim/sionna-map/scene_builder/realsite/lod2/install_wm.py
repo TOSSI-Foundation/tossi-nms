@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Register the War Memorial model as a detailed building of the VT site (backs up site.json)."""
 import json, shutil, time
 SITE = "/home/master/madhav/sionna_platform/skyline/backend/work/_sites/virginia-tech"

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """install_one.py <bid> "<name>" <out_dir> <stem> "<what was modelled>" - register one measured model as a
 detailed building of the VT site (lod2lib.install: backs up site.json, copies map / full / scene meshes)."""
 import json, sys

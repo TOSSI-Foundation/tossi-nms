@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /** @type {import('next').NextConfig} */
 // Theme package: `npm run dev:mock` sets TOSSI_MOCK=1 — the NMS's API paths go to the mock backend (mock/server.mjs)
 // with sample data. Without it, this is the NMS's own build config (a static export the NMS backend serves).

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """bldg_plan.py <work_dir> <out.png> <u0,u1,v0,v1> [zmin,zmax] - single-return roof points of one window of a
 building, in its axes, coloured by height (m above G0), on a 1 m grid - for reading outlines off by eye."""
 import json, math, sys

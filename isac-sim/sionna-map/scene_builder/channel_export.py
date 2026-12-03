@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """channel_export.py — keep the channel the tracer already computed.
 
 The link budget in run_scene.py calls paths.cir(), reduces the amplitudes to one number

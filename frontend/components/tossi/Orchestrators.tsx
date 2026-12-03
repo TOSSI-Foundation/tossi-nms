@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The agentic layer as it is built (operator decision 2026-11-19): ONE Multi-Domain Orchestrator (MDO) on top, which

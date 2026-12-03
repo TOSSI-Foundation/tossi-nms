@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 coRAN LABS Private Limited
+# SPDX-License-Identifier: Apache-2.0
                       
 """Link budget for the CSI-RS sensing node: how far can this rig actually see?
 

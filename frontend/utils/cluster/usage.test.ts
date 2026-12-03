@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { capacityOf, usageView, type PromBody } from "./usage";
 
 const vec = (...r: [Record<string, string>, string][]): PromBody => ({ data: { result: r.map(([metric, v]) => ({ metric, value: [1, v] as [number, string] })) } });

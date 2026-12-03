@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // ISAC (coRAN Labs): the ISAC node's live range-Doppler map and its receiver's options. The receiver is the node's

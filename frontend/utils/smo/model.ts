@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI SMO: the shapes the SMO deploy agent answers, and the plain-words helpers the pages share (no React, no fetch:
 // unit-tested in model.test.ts). The routes themselves are in api.ts.
 

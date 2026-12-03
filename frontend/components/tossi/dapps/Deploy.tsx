@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // dApps › Deploy: the dApp variant of each RAN stack (<stack>-dapp), by radio. Its dApp settings (which packages the DU
 // loads at start and in which mode, the authority grants, the E3 bridge, the container dApps) are saved with the

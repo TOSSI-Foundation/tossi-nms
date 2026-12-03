@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # python3 sionna-map/test/test_comm_live_channel.py : a link's taps for the DU, from a synthetic channel export
 import sys
 from pathlib import Path

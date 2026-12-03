@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The few form, table and dialog pieces the NMS draws with Vanilla's CSS classes (p-button, p-form__group, p-modal,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // ML Training: the models TOSSI trains and evaluates for its agents, on this network's own data (KPI telemetry,
 // labelled incidents, change outcomes, learned fixes). Read from TOSSI Agents through the NMS backend
 // (/api/agents/api/v1/agents/ml/...), read-only, like every other agent page.

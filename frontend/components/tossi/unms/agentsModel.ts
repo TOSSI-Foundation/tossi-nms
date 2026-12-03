@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 export type RunStatus = "running" | "awaiting" | "paused" | "done" | "failed" | "blocked";
 
 export type ChoiceOption = { label: string; value: string; tool?: string; input?: Record<string, unknown>; why?: string; recommended?: boolean };

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Scenes library — REAL scenes built by the sionna-map pipeline (backend/work).
  *

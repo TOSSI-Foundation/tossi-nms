@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # TOSSI NMS — architecture and API calls
 
 ## 1. The parts and the protocol they speak

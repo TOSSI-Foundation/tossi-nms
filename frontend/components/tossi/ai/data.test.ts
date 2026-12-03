@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { stackOf } from "./data";
 
 const stacks = [{ name: "rfsim-gnb", components: ["rfsim"] }, { name: "rfsim-cu-du", components: ["rfsim"] }, { name: "split72", components: ["gnb"] }];

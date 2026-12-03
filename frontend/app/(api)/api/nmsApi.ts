@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // What the API page documents: the NMS API this TOSSI NMS really uses.
 // The generated spec still carries the gNB and UPF inventory; the backend
 // keeps them, but no page calls them now (gNB inventory lists the gNBs on

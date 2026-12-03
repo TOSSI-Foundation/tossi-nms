@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // What the RAN deploy agent is doing now (the top bar: its running job as a moving bar, the step it is on) and what

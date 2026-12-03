@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* treelayer.js — draw a site's trees on the map as trees, at the height and crown radius the
  * source measured.
  *

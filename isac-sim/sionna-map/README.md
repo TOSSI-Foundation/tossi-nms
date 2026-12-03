@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # sionna-map
 
 A reusable 3D city-map module (MapLibre GL JS + Overture Maps buildings, free / no API key)

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """torgersen_v3.py - Torgersen Hall and its bridge: v2 (torgersen_v2.py) with the arch under the bridge an
 open passage at the proportions of the user's oblique photograph.
 

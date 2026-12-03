@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """linkkpi.py — what a ray-traced link is actually worth.
 
 The link budget says a link is at -104 dB. That is a number, not an answer: it does not say

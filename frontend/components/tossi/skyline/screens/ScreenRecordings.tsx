@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Runs: every sensing, communication, roughness study and live run, from the runs database.
  * The page header the other pages use (title, the kinds as tabs with their counts); a filter bar (scene, antenna,

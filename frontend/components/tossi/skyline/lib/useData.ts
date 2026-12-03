@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * The Scenes page's list, in the TOSSI NMS: the scenes the ISAC simulation service has built, read from it (skyline
  * loaded every collection once in its App, with demo scenes when none were built; the NMS shows only real ones).

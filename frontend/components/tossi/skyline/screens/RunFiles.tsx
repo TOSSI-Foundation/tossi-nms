@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * A run's folder on the Runs page: every file the run kept (run.json first), what each is and its size; a log or a
  * small JSON opens in place, any file downloads, and the whole run downloads as one zip. Also the Sense set a

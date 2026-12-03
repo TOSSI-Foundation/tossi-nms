@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """gym_levels.py - War Memorial Gymnasium: the roof as distinct levels, in the building's axes.
 
 Rotates the LiDAR into the axes from sections.py, grids single/first roof returns at 0.5 m (max z),

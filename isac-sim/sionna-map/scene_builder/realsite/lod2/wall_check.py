@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """wall_check.py <work_dir> '<polygon as [[u,v],...]>' [zroof] - for each edge of a candidate outline, where the
 LiDAR puts that wall: the offset (outward +) at which hard returns above zroof stop, within +-3 m, as
 the last 0.25 m bin outward holding >= 35% of the density inside. Used to place walls the survey

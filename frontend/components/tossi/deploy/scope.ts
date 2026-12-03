@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Q104 (operator 2026-11-29): each product's Deploy under its own sidebar header. The deploy page is one page with a tab

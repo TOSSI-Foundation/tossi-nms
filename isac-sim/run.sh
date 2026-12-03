@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 # TOSSI ISAC simulation service (skyline's backend, ported): run it on a GPU host that has the Sionna env.
 #   ./run.sh            serve on ${HOST:-0.0.0.0}:${PORT:-8110}
 # State, venv and token: ${TOSSI_ISAC_SIM_STATE:-~/.local/state/tossi-isac-sim}; the NMS needs the same token

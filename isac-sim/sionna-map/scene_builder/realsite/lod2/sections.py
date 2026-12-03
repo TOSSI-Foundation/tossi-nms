@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Look at a building's LiDAR in its own axes: a 0.25 m height map rotated so the long walls are
 horizontal, and cross-sections every few metres, to read off wings, eaves, ridges and towers."""
 import json

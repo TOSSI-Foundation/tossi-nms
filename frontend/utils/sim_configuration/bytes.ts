@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { InvalidDataError } from "../errors";
 
 // Random bytes and hex for the SIM generators, without Node's crypto module: in the browser that module is a full

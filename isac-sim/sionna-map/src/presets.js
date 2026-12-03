@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* presets.js — city presets, data sources, and radio-material hints.
  * Loaded as a classic script; attaches to the global SM namespace.
  * (Classic scripts avoid ES-module MIME pitfalls when served via python http.server.)

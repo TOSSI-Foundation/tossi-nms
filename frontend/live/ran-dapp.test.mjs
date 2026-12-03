@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // node --test live/ran-dapp.test.mjs : the dApp backend's ocudu-dappctl parser, argument checks and routes (kubectl faked)
 import { test } from "node:test";
 import assert from "node:assert/strict";

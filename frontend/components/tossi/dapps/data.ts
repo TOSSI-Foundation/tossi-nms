@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI RAN › dApps: the shapes of the RAN deploy agent's /api/deploy/dapps (catalog, packages, containers) and of
 // ran-live's /api/dapps (what runs on each dApp DU), and the few sums the pages make from them.
 import type { Tone } from "@/components/tossi/ui";

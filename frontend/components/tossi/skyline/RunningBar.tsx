@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 'use client'
 /** What is running, on every NMS page (skyline's running bar, user 2026-11-17): one slim row per run of the ISAC
  *  simulation service - its jobs (build, trace, coverage, sensing coverage, sensing, the scattering study,

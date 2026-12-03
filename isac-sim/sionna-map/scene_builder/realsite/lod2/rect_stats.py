@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Median LiDAR roof height (and spread) inside named rectangles of a building, in its own axes."""
 import json, math, sys
 import numpy as np

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """price_v3.py - Price Hall (VT 0102, OSM way 32953605, 1907), clean measured geometry.
 
 v1 drew the roof as a 0.5 m height grid and the dormers as grown LiDAR cells: right on average

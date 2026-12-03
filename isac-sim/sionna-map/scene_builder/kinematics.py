@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """kinematics.py - how a sensing target moves: along a waypoint route, and how its body is oriented.
 
 Pure numpy (no Sionna), so it is tested in any environment (tests/test_sensing_kinematics.py).

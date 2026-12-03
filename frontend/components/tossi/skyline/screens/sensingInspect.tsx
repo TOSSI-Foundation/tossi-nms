@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Seeing the physics of a sensing run: the range-Doppler map drawn from the run's own numbers (not a
  * picture of them), each target's SNR budget, what made its echo, and the angle spectrum at a

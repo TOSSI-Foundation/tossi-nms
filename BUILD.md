@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # Building the TOSSI NMS
 
 The NMS is **one image**: the web UI (Next.js, `frontend/`) built into static files and embedded in the Go backend

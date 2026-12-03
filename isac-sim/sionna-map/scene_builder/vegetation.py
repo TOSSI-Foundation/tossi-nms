@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """vegetation.py - trees of a site model as ray-traceable geometry.
 
 Each tree becomes a trunk (ITU wood) and a crown: an ellipsoid for a broadleaf, a cone for a

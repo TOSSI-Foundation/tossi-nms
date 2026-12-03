@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* What the ray layer actually hands to the map.
  *
  * Runs the real sionna.js against a stubbed map, so the coordinate conversion and the feature

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """williams_v1.py - Williams Hall (VT 0152, OSM way 60193985, 1953), modelled from measurements.
 
 Everything is read from the 2017 USGS LiDAR in the building's axes (work/williams_hall:

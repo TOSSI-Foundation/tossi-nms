@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The network builder's plan (Q104): checked and started on the core deploy agent (/api/deploy/plan*, deploy_agent/plan.py).
 import { useQuery } from "@tanstack/react-query";
 import { token } from "@/utils/smo/api";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { fullSelection, healthOf, linkUrl, notUp, podCounts, ruleProblems, selection, since, upText, whichChoice, type Choice, type Component, type Pod, type Status, autonomyMove, orderServers, serverBadge, serverLabel, sharedNotice, type ServerLook } from "./model";
 
 const pod = (state: Pod["state"], name = "p"): Pod => ({ name, ready: state === "running" ? "1/1" : "0/1", state, restarts: 0 });

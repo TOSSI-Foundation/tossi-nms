@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """build_scene.py — M1: turn a Scene Manifest / Scene Package from the sionna-map module
 into a Mitsuba/Sionna RT scene (scene.xml + meshes/*.ply).
 

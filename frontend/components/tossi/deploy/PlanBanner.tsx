@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Q188 (operator 2026-11-30): a stack being deployed by the main Deploy page shows on its own page too: one line, its

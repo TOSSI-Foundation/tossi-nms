@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # TOSSI agent control
 
 A small HTTP service that starts, stops and restarts the TOSSI agents (systemd units) on the server, so the NMS can do it from its UI. It runs as root (it calls `systemctl`) and only touches the units on its list. Python 3.10, standard library only.

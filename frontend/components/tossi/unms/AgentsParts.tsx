@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, Empty, Pill, ago, dur, useNow } from "../ui";

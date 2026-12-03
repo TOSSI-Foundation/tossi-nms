@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """sandy_v1.py - Sandy Hall (VT 0101, OSM way 32953606, 1924), modelled from measurements.
 
 Read from the 2017 USGS LiDAR in the building's axes (work/sandy_hall: survey.sh, bldg_sect.py);

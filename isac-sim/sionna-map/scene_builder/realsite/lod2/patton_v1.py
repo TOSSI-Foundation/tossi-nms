@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """patton_v1.py - Patton Hall (VT 0127, OSM way 60193996, 1929), modelled from measurements.
 
 Everything is read from the 2017 USGS LiDAR in the building's axes (work/patton_hall:

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI SMO, Ops agent: the agent that watches the SMO after it is deployed and fixes it (smo-ops-agent/), reached through the

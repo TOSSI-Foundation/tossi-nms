@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """burruss_v3.py - Burruss Hall's geometry, modelled from measurements.
 
 Every dimension below was read off dense LiDAR sections in the building's own axes

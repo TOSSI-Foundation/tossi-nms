@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # python3 test_ai_ran.py (in the service's venv): AI studio's simulation run against a fake deploy agent, the real
 # channel publisher. The stack's settings come back after a stop, a failed deploy and a restart; a port in use fails.
 import json

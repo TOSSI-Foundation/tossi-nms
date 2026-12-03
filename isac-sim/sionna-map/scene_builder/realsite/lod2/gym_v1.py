@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """gym_v1.py - War Memorial Gymnasium (VT 0182, OSM way 32954440), modelled from measurements.
 
 All geometry is read from the 2017 USGS LiDAR (work/war_memorial_gym: extract_bldg.py, sections.py,

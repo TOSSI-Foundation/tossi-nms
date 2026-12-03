@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Cut the LiDAR points of one building out of the site's tiles and picture them.
 
     extract_bldg.py <name> <out_dir>

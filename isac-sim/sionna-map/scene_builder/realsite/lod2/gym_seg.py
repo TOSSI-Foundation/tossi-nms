@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """gym_seg.py - War Memorial Gymnasium: split the roof into regions of one height, in the building's axes.
 
 0.5 m grid on the building axes of the highest single/first roof return; empty cells take the

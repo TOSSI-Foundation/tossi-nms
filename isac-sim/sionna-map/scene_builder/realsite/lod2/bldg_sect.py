@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """bldg_sect.py - numeric LiDAR sections of a building in its own axes.
 
     bldg_sect.py <work_dir> '<json list of sections>'

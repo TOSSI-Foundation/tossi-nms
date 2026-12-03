@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * A map drawn as a 3D surface: a grid of values (rows along y, columns along x) as heights, coloured by the same
  * ramp as the 2D map, with axes, tick labels and markers (the truth as a red pin, detections as dark beads).

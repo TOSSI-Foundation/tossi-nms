@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Self-check for SM.buildingName.  Run:  node src/buildingname.test.mjs
  *
  * The fixtures below are real property bags decoded out of the Overture buildings

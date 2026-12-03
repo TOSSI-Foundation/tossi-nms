@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI O1: the shapes the O1 integration agent answers, and the plain-words helpers the pages share (no React, no fetch: unit-tested in
 // model.test.ts). The routes themselves are in api.ts. The shapes follow o1-agent/o1_agent/api.py, engine.py (status, job), hops.py (a
 // check along the data path) and preflight.py (the check before a deploy).

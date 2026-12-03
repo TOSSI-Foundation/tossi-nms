@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Which TossiCore the configuration pages (subscribers, slices, device groups, gNodeBs, UPFs) work on: the server it
 // is deployed on (the deploy agent's targets). Every TossiCore has its own NMS, its configuration server; this NMS
 // passes the calls on to it (header X-Tossi-Core). Empty: this NMS's own data.

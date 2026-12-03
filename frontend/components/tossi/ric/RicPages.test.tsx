@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Renders each TOSSI NRT RIC page once, on the server, with the query data in the shapes the RIC agent answers (typed with the page's own
 // types, so a shape that drifts fails the type check), and reads the words off the page. It proves the pages draw from real data without an
 // error; it is not a browser: nothing here is clicked, styled or polled.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 let SK_TOKEN = '';
 /* The map is served from the same origin as Skyline, so the token Skyline stored at sign-in is readable here
  * from the start; without it the first /api/map calls (models, building edits, sites) went out unsigned and

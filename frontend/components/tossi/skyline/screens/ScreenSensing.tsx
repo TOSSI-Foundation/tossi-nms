@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Sensing - the scene's gNBs used as a radar (ISAC, Phase 1).
  *
  * Runs the radar on the scene open in the Scenario Builder, which is also where its targets

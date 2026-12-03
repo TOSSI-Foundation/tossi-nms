@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // AI studio › ML model training: pick datasets of the data lake and train an AI-RAN model on them (a Kubernetes Job of the
 // tossi-ran-ml image, run by the RAN deploy agent), keep and compare the models (benchmarks), put one on a stack in

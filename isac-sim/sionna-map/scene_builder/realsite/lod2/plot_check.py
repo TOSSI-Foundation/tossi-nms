@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Where the model's roof misses the LiDAR: model - LiDAR at every checked roof return."""
 import sys
 import numpy as np

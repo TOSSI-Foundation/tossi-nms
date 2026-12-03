@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """comm_channel.py - the downlink channel from every gNB to every UE of a scene, for the communication metrics.
 
 Each UE of the scene is followed along its route (resampled to --steps evenly spaced positions) or held at its

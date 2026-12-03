@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """comm_link.py - communication metrics of the scene's UEs from the ray-traced channel (comm_channel.py).
 
 Defined, step by step:

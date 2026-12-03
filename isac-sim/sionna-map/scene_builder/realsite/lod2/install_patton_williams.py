@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Register the measured Patton Hall and Williams Hall models as detailed buildings of the VT site."""
 import json, sys
 sys.path.insert(0, "/home/master/realsite/lod2")

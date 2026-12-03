@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import type { Tone } from "@/components/tossi/ui";
 
 export type CompStatus = "healthy" | "degraded" | "down" | "unknown";

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """coverage.py — a radio map, as a picture and as data.
 
 Solves with Sionna's RadioMapSolver and writes a self-contained overlay JSON (data-URI PNG plus

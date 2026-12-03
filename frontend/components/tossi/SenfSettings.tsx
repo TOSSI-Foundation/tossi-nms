@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The SenF's site settings (TS 23.137): its service area and the AFs it authorizes — kept by the core deploy agent

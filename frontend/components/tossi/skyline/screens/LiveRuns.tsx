@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Runs > Live: every Live Simulation run, its charts from the recording, what it found and the settings it ran with. */
 import { useNavigate } from '../lib/router'
 import { T } from './panelKit'

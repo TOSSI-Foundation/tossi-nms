@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Recording a Simulation session, so a run can be looked at after it has finished.
 
 Bringing up the stack produced a lot and kept none of it. The DU's metrics scrolled past in

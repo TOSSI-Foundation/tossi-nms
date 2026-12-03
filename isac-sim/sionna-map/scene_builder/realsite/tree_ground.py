@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """tree_ground.py - give every tree of a site the ground height under it.
 
     tree_ground.py <site_dir>

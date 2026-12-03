@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI RAN: the RAN backend (nms/run.sh in the OCUDU-RAN tree) that starts and stops the gNB / CU / DU processes, reads

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """gym_sect.py - numeric LiDAR sections of the War Memorial Gymnasium in its own axes.
 
     gym_sect.py '<json list of sections>'

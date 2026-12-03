@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """torgersen_v1.py - Torgersen Hall (VT 0174, OSM relation 1074689, 2000), modelled from measurements.
 
 Read from the 2017 USGS LiDAR in the building's axes (work/torgersen_hall: survey.sh, bldg_seg.py);

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import Link from "next/link";
 import type { Metadata } from "next";
 import "./globals.scss";

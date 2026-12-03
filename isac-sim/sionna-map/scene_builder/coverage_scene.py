@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """coverage_scene.py - the scene widened for coverage beyond the drawn box, with the real buildings around it.
 
 The scene's own package (its buildings, edits and custom models, exactly as designed) is kept; its bbox grows by

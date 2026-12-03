@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The TOSSI RAN deploy agent (tossi-ran-helm/agent) on the RAN Deploy tab: a chat with the agent, always on the page

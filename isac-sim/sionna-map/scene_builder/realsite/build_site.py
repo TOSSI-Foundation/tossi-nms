@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """build_site.py - turn the public sources fetched by fetch_vt.py into a site model.
 
 A site model is what a scene of a real place is built from when the generic map data is not

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // TossiCore and TossiRAN, connected or not: for every RAN stack running on a server and every TossiCore, the deploy
 // agent (ranlink.py) says whether they work together and, when they do not, what connecting them changes, on which

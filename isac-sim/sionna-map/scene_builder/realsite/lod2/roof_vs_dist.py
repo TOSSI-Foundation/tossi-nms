@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """roof_vs_dist.py <work_dir> - is the roof a hip (same pitch every side)? Height of the hard roof returns
 against their distance in from the nearest outline edge, binned, for the whole roof and for each
 side the nearest edge faces (by the edge's direction in the building axes)."""

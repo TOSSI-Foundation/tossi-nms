@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """TOSSI ISAC simulation service: skyline's backend, ported into the TOSSI NMS (nms185/isac-sim).
 
 It serves the NMS pages TossiRAN > Scenes, Scenario builder, ISAC > RT simulation and ISAC > Simulation:

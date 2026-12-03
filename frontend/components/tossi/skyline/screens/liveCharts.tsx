@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Charts for Live Simulation: one line/dot chart (single axis, gridlines, legend, hover readout) and the
  * live range-Doppler map (dark-to-bright scale fitted to the map, hover readout per cell). */
 import { useEffect, useMemo, useRef, useState } from 'react'

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI NMS mock: a sample TOSSI RAN backend (nms/backend in the OCUDU-RAN tree) for the RAN pages and the RAN tabs.
 // It answers the RAN backend's own routes (server.mjs passes /api/ran/<route> here as "/<route>") with the shapes the
 // real backend returns: one rfsim gNB with two cells, five UEs (one at the cell edge, one with a weak uplink), alarms,

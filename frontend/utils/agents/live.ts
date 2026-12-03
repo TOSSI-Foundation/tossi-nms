@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Reads the TOSSI Agents master API through the NMS backend (/api/agents/...)
 // and turns it into the shapes the NMS pages use. Read-only.
 

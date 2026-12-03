@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """terrain.py — #11: sample ground elevation from the free AWS Terrarium DEM tiles, so node z
 and the ground plane aren't assumed flat. Network required.
     e = terrain.elevation(lon, lat)                       # metres above sea level

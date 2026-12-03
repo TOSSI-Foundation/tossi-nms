@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 # survey.sh "<OSM name>" <dir> - the standard first look at one building: LiDAR cut, axes, level map,
 # roof regions, edge parapets, a plan view of the hard returns. Writes into work/<dir>.
 set -e

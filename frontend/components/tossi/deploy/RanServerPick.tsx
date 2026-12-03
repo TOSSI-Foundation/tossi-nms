@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // Where the TossiRAN tab deploys: the TOSSI RAN deploy agent deploys every stack on the server selected here (one of the
 // servers it reaches: "host" is this server; the others are added from the Servers page). Its own API keeps the choice

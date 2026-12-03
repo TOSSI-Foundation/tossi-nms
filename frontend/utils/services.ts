@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The TOSSI services and agents of this server, turned on and off through TOSSI Agent Control (/api/agent-control, deps/agent-control, Q137:

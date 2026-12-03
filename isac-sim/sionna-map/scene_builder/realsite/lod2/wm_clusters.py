@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Find the free-standing objects above the War Memorial plaza and tell hard ones (pylons) from trees."""
 import json, math, sys
 import numpy as np

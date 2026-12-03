@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 import sys, numpy as np
 sys.path.insert(0, "/home/master/realsite/lod2")
 from lod2lib import Model

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The NMS's own view of the core and the framework (GET /api/core/status, /api/framework/status): the NMS backend reads
 // each core NF's KPI endpoint (/metrics) or service port, and asks each service whether it answers — no TOSSI Agents.
 import { useQuery } from "@tanstack/react-query";

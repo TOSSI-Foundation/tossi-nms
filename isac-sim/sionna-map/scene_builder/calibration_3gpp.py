@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """The 3GPP ISAC large scale calibration for UAV targets, reproduced, and our echo physics held against it.
 
 The standard: TR 38.901 V19.5.0 clause 7.9.6.1, Table 7.9.6.1-1 (UAV, scenario UMa-AV; the same values in V19.1.0):

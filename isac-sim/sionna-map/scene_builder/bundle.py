@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """bundle.py — a scene someone else can run.
 
 The scene directory is already relocatable: every mesh reference in scene.xml is relative,

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Sensing (ISAC) — targets in a scene, and sensing them with its gNBs.
 
 Targets live in the scene's own folder as targets.json, not in package.json. A Build makes a

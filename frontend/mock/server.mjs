@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI NMS — mock backend for theme work. Plain Node (no packages): answers every API the NMS UI calls with the sample
 // data in ./fixtures, so the UI runs locally with no 5G core, agents or database. Changes (create / edit / delete) are
 // kept in memory until the server stops. Nothing here talks to a real network.

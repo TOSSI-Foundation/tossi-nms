@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """The runs kept (runs_store): what ISAC > Runs lists and opens - sensing, communication, roughness studies and live
 simulation runs, each with its record, its files and the whole run as a zip. skyline's /api/recordings, without the
 bare-metal recorder (the NMS's RAN runs from Helm; its runs are recorded by the run itself)."""

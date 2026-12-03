@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Sensing targets on the map: placed, edited, reloaded - and never exported into a scene.
  *
  * Runs the real sionna.js against a stubbed map (the same harness as test_rays.mjs), so the

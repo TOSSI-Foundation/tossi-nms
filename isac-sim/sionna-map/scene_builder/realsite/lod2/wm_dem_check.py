@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Where the scene's site DEM meets the War Memorial mesh: DEM height along the model's outer walls
 vs the mesh (both NAVD88), and what the DEM does under the deck."""
 import json, math

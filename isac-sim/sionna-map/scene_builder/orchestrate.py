@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """orchestrate.py — #4: one command that turns a Scene Package + a DU YAML into a running
 ray-traced channel feeding the O-DU. It builds the scene, derives the carrier / sample-rate /
 taps / ZMQ port from the manifest and the DU config, and launches live_channel.py wired correctly.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """edge_parapets.py <work_dir> - per edge of the surveyed outline: the roof just inside it and the parapet on it.
 
 For every outline edge longer than 2 m (building axes; single-return points only, so canopy over

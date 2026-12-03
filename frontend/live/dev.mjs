@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The NMS UI on live backends, no sample data: port 3005 of every interface (0.0.0.0), with hot reload.
 //   TOSSI_NMS_URL          the NMS backend (webconsole): sign-in, TossiCore, agents   default http://127.0.0.1:5000
 //   TOSSI_RAN_AGENT_URL    the TOSSI RAN deploy agent (tossi-ran-helm/agent)           default http://127.0.0.1:8096

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """sandy_v2.py - Sandy Hall (VT 0101, OSM way 32953606), clean measured geometry.
 
 v1 drew the roof as a height grid over a sparse scan and the parapets in 2 m chunks: bumpy. v2 is

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """newman_v2.py - Newman Library: v1's measured levels, smoothed, with a true arc and a finished facade.
 
 From v1 (2017 USGS LiDAR, heights above 629.75 m NAVD88): roof levels main 12.72, curved block 21.21,

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The TOSSI RAN backend for the NMS's RAN pages (overview, cells, UEs, KPIs, alarms), live from the gNBs the RAN
 // Deploy tab runs: it finds their pods, subscribes to each one's metrics on its remote-control WebSocket (OCUDU-RAN
 // README, "External NMS interface"; the deploy turns it on with nms-block.py) and answers /api/state, /api/ues,

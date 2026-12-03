@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Which data this build shows. The theme package's preview build (TOSSI_MOCK=1) answers every API from the sample
 // backend (mock/server.mjs), and TOSSI RAN from a simulated network unless TOSSI_RAN_URL names a real RAN backend.
 // next.config.js bakes the answers in at build time; a live build sets neither, and nothing about samples shows.

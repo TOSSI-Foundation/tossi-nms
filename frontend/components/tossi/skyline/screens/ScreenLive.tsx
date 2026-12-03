@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Live Simulation - the ISAC chain running for real (backend/app/isac_live.py).
  *
  * OCUDU CU + DU with the Sionna radio driver, an OAI UE carrying the ISAC sensing tap (ported from

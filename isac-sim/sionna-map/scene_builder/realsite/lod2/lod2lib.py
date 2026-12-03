@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """lod2lib.py - shared pieces for modelling a building from its LiDAR, in the building's own axes.
 
 What gym_v1.py did inline, made reusable: a Model holds one building's points (u along its long

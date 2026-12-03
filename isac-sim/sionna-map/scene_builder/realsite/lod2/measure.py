@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Dense LiDAR sections of a building in its own axes, for reading dimensions off by hand.
 
     measure.py <work_dir> <spec.json> <out.png>

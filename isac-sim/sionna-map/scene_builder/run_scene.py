@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """run_scene.py — M2 (+#1,#2,#3): load a built scene in Sionna RT with the *correct* carrier,
 antenna array, tx power and orientation from the manifest, ray-trace, and print the exact
 live_channel.py command with matched sample-rate and delay-spread-derived taps.

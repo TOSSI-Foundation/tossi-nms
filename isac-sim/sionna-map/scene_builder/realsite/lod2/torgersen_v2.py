@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """torgersen_v2.py - Torgersen Hall and its bridge to Newman Library: measured levels + finish.
 
 From torgersen_v1.py (2017 USGS LiDAR, heights above 630.31 m NAVD88): the roof levels (bldg_seg

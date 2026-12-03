@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* geo.js — geographic helpers: lon/lat <-> local ENU metres, bbox math.
  *
  * Sionna/Mitsuba scenes live in a local metric frame (x=East, y=North, z=Up, metres).

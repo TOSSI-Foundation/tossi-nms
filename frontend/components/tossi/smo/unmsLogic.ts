@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import type { Job } from "@/utils/smo/api";
 
 export type UJob = Omit<Job, "action"> & { action: string; total?: number };

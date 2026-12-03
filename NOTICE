@@ -13,6 +13,20 @@ Third-party components in the built web UI include vanilla-framework (Canonical,
 LGPL-3.0, https://github.com/canonical/vanilla-framework); its licence text and source
 location must ship with any image that contains the UI.
 
+Other material in this repository:
+
+- frontend/public/fonts/: the Nunito font, Copyright 2014 The Nunito Project Authors,
+  SIL Open Font License 1.1 (frontend/public/fonts/Nunito-LICENSE.txt, LICENSES/OFL-1.1.txt).
+- isac-sim/isac-tools/: two tools copied from coRAN LABS' ISAC_node_nrUE repository,
+  Copyright 2026 coRAN LABS Private Limited, Apache-2.0.
+- isac-sim/sionna-map/scene_builder/calibration/: ISAC calibration results transcribed from
+  3GPP TSG RAN WG1 contributions R1-2506616 and R1-2509126; the numbers are those companies'
+  published results.
+- isac-sim/sionna-map/scene_builder/examples/munich_test_package.json: building data from
+  Overture Maps, derived from OpenStreetMap, (c) OpenStreetMap contributors, licensed under
+  the Open Database License 1.0 (LICENSES/ODbL-1.0.txt). Map data the ISAC tools download at
+  run time (OpenStreetMap, Overture Maps, OpenFreeMap, USGS 3DEP) keeps its own terms.
+
 TOSSI Core is not affiliated with or endorsed by the Linux Foundation, the Open
 Networking Foundation, the Aether project, Intel, Canonical, free5GC or Edgecom.
 Their names are used only to say where the code comes from.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Core, RAN, dApps, SMO, Near-RT RIC and O1 as the NMS reads them itself, from each one's own interface (the core NFs'

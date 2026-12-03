@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """sense.py - sense the scene's targets with its gNBs (ISAC).
 
 Every gNB transmits; Sionna RT traces what comes back to the gNBs' receivers, frame after frame

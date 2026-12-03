@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // TOSSI O1 sample: what the O1 integration agent (o1-agent/) answers under /api/o1/... A deploy is a timed simulation that touches
 // nothing, so the pages can be walked through from adding a RAN to a healthy data path, and to a broken one.
 //

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """burruss_v4.py - Burruss Hall: v3's measured massing (repo burruss_v3.py, unchanged) with a finished
 facade after the user's photographs.
 

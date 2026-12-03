@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The TOSSI deploy agent (deploy_agent/api.py), reached through the NMS
 // backend at /api/deploy/* (TOSSI_DEPLOY_URL, with its token added there).
 //   GET  /api/deploy/questions   the question schema and the test SIM presets

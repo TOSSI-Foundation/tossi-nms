@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # The service's own venv (the Sionna, PHY and realsite envs it runs scripts in are separate: SKYLINE_*_PYTHON)
 fastapi==0.115.0
 uvicorn[standard]==0.30.6

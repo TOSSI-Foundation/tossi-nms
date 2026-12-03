@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Solve many receiver positions in one call instead of one at a time.
 
 A PathSolver call carries a fixed cost - building acceleration structures, dispatching to the

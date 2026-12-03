@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // A small "ask about this domain" box (core, SMO, Near-RT RIC, O1 pages): a question, a short answer from the domain's own

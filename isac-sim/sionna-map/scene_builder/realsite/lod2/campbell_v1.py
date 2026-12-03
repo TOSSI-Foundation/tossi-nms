@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """campbell_v1.py - Campbell Hall, Main Wing (VT, OSM way 32954439, 1930): measured gables + finish.
 
 Heights in metres above 626.98 m NAVD88 (the median ground round it; the ground itself falls from

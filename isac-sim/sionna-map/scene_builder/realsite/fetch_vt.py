@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 """fetch_vt.py - download every public source used to build the Virginia Tech site model.
 
 Nothing here is guessed: each file is saved as the source served it, beside a sources.json that

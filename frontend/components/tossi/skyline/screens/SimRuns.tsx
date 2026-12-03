@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Sensing and communication runs from the runs database: one comparison table (the settings and results a reader
  * compares runs by), and each run's full record on opening it - scenario, targets, antenna and radio parameters,

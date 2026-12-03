@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // AI studio › Datalake: every file every RAN run left behind, from every stack (the DU's ML loggers' CSVs, ISAC
 // recordings, the gNB / CU / DU logs, captures), from the runs the live backend keeps (frontend/live/ran-ai.mjs over

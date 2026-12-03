@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The radio of a split 7.2 stack's node (operator 2026-11-28: "it should fill these configs itself"): the RAN deploy agent

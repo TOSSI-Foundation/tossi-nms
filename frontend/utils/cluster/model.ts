@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import type { Component, Pod, PodState } from "@/utils/smo/model";
 
 export type PlatformKey = "smo" | "ric" | "unms" | "system";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Several deploys on one deploy page (Q151/Q153/Q154, operator 2026-11-30): "Start a new deploy" opens a new window and the

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 import type { Agent, AgentState, ChangeStatus, Domain, Incident, IncidentStatus, JournalEntry, PartUnread, Severity, Site } from "@/utils/agents/types";

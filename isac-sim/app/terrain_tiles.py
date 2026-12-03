@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Terrain tiles for the map - the ground the 3D view stands on, always on.
 
 GET /api/terrain/{z}/{x}/{y}.png is a Terrarium-encoded elevation tile (the encoding MapLibre's

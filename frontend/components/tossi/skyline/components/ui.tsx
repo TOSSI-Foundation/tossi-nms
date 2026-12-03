@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /** Small shared UI primitives used across screens. */
 import type { CSSProperties, ReactNode } from 'react'
 

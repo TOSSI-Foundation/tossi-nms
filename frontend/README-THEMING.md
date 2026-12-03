@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # TOSSI NMS — theme package
 
 This is the TOSSI NMS web interface (Next.js + React) with a small **mock backend**, so you can run it on your own

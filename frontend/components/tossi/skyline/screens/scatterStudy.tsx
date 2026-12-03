@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * The wall-roughness (scattering) study: the same sensing run repeated at wall scattering S = 0 ... 0.5, to show how
  * much the answer depends on that one modelling assumption. Per sensing pair: a one-line verdict, a table (clutter

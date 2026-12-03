@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* Self-check for SM.coverageSummary.  Run:  node src/coveragesummary.test.mjs
  *
  * The caption under the coverage overlay. It lived as a closure inside main.js, which needs a

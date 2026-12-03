@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // A sensing test from the NMS (operator 2026-11-28: the SenF measures nothing until an AF asks): the core deploy agent runs

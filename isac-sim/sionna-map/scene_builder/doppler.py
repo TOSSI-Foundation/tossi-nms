@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """How fast the channel is changing, and whether the publisher is keeping up with it.
 
 The route walk moves the receiver and re-traces, and until now nothing anywhere recorded that

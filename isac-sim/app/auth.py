@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Who may call: the TOSSI NMS, with the service token it adds server side.
 
 The browser never holds this token. The NMS (its dev gate, or the Go backend's RAN proxy) checks the NMS sign-in and

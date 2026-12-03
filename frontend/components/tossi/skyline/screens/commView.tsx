@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Communication metrics of the scene's UEs, as the communication simulation computed them (ray-traced channel,
  * Sionna SYS link adaptation and BLER, Sionna PHY BER): headline tiles, one card per UE (its numbers, then effective

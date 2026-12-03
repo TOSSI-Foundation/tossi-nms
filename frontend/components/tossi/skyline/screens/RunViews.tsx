@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * A run's record on the Runs page: header, headline tiles, then Charts | Details | Files and logs.
  * The charts are drawn from the run's own folder (result.json; for Live the recording and its maps), with the

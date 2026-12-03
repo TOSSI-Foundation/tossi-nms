@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /** Line icons, matching the design reference's inline SVGs (24x24, stroke). */
 import type { CSSProperties } from 'react'
 

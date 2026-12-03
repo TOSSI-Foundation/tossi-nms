@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // AI studio's shared shapes: the data lake's datasets (frontend/live/ran-ai.mjs), the deploy agent's models and
 // benchmarks (tossi-ran-helm agent, /api/deploy/ml/...), and the words the tabs use for them.
 

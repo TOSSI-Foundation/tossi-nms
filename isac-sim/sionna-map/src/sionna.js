@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 /* sionna.js — RF-design tools that turn the map into a Sionna scene spec.
  *
  * Produces a "Scene Manifest" (see SIONNA_INTEGRATION_PLAN.md): a selected area,

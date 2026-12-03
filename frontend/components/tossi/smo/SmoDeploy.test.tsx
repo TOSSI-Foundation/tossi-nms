@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The SMO Deploy page rendered once on the server (not a browser): the Deploy button stays off until the servers have been looked at
 // and the chosen one can take the SMO.
 import { renderToString } from "react-dom/server";

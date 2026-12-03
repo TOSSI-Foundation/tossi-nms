@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // dApps › Catalog and Onboard: the dApp packages the RAN deploy agent knows (the reference ones in its dApp image, the
 // ones uploaded here) and the container dApps (E3 clients run beside the DU). Onboard adds either: a native package is

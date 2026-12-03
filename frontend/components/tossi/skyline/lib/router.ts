@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 'use client'
 /**
  * react-router's hooks as the ported skyline screens use them, on Next's router, with skyline's routes mapped to the

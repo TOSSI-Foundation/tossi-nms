@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Shapes the NMS expects from TOSSI Agents. They follow the agents API
 // contract being written by the agents team; keep them in sync with it.
 
