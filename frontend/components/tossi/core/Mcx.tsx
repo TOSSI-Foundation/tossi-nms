@@ -15,6 +15,7 @@ type Access = { server: string; sign_in: string; sip_tls: string; sip_udp: strin
 type View = {
   ok: boolean; why?: string; server?: string; enabled: boolean; running: boolean; access: Access | null;
   users: { username: string; mcpttId: string }[]; job?: { state: string; want?: string; why?: string };
+  setup?: { code: string; link: string; server: string } | null;   // the TOSSI MCX app's setup code for this site
 };
 
 function token(): string {
@@ -70,11 +71,51 @@ function GetApp({ server }: { server?: string }) {
               <span>On the phone, scan the code with the camera or open the link, then install the app (Android asks once to allow installs from the browser).</span>
               <a className="t-mono" href={`/mcx/${app.file}`} style={{ wordBreak: "break-all" }}>{url}</a>
               <span className="t-faint">{`${(app.size / 1e6).toFixed(1)} MB · sha256 ${app.sha256.slice(0, 16)}…`}</span>
-              {server && <span>Then in the app: server <span className="t-mono">{server}</span>, and a user from the list below.</span>}
+              {server && <span>Then connect the app to this site with its setup code (Connect a phone, below) and sign in with a user from the list.</span>}
               <span className="t-faint">The phone must reach this NMS&apos;s address for the download.</span>
             </div>
           </div>
         )}
+      </div>
+    </Card>
+  );
+}
+
+/** The TOSSI MCX app's setup code for this site (1.0.0: one app for every site): a QR code the phone's camera opens in the
+ * app, and the same code to paste. Nothing secret: the server's address and its public CA. The app asks the user to
+ * confirm the server before it keeps it. */
+function ConnectPhone({ setup }: { setup: { code: string; link: string; server: string } }) {
+  const [qr, setQr] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    // dark on white in both themes; level L: the CA makes the code long, a lower level keeps the QR readable
+    QRCode.toDataURL(setup.link, { margin: 1, width: 240, errorCorrectionLevel: "L", color: { dark: "#000000", light: "#ffffff" } }).then(setQr, () => setQr(""));
+  }, [setup.link]);
+  const copy = async () => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(setup.code);
+      else {
+        // the NMS on plain http: no clipboard API there, the older copy of a selected text field
+        const t = document.createElement("textarea");
+        t.value = setup.code; t.style.position = "fixed"; t.style.opacity = "0";
+        document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t);
+      }
+      setCopied(true); setTimeout(() => setCopied(false), 2000);
+    } catch { setCopied(false); }
+  };
+  return (
+    <Card>
+      <CardHead title="Connect a phone" meta={`setup code for ${setup.server}`} />
+      <div className="t-card__body">
+        <div className="t-row" style={{ gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
+          {qr && <img src={qr} width={240} height={240} alt="QR code of this site's setup code for the TOSSI MCX app" style={{ borderRadius: 6 }} />}
+          <div className="t-stack" style={{ gap: 8, minWidth: 0, flex: "1 1 260px" }}>
+            <span>With the app installed, scan this code with the phone&apos;s camera: the app opens and asks to connect to <span className="t-mono">{setup.server}</span>.</span>
+            <span className="t-faint">Or copy the setup code and paste it in the app (its first screen, or Change server on the sign-in screen).</span>
+            <textarea className="t-mono" readOnly value={setup.code} rows={3} style={{ width: "100%", fontSize: 11, resize: "vertical" }} onFocus={(e) => e.currentTarget.select()} />
+            <div><button type="button" className="t-btn t-btn--sm" onClick={copy}>{copied ? "Copied" : "Copy setup code"}</button></div>
+          </div>
+        </div>
       </div>
     </Card>
   );
@@ -164,14 +205,16 @@ export function Mcx() {
           )}
           {v?.running && (
             <div className="t-faint">
-              In the TOSSI MCX app on the phone: server <span className="t-mono">{v.access?.server}</span>, then sign in with a user below. The phone must be on this
-              core (its SIM in Subscribers) and reach the server&apos;s address.
+              In the TOSSI MCX app on the phone: connect to <span className="t-mono">{v.access?.server}</span> with the setup code (Connect a phone,
+              below), then sign in with a user below. The phone must be on this core (its SIM in Subscribers) and reach the server&apos;s address.
             </div>
           )}
         </div>
       </Card>
 
       <GetApp server={v?.running ? v.access?.server : undefined} />
+
+      {v?.running && v.setup && <ConnectPhone setup={v.setup} />}
 
       {v?.running && (
         <Card>
