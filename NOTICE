@@ -5,8 +5,9 @@ This product is derived from the Canonical SD-Core NMS (Copyright 2023 Canonical
 Apache-2.0, see LICENSE) and the Aether SD-Core webconsole (https://github.com/omec-project/webconsole,
 Apache-2.0). The exact upstream versions were not recorded when it was imported.
 
-Modified by the TOSSI Foundation, 2026; every change is
-recorded in the git history.
+Modified by the TOSSI Foundation, 2026. Upstream files keep their original notices,
+including files the TOSSI Foundation changed; files written by the TOSSI Foundation carry
+its copyright line. Every change is recorded in the git history.
 
 Third-party components in the built web UI include vanilla-framework (Canonical,
 LGPL-3.0, https://github.com/canonical/vanilla-framework); its licence text and source
