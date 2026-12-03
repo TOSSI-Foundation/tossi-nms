@@ -9,7 +9,7 @@ import { AssistBox } from "@/components/tossi/AssistBox";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, useContext, type ReactNode } from "react";
 import { parseRun, took } from "@/utils/deployLog";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 import { standing, useAgents } from "@/utils/agents/hooks";
 import type { Site } from "@/utils/agents/types";
@@ -32,6 +32,7 @@ import {
   FALLBACK,
   checkDeploy,
   getDeployOptions,
+  getDeployProgress,
   getDeployStatus,
   getTargets,
   getWorkloads,
@@ -542,10 +543,19 @@ function DeployView() {
   const [target, setTarget] = useState("");
   // every 2 s while a deploy runs here, 5 s while one runs on another server (it holds this one until it ends), else
   // 15 s, so a deploy started from another browser shows here too
+  const queryClient = useQueryClient();
   const status = useQuery({
     queryKey: ["deploy", "status", target],
     // an agent restarting (./tossi install) can answer without its log lines: none, not a page that stops
     queryFn: async () => {
+      // while a deploy runs: the light answer (its lines, nothing re-checked on the server) every 2 s, the plan kept from
+      // the last full one. The full status checks every step and, under a running deploy, took longer than the page
+      // waited: the page showed one line for 11 minutes (live 2026-12-03 three). Once it ends, the full status again
+      const prev = queryClient.getQueryData<DeployStatus & { lines: string[] }>(["deploy", "status", target]);
+      if (prev?.running) {
+        const p = await getDeployProgress(target);
+        if (p?.running) return { ...prev, ...p, lines: Array.isArray(p.lines) ? p.lines : prev.lines };
+      }
       const d = await getDeployStatus(target);
       return { ...d, lines: Array.isArray(d?.lines) ? d.lines : [] };
     },
@@ -1367,7 +1377,7 @@ function DeployView() {
       {wasRestored && (
         <div className="t-banner" style={{ marginBottom: 16 }}>
           <Icon.info size={18} style={{ flex: "0 0 auto" }} />
-          Your earlier answers are back. SIM keys are never kept: enter them again.
+          Your earlier answers are back{req.ims_stack || req.mcx ? ` - with these add-ons on: ${[req.ims_stack ? "IMS (Kamailio + SETU)" : "", req.mcx ? "MCX" : ""].filter(Boolean).join(", ")}` : ""}. SIM keys are never kept: enter them again.
         </div>
       )}
 
