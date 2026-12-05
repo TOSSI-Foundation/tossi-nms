@@ -637,8 +637,12 @@ function DeployView() {
   const tlist: DeployTarget[] = targets.data ?? [];
   // a window kept from an earlier visit can name a server the deploy agent no longer lists: that window has no server
   // until one is picked, never another one in its place, so what shows is what every call names
-  const gone = target && targets.data && !tlist.some((t) => t.name === target) ? target : "";
-  const tgt = gone ? undefined : tlist.find((t) => t.name === target) ?? tlist.find((t) => t.host);
+  // "host" is the deploy agent's own word for its server (a destroy or deploy asked as "host"): the server it lists
+  // with host set, never "no longer one of its servers" (operator 2026-12-05: Deploy greyed out after a destroy)
+  const hostName = tlist.find((t) => t.host)?.name;
+  const named = target === "host" && hostName ? hostName : target;
+  const gone = named && targets.data && !tlist.some((t) => t.name === named) ? named : "";
+  const tgt = gone ? undefined : tlist.find((t) => t.name === named) ?? tlist.find((t) => t.host);
   const tname = tgt ? tgt.name : gone || "this server";
   const unreached = !!tgt && !tgt.host && !tgt.connected;
 
@@ -726,8 +730,8 @@ function DeployView() {
   const [destroyArmed, setDestroyArmed] = useState(false);
 
   useEffect(() => {
-    if (!target && tgt) setTarget(tgt.name);
-  }, [target, tgt]);
+    if ((!target || (target === "host" && hostName)) && tgt) setTarget(tgt.name);
+  }, [target, tgt, hostName]);
 
   const pickTarget = (name: string) => {
     setTarget(name);
