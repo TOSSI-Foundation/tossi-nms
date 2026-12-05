@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Icon } from "@/components/tossi/Icon";
 import { failed } from "@/utils/cluster/view";
-import { serviceAction, useServices } from "@/utils/services";
+import { installAgent, INSTALLABLE, serviceAction, useServices } from "@/utils/services";
 import { since, useJobs, useSmoAdmin } from "@/utils/smo/api";
 import { useAuth } from "@/utils/auth";
 
@@ -61,25 +61,34 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
   const [ask, setAsk] = useState(false);
   const [err, setErr] = useState("");
   const svc = q.data?.services.find((s) => s.name === unit);
+  // not on this server yet: turning it on installs it first (the core deploy agent's install step), then starts it
+  const canInstall = !svc && !!q.data && INSTALLABLE.has(unit);
+  const [installing, setInstalling] = useState(false);
   const on = svc?.active === "active" || svc?.active === "activating";
   const down = failed(q);
   const block = !admin ? adminWhy ?? "Only an admin turns agents on and off" : down ? q.error?.message ?? "TOSSI Agent Control is not connected to this NMS" :
-    !svc ? (q.data ? `${unit} is not installed on this server` : "Reading…") : busyWhy && on ? busyWhy : busy ? "Working…" : "";
+    !svc ? (q.data ? (canInstall ? "" : `${unit} is not installed on this server`) : "Reading…") : busyWhy && on ? busyWhy : busy ? "Working…" : "";
   const run = async (verb: "start" | "stop") => {
     setBusy(true);
     setErr("");
     try {
+      if (verb === "start" && canInstall) {
+        setInstalling(true);
+        await installAgent(unit);
+        setInstalling(false);
+      }
       await serviceAction(unit, verb);
     } catch (e) {
       setErr((e as Error).message);
     }
+    setInstalling(false);
     setBusy(false);
     setAsk(false);
     qc.invalidateQueries({ queryKey: ["services"] });
     for (const k of invalidate) qc.invalidateQueries({ queryKey: [k] });
   };
   const name = label ?? nameOf(what);
-  const state = down ? "Unknown" : !svc ? (q.data ? "Not installed" : "—") : busy ? (on ? "Stopping…" : "Starting…") : STATE[svc.active] ?? svc.active;
+  const state = down ? "Unknown" : installing ? "Installing…" : !svc ? (q.data ? "Not installed" : "—") : busy ? (on ? "Stopping…" : "Starting…") : STATE[svc.active] ?? svc.active;
   const look: Look = down || !svc ? "off" : busy ? "busy" : LOOK[svc.active] ?? "off";
   const note = ask ? (
     <span className="t-agentcard__ask">
@@ -93,6 +102,8 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
     <span className="t-agentcard__err">{err}</span>
   ) : block && block !== "Reading…" ? (
     block
+  ) : canInstall ? (
+    installing ? "Installing it on this server: about a minute, then it starts." : "Not on this server yet: turn it on to install and start it."
   ) : svc?.active === "failed" ? (
     "It stopped with an error: turn it on to start it again."
   ) : on ? (
