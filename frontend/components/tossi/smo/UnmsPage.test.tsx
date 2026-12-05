@@ -7,6 +7,11 @@ import type { UStatus } from "./unmsLogic";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/smo/unms" }));
 jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
+// a string render runs no effects: the deploy windows start as read (in a browser an effect reads them first)
+jest.mock("@/components/tossi/deploy/windows", () => {
+  const real = jest.requireActual("@/components/tossi/deploy/windows");
+  return { ...real, useDeployWindows: (page: string) => ({ ...real.useDeployWindows(page), ready: true }) };
+});
 
 import { UnmsPage } from "./UnmsPage";
 

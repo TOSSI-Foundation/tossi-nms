@@ -9,6 +9,11 @@ import type { Choice, ServerLook, Servers, Status } from "@/utils/smo/model";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/smo/deploy" }));
 jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
+// a string render runs no effects: the deploy windows start as read (in a browser an effect reads them first)
+jest.mock("@/components/tossi/deploy/windows", () => {
+  const real = jest.requireActual("@/components/tossi/deploy/windows");
+  return { ...real, useDeployWindows: (page: string) => ({ ...real.useDeployWindows(page), ready: true }) };
+});
 
 import { SmoDeploy } from "./SmoDeploy";
 
