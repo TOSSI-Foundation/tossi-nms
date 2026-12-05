@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/utils/auth";
-import { ALL_SITES, useAgents, useSite } from "@/utils/agents/hooks";
+import { useAgents } from "@/utils/agents/hooks";
 import { Icon } from "./Icon";
 import { FindButton } from "./Search";
 import { AlarmBar } from "./Severity";
@@ -64,61 +64,6 @@ function Menu({ button, title, children, width = 320 }: { button: (open: boolean
 function ClearCoreServer() {
   useEffect(() => setCoreServer(""), []);
   return null;
-}
-
-function SiteSelect() {
-  const { data } = useAgents();
-  const { site, setSite } = useSite();
-  // this server (the TOSSI platform's) is a site too (operator 2026-11-13: "in sites I can't see the host server"): the
-  // host site the agents report (the servers listing's own entry, named by its address), so choosing it filters like any
-  // other. Not the master agent's target: that reads "TOSSI host", no address (live 2026-11-13: the host never showed)
-  const me = (data?.sites ?? []).find((s) => s.host);
-  const hostAddr = me?.address || "";
-  const host = me ? [{ id: me.id, name: me.address || "This server", role: me.address ? "This server" : "" }] : [];
-  const sites = [
-    ...host,
-    ...(data?.sites ?? []).filter((s) => !s.host && (s.state === "online" || s.state === "offline") && s.id !== hostAddr && s.name !== hostAddr),
-  ];
-  return (
-    <Menu
-      title="Site"
-      width={280}
-      button={(open, toggle) => (
-        <button className={`t-topbtn${open ? " is-open" : ""}`} aria-expanded={open} onClick={toggle}>
-          <Icon.site size={16} />
-          {site === ALL_SITES ? "All sites" : site}
-          <Icon.chevronDown size={14} />
-        </button>
-      )}
-    >
-      {(close) => (
-        <>
-          {[{ id: ALL_SITES, name: "All sites", role: "" }, ...sites].map((s) => (
-            <button
-              key={s.id}
-              className="t-popover__item"
-              onClick={() => {
-                setSite(s.id);
-                close();
-              }}
-            >
-              <span style={{ flex: 1 }}>
-                <b style={{ fontWeight: 600 }}>{s.name}</b>
-                {s.role && <span className="t-faint" style={{ marginLeft: 8, fontSize: 14.5 }}>{s.role}</span>}
-              </span>
-              {site === s.id && <Icon.check size={16} />}
-            </button>
-          ))}
-          {sites.length === 0 && <div className="t-popover__note">Servers appear here once TOSSI Agents are connected.</div>}
-          {sites.length > 0 && (
-            <div className="t-popover__note">
-              Filters Overview and the agents pages.
-            </div>
-          )}
-        </>
-      )}
-    </Menu>
-  );
 }
 
 // A sample build says so on every page, with what each part shows (utils/sample.ts), so no one takes it for a live
@@ -339,7 +284,6 @@ export default function TopBar() {
   return (
     <div className="t-topbar">
       <RanJobBar />
-      <SiteSelect />
       <ClearCoreServer />
       <FindButton />
       {SAMPLE && <SampleNote />}
