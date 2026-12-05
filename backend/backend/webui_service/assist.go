@@ -105,9 +105,14 @@ func coreDeployView(ctx context.Context) gin.H {
 	keep := []string{"server", "release", "namespace", "upf_type", "upf_mode", "upf_nic", "plmn", "slice", "dnns",
 		"subscribers", "steps", "host_upf_verdict"}
 	var servers []gin.H
+	var runsOn []string
 	for _, t := range tg.Targets {
-		v := gin.H{"name": t["name"], "address": t["address"], "nms_server": t["host"], "connected": t["connected"],
-			"reachable": t["reachable"], "core_deployed": t["deployed"]}
+		if on, _ := t["deployed"].(bool); on {
+			runsOn = append(runsOn, fmt.Sprint(t["address"]))
+		}
+		// plain words for keys: the model repeats what it reads (operator 2026-12-05: answers quoted 'core_deployed')
+		v := gin.H{"server": t["name"], "address": t["address"], "is the NMS's own server": t["host"],
+			"reachable": t["reachable"], "TossiCore runs here now": t["deployed"]}
 		if rec, ok := t["record"].(map[string]any); ok && len(rec) > 0 {
 			r := gin.H{}
 			for _, k := range keep {
@@ -118,15 +123,34 @@ func coreDeployView(ctx context.Context) gin.H {
 			if at, ok := rec["deployed_at"].(float64); ok && at > 0 {
 				r["deployed_at"] = time.Unix(int64(at), 0).UTC().Format(time.RFC3339)
 			}
-			v["record"] = r
+			// a removed core keeps its record: said as removed, or the model takes it for what runs (live 2026-12-05)
+			if on, _ := t["deployed"].(bool); on {
+				v["what its deploy set up"] = r
+			} else {
+				v["what the last deploy had set up (removed since)"] = r
+			}
 		}
 		servers = append(servers, v)
 	}
-	out := gin.H{"servers": servers}
+	// the answer to "where does the core run", worked out here, never left to the model
+	out := gin.H{"TossiCore runs on now": "no server", "servers": servers}
+	if len(runsOn) > 0 {
+		out["TossiCore runs on now"] = strings.Join(runsOn, ", ")
+	}
 	if get("/api/deploy/status", &st) == nil {
-		out["deploy_running"] = st["running"]
-		out["running_on"] = st["busy_on"]
-		out["action"] = st["action"]
+		out["a deploy or destroy runs now"] = st["running"]
+		if last, ok := st["last"].(map[string]any); ok && len(last) > 0 {
+			// the last action, which may be a destroy after that deploy (live 2026-12-05: asked "what did the last
+			// deploy action do?", the model told the deploy of the day before; the core had been destroyed since)
+			l := gin.H{"what": last["action"], "went through": last["ok"]}
+			if w, _ := last["why"].(string); w != "" {
+				l["why it stopped"] = w
+			}
+			if at, ok := last["ended_at"].(float64); ok && at > 0 {
+				l["ended"] = time.Unix(int64(at), 0).UTC().Format(time.RFC3339)
+			}
+			out["the last action of the deploy agent"] = l
+		}
 	}
 	return out
 }

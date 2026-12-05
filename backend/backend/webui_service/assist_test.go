@@ -89,7 +89,7 @@ func TestCoreDeployViewKeepsOnlyWhatIsAsked(t *testing.T) {
 			_, _ = w.Write([]byte(`{"targets":[{"name":"edge-1","address":"10.0.0.5","host":false,"connected":true,"reachable":true,"deployed":true,
 				"record":{"server":"edge-1","release":"1.0.0","upf_mode":"dpdk","deployed_at":1796386609,"answers":{"key":"k"}},"answers":{"password":"p"}}]}`))
 		case "/api/deploy/status":
-			_, _ = w.Write([]byte(`{"running":false,"busy_on":null,"action":null}`))
+			_, _ = w.Write([]byte(`{"running":false,"busy_on":null,"action":"destroy","last":{"action":"destroy","ok":true,"ended_at":1796445225}}`))
 		}
 	}))
 	defer dep.Close()
@@ -97,7 +97,8 @@ func TestCoreDeployViewKeepsOnlyWhatIsAsked(t *testing.T) {
 	v := coreDeployView(context.Background())
 	b, _ := json.Marshal(v)
 	s := string(b)
-	for _, want := range []string{`"name":"edge-1"`, `"address":"10.0.0.5"`, `"release":"1.0.0"`, `"upf_mode":"dpdk"`, `"deployed_at":"2026-`} {
+	for _, want := range []string{`"server":"edge-1"`, `"address":"10.0.0.5"`, `"release":"1.0.0"`, `"upf_mode":"dpdk"`, `"deployed_at":"2026-`,
+		`"what":"destroy"`, `"went through":true`, `"ended":"2026-12-05T`, `"TossiCore runs on now":"10.0.0.5"`, `"what its deploy set up"`} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("missing %s in %s", want, s)
 		}
