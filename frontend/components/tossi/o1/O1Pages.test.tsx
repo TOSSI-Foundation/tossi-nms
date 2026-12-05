@@ -17,7 +17,7 @@ import { O1Overview } from "./O1Overview";
 import { O1Setup } from "./O1Setup";
 
 const CONFIG: O1Config = {
-  images: { adapter: "docker.io/adityagairola23/ocudu-o1-adapter:0.1.0-62906ab", netconf: "docker.io/adityagairola23/ocudu-netconf:0.1.0-c3e17d3" },
+  images: { adapter: "docker.io/tossifoundation/ocudu-o1-adapter:0.1.0-62906ab", netconf: "docker.io/tossifoundation/ocudu-netconf:0.1.0-c3e17d3" },
   namespace: "tossi-o1",
   pm_example: "http://192.168.1.50:8080/pm",
   pm_help: "The address an rApp listens on for the RAN's performance data.",

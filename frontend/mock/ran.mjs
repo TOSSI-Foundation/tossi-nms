@@ -1491,7 +1491,7 @@ const dappPkgs = new Map([
   refPkg("ref_spectrum_observerd_cpu", "org.ocudu.reference.spectrum_observerd.cpu", "C", ifs(65537), "out_of_process", "ref_spectrum_observerd_cpu", 398024, "untested", "separate process"),
   refPkg("ref_srs_channel_estimator_cpu", "org.ocudu.reference.srs_channel_estimator.cpu", "A", ifs(65539), "in_process", "ref_srs_channel_estimator_cpu.so", 120336, "untested", ""),
 ].map((p) => [p.id, p]));
-const dappCtrs = new Map([["c:spectrum-watch", { id: "c:spectrum-watch", name: "spectrum-watch", image: "docker.io/adityagairola23/spectrum-watch:0.2", args: ["--interval", "1"],
+const dappCtrs = new Map([["c:spectrum-watch", { id: "c:spectrum-watch", name: "spectrum-watch", image: "docker.io/tossifoundation/spectrum-watch:0.2", args: ["--interval", "1"],
   env: { E3_STREAM: "classc.spectrum" }, note: "logs PRBs above -95 dB", added_at: "2026-11-24 16:20" }]]);
 const preflightAt = new Map(); // uploaded package id -> when its preflight ends
 
@@ -1505,7 +1505,7 @@ function catalogView(t = NOW()) {
     p.checks = [...p.checks.filter((c) => c.name !== "preflight"), { name: "preflight", ok: !bad, detail: bad ? "ocudu-dapp-preflight: invalid ELF header" : OK_CHECKS[3].detail }];
     preflightAt.delete(id);
   }
-  return { supported: true, why: null, tag: DAPP_TAG, images: { refs: `docker.io/adityagairola23/tossi-dapp-refs:${DAPP_TAG}`, bridge: `docker.io/adityagairola23/tossi-dapp-e3bridge:${DAPP_TAG}` },
+  return { supported: true, why: null, tag: DAPP_TAG, images: { refs: `docker.io/tossifoundation/tossi-dapp-refs:${DAPP_TAG}`, bridge: `docker.io/tossifoundation/tossi-dapp-e3bridge:${DAPP_TAG}` },
     packages: [...dappPkgs.values()], containers: [...dappCtrs.values()] };
 }
 
@@ -1899,7 +1899,7 @@ const routes = [
   ["GET", /^\/ai\/datasets$/, () => {
     const t = Math.floor(NOW()), run = "2026-11-15T09-20-01Z_ai-bsr-du-0";
     const ds = (file, feature, rows, bytes, ago) => ({ id: `run:ai-bsr/${run}/var__log__tossi-ran__ml__${file}`, source: "ran",
-      release: "ai-bsr", run, pod: "ai-bsr-du-0", node: "node1", image: "adityagairola23/tossi-ran-rfsim-du:latest",
+      release: "ai-bsr", run, pod: "ai-bsr-du-0", node: "node1", image: "tossifoundation/tossi-ran-rfsim-du:latest",
       started: "2026-11-15T09:20:01Z", file, kind: "csv", feature, bytes, mtime: t - ago, rows,
       columns: ["timestamp_ms", "rnti", "bsr_bytes", "periodicity_sf", "scenario"], keep: false });
     return [200, { runs_dir: true, datasets: [ds("bsr_ml_dataset_20261115_092001.csv", "bsr", 11191, 912384, 300),
@@ -2051,7 +2051,7 @@ const routes = [
   ["GET", /^\/deploy\/ml\/models$/, () => {
     const t = Math.floor(NOW());
     const spec = (variant, label, file, args, gpu) => ({ variant, label, file, args, gpu });
-    return [200, { runs_dir: true, image: "docker.io/adityagairola23/tossi-ran-ml:0.1.0-ba333", image_cuda: null, models: [
+    return [200, { runs_dir: true, image: "docker.io/tossifoundation/tossi-ran-ml:0.1.0-ba333", image_cuda: null, models: [
       { id: "20261115-101500-a1b2", name: "svr 15 Nov 10:15", stack: "ai-ran-bsr", feature: "bsr_ml", variant: "svr", file: "bsr_periodicity.model", bytes: 67140,
         sha256: "", created: t - 3600, source: "trained", rows: 11191, metrics: { MAE: 6.02, median: 5.46 }, baselines: {}, node: "node1", gpu: false, in_use_by: ["ai-ran-bsr"] },
       { id: "20261115-111200-c3d4", name: "gru 15 Nov 11:12", stack: "ai-ran-csi", feature: "csi_ml", variant: "gru", file: "csi_gru.model", bytes: 18684,

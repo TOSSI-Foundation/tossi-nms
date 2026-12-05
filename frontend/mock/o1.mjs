@@ -49,7 +49,7 @@ const st = {
   "ran-lab": { phase: "idle", since: null, reason: "", fix: "", healthy_once: false, attempts: [], hops: [], hops_at: null, events: [{ t: now() - 3600, kind: "info", text: "RAN added by admin" }] },
 };
 const state = { jobs: [], seq: 0 };
-const IMAGES = { adapter: "docker.io/adityagairola23/ocudu-o1-adapter:0.1.0-62906ab", netconf: "docker.io/adityagairola23/ocudu-netconf:0.1.0-c3e17d3" };
+const IMAGES = { adapter: "docker.io/tossifoundation/ocudu-o1-adapter:0.1.0-62906ab", netconf: "docker.io/tossifoundation/ocudu-netconf:0.1.0-c3e17d3" };
 
 const view = (j, offset) => {
   const v = { id: j.id, action: j.action, ran: j.ran, user: j.user, state: j.state, rc: j.rc, started: j.started, ended: j.ended, steps: j.steps.map((s) => ({ ...s })) };
