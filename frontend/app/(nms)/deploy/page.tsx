@@ -242,6 +242,26 @@ function StopDeploy({ target }: { target: string }) {
   );
 }
 
+// While a deploy runs: its pods in one line, every 5 s (Q244, operator 2026-12-02: a first core deploy downloads its
+// images for minutes and the page said nothing). Each pod downloads its own image as it starts (images.yml), so the
+// pods still being created are the downloads. Read-only, the same light read as the network functions panel.
+function DeployPods({ target }: { target: string }) {
+  const q = useQuery({ queryKey: ["deploy", "pods-progress", target], queryFn: () => getWorkloads(target), refetchInterval: 5000, retry: false });
+  const nfs = q.data?.nfs ?? [];
+  if (!nfs.length) return null;
+  const ready = nfs.filter((n) => n.containers > 0 && n.ready === n.containers).length;
+  const pulling = nfs.filter((n) => n.ready < n.containers && /ContainerCreating|PodInitializing|^$/.test(n.reason) && n.phase === "Pending");
+  const stuck = nfs.filter((n) => /ErrImagePull|ImagePullBackOff|CrashLoopBackOff|CreateContainerConfigError/.test(n.reason));
+  const names = (l: typeof nfs) => Array.from(new Set(l.map((n) => n.nf))).slice(0, 6).join(", ") + (l.length > 6 ? ", …" : "");
+  return (
+    <div className="t-muted" style={{ fontSize: 14 }} role="status">
+      Pods: {ready} of {nfs.length} ready
+      {pulling.length > 0 && ` · ${pulling.length} downloading their images (${names(pulling)})`}
+      {stuck.length > 0 && <span style={{ color: "var(--danger, #b42318)" }}>{` · ${stuck.length} not starting (${stuck.map((n) => `${n.nf}: ${n.reason}`).slice(0, 3).join(", ")})`}</span>}
+    </div>
+  );
+}
+
 function DeployTerminal({ lines, title, live, stopped = false, stale = false }: { lines: string[]; title: string; live: boolean; stopped?: boolean; stale?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2104,6 +2124,7 @@ function DeployView() {
                 </div>
               </div>
             )}
+            {st.running && st.action !== "destroy" && <DeployPods target={target} />}
             {(st.lines.length > 0 || st.running) && (
               <DeployTerminal lines={st.lines.length ? st.lines : ["waiting for the deploy agent's first line"]} live={st.running && !stStale} stopped={st.last?.ok === false} stale={stStale && st.running} title={`deploy agent · ${tname}`} />
             )}
