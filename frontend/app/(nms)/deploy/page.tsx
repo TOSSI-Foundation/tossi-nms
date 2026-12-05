@@ -177,6 +177,36 @@ const VERDICT: Record<string, { cls: string; word: string }> = {
 // professional, and end with a clear DONE"). The agent writes "HH:MM:SS  <step> …" when a step starts, its own lines
 // indented below it, and "<step>: done" / "<step>: already in place" when it ends; a whole run ends with "done".
 // Ansible's own noise (gathering facts, a loop's title repeated before each item) is left out.
+// The core deploy agent not answering never hides a running core (operator 2026-12-04: "pages show nothing till the
+// deploy agents run: a single point of failure"). TOSSI Agents watch every server on their own; where they find
+// TossiCore running, it is said here with its pods, read only. Deploying waits for the deploy agent (its switch above).
+function SeenRunning() {
+  const q = useAgents();
+  const seen = (q.data?.sites ?? []).flatMap((x) =>
+    x.stacks.filter((k) => k.id === "tossicore" && (k.count ?? 0) > 0).map((k) => ({ server: x.address, host: !!x.host, k })));
+  if (!q.data) return null;
+  return (
+    <Card className="t-deploycard t-boxcard" style={{ marginTop: 16 }}>
+      <CardHead title="Running" meta="Seen by TOSSI Agents while the deploy agent does not answer" />
+      <div className="t-card__body" style={{ display: "grid", gap: 8 }}>
+        {seen.length === 0 ? (
+          <span className="t-muted">TOSSI Agents see no TossiCore running on the servers they watch.</span>
+        ) : (
+          seen.map(({ server, host, k }) => (
+            <div key={server} className="t-deploystep">
+              <span className={`t-deploystep__mark is-${k.running === k.count ? "done" : "failed"}`}>
+                {k.running === k.count ? <Icon.check size={14} width={2.8} /> : null}
+              </span>
+              <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>TossiCore on {server}{host ? " (this server)" : ""}</span>
+              <span className="t-faint" style={{ fontSize: 13 }}>{k.running}/{k.count} pods running</span>
+            </div>
+          ))
+        )}
+      </div>
+    </Card>
+  );
+}
+
 // the last deploy's steps as its record keeps them (what each did), titled as the plan names them
 const STEP_SAID: Record<string, string> = { applied: "done", written: "done", "already done": "already in place", unchanged: "no change needed", "not wanted": "not part of it" };
 function doneSteps(st: DeployStatus): { step: string; title: string; result: string; said: string; bad: boolean }[] {
@@ -2092,6 +2122,7 @@ function DeployView() {
         </div>
       )}
       {/* what runs, with its Destroy: at the bottom, as on every other page (operator 2026-11-30) */}
+      {targets.isError && !targets.data && <SeenRunning />}
       {tlist.some((t) => t.deployed) && (
         <Card className="t-deploycard t-boxcard" style={{ marginTop: 16 }}>
           <CardHead title="Running" meta="TossiCore deployed by this NMS" />

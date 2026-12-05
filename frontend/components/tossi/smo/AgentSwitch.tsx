@@ -63,7 +63,7 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
   const svc = q.data?.services.find((s) => s.name === unit);
   const on = svc?.active === "active" || svc?.active === "activating";
   const down = failed(q);
-  const block = !admin ? adminWhy ?? "Only an admin turns agents on and off" : down ? q.error?.message ?? "The core deploy agent is not connected" :
+  const block = !admin ? adminWhy ?? "Only an admin turns agents on and off" : down ? q.error?.message ?? "TOSSI Agent Control is not connected to this NMS" :
     !svc ? (q.data ? `${unit} is not installed on this server` : "Reading…") : busyWhy && on ? busyWhy : busy ? "Working…" : "";
   const run = async (verb: "start" | "stop") => {
     setBusy(true);

@@ -2300,6 +2300,24 @@ function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target:
   );
 }
 
+/** The RAN deploy agent off never hides what runs (operator 2026-12-04: "pages show nothing till the deploy agents
+ * run"): the RAN stacks TOSSI Agents find on the servers they watch, with their pods, read only. */
+function RanSeen() {
+  const q = useAgents();
+  if (!q.data) return null;
+  const rows: RunRow[] = q.data.sites.flatMap((x) =>
+    x.stacks
+      .filter((k) => (k.id === "tossiran" || k.id === "ocudu") && (k.count ?? 0) > 0)
+      .map((k) => ({
+        key: `${x.address}/${k.id}`,
+        what: `${k.name} · ${k.running}/${k.count} pods`,
+        kind: "seen by TOSSI Agents",
+        where: x.address,
+        state: k.running === k.count ? "running" : "partial",
+      })));
+  return <RunningCard rows={rows} empty="TOSSI Agents see no RAN stack running on the servers they watch." />;
+}
+
 /** The ISAC deploy page's picker: its stacks as a list (the radio/split flowchart does not describe them), and the
  *  picked stack's gaps and actions. */
 function IsacPicker({ stacks, sel, pick, actions, details, core }: { stacks: Stack[]; sel?: Stack; pick: (name: string) => void; actions: ReactNode; details: ReactNode; core?: ReactNode }) {
@@ -2441,6 +2459,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
         {stacksQ.isError ? (
           <>
             <RanProblem error={stacksQ.error} what="RAN stacks" />
+            <RanSeen />
             <div className="t-faint">
               Deploying needs the RAN deploy agent: turn it on above. What runs now (cells, UEs, processes) is on <a href="/ran/overview">TOSSI RAN › KPIs</a>.
             </div>

@@ -17,7 +17,7 @@ const NOW = Date.now() / 1000;
 function client(mode: Mode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const key = ["services"];
-  if (mode === "503") qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: "error", error: new Error("The core deploy agent is not connected"), errorUpdatedAt: 2, fetchStatus: "idle" });
+  if (mode === "503") qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: "error", error: new Error("TOSSI Agent Control is not connected to this NMS"), errorUpdatedAt: 2, fetchStatus: "idle" });
   else qc.setQueryData(key, { services: [{ name: "tossi-smo-deploy", active: mode === "off" ? "inactive" : "active", enabled: "enabled", since: NOW - 600 }] });
   qc.setQueryData(["smo", "jobs"], mode === "job" ? [{ id: "1", state: "running" }] : []);
   return qc;
@@ -60,7 +60,7 @@ describe("AgentSwitch", () => {
     expect(text(job)).toContain("A deploy is running.");
     const none = page("503");
     expect(none).toContain("disabled");
-    expect(text(none)).toContain("The core deploy agent is not connected");   // the switch goes through the core deploy agent (2026-11-28)
+    expect(text(none)).toContain("TOSSI Agent Control is not connected to this NMS");   // the switch goes through TOSSI Agent Control (Q137)
   });
   it("asks before switching off", () => {
     const { el, root } = mount("on");
