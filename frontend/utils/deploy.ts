@@ -318,6 +318,8 @@ export interface Workloads {
 }
 export const getWorkloads = (target: string) => call<Workloads>(`/workloads?target=${encodeURIComponent(target)}`);
 export const checkDeploy = (answers: Json, target: string) => call<DeployCheck>("/check", { answers, target }, true);
+/** Stop the running TossiCore deploy (Q260): as Ctrl+C, the running step ends, no further one starts, what is done stays */
+export const stopDeploy = () => call<{ ok: boolean; said?: string }>("/cancel", { confirm: "stop" });
 export const startDeploy = (answers: Json, prepare: boolean, target: string) => call<{ ok: boolean; started?: boolean; subscribers?: number }>("/apply", { answers, prepare, target });
 /** without `confirm`: what would be removed (nothing changes); with it: removes TossiCore from that server */
 export const removeDeploy = (target: string, confirm: boolean) => call<{ ok: boolean; would_remove?: string[]; why?: string }>("/destroy", { target, confirm: confirm ? "destroy" : "" });

@@ -181,3 +181,34 @@ func TestTheNetworkPlanIsCheckedByAllAndStartedByAdminsOnly(t *testing.T) {
 		}
 	}
 }
+
+// Q260: stopping a running TossiCore deploy is an admin's, like starting one
+func TestStoppingADeployIsForAdminsOnly(t *testing.T) {
+	srv := deployRouter(t)
+	res, err := http.Post(srv.URL+"/api/deploy/cancel", "application/json", strings.NewReader(`{"confirm":"stop"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || string(b) != "/api/deploy/cancel Bearer deploy-token" {
+		t.Fatalf("admin: %d %q", res.StatusCode, b)
+	}
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "reached") }))
+	t.Cleanup(agent.Close)
+	t.Setenv("TOSSI_DEPLOY_URL", agent.URL)
+	r := gin.New()
+	AddDeployProxy(r, func(h func(*gin.Context)) func(*gin.Context) {
+		return func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) }
+	})
+	other := httptest.NewServer(r)
+	t.Cleanup(other.Close)
+	res, err = http.Post(other.URL+"/api/deploy/cancel", "application/json", strings.NewReader(`{"confirm":"stop"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("non-admin: %d, want 403", res.StatusCode)
+	}
+}

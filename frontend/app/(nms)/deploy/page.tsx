@@ -43,6 +43,7 @@ import {
   onPlmn,
   removeDeploy,
   startDeploy,
+  stopDeploy,
   toAnswers,
   type DeployCheck,
   type DeployDnn,
@@ -204,6 +205,40 @@ function SeenRunning() {
         )}
       </div>
     </Card>
+  );
+}
+
+// Stop for a running deploy: asked once, then the deploy agent ends the running step; what is done stays, and Deploy
+// again goes on from there (operator 2026-12-03: "I don't even have a cancel option in my UI")
+function StopDeploy({ target }: { target: string }) {
+  const qc = useQueryClient();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const stop = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      await stopDeploy();
+      setAsk(false);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    setBusy(false);
+    qc.invalidateQueries({ queryKey: ["deploy", "status", target] });
+  };
+  if (!ask)
+    return (
+      <button className="t-btn t-btn--sm" onClick={() => setAsk(true)}>
+        <Icon.x size={15} /> Stop
+      </button>
+    );
+  return (
+    <span className="t-row" style={{ gap: 6, alignItems: "center" }}>
+      <span className="t-muted" style={{ fontSize: 13.5 }}>{err || "Stop it? The running step ends; what is done stays."}</span>
+      <button className="t-btn t-btn--danger t-btn--sm" disabled={busy} onClick={stop}>{busy ? "Stopping…" : "Stop deploy"}</button>
+      <button className="t-btn t-btn--sm" disabled={busy} onClick={() => setAsk(false)}>Keep going</button>
+    </span>
   );
 }
 
@@ -2060,8 +2095,11 @@ function DeployView() {
             }
             meta={st.running ? (stStale ? "Last known" : "In progress") : st.last?.stopped_at ? `Stopped at ${/^[a-z0-9-]+$/.test(st.last.stopped_at) ? stepName(st.last.stopped_at) : st.last.stopped_at}` : undefined}
             actions={
-              // a deployed core is destroyed from Running; here only what a stopped run left behind
-              isAdmin && !st.running && !st.deployed && st.last?.ok === false && !removal ? (
+              // a running deploy can be stopped (Q260: as Ctrl+C, what is done stays); a deployed core is destroyed from
+              // Running; here only what a stopped run left behind
+              isAdmin && st.running && st.action !== "destroy" ? (
+                <StopDeploy target={target} />
+              ) : isAdmin && !st.running && !st.deployed && st.last?.ok === false && !removal ? (
                 <button className="t-btn t-btn--sm" onClick={() => askRemove(target)}>
                   <Icon.x size={15} /> Remove what it left
                 </button>
