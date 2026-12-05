@@ -746,6 +746,8 @@ function sitesFromListing(sv: Json, agents: Agent[], incidents: Incident[], read
       links,
       nics,
       downSince: r.down_since ? iso(r.down_since) : undefined,
+      // a server not connected says why (operator 2026-12-02: .62 accepts SSH keys only and the page said only "not connected")
+      connectWhy: !r.connected && r.key_install?.state === "error" ? String(r.key_install.error || "") || undefined : undefined,
       checkedAt: r.watched_at ? iso(r.watched_at) : undefined,
       rttMs: r.rtt_ms ?? null,
     });

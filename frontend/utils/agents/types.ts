@@ -255,6 +255,8 @@ export interface Site {
   /** the name the agents know the server by (for stack choices) */
   key?: string;
   downSince?: string;
+  /** why the one-time key install with a password did not go through (the agents' own words), Q245 */
+  connectWhy?: string;
   checkedAt?: string;
   rttMs?: number | null;
   agents?: { id: string; name: string; domain: Domain }[];

@@ -891,6 +891,12 @@ function ServersView() {
             {open.state === "not-connected" && (
               <div style={{ display: "grid", gap: 10 }}>
                 <div className="t-section-title" style={{ margin: 0 }}>Connect it</div>
+                {open.connectWhy && (
+                  <div className="t-banner t-banner--warn" role="status">
+                    <Icon.info size={18} style={{ flex: "0 0 auto" }} />
+                    <span><b>The last try did not connect:</b> {open.connectWhy}</span>
+                  </div>
+                )}
                 {isAdmin ? (
                   <>
                     <SshIn user={sshUser} setUser={setSshUser} port={sshPort} setPort={setSshPort} />
