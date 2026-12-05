@@ -177,6 +177,20 @@ const VERDICT: Record<string, { cls: string; word: string }> = {
 // professional, and end with a clear DONE"). The agent writes "HH:MM:SS  <step> …" when a step starts, its own lines
 // indented below it, and "<step>: done" / "<step>: already in place" when it ends; a whole run ends with "done".
 // Ansible's own noise (gathering facts, a loop's title repeated before each item) is left out.
+// the last deploy's steps as its record keeps them (what each did), titled as the plan names them
+const STEP_SAID: Record<string, string> = { applied: "done", written: "done", "already done": "already in place", unchanged: "no change needed", "not wanted": "not part of it" };
+function doneSteps(st: DeployStatus): { step: string; title: string; result: string; said: string; bad: boolean }[] {
+  const rec = (st.record ?? {}) as { steps?: { step?: string; result?: string }[] };
+  const titles = new Map((st.plan ?? []).map((p) => [p.step, p.title]));
+  return (rec.steps ?? [])
+    .filter((x) => x.step)
+    .map((x) => {
+      const result = String(x.result ?? "");
+      const bad = /fail|error|stopp/i.test(result);
+      return { step: x.step!, title: titles.get(x.step!) || x.step!, result, said: STEP_SAID[result] ?? result, bad };
+    });
+}
+
 function DeployTerminal({ lines, title, live, stopped = false, stale = false }: { lines: string[]; title: string; live: boolean; stopped?: boolean; stale?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2048,25 +2062,28 @@ function DeployView() {
                 </div>
               </div>
             )}
-            {(st.plan ?? []).length > 0 && st.action !== "destroy" && (
+            {/* what the LAST deploy did (its record), never the next deploy's plan: right after a deploy the plan said
+                "to do" for steps it had just done (operator 2026-12-04). While a deploy runs, or its lines are here, the
+                terminal below is the one list of steps. */}
+            {!st.running && st.lines.length === 0 && st.action !== "destroy" && st.deployed && doneSteps(st).length > 0 && (
               <div style={{ display: "grid", gap: 6 }}>
-                {st.plan!.map((s) => (
-                  <div key={s.step} className="t-deploystep">
-                    <span className={`t-deploystep__mark is-${s.status === "done" ? "done" : s.status === "not-configured" ? "failed" : "todo"}`}>
-                      {s.status === "done" ? <Icon.check size={14} width={2.8} /> : null}
-                    </span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ fontWeight: 600 }}>{s.title}</span>
-                      {s.detail && <span className="t-muted" style={{ display: "block", fontSize: 14.5 }}>{s.detail}</span>}
-                    </span>
-                    <span className="t-faint" style={{ fontSize: 13 }}>
-                      {s.status === "done" ? "done" : s.status === "will-run" ? "to do" : s.status === "compare" ? "only what differs" : s.status === "not-configured" ? "not set up in the agent yet" : s.status === "not-wanted" ? "not needed" : s.status}
-                    </span>
+                {doneSteps(st).filter((x) => x.result !== "not wanted").map((x) => (
+                  <div key={x.step} className="t-deploystep">
+                    <span className={`t-deploystep__mark is-${x.bad ? "failed" : "done"}`}>{x.bad ? null : <Icon.check size={14} width={2.8} />}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{x.title}</span>
+                    <span className="t-faint" style={{ fontSize: 13 }}>{x.said}</span>
                   </div>
                 ))}
+                {doneSteps(st).some((x) => x.result === "not wanted") && (
+                  <div className="t-faint" style={{ fontSize: 13 }}>
+                    Not part of this deploy: {doneSteps(st).filter((x) => x.result === "not wanted").map((x) => x.title).join(", ")}
+                  </div>
+                )}
               </div>
             )}
-            {st.lines.length > 0 && <DeployTerminal lines={st.lines} live={st.running && !stStale} stopped={st.last?.ok === false} stale={stStale && st.running} title={`deploy agent · ${tname}`} />}
+            {(st.lines.length > 0 || st.running) && (
+              <DeployTerminal lines={st.lines.length ? st.lines : ["waiting for the deploy agent's first line"]} live={st.running && !stStale} stopped={st.last?.ok === false} stale={stStale && st.running} title={`deploy agent · ${tname}`} />
+            )}
             {!st.running && st.last?.ok === false && st.last.why && <div className="t-banner t-banner--down">{st.last.why}</div>}
             {removal && removeOn === target && !tlist.some((t) => t.name === target && t.deployed) && confirmBox}
             {removeErr && !removeDeployed && <div className="t-banner t-banner--down" role="alert">{removeErr}</div>}
