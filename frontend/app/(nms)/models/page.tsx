@@ -154,17 +154,22 @@ function ModelsConsole({ used, stale, probe }: { used: Used; stale: boolean; pro
     ...(rca ? [{ key: "rca", name: "Root cause", m: rca, calls: rcaCalls }] : []),
   ];
   const busy = servers.filter((x) => x.calls.length > 0).length;
+  // online = answered TOSSI Agents' last live check; busy or idle is the calls below (operator 2026-12-04: "1/2
+  // answering" read as busy when it meant one of two model servers online)
+  const down = servers.filter((x) => x.m.live && !x.m.live.ok);
+  const state = (x: (typeof servers)[number]) =>
+    x.m.live && !x.m.live.ok ? "offline" : x.calls.length ? `answering ${x.calls.length} ${x.calls.length === 1 ? "call" : "calls"}` : "online, idle";
   const counters: ConCounter[] = [
     { key: "models", label: "models in use", value: servers.length, stale },
     // answering now, checked live by TOSSI Agents (operator 2026-11-28: "connected" was shown for a model that was down)
     {
       key: "live",
-      label: "answering now",
-      value: servers.filter((x) => x.m.live?.ok).length,
-      of: servers.length,
-      tone: servers.some((x) => x.m.live && !x.m.live.ok) ? "danger" : "none",
+      label: "model servers",
+      value: null,
+      text: !servers.length ? "None" : !down.length ? (servers.length === 1 ? "Online" : "All online") : `${down.map((x) => x.name).join(", ")} offline`,
+      tone: down.length ? "danger" : "none",
       stale,
-      title: servers.filter((x) => x.m.live && !x.m.live.ok).map((x) => `${x.name}: ${x.m.live?.why}`).join("\n") || undefined,
+      title: down.map((x) => `${x.name}: ${x.m.live?.why}`).join("\n") || undefined,
     },
     { key: "where", label: "where the main model runs", value: null, text: main ? (main.kind === "online" ? "Online" : "Local") : "None", stale },
     { key: "calls", label: "model calls now", value: mainCalls.length + rcaCalls.length, stale },
@@ -205,10 +210,10 @@ function ModelsConsole({ used, stale, probe }: { used: Used; stale: boolean; pro
         meta={servers.length ? `${busy} busy · ${servers.length - busy} idle` : undefined}
         cells={servers.map((x) => ({
           key: x.key,
-          label: `${x.name} · ${x.m.model || "first model"}`,
+          label: `${x.name} · ${x.m.model || "first model"} · ${stale ? "not known" : state(x)}`,
           value: x.calls.length,
-          tone: (stale ? "idle" : x.key === "main" && probe && !probe.ok ? "danger" : x.calls.length ? "teal" : "ok") as ConPartTone,
-          title: `${x.m.url} · ${x.calls.length ? `${x.calls.length} ${x.calls.length === 1 ? "call" : "calls"} now` : "idle"}`,
+          tone: (stale ? "idle" : (x.m.live && !x.m.live.ok) || (x.key === "main" && probe && !probe.ok) ? "danger" : x.calls.length ? "teal" : "ok") as ConPartTone,
+          title: `${x.m.url} · ${state(x)}`,
         }))}
       />
       <ConShare
