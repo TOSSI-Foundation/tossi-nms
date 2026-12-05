@@ -386,8 +386,16 @@ const NF_INFO: Record<string, [string, string, string]> = {
   mongodb: ["MongoDB", "the core's database (a replica set)", "Data"],
   "mongodb-arbiter": ["MongoDB arbiter", "database quorum", "Data"],
   "kafka-controller": ["Kafka", "event bus", "Data"],
+  mcx: ["MCX", "mission-critical push-to-talk, messages and video", "Services"],
+  // our IMS, in its own namespace beside the core (Q270)
+  pcscf: ["P-CSCF", "the phones' first SIP hop (voice over 5G)", "IMS"],
+  icscf: ["I-CSCF", "finds the S-CSCF for a subscriber", "IMS"],
+  scscf: ["S-CSCF", "registers subscribers and routes calls", "IMS"],
+  rtpengine: ["RTPengine", "carries the calls' voice", "IMS"],
+  setu: ["SETU", "IMS subscriber store and its web console", "IMS"],
+  "ims-mysql": ["IMS database", "the CSCFs' data", "IMS"],
 };
-const GROUPS = ["Control plane", "User plane", "Data", "Management", "Other"];
+const GROUPS = ["Control plane", "User plane", "Data", "Services", "IMS", "Management", "Other"];
 // the user plane a deploy record names, in words ("eUPF, Native XDP", "BESS, AF_PACKET")
 const upfOf = (rec: Record<string, unknown>): string => {
   const mode = String(rec.upf_mode ?? "");
