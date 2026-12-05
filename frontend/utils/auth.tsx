@@ -117,9 +117,16 @@ export const AuthProvider = ({ children }: Readonly<{ children: React.ReactNode 
         };
     }, []);
 
+    // A page that needs a session shows nothing until this tab knows it has one (live 2026-12-05: a first visit showed the
+    // prebuilt Overview for 1-2 s, while the page's code loaded, and only then went to the login page). `mounted`: the
+    // prebuilt page and the first render in the browser agree (both empty), and the session is read only after.
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => setMounted(true), []);
+    const show = OPEN.includes(pathname) || (mounted && !!token);
+
     return (
         <AuthContext.Provider value={{ user, logout }}>
-            {children}
+            {show ? children : null}
         </AuthContext.Provider>
     );
 };
