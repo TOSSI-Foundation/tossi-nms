@@ -242,20 +242,6 @@ function StopDeploy({ target }: { target: string }) {
   );
 }
 
-// the last deploy's steps as its record keeps them (what each did), titled as the plan names them
-const STEP_SAID: Record<string, string> = { applied: "done", written: "done", "already done": "already in place", unchanged: "no change needed", "not wanted": "not part of it" };
-function doneSteps(st: DeployStatus): { step: string; title: string; result: string; said: string; bad: boolean }[] {
-  const rec = (st.record ?? {}) as { steps?: { step?: string; result?: string }[] };
-  const titles = new Map((st.plan ?? []).map((p) => [p.step, p.title]));
-  return (rec.steps ?? [])
-    .filter((x) => x.step)
-    .map((x) => {
-      const result = String(x.result ?? "");
-      const bad = /fail|error|stopp/i.test(result);
-      return { step: x.step!, title: titles.get(x.step!) || x.step!, result, said: STEP_SAID[result] ?? result, bad };
-    });
-}
-
 function DeployTerminal({ lines, title, live, stopped = false, stale = false }: { lines: string[]; title: string; live: boolean; stopped?: boolean; stale?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1927,30 +1913,6 @@ function DeployView() {
                   </div>
                 )}
 
-                {(check?.plan ?? []).length > 0 && (
-                  <div>
-                    <div className="t-section-title">What the deploy does</div>
-                    <div style={{ display: "grid", gap: 6 }}>
-                      {/* only what runs; what is in place already is one line (operator 2026-11-06: compact) */}
-                      {check!.plan!.filter((s) => s.status !== "done" && s.status !== "not-wanted").map((s) => (
-                        <div key={s.step} className="t-row" style={{ gap: 10, fontSize: 15.5 }}>
-                          <span style={{ flex: 1 }}>{s.title}</span>
-                          <span className="t-faint" style={{ fontSize: 13 }}>
-                            {s.status === "done" ? "already done" : s.status === "will-run" ? "will run" : s.status === "compare" ? "only what differs" : s.status === "not-configured" ? "not set up in the agent yet" : s.status === "not-wanted" ? "not needed" : s.status}
-                          </span>
-                        </div>
-                      ))}
-                      {(() => {
-                        const n = check!.plan!.filter((s) => s.status === "done" || s.status === "not-wanted").length;
-                        return n > 0 ? (
-                          <span className="t-faint" style={{ fontSize: 14 }}>
-                            {n === check!.plan!.length ? "Everything is in place already." : `${n} step${n === 1 ? "" : "s"} already done.`}
-                          </span>
-                        ) : null;
-                      })()}
-                    </div>
-                  </div>
-                )}
 
                 {retakenNotes}
 
@@ -2128,25 +2090,6 @@ function DeployView() {
                     see its network functions live
                   </button>
                 </div>
-              </div>
-            )}
-            {/* what the LAST deploy did (its record), never the next deploy's plan: right after a deploy the plan said
-                "to do" for steps it had just done (operator 2026-12-04). While a deploy runs, or its lines are here, the
-                terminal below is the one list of steps. */}
-            {!st.running && st.lines.length === 0 && st.action !== "destroy" && st.deployed && doneSteps(st).length > 0 && (
-              <div style={{ display: "grid", gap: 6 }}>
-                {doneSteps(st).filter((x) => x.result !== "not wanted").map((x) => (
-                  <div key={x.step} className="t-deploystep">
-                    <span className={`t-deploystep__mark is-${x.bad ? "failed" : "done"}`}>{x.bad ? null : <Icon.check size={14} width={2.8} />}</span>
-                    <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{x.title}</span>
-                    <span className="t-faint" style={{ fontSize: 13 }}>{x.said}</span>
-                  </div>
-                ))}
-                {doneSteps(st).some((x) => x.result === "not wanted") && (
-                  <div className="t-faint" style={{ fontSize: 13 }}>
-                    Not part of this deploy: {doneSteps(st).filter((x) => x.result === "not wanted").map((x) => x.title).join(", ")}
-                  </div>
-                )}
               </div>
             )}
             {(st.lines.length > 0 || st.running) && (
