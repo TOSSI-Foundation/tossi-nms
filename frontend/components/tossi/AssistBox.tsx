@@ -3,27 +3,69 @@
 
 "use client";
 
-// A small "ask about this domain" box (core, SMO, Near-RT RIC, O1 pages): a question, a short answer from the domain's own
-// status and the NMS guide (POST /api/assist). It can also PROPOSE a change from a fixed list (bitrate, TAC, image, MCX,
-// agents, a sensing test): shown with what it will do, run only when an admin confirms (POST /api/assist/apply).
-import { useState } from "react";
+// A small "ask about this domain" chat (core, SMO, Near-RT RIC, O1 pages): questions and answers from the domain's own
+// status, the core deploy agent's record and the NMS guide (POST /api/assist). The conversation is kept in this browser
+// (a refresh keeps it) and its last turns go with each question, so "it" and "that" mean what was said before. It can
+// also PROPOSE a change from a fixed list (bitrate, TAC, image, MCX, agents, a sensing test): shown with what it will
+// do, run only when an admin confirms (POST /api/assist/apply).
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/utils/auth";
 
 type Proposal = { name: string; args: Record<string, unknown>; summary: string };
+type Turn = { role: "user" | "assistant"; content: string; failed?: boolean };
+
+const KEEP = 40; // turns kept in this browser
+const SEND = 8; // turns sent with a question
 
 function token(): string {
   const m = typeof document !== "undefined" ? document.cookie.match(/(?:^|;\s*)user_token=([^;]+)/) : null;
   return m ? decodeURIComponent(m[1]) : "";
 }
 
+function load(key: string): Turn[] {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(key) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+function save(key: string, turns: Turn[]) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(turns.slice(-KEEP)));
+  } catch {
+    /* storage off (a private window): the chat still works, it is only not kept */
+  }
+}
+
 export function AssistBox({ domain, label }: { domain: "core" | "ran" | "smo" | "ric" | "o1"; label: string }) {
+  const key = `tossi-assist-${domain}`;
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [ans, setAns] = useState<{ ok: boolean; text: string } | null>(null);
+  const [since, setSince] = useState(0);
+  const [now, setNow] = useState(0);
+  const [chat, setChat] = useState<Turn[]>([]);
   const [prop, setProp] = useState<Proposal | null>(null);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const stop = useRef<AbortController | null>(null);
+  const end = useRef<HTMLDivElement | null>(null);
   const admin = useAuth().user?.role === 1;
+
+  useEffect(() => setChat(load(key)), [key]);
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
+  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [chat, busy]);
+
+  const put = (turns: Turn[]) => {
+    setChat(turns);
+    save(key, turns);
+  };
+
   const apply = async () => {
     if (!prop) return;
     setBusy(true);
@@ -39,22 +81,44 @@ export function AssistBox({ domain, label }: { domain: "core" | "ran" | "smo" | 
     }
     setBusy(false);
   };
+
   const ask = async () => {
+    const question = q.trim();
+    if (!question) return;
+    const before = chat;
+    const history = before.filter((t) => !t.failed).slice(-SEND).map(({ role, content }) => ({ role, content }));
+    const asked = [...before, { role: "user" as const, content: question }];
+    put(asked);
+    setQ("");
     setBusy(true);
-    setAns(null);
+    setSince(Date.now());
+    setNow(Date.now());
     setProp(null);
     setResult(null);
+    const ctl = new AbortController();
+    stop.current = ctl;
+    const timer = setTimeout(() => ctl.abort(), 120000);
     try {
       const r = await fetch("/api/assist", { method: "POST", headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
-        body: JSON.stringify({ domain, question: q.trim() }), signal: AbortSignal.timeout(120000) });
+        body: JSON.stringify({ domain, question, history }), signal: ctl.signal });
       const j = await r.json();
-      setAns(j.ok ? { ok: true, text: j.answer } : { ok: false, text: j.error || `answered ${r.status}` });
-      setProp(j.ok && j.proposal ? j.proposal : null);
+      if (j.ok) {
+        put([...asked, { role: "assistant", content: j.answer || "(no answer text)" }]);
+        setProp(j.proposal || null);
+      } else {
+        put([...asked, { role: "assistant", content: j.error || `answered ${r.status}`, failed: true }]);
+      }
     } catch (e) {
-      setAns({ ok: false, text: e instanceof Error ? e.message : String(e) });
+      const stopped = ctl.signal.aborted;
+      put([...asked, { role: "assistant", failed: true,
+        content: stopped ? "Stopped (no answer within the time, or you pressed Stop)." : e instanceof Error ? e.message : String(e) }]);
     }
+    clearTimeout(timer);
+    stop.current = null;
     setBusy(false);
   };
+
+  const waited = busy ? Math.max(0, Math.round((now - since) / 1000)) : 0;
   return (
     <div className="t-assist">
       <button type="button" className="t-assist__toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
@@ -62,12 +126,29 @@ export function AssistBox({ domain, label }: { domain: "core" | "ran" | "smo" | 
       </button>
       {open && (
         <div className="t-assist__body">
-          <div className="t-row" style={{ gap: 8 }}>
-            <input className="t-input" style={{ flex: 1 }} placeholder={`e.g. is my ${label} healthy? set the TAC of slice tossi-slice to 2`} value={q}
+          {chat.length > 0 && (
+            <div className="t-assist__chat">
+              {chat.map((t, i) => (
+                <div key={i} className={t.role === "user" ? "t-assist__q" : t.failed ? "t-banner t-banner--warn" : "t-assist__ans"}>
+                  {t.content}
+                </div>
+              ))}
+              {busy && <div className="t-assist__wait">Thinking… {waited} s</div>}
+              <div ref={end} />
+            </div>
+          )}
+          <div className="t-row" style={{ gap: 8, marginTop: chat.length ? 8 : 0 }}>
+            <input className="t-input" style={{ flex: 1 }} placeholder={`e.g. which server is my ${label} on? is it healthy?`} value={q}
               onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && q.trim() && !busy && ask()} />
-            <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={busy || !q.trim()} onClick={ask}>{busy ? "Asking…" : "Ask"}</button>
+            {busy ? (
+              <button type="button" className="t-btn t-btn--sm" onClick={() => stop.current?.abort()}>Stop</button>
+            ) : (
+              <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!q.trim()} onClick={ask}>Ask</button>
+            )}
+            {chat.length > 0 && !busy && (
+              <button type="button" className="t-btn t-btn--sm" title="Start a new conversation" onClick={() => { put([]); setProp(null); setResult(null); }}>Clear</button>
+            )}
           </div>
-          {ans && ans.text && <div className={ans.ok ? "t-assist__ans" : "t-banner t-banner--warn"} style={{ marginTop: 8 }}>{ans.text}</div>}
           {prop && (
             <div className="t-assist__plan">
               <div><b>Proposed change:</b> {prop.summary}</div>

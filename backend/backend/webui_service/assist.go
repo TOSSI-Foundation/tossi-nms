@@ -25,8 +25,14 @@ import (
 )
 
 const assistSystem = `You help a network operator with their TOSSI network, from the TOSSI NMS. Answer from the STATUS given (it
-is live) and the NMS guide below, in at most 6 short lines, plain words. Say what is wrong and why if something is, and
-where in the NMS to change it. Never invent values.
+is live) and the NMS guide below, completely and in plain words: a short answer for a simple question, a few lines or a
+short list when more is asked. Say what is wrong and why if something is, and where in the NMS to change it. Never
+invent values; if the STATUS does not show something, say so. Speak of the network in plain words: never quote the
+STATUS's field names or JSON paths.
+
+DEPLOY in the STATUS is the core deploy agent's own record: the server(s) the core is deployed on (name, address,
+"this server" = the server the NMS runs on), the release, the user plane, PLMN, slice, DNNs, and the last deploy's
+steps. The earlier turns of this conversation come before the question: use them for what "it" or "that" means.
 
 When the operator asks you to CHANGE something that one of the ACTIONS does, propose that action: the NMS shows it and
 runs it only when the operator confirms. Never claim you changed anything yourself. If no action does it, say which NMS
@@ -39,7 +45,7 @@ Reply with ONE JSON object only: {"answer": "<your words>", "action": null | {"n
 func domainContext(ctx context.Context, domain string) (any, error) {
 	switch domain {
 	case "core":
-		return coreStatus(ctx), nil
+		return gin.H{"core": coreStatus(ctx), "deploy": coreDeployView(ctx)}, nil
 	case "smo", "ric", "o1":
 		d := domainsStatus(ctx)
 		return d[domain], nil
@@ -50,22 +56,142 @@ func domainContext(ctx context.Context, domain string) (any, error) {
 	return nil, fmt.Errorf("unknown domain %q (core, ran, smo, ric, o1)", domain)
 }
 
-func askGateway(ctx context.Context, question string, status any) (string, error) {
+// assistTurn: one earlier turn of the conversation (the page keeps it, so a refresh does not lose it).
+type assistTurn struct {
+	Role    string `json:"role"` // user | assistant
+	Content string `json:"content"`
+}
+
+const (
+	assistHistoryTurns = 8     // the last turns sent with a question
+	assistTurnChars    = 2000  // one turn's text at most
+	assistStatusBytes  = 24000 // above this the NFs' KPIs are left out (never cut in the middle)
+)
+
+// coreDeployView: the core deploy agent's targets and its last record, the parts an operator asks about (where, which
+// release, which user plane), never a token or a password. Empty when the deploy agent does not answer.
+func coreDeployView(ctx context.Context) gin.H {
+	base := strings.TrimRight(os.Getenv("TOSSI_DEPLOY_URL"), "/")
+	if base == "" {
+		return gin.H{"why": "no core deploy agent is connected to this NMS"}
+	}
+	get := func(path string, out any) error {
+		c, cancel := context.WithTimeout(ctx, 4*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(c, http.MethodGet, base+path, nil)
+		if err != nil {
+			return err
+		}
+		if t := os.Getenv("TOSSI_DEPLOY_TOKEN"); t != "" {
+			req.Header.Set("Authorization", "Bearer "+t)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("answered %d", resp.StatusCode)
+		}
+		return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out)
+	}
+	var tg struct {
+		Targets []map[string]any `json:"targets"`
+	}
+	var st map[string]any
+	if err := get("/api/deploy/targets", &tg); err != nil {
+		return gin.H{"why": "the core deploy agent does not answer (" + err.Error() + ")"}
+	}
+	keep := []string{"server", "release", "namespace", "upf_type", "upf_mode", "upf_nic", "plmn", "slice", "dnns",
+		"subscribers", "steps", "host_upf_verdict"}
+	var servers []gin.H
+	for _, t := range tg.Targets {
+		v := gin.H{"name": t["name"], "address": t["address"], "nms_server": t["host"], "connected": t["connected"],
+			"reachable": t["reachable"], "core_deployed": t["deployed"]}
+		if rec, ok := t["record"].(map[string]any); ok && len(rec) > 0 {
+			r := gin.H{}
+			for _, k := range keep {
+				if x, ok := rec[k]; ok {
+					r[k] = x
+				}
+			}
+			if at, ok := rec["deployed_at"].(float64); ok && at > 0 {
+				r["deployed_at"] = time.Unix(int64(at), 0).UTC().Format(time.RFC3339)
+			}
+			v["record"] = r
+		}
+		servers = append(servers, v)
+	}
+	out := gin.H{"servers": servers}
+	if get("/api/deploy/status", &st) == nil {
+		out["deploy_running"] = st["running"]
+		out["running_on"] = st["busy_on"]
+		out["action"] = st["action"]
+	}
+	return out
+}
+
+// statusJSON: the status as whole JSON; when it is too long the NFs' KPIs go first (a cut JSON misleads the model).
+func statusJSON(status any) string {
+	st, _ := json.Marshal(status)
+	if len(st) <= assistStatusBytes {
+		return string(st)
+	}
+	var m any
+	_ = json.Unmarshal(st, &m)
+	var drop func(any)
+	drop = func(x any) {
+		switch v := x.(type) {
+		case map[string]any:
+			delete(v, "kpis")
+			for _, y := range v {
+				drop(y)
+			}
+		case []any:
+			for _, y := range v {
+				drop(y)
+			}
+		}
+	}
+	drop(m)
+	st, _ = json.Marshal(m)
+	return string(st)
+}
+
+// turns: the last earlier turns, each a user or assistant line, each not too long.
+func turns(history []assistTurn) []map[string]string {
+	if len(history) > assistHistoryTurns {
+		history = history[len(history)-assistHistoryTurns:]
+	}
+	var out []map[string]string
+	for _, h := range history {
+		if h.Role != "user" && h.Role != "assistant" || strings.TrimSpace(h.Content) == "" {
+			continue
+		}
+		c := h.Content
+		if len(c) > assistTurnChars {
+			c = c[:assistTurnChars]
+		}
+		out = append(out, map[string]string{"role": h.Role, "content": c})
+	}
+	return out
+}
+
+func askGateway(ctx context.Context, question string, status any, history ...assistTurn) (string, error) {
 	base := strings.TrimRight(os.Getenv("TOSSI_AGENTS_URL"), "/")
 	if base == "" {
 		return "", fmt.Errorf("no AI gateway: TOSSI Agents are not connected to this NMS")
 	}
-	st, _ := json.Marshal(status)
-	if len(st) > 8000 {
-		st = st[:8000]
-	}
+	msgs := []map[string]string{{"role": "system", "content": assistSystem}}
+	msgs = append(msgs, turns(history)...)
+	msgs = append(msgs, map[string]string{"role": "user", "content": "STATUS:\n" + statusJSON(status) + "\n\nQUESTION: " + question})
 	body, _ := json.Marshal(map[string]any{
-		"max_tokens":  900,
+		"max_tokens":  1500,
 		"temperature": 0,
-		"messages": []map[string]string{
-			{"role": "system", "content": assistSystem},
-			{"role": "user", "content": "STATUS:\n" + string(st) + "\n\nQUESTION: " + question},
-		},
+		"messages":    msgs,
+		// the operator waits for this answer: the master runs it in the operator lane (a model slot kept free for
+		// the operator), not behind the agents' background calls
+		"tossi_lane": "operator",
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/v1/agents/llm/v1/chat/completions", bytes.NewReader(body))
 	if err != nil {
@@ -105,8 +231,9 @@ func askGateway(ctx context.Context, question string, status any) (string, error
 func AddAssist(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 	h := append(append([]gin.HandlerFunc{}, middlewares...), func(c *gin.Context) {
 		var in struct {
-			Domain   string `json:"domain"`
-			Question string `json:"question"`
+			Domain   string       `json:"domain"`
+			Question string       `json:"question"`
+			History  []assistTurn `json:"history"`
 		}
 		if err := c.ShouldBindJSON(&in); err != nil || strings.TrimSpace(in.Question) == "" {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "domain and question are needed"})
@@ -124,7 +251,7 @@ func AddAssist(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
 			c.JSON(http.StatusOK, proposal("", a, why))
 			return
 		}
-		ans, err := askGateway(ctx, strings.TrimSpace(in.Question), st)
+		ans, err := askGateway(ctx, strings.TrimSpace(in.Question), st, in.History...)
 		if err != nil {
 			c.JSON(http.StatusOK, gin.H{"ok": false, "error": err.Error()})
 			return

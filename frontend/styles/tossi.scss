@@ -6148,6 +6148,10 @@ button.t-orch__row {
 .t-assist__toggle { all: unset; cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14.5px; }
 .t-assist__body { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .t-assist__ans { white-space: pre-wrap; font-size: 14.5px; line-height: 1.5; }
+.t-assist__chat { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+.t-assist__q { align-self: flex-end; max-width: 85%; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; font-size: 14.5px;
+  background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.t-assist__wait { font-size: 13.5px; color: var(--text-muted); }
 
 // A1 policies and xApp settings (the RIC's Deploy page)
 .t-a1-row { border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 10px; }
