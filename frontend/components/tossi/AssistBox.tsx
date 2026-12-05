@@ -53,13 +53,19 @@ export function AssistBox({ domain, label }: { domain: "core" | "ran" | "smo" | 
   const end = useRef<HTMLDivElement | null>(null);
   const admin = useAuth().user?.role === 1;
 
-  useEffect(() => setChat(load(key)), [key]);
+  useEffect(() => {
+    setChat(load(key));
+  }, [key]);
   useEffect(() => {
     if (!busy) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [busy]);
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [chat, busy]);
+  // braces: an effect returns only a cleanup function or nothing; newer Chrome returns a Promise from scrollIntoView,
+  // which React then called as the cleanup ("u is not a function", the page stopped: operator 2026-12-05)
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [chat, busy]);
 
   const put = (turns: Turn[]) => {
     setChat(turns);
