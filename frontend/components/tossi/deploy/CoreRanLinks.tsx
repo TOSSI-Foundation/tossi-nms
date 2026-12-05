@@ -71,15 +71,68 @@ function Cannot({ o }: { o: LinkOffer }) {
   );
 }
 
-function Offer({ o, isAdmin, busy, onConnect }: { o: LinkOffer; isAdmin: boolean; busy: boolean; onConnect: () => Promise<unknown> }) {
+// offers the operator hid, by id, in this browser (operator 2026-12-05: a whole box of details on top of the Deploy
+// page, with no way to fold or hide it)
+const HIDDEN = "tossi-hidden-ran-offers";
+const hiddenIds = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(HIDDEN) || "[]");
+  } catch {
+    return [];
+  }
+};
+const setHidden = (ids: string[]) => {
+  try {
+    localStorage.setItem(HIDDEN, JSON.stringify(ids));
+  } catch {
+    // no storage: hidden until the page is reloaded
+  }
+};
+
+function Offer({ o, isAdmin, busy, onConnect, onHide }: { o: LinkOffer; isAdmin: boolean; busy: boolean; onConnect: () => Promise<unknown>; onHide: () => void }) {
   const [asking, setAsking] = useState(false);
+  const [details, setDetails] = useState(false);
   const same = o.changes.ran.filter((r) => r.same);
   const name = STACK(o);
   if (!o.can_apply) return <Cannot o={o} />;
+  // one line: what it is and the action; everything else only when asked for
   return (
-    <Card className="t-boxcard" style={{ marginBottom: 16 }}>
-      <CardHead title={`Connect ${name} on ${o.ran.where} to TossiCore on ${o.core.where}`} meta={o.ran.desc || undefined} />
-      <div className="t-card__body" style={{ display: "grid", gap: 14 }}>
+    <div className="t-banner" role="status" style={{ marginBottom: 16, display: "block" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+        <span style={{ flex: "1 1 320px" }}>
+          <b>{name}</b> on {o.ran.where} uses another core. Connect it to TossiCore on {o.core.where}?
+        </span>
+        {isAdmin && !asking && (
+          <button type="button" className="t-btn t-btn--primary" disabled={busy} onClick={() => setAsking(true)}>
+            Connect
+          </button>
+        )}
+        <button type="button" className="t-btn" onClick={() => setDetails(!details)} aria-expanded={details}>
+          {details ? "Hide details" : "Details"}
+        </button>
+        <button type="button" className="t-btn" onClick={onHide}>
+          Hide
+        </button>
+      </div>
+      {asking && (
+        <div style={{ marginTop: 12 }}>
+          <ConfirmBox
+            question={`Connect ${name} on ${o.ran.where} to TossiCore on ${o.core.where} now?`}
+            detail={o.impact}
+            yes={`Yes, connect ${name}`}
+            danger={false}
+            busy={busy}
+            onYes={async () => {
+              await onConnect();
+              setAsking(false);
+            }}
+            onCancel={() => setAsking(false)}
+          />
+        </div>
+      )}
+      {!isAdmin && <div className="t-muted" style={{ marginTop: 6 }}>An admin can connect them.</div>}
+      {details && (
+      <div style={{ display: "grid", gap: 14, marginTop: 12 }}>
         <div>{o.why}</div>
         <ChangeTable o={o} />
         {same.length > 0 && (
@@ -105,30 +158,9 @@ function Offer({ o, isAdmin, busy, onConnect }: { o: LinkOffer; isAdmin: boolean
             ))}
           </ol>
         </div>
-        {asking ? (
-            <ConfirmBox
-              question={`Connect ${name} on ${o.ran.where} to TossiCore on ${o.core.where} now?`}
-              detail={o.impact}
-              yes={`Yes, connect ${name}`}
-              danger={false}
-              busy={busy}
-              onYes={async () => {
-                await onConnect();
-                setAsking(false);
-              }}
-              onCancel={() => setAsking(false)}
-            />
-          ) : isAdmin ? (
-            <div>
-              <button type="button" className="t-btn t-btn--primary" disabled={busy} onClick={() => setAsking(true)}>
-                Connect {name} to TossiCore
-              </button>
-            </div>
-          ) : (
-            <div className="t-muted">An admin can connect them.</div>
-          )}
       </div>
-    </Card>
+      )}
+    </div>
   );
 }
 
@@ -137,6 +169,11 @@ export function CoreRanLinks() {
   const { user } = useAuth();
   const isAdmin = user?.role === 1;
   const [err, setErr] = useState("");
+  const [hidden, setHiddenState] = useState<string[]>(() => (typeof window === "undefined" ? [] : hiddenIds()));
+  const hide = (ids: string[]) => {
+    setHidden(ids);
+    setHiddenState(ids);
+  };
   const q = useQuery<LinksView, Error>({
     queryKey: ["deploy", "links"],
     queryFn: () => getLinks(),
@@ -185,9 +222,17 @@ export function CoreRanLinks() {
         </Card>
       )}
       {err && <div className="t-banner t-banner--down" style={{ marginBottom: 16 }}>{err}</div>}
-      {open.map((o) => (
-        <Offer key={o.id} o={o} isAdmin={isAdmin} busy={running} onConnect={() => connect(o.id)} />
+      {open.filter((o) => !hidden.includes(o.id)).map((o) => (
+        <Offer key={o.id} o={o} isAdmin={isAdmin} busy={running} onConnect={() => connect(o.id)} onHide={() => hide([...hidden, o.id])} />
       ))}
+      {open.some((o) => hidden.includes(o.id)) && (
+        <div className="t-faint" style={{ fontSize: 13, marginBottom: 8 }}>
+          {open.filter((o) => hidden.includes(o.id)).length} RAN not connected to TossiCore (hidden) ·{" "}
+          <button type="button" className="t-linkbtn" onClick={() => hide(hidden.filter((id) => !open.some((o) => o.id === id)))}>
+            show
+          </button>
+        </div>
+      )}
       {linked.length > 0 && (
         // one stack per line (operator 2026-11-29: not every stack in one run-on sentence)
         <div className="t-banner t-banner--ok t-links" style={{ marginBottom: errors.length ? 8 : 0 }}>

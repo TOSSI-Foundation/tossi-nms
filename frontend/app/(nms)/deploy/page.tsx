@@ -294,7 +294,7 @@ function DeployTerminal({ lines, title, live, stopped = false, stale = false }: 
               <span className="t-run__n">{String(st.n).padStart(2, "0")}</span>
               <span className="t-run__title">{st.title}</span>
               <span className="t-run__res">
-                {!st.result ? (live ? "running…" : "") : st.result === "kept" ? "already in place" : st.result === "bad" ? `FAILED${st.words ? `: ${st.words}` : ""}` : `done${took(st.at, st.end) ? ` · ${took(st.at, st.end)}` : ""}`}
+                {!st.result ? (live ? "running…" : "") : st.result === "kept" ? "already in place" : st.result === "later" ? (st.words || "not up yet") : st.result === "bad" ? `FAILED${st.words ? `: ${st.words}` : ""}` : `done${took(st.at, st.end) ? ` · ${took(st.at, st.end)}` : ""}`}
               </span>
             </div>
             {st.lines.map((l, i) => (
@@ -738,6 +738,8 @@ function DeployView() {
   const [check, setCheck] = useState<DeployCheck | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkErr, setCheckErr] = useState("");
+  const [checkWait, setCheckWait] = useState("");     // the deploy agent restarting: the check is asked again by itself
+  const checkRetries = useRef(0);
   const [consent, setConsent] = useState(false);
   const [sent, setSent] = useState("");
   const [sendErr, setSendErr] = useState("");
@@ -1055,6 +1057,7 @@ function DeployView() {
 
   const runCheck = async () => {
     setCheckErr("");
+    setCheckWait("");
     if (!connected || !tgt) return;
     const asked = checkKey;
     setChecking(true);
@@ -1066,8 +1069,20 @@ function DeployView() {
         return;
       }
       setCheck(res);
+      checkRetries.current = 0;
     } catch (e) {
-      if (asked === latestKey.current) setCheckErr((e as Error).message);
+      const msg = (e as Error).message;
+      if (asked === latestKey.current) {
+        // a deploy agent restarting (its update right after a deploy) answers 502 for a few seconds: the check is asked
+        // again by itself, for up to a minute (live 2026-12-05 seven: "The deploy agent answered 502" stayed until a reload)
+        if (/\b50[234]\b|did not answer|failed to fetch|networkerror/i.test(msg) && checkRetries.current < 12) {
+          checkRetries.current += 1;
+          setCheckWait("The deploy agent is restarting: checking again in a few seconds …");
+          setTimeout(() => rerunCheck.current(), 5000);
+        } else {
+          setCheckErr(msg);
+        }
+      }
     }
     setChecking(false);
   };
@@ -1828,6 +1843,7 @@ function DeployView() {
                   </div>
                   {!connected && <div className="t-muted" style={{ fontSize: 14.5 }}>The deploy agent checks the server once it answers.</div>}
                   {checkErr && <div className="t-banner t-banner--down">{checkErr}</div>}
+                  {checkWait && <div className="t-banner" role="status">{checkWait}</div>}
                   {mode && (
                     <div className={`t-banner ${VERDICT[mode.verdict]?.cls ?? ""}`}>
                       <span>
@@ -1932,6 +1948,7 @@ function DeployView() {
 
                 {checking && <div className="t-muted">The deploy agent is checking this deploy…</div>}
                 {checkErr && <div className="t-banner t-banner--down">{checkErr}</div>}
+                  {checkWait && <div className="t-banner" role="status">{checkWait}</div>}
 
                 {check && check.problems.length > 0 && (
                   <div className="t-banner t-banner--warn" style={{ alignItems: "flex-start" }}>

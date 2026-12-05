@@ -6089,6 +6089,7 @@ button.t-orch__row {
 .t-run__res { white-space: nowrap; font-weight: 500; color: var(--term-dim); }
 .t-run__step.is-ok .t-run__res { color: var(--term-ok); }
 .t-run__step.is-kept .t-run__res { color: var(--term-dim); }
+.t-run__step.is-later .t-run__res { color: var(--term-warn, #e3b341); }
 .t-run__step.is-run .t-run__res { color: var(--term-run); }
 .t-run__step.is-bad .t-run__res, .t-run__line.is-bad { color: var(--term-bad); }
 .t-run__line { padding-left: calc(8ch + 3ch + 20px); text-indent: calc(-8ch - 10px); color: color-mix(in srgb, var(--term-fg) 78%, var(--term-bg)); font-weight: 400; }

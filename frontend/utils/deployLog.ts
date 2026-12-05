@@ -3,7 +3,7 @@
 
 // The deploy agent's run log, parsed into numbered steps for the Deploy page (operator 2026-11-27).
 export type TermLine = { t: string; text: string; indent: number };
-export type TermStep = { n: number; title: string; at: string; end?: string; lines: TermLine[]; result?: "ok" | "kept" | "bad"; words?: string };
+export type TermStep = { n: number; title: string; at: string; end?: string; lines: TermLine[]; result?: "ok" | "kept" | "later" | "bad"; words?: string };
 
 const NOISE = /^(Gathering Facts|show it|show .* registration|remove the script copy)$/i;
 const secs = (t: string) => {
@@ -45,7 +45,9 @@ export function parseRun(lines: string[]) {
       // a step's own end, or a one-line step ("<name>: already in place", "network-config   already as …")
       const close = cur && l.text.startsWith(cur.title);
       const words = close ? l.text.slice(cur!.title.length).replace(/^[:\s]+/, "") : l.text;
-      const result: TermStep["result"] = /fail|error|stopp|cannot|not ready/i.test(words) ? "bad" : /already/i.test(words) ? "kept" : "ok";
+      // "not up yet": a core add-on (IMS, MCX) still starting while TossiCore runs: said, never FAILED (live 2026-12-05)
+      const result: TermStep["result"] = /^not up yet/i.test(words) ? "later"
+        : /fail|error|stopp|cannot|not ready/i.test(words) ? "bad" : /already/i.test(words) ? "kept" : "ok";
       if (close && cur) {
         Object.assign(cur, { end: l.t, result, words });
         cur = null;
