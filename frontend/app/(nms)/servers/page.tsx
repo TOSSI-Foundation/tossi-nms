@@ -13,6 +13,7 @@ import type { Agent, KpiReading, LanScan, Site } from "@/utils/agents/types";
 import { copyText } from "@/utils/copy";
 import { agentsGet, isAgentsStack, serverOp } from "@/utils/agents/live";
 import { getTargets } from "@/utils/deploy";
+import { NmsServers } from "@/components/tossi/servers/NmsServers";
 import { Card, CardHead, Drawer, Empty, Kv, PageHead, Pill, Term, Toast, ago, stampZ, useNow } from "@/components/tossi/ui";
 import { AgentChip, AgentGlyph, CheckMark, HealthMark } from "@/components/tossi/agentsUi";
 import { Icon } from "@/components/tossi/Icon";
@@ -476,9 +477,6 @@ function ServersView() {
   // a server added but not connected: its drawer shows the SSH login it was added with, to correct it (live 11-19: a
   // second add kept the first server's user, so the agents tried a login that does not exist there)
   const listing = useQuery({ queryKey: ["agents", "servers-listing"], queryFn: () => agentsGet("servers"), retry: false, refetchInterval: 30000 });
-  // the servers as the deploy agent knows them: shown when TOSSI Agents do not answer, so the page never goes empty
-  // (operator 2026-12-05: "these sections should work without the agents too")
-  const deployTargets = useQuery({ queryKey: ["deploy", "targets"], queryFn: getTargets, retry: false, refetchInterval: 30000 });
   const recOf = (s: Site | undefined | null): Json | undefined =>
     s ? ((listing.data as Json | undefined)?.servers ?? []).find((r: Json) => (r.address || r.name) === s.address || r.name === s.key) : undefined;
   useEffect(() => {
@@ -513,38 +511,12 @@ function ServersView() {
   if (!data) {
     const why = agentsError instanceof Error ? agentsError.message : "";
     const unlinked = /: 503$/.test(why);
-    const known = deployTargets.data ?? [];
-    if (agentsStatus !== "pending" && known.length > 0) {
+    if (agentsStatus !== "pending") {
       return (
         <>
           <PageHead title="Servers" sub={SUB} />
           {tabs}
-          <div className="t-banner" role="status" style={{ marginBottom: 16 }}>
-            <span>
-              {unlinked ? "This NMS is not connected to TOSSI Agents" : `TOSSI Agents are not answering (${why || "no answer"})`}: the servers below
-              are the deploy agent&apos;s. Live checks, adding a server and LAN search come back when the agents answer.
-            </span>
-          </div>
-          <Card bar="steel">
-            <CardHead title={`${known.length} server${known.length === 1 ? "" : "s"}`} meta="from the deploy agent" />
-            <div className="t-card__body" style={{ overflowX: "auto" }}>
-              <table className="t-table">
-                <thead>
-                  <tr><th>Server</th><th>Address</th><th>Reached</th><th>TossiCore</th></tr>
-                </thead>
-                <tbody>
-                  {known.map((t) => (
-                    <tr key={t.name}>
-                      <td><b>{t.name}</b>{t.host ? <span className="t-faint"> · this server (NMS)</span> : null}</td>
-                      <td className="t-mono">{t.address || "—"}{t.user && !t.host ? <span className="t-faint"> · {t.user}</span> : null}</td>
-                      <td>{t.host ? "yes" : t.reachable === null ? "not checked" : t.reachable ? "yes" : "no"}</td>
-                      <td>{t.deployed ? `deployed${(t.record as Json | null)?.plmn ? ` · PLMN ${(t.record as Json).plmn}` : ""}` : "not deployed"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+          <NmsServers isAdmin={user?.role === 1} why={unlinked ? "not connected to this NMS" : why} />
         </>
       );
     }

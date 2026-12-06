@@ -49,6 +49,7 @@ func setupAuthenticationFeature(subconfig_router *gin.Engine, nfSyncMiddelware g
 	adminOnly := func(h func(*gin.Context)) func(*gin.Context) { return auth.AdminOnly(jwtSecret, h) }
 	AddAgentsProxy(subconfig_router, adminOnly, authMiddleware)
 	AddDeployProxy(subconfig_router, adminOnly, authMiddleware)
+	AddServersAPI(subconfig_router, adminOnly, authMiddleware) // the servers: kept by the NMS, not the agents
 	AddSmoProxy(subconfig_router, adminOnly, authMiddleware)
 	AddRicProxy(subconfig_router, adminOnly, authMiddleware)
 	AddXappProxy(subconfig_router, adminOnly, authMiddleware)
@@ -77,6 +78,7 @@ func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
 		configapi.AddConfigV1Service(subconfig_router, nFConfigSyncMiddleware, coreForward)
 		AddAgentsProxy(subconfig_router, nil)
 		AddDeployProxy(subconfig_router, nil)
+		AddServersAPI(subconfig_router, nil)
 		AddSmoProxy(subconfig_router, nil)
 		AddRicProxy(subconfig_router, nil)
 		AddXappProxy(subconfig_router, nil)

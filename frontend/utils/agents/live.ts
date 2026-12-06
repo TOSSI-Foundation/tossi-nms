@@ -1132,9 +1132,13 @@ export async function agentsPost(path: string, body: Json): Promise<Json> {
   }
 }
 
+// add, connect, remove and the stacks watched: the NMS keeps the servers, so these work with no TOSSI Agent running
+// (operator 2026-12-06); a LAN search, looking again and hiding a machine are the agents' own work and go to them
+const NMS_OPS = new Set(["add", "connect", "remove", "stacks"]);
 export async function serverOp(body: Json): Promise<{ ok: boolean; text: string }> {
+  const nms = NMS_OPS.has(String(body.op)) && !body.self;
   try {
-    const res = await fetch("/api/agents/api/v1/agents/servers", {
+    const res = await fetch(nms ? "/api/servers" : "/api/agents/api/v1/agents/servers", {
       method: "POST",
       headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1143,6 +1147,17 @@ export async function serverOp(body: Json): Promise<{ ok: boolean; text: string 
     if (!res.ok || j.ok === false) return { ok: false, text: String(j.error || `failed (${res.status})`) };
     return { ok: true, text: String(j.note || "Done.") };
   } catch {
-    return { ok: false, text: "TOSSI Agents could not be reached." };
+    return { ok: false, text: nms ? "The NMS could not be reached." : "TOSSI Agents could not be reached." };
   }
+}
+
+// the servers the NMS keeps (its own database): shown even when no TOSSI Agent answers
+export type NmsServer = {
+  name: string; address: string; user: string; port: number; site?: string; watch_stacks: string[] | null;
+  connected: boolean; connected_at?: string; added_at?: string; problem?: string;
+};
+export async function getNmsServers(): Promise<NmsServer[]> {
+  const res = await fetch("/api/servers", { headers: { Authorization: "Bearer " + token() }, signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`servers: ${res.status}`);
+  return ((await res.json()).servers ?? []) as NmsServer[];
 }
