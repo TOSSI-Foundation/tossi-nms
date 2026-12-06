@@ -949,6 +949,19 @@ function DeployView() {
     setWins(next);
     show(null);
   };
+  // the window open when the page opened is for a server the deploy agent no longer has (a draft kept in this browser):
+  // a window with a server it has is opened instead, once, so the page never opens on a deploy that cannot run
+  const movedOff = useRef(false);
+  useEffect(() => {
+    if (movedOff.current || !wins || !targets.data) return;
+    movedOff.current = true;
+    const has = (w: Win) => !w.draft?.target || tlist.some((t) => t.name === w.draft?.target);
+    const cur = wins.list.find((w) => w.id === wins.active);
+    if (!cur || has(cur)) return;
+    const ok = [...wins.list].reverse().find(has);
+    if (ok) openWin(ok.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wins, targets.data]);
   const closeWin = (id: string) => {
     if (!wins || wins.list.length < 2) return;
     const list = wins.list.filter((w) => w.id !== id);
@@ -1465,7 +1478,10 @@ function DeployView() {
           {wins.list.map((w, i) => {
             const on = w.id === wins.active;
             const tn = w.draft?.target || "";
-            const state = on && st?.running ? "deploying" : w.ran ? (tlist.find((t) => t.name === tn)?.deployed ? "deployed" : "ran") : "new";
+            // never "ran" (read as RAN on this page, operator 2026-12-06): what the window is now, in words
+            const known = tlist.find((t) => t.name === tn);
+            const state = on && st?.running ? "deploying" : tn && targets.data && !known ? "server gone"
+              : w.ran ? (known?.deployed ? "deployed" : "not deployed") : "new";
             return (
               <div key={w.id} className={`t-wintab${on ? " is-on" : ""}`}>
                 <button type="button" role="tab" aria-selected={on} className="t-wintab__btn" onClick={() => openWin(w.id)}>

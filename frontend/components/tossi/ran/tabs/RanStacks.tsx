@@ -1315,7 +1315,9 @@ export function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin:
       .catch((e: Error) => setErr(e.message));
   };
   if (!stack || !(stack.needs ?? []).includes("core")) return null;
-  const state = inUse ? "Connected" : running ? "Connecting…" : cores.length ? "Not connected" : "No TossiCore yet";
+  // a stack that does not run is not connected to anything: its settings only say which core it will use
+  const state = inUse ? (stack.deployed === false ? "Set for TossiCore · not running" : "Connected")
+    : running ? "Connecting…" : cores.length ? "Not connected" : "No TossiCore yet";
   return (
     <section className={`t-corelink${inUse ? " is-on" : ""}`} aria-label={`Connect ${name} to TossiCore`}>
       <div className="t-corelink__head">

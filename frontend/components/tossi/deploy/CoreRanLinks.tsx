@@ -6,11 +6,12 @@
 // agent (ranlink.py) says whether they work together and, when they do not, what connecting them changes, on which
 // server, what the operator will notice (a gNB restart) and how the result is checked. Only an admin connects them.
 // Shown on both Deploy tabs (TossiCore and TossiRAN), so it is found whichever was deployed first.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead } from "@/components/tossi/ui";
 import { ConfirmBox } from "@/components/tossi/ran/Confirm";
 import { useAuth } from "@/utils/auth";
+import { useRanPoll } from "@/utils/ran/api";
 import { connectLink, getLinks, type LinkOffer, type LinkRow, type LinksView } from "@/utils/deploy";
 
 const STACK = (o: LinkOffer) => o.ran.stack ?? (o.ran.foreign ? `gNB of ${o.ran.releases[0] ?? "?"}` : o.ran.candidates.join(" / "));
@@ -180,6 +181,31 @@ export function CoreRanLinks() {
     retry: false,
     refetchInterval: (x) => (x.state.data?.job?.state === "running" ? 2000 : 15000),
   });
+  // a RAN stack stopped, deployed or connected: the links are read again when its job ends, and once more after the
+  // deploy agent's 20 s view (operator 2026-12-06: "after I stopped my RAN, Connected was still showing")
+  const ranJobs = useRanPoll<{ id: string; state: string; ended: number | null }[]>("/api/deploy/jobs?limit=5", 5000);
+  const lastRan = (Array.isArray(ranJobs.data) ? ranJobs.data : []).find((j) => j.ended);
+  const ranEnded = lastRan ? `${lastRan.id}:${lastRan.ended}` : "";
+  useEffect(() => {
+    if (!ranEnded) return;
+    const again = () => {
+      qc.invalidateQueries({ queryKey: ["deploy", "links"] });
+      qc.invalidateQueries({ queryKey: ["deploy", "prepare"] });
+    };
+    again();
+    const t = setTimeout(again, 25000);
+    return () => clearTimeout(t);
+  }, [ranEnded, qc]);
+  // a connect that has just ended: every view of that link reads it again now (operator 2026-12-06: the RAN page's own
+  // Connect box still offered Connect for up to 30 s after the one above had connected). Before any early return.
+  const lastJob = q.data?.job;
+  const ended = lastJob && lastJob.state !== "running" ? `${lastJob.id}:${lastJob.state}` : "";
+  useEffect(() => {
+    if (!ended) return;
+    qc.invalidateQueries({ queryKey: ["deploy", "prepare"] });
+    qc.invalidateQueries({ queryKey: ["deploy", "targets"] });
+    qc.invalidateQueries({ queryKey: ["ran"] });
+  }, [ended, qc]);
   if (q.isError) {
     return (
       <div className="t-muted" style={{ marginBottom: 16 }}>

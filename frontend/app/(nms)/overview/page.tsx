@@ -98,7 +98,7 @@ const checkLabel = (name: string) => CHECK_LABEL[name] ?? `${readingLabel(name)}
 // Build your network: what the operator deploys first (TossiCore, TossiRAN), then the setup the agents need
 const PRODUCTS = [
   { key: "core", name: "TossiCore", tag: "TOSSI Core Stack", href: "/core/deploy" },
-  { key: "ran", name: "TossiRAN", tag: "TOSSI RAN Stacks", href: "/deploy?view=ran" },
+  { key: "ran", name: "TossiRAN", tag: "TOSSI RAN Stacks", href: "/ran/deploy" },
   { key: "smo", name: "TOSSI SMO", tag: "Service management and orchestration", href: "/smo/deploy" },
   { key: "ric", name: "TOSSI NRT RIC", tag: "Near-RT RIC and xApps", href: "/ric/deploy" },
 ];
