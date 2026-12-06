@@ -101,11 +101,15 @@ export interface DeployCheck {
 export interface DeployStatus {
   /** a deploy runs on this server now */
   running: boolean;
+  /** the server this status is of (the deploy agent says it) */
+  target?: string;
   /** the server a deploy runs on now (any server), else null */
   busy_on?: string | null;
   lines: string[];
   /** what runs on this server now, or ran last: a deploy or a destroy */
   action?: "deploy" | "destroy" | "kubernetes" | null;
+  /** when the running job started (epoch seconds, the light status); null when none runs */
+  started_at?: number | null;
   /** ended_at: when the last one ended (epoch seconds), for saying so for a while after */
   last: { ok?: boolean; changed?: boolean; stopped_at?: string | null; why?: string; action?: "deploy" | "destroy" | "kubernetes"; ended_at?: number };
   deployed: boolean;

@@ -966,7 +966,10 @@ function DeployView() {
     draftAt.current = Date.now();
     what.forEach((k) => touched.current.add(k));
     setReq((r) => ({ ...r, ...p }));
-    setCheck(null);
+    // another user-plane mode of the same type keeps the check: it already holds every mode's verdict (operator
+    // 2026-12-05: "it checks again and again"); the review checks again only if what was checked has changed
+    const modeOnly = what.length === 1 && what[0] === "upf" && !!p.upf && p.upf.type === req.upf.type;
+    if (!modeOnly) setCheck(null);
     setConsent(false);
   };
   const subs = req.subscribers;
@@ -1053,6 +1056,7 @@ function DeployView() {
   const checkKey = JSON.stringify([answers, target]);
   const latestKey = useRef(checkKey);
   latestKey.current = checkKey;
+  const checkedKey = useRef("");                     // the answers the check on screen was made for
   const rerunCheck = useRef<() => void>(() => {});
 
   const runCheck = async () => {
@@ -1069,6 +1073,7 @@ function DeployView() {
         return;
       }
       setCheck(res);
+      checkedKey.current = asked;
       checkRetries.current = 0;
     } catch (e) {
       const msg = (e as Error).message;
@@ -1090,11 +1095,13 @@ function DeployView() {
 
   // the agent checks the server when the user plane or the review is opened
   useEffect(() => {
-    if ((step === 4 || step === 5) && connected && !!tgt && !check && !checking && errors.length === 0) runCheck();
+    // the review checks once more only when the answers changed since the check shown (another mode, say)
+    const due = !check || (step === 5 && checkedKey.current !== checkKey);
+    if ((step === 4 || step === 5) && connected && !!tgt && due && !checking && errors.length === 0) runCheck();
     // every change to the answers or the server clears check, so runCheck reads current answers; checking is left
     // out so a check that failed is not retried in a loop
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, connected, check, errors.length, tgt?.name]);
+  }, [step, connected, check, errors.length, tgt?.name, checkKey]);
 
   const deploy = async () => {
     setSendErr("");
@@ -2108,7 +2115,7 @@ function DeployView() {
             actions={
               // a running deploy can be stopped (Q260: as Ctrl+C, what is done stays); a deployed core is destroyed from
               // Running; here only what a stopped run left behind
-              isAdmin && st.running && st.action !== "destroy" ? (
+              isAdmin && st.running && !stStale && st.action !== "destroy" ? (
                 <StopDeploy target={target} />
               ) : isAdmin && !st.running && !st.deployed && st.last?.ok === false && !removal ? (
                 <button className="t-btn t-btn--sm" onClick={() => askRemove(target)}>

@@ -25,7 +25,26 @@ async function get(path: string): Promise<Json> {
     throw e;
   }
   if (!res.ok) throw new Error(`agents ${path}: ${res.status}`);
-  return res.json();
+  const j = await res.json();
+  markLastKnown(j && typeof j._last_known === "string" ? j._last_known : null);
+  return j;
+}
+
+// The NMS gives the agents' last known answer when they do not answer, marked "_last_known" (operator 2026-12-05:
+// "these pages should work without the agents too"): the pages show it, and AgentsLastKnown says it is not now.
+let lastKnownAt: string | null = null;
+const lastKnownSubs = new Set<() => void>();
+function markLastKnown(at: string | null) {
+  if (at === lastKnownAt) return;
+  lastKnownAt = at;
+  lastKnownSubs.forEach((f) => f());
+}
+export const agentsLastKnown = () => lastKnownAt;
+export function onAgentsLastKnown(f: () => void): () => void {
+  lastKnownSubs.add(f);
+  return () => {
+    lastKnownSubs.delete(f);
+  };
 }
 
 const iso = (ts?: number | null) => new Date((ts ?? 0) * 1000).toISOString();

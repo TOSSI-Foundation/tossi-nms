@@ -3,6 +3,7 @@
 
 "use client";
 
+import { CoreJobBar } from "@/components/tossi/deploy/CoreJobBar";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/utils/auth";
@@ -284,6 +285,7 @@ export default function TopBar() {
   return (
     <div className="t-topbar">
       <RanJobBar />
+      <CoreJobBar />
       <ClearCoreServer />
       <FindButton />
       {SAMPLE && <SampleNote />}

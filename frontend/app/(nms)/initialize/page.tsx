@@ -16,7 +16,7 @@ import ErrorNotification from "@/components/ErrorNotification";
 import Loader from "@/components/Loader";
 
 
-function InitializeForm() {
+function InitializeForm({ onCreated }: { onCreated: () => void }) {
     const router = useRouter();
     const [, setCookie] = useCookies(['user_token']);
     const [errorText, setErrorText] = useState<string>("");
@@ -42,6 +42,7 @@ function InitializeForm() {
         mutationFn: postFirstUser,
         onSuccess: () => {
             setErrorText("")
+            onCreated()                     // made here: this page signs in and goes on, never to the login page
             loginMutation.mutate({ username: name, password: password1 });
             setTimeout(async () => { // Wait 100 ms before invalidating due to a race condition
                 await queryClient.invalidateQueries({ queryKey: [queryKeys.status] });
@@ -104,6 +105,9 @@ function InitializeForm() {
 
 export default function Initialize() {
     const router = useRouter()
+    // the admin this page has just made: the NMS now says "initialized", but the sign-in that follows takes the user on
+    // (live 2026-12-05: the page went to the login page meanwhile and stayed on "Checking the NMS…" until a reload)
+    const [created, setCreated] = useState(false)
     const statusQuery = useQuery<statusResponse, Error>({
         queryKey: [queryKeys.status],
         queryFn: getStatus,
@@ -112,17 +116,17 @@ export default function Initialize() {
     const initialized = statusQuery.isSuccess && !!statusQuery.data?.initialized
     // an NMS that has its admin already is signed in to instead
     useEffect(() => {
-        if (initialized) router.replace("/login")
-    }, [initialized, router])
+        if (initialized && !created) router.replace("/login")
+    }, [initialized, created, router])
 
     return (
         <AuthLayout title="Set up TOSSI NMS" sub="Create the first admin account.">
-            {statusQuery.isPending || initialized ? (
+            {statusQuery.isPending || (initialized && !created) ? (
                 <Loader text="Checking the NMS…" />
             ) : statusQuery.isError ? (
                 <div role="alert"><ErrorNotification error={statusProblem(statusQuery.error)} /></div>
             ) : (
-                <InitializeForm />
+                <InitializeForm onCreated={() => setCreated(true)} />
             )}
         </AuthLayout>
     )

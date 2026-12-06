@@ -7,12 +7,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/TOSSI-Foundation/tossi-nms/backend/logger"
 	"github.com/gin-gonic/gin"
@@ -62,6 +65,55 @@ func isAdminWrite(path string) (map[string]bool, bool) {
 	return nil, changeDecision.MatchString(path)
 }
 
+// lastKnown keeps the last good answer of each read of the agents, served when they do not answer, marked
+// "_last_known" with when it was read (operator 2026-12-05: "these pages should work without the agents too"; live four:
+// the agents' images took 20 min to download and every page that reads them said 502 meanwhile). In memory, at most
+// lastKnownMax reads of at most 1 MB each: what a page shows, never a write.
+const lastKnownMax = 300
+
+type lastKnownCache struct {
+	mu sync.Mutex
+	m  map[string]lastKnownEntry
+}
+
+type lastKnownEntry struct {
+	body []byte
+	at   time.Time
+}
+
+func (c *lastKnownCache) put(key string, body []byte) {
+	if len(body) > 1<<20 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, have := c.m[key]; !have && len(c.m) >= lastKnownMax {
+		return
+	}
+	c.m[key] = lastKnownEntry{body: body, at: time.Now()}
+}
+
+func (c *lastKnownCache) get(key string) (lastKnownEntry, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[key]
+	return e, ok
+}
+
+// markLastKnown adds "_last_known": <when> to a JSON object (any other answer is given as it is)
+func markLastKnown(body []byte, at time.Time) []byte {
+	var obj map[string]any
+	if json.Unmarshal(body, &obj) != nil || obj == nil {
+		return body
+	}
+	obj["_last_known"] = at.UTC().Format(time.RFC3339)
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return body
+	}
+	return out
+}
+
 func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
 	target := strings.TrimRight(os.Getenv("TOSSI_AGENTS_URL"), "/")
 	handlers := append([]gin.HandlerFunc{}, middlewares...)
@@ -94,6 +146,44 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		r.Host = upstream.Host
 	}
 	proxy.FlushInterval = -1
+	// the agents not answering in 12 s is an answer here (the page waits 15 s): the last known one, else 502
+	proxy.Transport = &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+		ResponseHeaderTimeout: 12 * time.Second,
+		IdleConnTimeout:       90 * time.Second,
+		MaxIdleConnsPerHost:   16,
+	}
+	cache := &lastKnownCache{m: map[string]lastKnownEntry{}}
+	keyOf := func(r *http.Request) string { return r.URL.Path + "?" + r.URL.RawQuery }
+	proxy.ModifyResponse = func(res *http.Response) error {
+		if res.Request.Method != http.MethodGet || res.StatusCode != http.StatusOK ||
+			!strings.HasPrefix(res.Header.Get("Content-Type"), "application/json") {
+			return nil
+		}
+		body, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil {
+			return err
+		}
+		res.Body = io.NopCloser(bytes.NewReader(body))
+		cache.put(keyOf(res.Request), body)
+		return nil
+	}
+	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+		if r.Method == http.MethodGet {
+			if e, ok := cache.get(keyOf(r)); ok {
+				w.Header().Set("Content-Type", "application/json")
+				w.Header().Set("X-Tossi-Last-Known", e.at.UTC().Format(time.RFC3339))
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(markLastKnown(e.body, e.at))
+				return
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadGateway)
+		_ = json.NewEncoder(w).Encode(gin.H{"error": "TOSSI Agents are not answering"})
+	}
 	logger.WebUILog.Infow("TossiANAF agents API", "url", target)
 	adminWrite := func(c *gin.Context) {
 		if operatorToken == "" {
