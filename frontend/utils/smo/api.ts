@@ -33,6 +33,8 @@ const READ_TIMEOUT_S = 15;
 /** a look at the servers asks each one over SSH, in parallel: it may take longer than a read of the SMO */
 const SERVERS_TIMEOUT_S = 90;
 
+const CHECK_TIMEOUT_S = 150;
+
 export async function smoApi<T = unknown>(path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -42,10 +44,12 @@ export async function smoApi<T = unknown>(path: string, body?: unknown): Promise
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
       // a read the agent does not answer in 15 s fails ("not answering"); a check or a deploy request may take longer
-      signal: body === undefined ? AbortSignal.timeout((path.startsWith("/servers") ? SERVERS_TIMEOUT_S : READ_TIMEOUT_S) * 1000) : undefined,
+      // a check: CHECK_TIMEOUT_S at most, never for ever (operator 2026-12-06)
+      signal: body === undefined ? AbortSignal.timeout((path.startsWith("/servers") ? SERVERS_TIMEOUT_S : READ_TIMEOUT_S) * 1000)
+        : path === "/check" ? AbortSignal.timeout(CHECK_TIMEOUT_S * 1000) : undefined,
     });
   } catch (e) {
-    if (e instanceof DOMException && e.name === "TimeoutError") throw new SmoError(`The SMO agent did not answer in ${path.startsWith("/servers") ? SERVERS_TIMEOUT_S : READ_TIMEOUT_S} s.`);
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new SmoError(`The SMO agent did not answer in ${body !== undefined ? CHECK_TIMEOUT_S : path.startsWith("/servers") ? SERVERS_TIMEOUT_S : READ_TIMEOUT_S} s.`);
     throw new SmoError("The SMO agent cannot be reached.");
   }
   const raw = await res.text();

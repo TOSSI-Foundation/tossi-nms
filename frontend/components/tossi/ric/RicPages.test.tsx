@@ -141,7 +141,7 @@ describe("Overview and Components", () => {
   it("points to the Deploy tab when nothing is deployed", () => {
     const html = page(<RicOverview />, { status: { ...STATUS, phase: "idle", deployed: false, namespaces: [], components: [], registration: null } });
     expect(text(html)).toContain("No RIC deployed by this agent here");
-    expect(html).toContain('href="/deploy?view=ric"');
+    expect(html).toContain('href="/ric/deploy"');
   });
   it("lists every component and its pods by namespace", () => {
     const t = text(page(<RicComponents />));

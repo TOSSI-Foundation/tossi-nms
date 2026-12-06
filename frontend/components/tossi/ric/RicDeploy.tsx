@@ -235,6 +235,7 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
   const [report, setReport] = useState<(Report & { key?: string }) | null>(null);
   const [checking, setChecking] = useState(false);
+  const [checkErr, setCheckErr] = useState("");   // said in the server box, where Check was pressed
   const [err, setErr] = useState("");
 
   // Q124: the agent not answering never empties the page: its switch to turn it on, and where the RIC is seen meanwhile
@@ -356,13 +357,13 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
               className="t-btn t-btn--sm"
               disabled={!target || checking}
               onClick={async () => {
-                setErr("");
+                setCheckErr("");
                 setChecking(true);
                 try {
                   const r = await ricApi<Report>("/check", { target, install_kubernetes: installK8s });
                   setReport({ ...r, key });
                 } catch (e) {
-                  setErr(msg(e));
+                  setCheckErr(msg(e));
                 } finally {
                   setChecking(false);
                 }
@@ -373,6 +374,11 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
           }
         />
         <div className="t-card__body t-stack" style={{ gap: 12 }}>
+          {checkErr && <ErrLine text={checkErr} />}
+          {checking && <span className="t-faint">Checking {where}: the server, its Kubernetes and Docker Hub — up to a minute or two on a slow line.</span>}
+          {report && !rep && !checking && (
+            <span className="t-faint">The last check was for another server or setting: press Check again to see this one.</span>
+          )}
           <span className="t-faint">
             Kubernetes: the deploy agent decides. A cluster it finds on {where} is used; a clean server without one gets Kubernetes
             1.32.8 (containerd, Calico; swap off for good). A server with Kubernetes parts but no working cluster is refused.
