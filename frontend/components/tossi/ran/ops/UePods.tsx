@@ -277,7 +277,7 @@ function RunUes({
       <Card>
         <CardHead title="Run UEs" />
         <Empty icon="phones" title="No rfsim gNB is running">
-          Deploy one first on <Link href="/deploy">Deploy</Link> (TossiRAN,
+          Deploy one first on <Link href="/ran/deploy">Deploy</Link> (TossiRAN,
           Simulation): the UEs attach to it over the rfsimulator.
         </Empty>
       </Card>
@@ -416,7 +416,7 @@ function RunUes({
         {v.job?.state === "failed" && (
           <span className="t-faint">
             The last {v.job.action} failed: its log is on{" "}
-            <Link href="/deploy">Deploy</Link> (Job log), or ask the agent
+            <Link href="/ran/deploy">Deploy</Link> (Job log), or ask the agent
             below.
           </span>
         )}
@@ -495,7 +495,7 @@ function Handover({
     return (
       <div className="t-faint">
         Handover test: deploy <b>rfsim-ho</b> on{" "}
-        <Link href="/deploy?view=ran" onClick={openStack}>
+        <Link href="/ran/deploy" onClick={openStack}>
           Deploy, TossiRAN
         </Link>{" "}
         (Simulation): two gNBs with XnAP and one UE; it is handed over here.

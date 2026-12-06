@@ -162,7 +162,7 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
   const none = !core && rans.length === 0 && smos.length === 0 && rics.length === 0;
   const issues: Issue[] = [];
   const coreBad = (core?.parts ?? []).filter((p) => p.state !== "ok");
-  if (core && coreBad.length) issues.push({ key: "core", what: `TossiCore: ${coreBad.map((p) => p.name).join(", ")} not running`, where: core.server, href: "/deploy", bad: coreBad.some((p) => p.state === "bad") });
+  if (core && coreBad.length) issues.push({ key: "core", what: `TossiCore: ${coreBad.map((p) => p.name).join(", ")} not running`, where: core.server, href: "/core/deploy", bad: coreBad.some((p) => p.state === "bad") });
   for (const r of rans) {
     const off = (r.parts ?? []).filter((x) => x.state !== "deployed");
     if (!FINE.has(r.state) || off.length)
@@ -194,7 +194,7 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
             </div>
           )}
           <div className="t-stack-runs">
-            {core && <StackCard icon="core" name="TossiCore" kind="5G core" where={core.server || "this server"} parts={core.parts && core.parts.map(corePart)} href="/deploy" />}
+            {core && <StackCard icon="core" name="TossiCore" kind="5G core" where={core.server || "this server"} parts={core.parts && core.parts.map(corePart)} href="/core/deploy" />}
             {rans.map((r) => (
               <StackCard key={`${r.server}/${r.stack}`} icon={r.group === "ISAC" ? "signal" : "tower"} name={r.stack}
                 kind={r.group === "ISAC" ? "ISAC" : "TossiRAN"} where={r.address || ipOf(r.server)} state={r.state}

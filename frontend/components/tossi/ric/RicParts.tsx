@@ -14,7 +14,7 @@ import { healthOf, notUp, ricApi, ricLinks, upText, useRicAdmin, useRicRefresh, 
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** the RIC's own Deploy page: the tab "Tossi NRT RIC" of the Deploy page */
-export const DEPLOY_HREF = "/deploy?view=ric";
+export const DEPLOY_HREF = "/ric/deploy";   // its own Deploy page, never the all-in-one one
 
 /** The words and the choices for the RIC as it is: running, up with problems, a component down, failing, or being installed. */
 export function StateBanner({ status }: { status: Status | undefined }) {

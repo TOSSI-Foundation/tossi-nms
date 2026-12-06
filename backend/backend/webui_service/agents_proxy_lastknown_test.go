@@ -49,3 +49,23 @@ func TestAgentsLastKnownWhenTheyStopAnswering(t *testing.T) {
 		t.Fatalf("never read: %d, want 502", code)
 	}
 }
+
+// After the agents stop answering, reads are answered at once, never each waiting on them (operator 2026-12-06:
+// pages lagged and clicks were lost while silent agents held the browser's connections).
+func TestAgentsBreakerAnswersAtOnceWhileTheyAreDown(t *testing.T) {
+	b := &agentsBreaker{}
+	if !b.pass() {
+		t.Fatal("before any failure every read goes through")
+	}
+	b.failed()
+	if !b.pass() {
+		t.Fatal("one probe goes through right after the failure")
+	}
+	if b.pass() {
+		t.Fatal("the next read is answered without the agents")
+	}
+	b.ok()
+	if !b.pass() || !b.pass() {
+		t.Fatal("answering again: every read goes through")
+	}
+}

@@ -65,8 +65,11 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
   const canInstall = !svc && !!q.data && INSTALLABLE.has(unit);
   const [installing, setInstalling] = useState(false);
   const on = svc?.active === "active" || svc?.active === "activating";
-  const down = failed(q);
-  const block = !admin ? adminWhy ?? "Only an admin turns agents on and off" : down ? q.error?.message ?? "TOSSI Agent Control is not connected to this NMS" :
+  // one read that failed (a busy server, a dropped connection) keeps the last answer and the switch: "Unknown" only after
+  // 15 s with no answer (operator 2026-12-06: the card stuck on "Unknown / NetworkError" and could not be switched)
+  const down = failed(q) && (!q.data || Date.now() - q.dataUpdatedAt > 15_000);
+  const retrying = failed(q) && !down;
+  const block = !admin ? adminWhy ?? "Only an admin turns agents on and off" : down ? (/NetworkError|Failed to fetch|Load failed/i.test(q.error?.message ?? "") ? "TOSSI Agent Control is not answering: tried again every 5 s" : q.error?.message ?? "TOSSI Agent Control is not connected to this NMS") :
     !svc ? (q.data ? (canInstall ? "" : `${unit} is not installed on this server`) : "Reading…") : busyWhy && on ? busyWhy : busy ? "Working…" : "";
   const run = async (verb: "start" | "stop") => {
     setBusy(true);
@@ -88,7 +91,7 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
     for (const k of invalidate) qc.invalidateQueries({ queryKey: [k] });
   };
   const name = label ?? nameOf(what);
-  const state = down ? "Unknown" : installing ? "Installing…" : !svc ? (q.data ? "Not installed" : "—") : busy ? (on ? "Stopping…" : "Starting…") : STATE[svc.active] ?? svc.active;
+  const state = down ? "Not answering" : installing ? "Installing…" : !svc ? (q.data ? "Not installed" : "—") : busy ? (on ? "Stopping…" : "Starting…") : STATE[svc.active] ?? svc.active;
   const look: Look = down || !svc ? "off" : busy ? "busy" : LOOK[svc.active] ?? "off";
   const note = ask ? (
     <span className="t-agentcard__ask">
@@ -102,6 +105,8 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
     <span className="t-agentcard__err">{err}</span>
   ) : block && block !== "Reading…" ? (
     block
+  ) : retrying ? (
+    "Not answering for a moment: trying again. The state shown is its last one."
   ) : canInstall ? (
     installing ? "Installing it on this server: about a minute, then it starts." : "Not on this server yet: turn it on to install and start it."
   ) : svc?.active === "failed" ? (

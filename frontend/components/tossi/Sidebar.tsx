@@ -153,7 +153,7 @@ export const PAGES: { href: string; label: string; section: string; adminOnly?: 
   { href: "/ran-kpis", label: "RAN KPIs", section: "TOSSI RAN" },
   { href: "/ran/cells", label: "Cells", section: "TOSSI RAN" },
   { href: "/ran/ues", label: "UEs", section: "TOSSI RAN" },
-  { href: "/deploy?view=isac", label: "ISAC deploy", section: "Start" },
+  { href: "/ran/deploy?view=isac", label: "ISAC deploy", section: "Start" },
   { href: "/glossary", label: "Glossary", section: "Help" },
 ];
 // the pages that are not in the menu

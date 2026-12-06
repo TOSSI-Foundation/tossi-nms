@@ -270,7 +270,7 @@ function settle(o: {
   else if (!o.verdict) [tone, word, short] = ["none", "No verdict yet", "No verdict"];
   else if (o.partial) [tone, word, short] = ["ok", PARTIAL, "Part measured"];
   else [tone, word, short] = ["ok", o.okWord, o.okWord];
-  const href = causes[0]?.pod ? "/deploy" : o.href;
+  const href = causes[0]?.pod ? deployFor(o.href) : o.href;
   const part = o.partial ? `${o.name} in part` : undefined;
   const note = o.idle?.note;
   return { key: o.key, name: o.name, href, tone, word, short, causes, why: causes[0]?.text ?? word, note, stale: o.stale, lastKnown, readings: o.readings, part };
@@ -314,6 +314,12 @@ const fact = (text: string, node?: ReactNode): Fact => ({ text, node: node ?? te
 // a link's page by its name in the menu ("Open Evaluations"), whatever its query
 const pageOf = (href: string) => NAV_PAGES.find((p) => p.href === href.split(/[?#]/)[0])?.label ?? "the page";
 
+// a product's own Deploy page, from the page its element opens (operator 2026-12-06: the SMO and NRT RIC cards opened the
+// all-in-one Deploy page with its product switch, not their own)
+const deployFor = (href?: string) =>
+  /^\/(ran|isac|dapps?)\b/.test(href ?? "") ? "/ran/deploy" : /^\/smo\b/.test(href ?? "") ? "/smo/deploy"
+    : /^\/(ric|apps)\b/.test(href ?? "") ? "/ric/deploy" : "/core/deploy";
+
 /** a section whose measured parts are OK while another part is not measured: never "healthy", on its tile or in the verdict */
 const PARTIAL = "OK where measured";
 function rollup(els: El[]): Pick<Sec, "tone" | "word" | "cause" | "lastKnown"> & { href?: string } {
@@ -328,7 +334,7 @@ function rollup(els: El[]): Pick<Sec, "tone" | "word" | "cause" | "lastKnown"> &
   }
   if (xs.some((e) => e.tone === "info")) {
     const e = xs.find((x) => x.tone === "info")!;
-    return { tone: "info", word: "Deploying", cause: { text: `${e.name}: deploying`, short: "deploying", href: "/deploy" } };
+    return { tone: "info", word: "Deploying", cause: { text: `${e.name}: deploying`, short: "deploying", href: deployFor(e.href) } };
   }
   const idle = xs.filter((e) => e.tone === "idle");
   if (idle.length === xs.length) {
@@ -1210,7 +1216,7 @@ export default function OverviewPage() {
       of: nfRowsOnly ? nfRowsOnly.length : null,
       tone: nfRowsOnly && fnOk !== null && fnOk < nfRowsOnly.length ? (nfRowsOnly.some((r) => r.state === "bad") ? "danger" : "warn") : "none",
       stale: rowsOld,
-      href: "/deploy",
+      href: "/core/deploy",
       title: rows
         ? [rowsOld ? `Last known: the deploy agent's latest read failed (${(workQ.error as Error).message})` : "", rows.filter((r) => r.state !== "ok").map((r) => r.label).join(", ") || "All running"].filter(Boolean).join("\n")
         : "Not read from the deploy agent",
@@ -1345,7 +1351,7 @@ export default function OverviewPage() {
                   why: rec?.dnn ? "Configured" : "Not known",
                   causes: [],
                   stale: false,
-                  href: "/deploy",
+                  href: "/core/deploy",
                   n1: { v: rec?.dnn ? { text: String(rec.dnn), cls: "", title: "DNN", mono: true } : { text: "—", cls: "is-none", title: "Not read from the deploy agent" }, l: "" },
                   n2: { v: rec?.ue_pool ? { text: String(rec.ue_pool), cls: "", title: "UE pool", mono: true } : { text: "—", cls: "is-none", title: "Not read from the deploy agent" }, l: "" },
                   where: "",
@@ -1487,7 +1493,7 @@ function Banner({ stale, deploying, failed }: { stale: { when: string; retry: ()
         <span style={{ flex: 1, minWidth: 0 }}>
           Deploying TossiCore on <span className="t-mono">{deploying}</span>. Core functions may restart until it finishes.
         </span>
-        <Link href="/deploy">Open Deploy</Link>
+        <Link href="/core/deploy">Open Deploy</Link>
       </div>
     );
   if (failed)
@@ -1497,7 +1503,7 @@ function Banner({ stale, deploying, failed }: { stale: { when: string; retry: ()
         <span style={{ flex: 1, minWidth: 0 }}>
           The last deploy on <span className="t-mono">{failed.on}</span> stopped: {failed.why}.
         </span>
-        <Link href="/deploy">Open Deploy</Link>
+        <Link href="/core/deploy">Open Deploy</Link>
       </div>
     );
   return null;
@@ -2376,7 +2382,7 @@ function NetworkConfig({
           {more > 0 && (
             <>
               {" · "}
-              <Link href="/deploy">+{plural(more, "more core")}</Link>
+              <Link href="/core/deploy">+{plural(more, "more core")}</Link>
             </>
           )}
         </>

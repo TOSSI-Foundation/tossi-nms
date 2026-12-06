@@ -281,8 +281,9 @@ function Settings({ stack, others, pkgs, containers, admin, why, onJob, onSaved,
             onClick={() => { setErr(""); setBusy(true); save().then(() => setNote("Saved: it applies at the next deploy.")).catch((e: Error) => setErr(`Save: ${e.message}`)).finally(() => setBusy(false)); }}>
             Save
           </button>
-          <ConfirmAction label={`Stop ${stack.name}`} className="t-btn t-btn--stop" disabled={!admin || busy || running} title={running ? "A job is running: wait for it (live log below)" : why || undefined}
-            question={`Stop ${stack.name}?`} detail={`This removes ${stack.name} (its gNB and dApps) from its server: its cells go off the air and every UE on them drops. Other stacks keep running.`} yes="Yes, stop it" onConfirm={() => run("stop")} />
+          {/* only a stack that runs can be stopped (operator 2026-12-06: Stop stayed after its stop job had ended) */}
+          {stack.deployed && (<ConfirmAction label={`Stop ${stack.name}`} className="t-btn t-btn--stop" disabled={!admin || busy || running} title={running ? "A job is running: wait for it (live log below)" : why || undefined}
+            question={`Stop ${stack.name}?`} detail={`This removes ${stack.name} (its gNB and dApps) from its server: its cells go off the air and every UE on them drops. Other stacks keep running.`} yes="Yes, stop it" onConfirm={() => run("stop")} />)}
           {!ask && (
             <button type="button" className="t-btn t-btn--primary" disabled={!admin || busy || running || !saved || !dapps.size || !!stack.error}
               title={running ? "A job is running: wait for it (live log below)" : why} onClick={() => setAsk(true)}>

@@ -114,6 +114,38 @@ func markLastKnown(body []byte, at time.Time) []byte {
 	return out
 }
 
+// agentsBreaker: after the agents fail to answer, reads are answered at once (last known, else 502) for breakerOpen,
+// with one read every breakerProbe let through to see whether they are back (operator 2026-12-06: page changes lagged
+// and needed 2-3 clicks: reads waiting up to 12 s on silent agents held the browser's 6 connections to the NMS, and the
+// click's page load queued behind them)
+const (
+	breakerOpen  = 30 * time.Second
+	breakerProbe = 10 * time.Second
+)
+
+type agentsBreaker struct {
+	mu        sync.Mutex
+	failedAt  time.Time
+	probingAt time.Time
+}
+
+// pass: whether this read may go to the agents now
+func (b *agentsBreaker) pass() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.failedAt.IsZero() || time.Since(b.failedAt) > breakerOpen {
+		return true
+	}
+	if time.Since(b.probingAt) > breakerProbe {
+		b.probingAt = time.Now() // one read through, to see whether they answer again
+		return true
+	}
+	return false
+}
+
+func (b *agentsBreaker) failed() { b.mu.Lock(); b.failedAt = time.Now(); b.mu.Unlock() }
+func (b *agentsBreaker) ok()     { b.mu.Lock(); b.failedAt = time.Time{}; b.mu.Unlock() }
+
 func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
 	target := strings.TrimRight(os.Getenv("TOSSI_AGENTS_URL"), "/")
 	handlers := append([]gin.HandlerFunc{}, middlewares...)
@@ -156,7 +188,9 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	}
 	cache := &lastKnownCache{m: map[string]lastKnownEntry{}}
 	keyOf := func(r *http.Request) string { return r.URL.Path + "?" + r.URL.RawQuery }
+	breaker := &agentsBreaker{}
 	proxy.ModifyResponse = func(res *http.Response) error {
+		breaker.ok()
 		if res.Request.Method != http.MethodGet || res.StatusCode != http.StatusOK ||
 			!strings.HasPrefix(res.Header.Get("Content-Type"), "application/json") {
 			return nil
@@ -170,7 +204,21 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		cache.put(keyOf(res.Request), body)
 		return nil
 	}
+	// a read answered without the agents: their last answer, else 502
+	lastKnownOr502 := func(w http.ResponseWriter, r *http.Request) {
+		if e, ok := cache.get(keyOf(r)); ok {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Tossi-Last-Known", e.at.UTC().Format(time.RFC3339))
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(markLastKnown(e.body, e.at))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadGateway)
+		_ = json.NewEncoder(w).Encode(gin.H{"error": "TOSSI Agents are not answering"})
+	}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
+		breaker.failed()
 		if r.Method == http.MethodGet {
 			if e, ok := cache.get(keyOf(r)); ok {
 				w.Header().Set("Content-Type", "application/json")
@@ -219,6 +267,11 @@ func AddAgentsProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		}
 		if c.Request.Method != http.MethodGet {
 			c.JSON(http.StatusMethodNotAllowed, gin.H{"error": "not an action the NMS sends to TOSSI Agents"})
+			return
+		}
+		if !breaker.pass() {
+			c.Request.URL.Path = strings.TrimPrefix(c.Request.URL.Path, "/api/agents")
+			lastKnownOr502(c.Writer, c.Request)
 			return
 		}
 		proxy.ServeHTTP(c.Writer, c.Request)

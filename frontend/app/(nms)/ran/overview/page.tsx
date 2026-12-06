@@ -129,7 +129,7 @@ function OverviewConsole({ s, failing }: { s: State; failing: boolean }) {
       of: procs.length,
       tone: failed.length ? "danger" : running.length ? "ok" : "none",
       stale: failing,
-      href: "/deploy?view=ran",
+      href: "/ran/deploy",
       title: `gNB, CU, DU and other RAN processes on the RAN backend's host, of all it lists${failed.length ? `; ${failed.length} failed, still listed` : ""}${
         replaced.length ? `; ${replaced.map((p) => `#${p.id} failed and was replaced by #${replacementOf(p, procs, s.alarms)?.id}`).join(", ")}` : ""
       }. RAN servers counts every server.`,
@@ -368,7 +368,7 @@ function Overview() {
               </ul>
             )}
           </Section>
-          <Section title="Processes and links" actions={<Link href="/deploy?view=ran" className="t-btn t-btn--sm">RAN deploy</Link>}>
+          <Section title="Processes and links" actions={<Link href="/ran/deploy" className="t-btn t-btn--sm">RAN deploy</Link>}>
             {!listed.length && !s.links.length ? (
               <Empty icon="servers" title="Nothing running" />
             ) : (
