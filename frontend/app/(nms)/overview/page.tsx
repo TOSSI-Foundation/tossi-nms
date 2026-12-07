@@ -1783,16 +1783,19 @@ function DomainsLean({ list }: { list: DomRow[] }) {
         <div className="t-ovb-doms__quiet">
           {Array.from(byWhy.entries()).map(([word, rs]) => (
             <p key={word}>
-              <span className="t-ovb-dom__k">{word}:</span>{" "}
-              {rs.map((r, i) => (
-                <Fragment key={r.key}>
-                  {i > 0 && (i === rs.length - 1 ? " and " : ", ")}
-                  <Link href={r.href} title={[r.name, r.live?.line].filter(Boolean).join(": ")}>
-                    {r.name}
-                  </Link>
-                </Fragment>
-              ))}
-              .{rs[0].live?.line && <span className="t-ovb-doms__why"> {upperFirst(rs[0].live.line)}.</span>}
+              <span className="t-ovb-dom__k">{word}</span>
+              <span>
+                {rs.map((r, i) => (
+                  <Fragment key={r.key}>
+                    {i > 0 && (i === rs.length - 1 ? " and " : ", ")}
+                    <Link href={r.href} title={[r.name, r.live?.line].filter(Boolean).join(": ")}>
+                      {r.name}
+                    </Link>
+                  </Fragment>
+                ))}
+                {/* the agents' line, when it says something: "—" (nothing read) is not shown */}
+                {/[a-z0-9]/i.test(rs[0].live?.line ?? "") && <span className="t-ovb-doms__why">{`. ${upperFirst(rs[0].live!.line.replace(/\.$/, ""))}.`}</span>}
+              </span>
             </p>
           ))}
         </div>
