@@ -453,6 +453,13 @@ function IncidentsInner() {
                 : open.needs
                   ? `${open.needs.replace(/[.\s]+$/, "")}.`
                   : "the agents cannot fix it on their own."}{" "}
+              {data?.approvals?.some((r) => !r.decision && r.agent === open.agent) ? (
+                <>
+                  Its agent asks an admin to approve a change: <Link href="/agents/changes#approvals">approve or decline it on Changes</Link>.
+                </>
+              ) : (
+                "There is nothing to approve: an operator fixes it by hand."
+              )}{" "}
               See the timeline. The incident closes once its check passes.
             </span>
           </div>

@@ -182,6 +182,11 @@ async function liveProblems() {
 // the AMF's gNB list follows the simulation too: the recorded gNB while the simulated one runs, none when it stops
 async function liveStatus() {
   const v = structuredClone(AGENTS.status);
+  // one request waiting for an admin, so the Changes page shows Approve and Decline
+  const ts = Date.now() / 1000 - 240;
+  v.approvals = [{ id: "686b59f43f", ts, created: ts, agent: "infra-agent", kind: "provision", action: "provision-subscriber",
+    args: { imsi: "001010100000001" }, request: "provision SIM imsi-001010100000001", needs: ["key", "opc"],
+    detail: "A SIM that is not provisioned (IMSI 001010100000001) tried to register. Provision it? You need its K and OPc from the SIM card data." }];
   const s = await simulation();
   if (v.gnb) {
     v.gnb.count = s.gnbs.length;
