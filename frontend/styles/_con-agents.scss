@@ -196,3 +196,20 @@
   .t-agents-repair__acts, .t-agents-repair__ask { justify-content: flex-end; }
   .t-agents-repair__ask > span, .t-agents-repair__bad { text-align: right; } }
 .t-lastknown { flex-wrap: wrap; align-items: center; }
+
+/* Agents, Control (redesign 2026-12-07): one section per product, its state beside the name, its parts in a table */
+.t-ctl2-page { margin-top: 16px; }
+.t-ctl2 .t-core-sec__head { flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
+  .t-state { font-size: 13.5px; } }
+.t-ctl2__act { margin-left: auto; align-self: center; .t-btn { margin: 0; } }
+.t-ctl2__table { th:nth-child(1) { width: 26%; } th:nth-child(2) { width: 16%; } th:nth-child(4) { width: 1%; text-align: right; } }
+.t-ctl2__name { font-weight: 600; color: var(--heading); }
+.t-ctl2__state { white-space: nowrap; }
+.t-ctl2__what { color: var(--text-muted); }
+.t-ctl2__why { display: block; margin-top: 2px; color: var(--danger-fg); }
+.t-ctl2__auto { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-faint); }
+.t-skin .t-alm-table td.t-ctl2__switch, td.t-ctl2__switch { text-align: right; white-space: nowrap; vertical-align: middle; }
+.t-ctl2__ask { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; max-width: 360px; white-space: normal;
+  > span { flex-basis: 100%; text-align: right; font-size: 13px; color: var(--ink); } }
+.t-skin .t-ctl2__empty, .t-ctl2__empty { max-width: none; margin: 0; padding: 14px 16px; font-size: 13.5px; color: var(--text-muted); }
+.t-ctl2__note { margin: 12px 16px 0; }

@@ -13,13 +13,6 @@ export type PlatformJob = { state: "running" | "done" | "failed"; action: "insta
 export type Platform = { installed: boolean; why?: string; steps: PlatformStep[]; jobs: Record<string, PlatformJob> };
 export type PlatformAction = PlatformJob["action"];
 
-/** each part by its name on the pages */
-export const PART: Record<string, string> = {
-  agents: "TOSSI Agents", monitoring: "Metrics", learning: "Learning memory", "agent-control": "Agent Control",
-  "ran-agent": "TOSSI RAN deploy agent", "ran-services": "TOSSI RAN services", "smo-agent": "SMO deploy agent",
-  "smo-ops-agent": "SMO ops agent", "ric-agent": "NRT RIC deploy agent", "o1-agent": "O1 agent",
-};
-
 async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
@@ -48,13 +41,3 @@ export const usePlatform = (enabled = true) =>
 /** install (when not in place) or redeploy (even when it is) one part; the job is followed through usePlatform */
 export const platformStep = (step: string, action: PlatformAction) =>
   call<{ ok: boolean; said?: string }>("POST", "/api/deploy/platform/step", { step, action });
-
-/** the word for a part's state, its job first */
-export function partState(s: PlatformStep | undefined, j: PlatformJob | undefined): { word: string; tone: "ok" | "warn" | "danger" | "idle" } {
-  if (j?.state === "running") return { word: j.action === "redeploy" ? "Redeploying…" : "Installing…", tone: "warn" };
-  if (j?.state === "failed") return { word: `${j.action === "redeploy" ? "Redeploy" : "Install"} failed`, tone: "danger" };
-  if (!s) return { word: "Unknown", tone: "idle" };
-  if (s.status === "done") return { word: "Installed", tone: "ok" };
-  if (s.status === "will-run") return { word: "Not installed or out of date", tone: "warn" };
-  return { word: s.status.replace(/-/g, " "), tone: "idle" };
-}
