@@ -183,6 +183,13 @@
 .t-chg-sec-list { margin-top: 16px; }
 .t-chg-table { > tbody > tr > td { padding-top: 10px; padding-bottom: 10px; vertical-align: middle; } .t-chg-table__muted { font-size: 13px; color: var(--text-muted); white-space: nowrap; } }
 .t-chg-req { display: grid; gap: 10px; padding: 12px 16px; > .t-alm-scroll { margin: 0 -16px -12px; } }
+/* a request waiting for an admin: what it asks, what it needs, Approve or Decline */
+.t-chg-wait { display: grid; gap: 8px; max-width: none;
+  > b { margin: 0; } p { margin: 0; font-size: inherit; line-height: inherit; max-width: 90ch; }
+  &__fields { display: flex; flex-wrap: wrap; gap: 10px 16px;
+    label { display: grid; gap: 4px; font-size: 12.5px; color: var(--text-muted); }
+    .t-input { width: 34ch; background: var(--surface); } }
+  &__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; .t-btn { margin: 0; } } }
 .t-mainside > .t-stack > .t-intent-sec, .t-mainside > .t-intent-sec { margin-top: 0; }
 .t-mainside > .t-stack { gap: 16px; }
 

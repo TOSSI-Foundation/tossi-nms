@@ -178,6 +178,14 @@ export interface ApprovalRequest {
   by?: string;
   reason?: string;
   decidedAt?: string;
+  /** a waiting one, as the agents sent it, for Approve: the agent's own name, its arguments, the request word for
+   *  word, what the admin must give (imsi, key, opc), its detail and the Approve button's word */
+  agentId?: string;
+  args?: Record<string, unknown>;
+  ask?: string;
+  needs?: string[];
+  detail?: string;
+  confirm?: string;
 }
 
 /** what the agents may do on their own, as they report it */

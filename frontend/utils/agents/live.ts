@@ -1043,6 +1043,12 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       action: String(a.action || ""),
       request: say(a.request || a.action || ""),
       at: iso(a.created ?? a.proposed_at ?? a.ts),
+      agentId: String(a.agent || ""),
+      args: a.args && typeof a.args === "object" ? (a.args as Record<string, unknown>) : {},
+      ask: String(a.request || ""),
+      needs: Array.isArray(a.needs) ? a.needs.map(String) : [],
+      detail: say(a.detail || ""),
+      confirm: String(a.confirm || ""),
     })),
     ...((status.approval_decisions || []) as Json[]).map((d) => ({
       id: String(d.id),
