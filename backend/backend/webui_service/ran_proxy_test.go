@@ -93,22 +93,18 @@ func TestARanPartThatIsNotConnectedSaysSo(t *testing.T) {
 	}
 }
 
-// The RAN layer agents get their paths (agents, agents-..., agents/...) with their own token; a path that only starts
-// like it (agentsx) stays with the live backend.
-func TestTheRanLayerAgentsAreReachedLikeTheDevGateRoutesThem(t *testing.T) {
-	agents, backend := echo(t), echo(t)
-	t.Setenv("TOSSI_RAN_AGENTS_URL", agents.URL)
-	t.Setenv("TOSSI_RAN_AGENTS_TOKEN", "layers-token")
+// The RAN layer agents service retired (2026-12-07): /api/ran/agents* is no route of its own, it goes to the live
+// backend with the live backend's token like every other RAN path
+func TestNoPathGoesToTheRetiredRanLayerAgents(t *testing.T) {
+	backend := echo(t)
 	t.Setenv("TOSSI_RAN_URL", backend.URL)
 	t.Setenv("TOSSI_RAN_LIVE_TOKEN", "live-token")
 	t.Setenv("TOSSI_RAN_DEPLOY_URL", "")
 	srv := ranRouter(t, nil)
 	for path, want := range map[string]string{
-		"/api/ran/agents":           "GET /api/agents? auth=Bearer layers-token cookie=",
-		"/api/ran/agents-ledger":    "GET /api/agents-ledger? auth=Bearer layers-token cookie=",
-		"/api/ran/agents/pending/x": "GET /api/agents/pending/x? auth=Bearer layers-token cookie=",
-		"/api/ran/agentsx":          "GET /api/agentsx? auth=Bearer live-token cookie=",
-		"/api/ran/state":            "GET /api/state? auth=Bearer live-token cookie=",
+		"/api/ran/agents":        "GET /api/agents? auth=Bearer live-token cookie=",
+		"/api/ran/agents-ledger": "GET /api/agents-ledger? auth=Bearer live-token cookie=",
+		"/api/ran/state":         "GET /api/state? auth=Bearer live-token cookie=",
 	} {
 		if st, b := do(t, http.MethodGet, srv.URL+path); st != 200 || b != want {
 			t.Fatalf("%s: %d %q, want %q", path, st, b, want)

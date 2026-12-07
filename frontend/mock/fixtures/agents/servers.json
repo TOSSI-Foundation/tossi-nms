@@ -210,15 +210,13 @@
      "state": "bound",
      "why": "",
      "instances": [
-      "cu-agent",
-      "du-agent",
+      "ran-layers-agent",
       "infra-agent-10-10-1-113"
      ]
     }
    },
    "agents": [
-    "cu-agent",
-    "du-agent",
+    "ran-layers-agent",
     "infra-agent-10-10-1-113"
    ]
   }
@@ -308,8 +306,8 @@
   },
   "workloads": {
    "tossi-anaf": [
-    "cu-agent-795cb99db4-65gkr",
-    "du-agent-848d97678d-hk4d9",
+    "ran-layers-agent-795cb99db4-65gkr",
+    "ran-layers-agent-848d97678d-hk4d9",
     "infra-agent-10-10-1-113-868f74fdc-dbsh7",
     "infra-agent-579667f845-2pfm8",
     "master-agent-7b959cb69c-sxqsm",
@@ -468,7 +466,7 @@
     },
     "items": [
      {
-      "name": "cu-agent-795cb99db4-65gkr",
+      "name": "ran-layers-agent-795cb99db4-65gkr",
       "via": "k8s",
       "where": "tossi-anaf",
       "how": "tossi-anaf-agents:1.0-20261030-0452",
@@ -476,7 +474,7 @@
       "kind": "tossi-anaf"
      },
      {
-      "name": "du-agent-848d97678d-hk4d9",
+      "name": "ran-layers-agent-848d97678d-hk4d9",
       "via": "k8s",
       "where": "tossi-anaf",
       "how": "tossi-anaf-agents:1.0-20261030-0452",

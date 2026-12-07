@@ -32,12 +32,12 @@ func agentControlWorld(t *testing.T, hostUp bool, admin func(func(*gin.Context))
 		calls.add(r.Method + " " + r.URL.Path + " " + string(b))
 		switch r.URL.Path {
 		case "/apis/apps/v1/namespaces/tossi-anaf/deployments":
-			_, _ = io.WriteString(w, `{"items":[{"metadata":{"name":"cu-agent","annotations":{"agents.tossi.org/fleet-hash":"x"}},"spec":{"replicas":1},"status":{"readyReplicas":1}},
+			_, _ = io.WriteString(w, `{"items":[{"metadata":{"name":"ran-layers-agent","annotations":{"agents.tossi.org/fleet-hash":"x"}},"spec":{"replicas":1},"status":{"readyReplicas":1}},
 				{"metadata":{"name":"master-agent"},"spec":{"replicas":1},"status":{"readyReplicas":0}}]}`)
 		case "/api/v1/namespaces/tossi-anaf/pods":
 			_, _ = io.WriteString(w, `{"items":[{"metadata":{"name":"master-agent-5f-abc"},"status":{"containerStatuses":[{"state":{"waiting":{"reason":"CrashLoopBackOff"}}}]}}]}`)
 		case "/apis/apps/v1/namespaces/tossi-nms/deployments":
-			_, _ = io.WriteString(w, `{"items":[{"metadata":{"name":"ran-agents"},"spec":{"replicas":0},"status":{}},{"metadata":{"name":"nms"},"spec":{"replicas":1},"status":{"readyReplicas":1}}]}`)
+			_, _ = io.WriteString(w, `{"items":[{"metadata":{"name":"ran-live"},"spec":{"replicas":0},"status":{}},{"metadata":{"name":"nms"},"spec":{"replicas":1},"status":{"readyReplicas":1}}]}`)
 		case "/api/v1/namespaces/tossi-nms/pods":
 			_, _ = io.WriteString(w, `{"items":[]}`)
 		default:
@@ -57,6 +57,7 @@ func agentControlWorld(t *testing.T, hostUp bool, admin func(func(*gin.Context))
 		t.Setenv("TOSSI_AGENT_CONTROL_URL", "http://127.0.0.1:1")
 	}
 	t.Setenv("TOSSI_AGENT_CONTROL_TOKEN", "host-token")
+	t.Setenv("TOSSI_AGENT_CONTROL_EXTRA", "tossi-nms/ran-live") // a Deployment outside the agents' namespace
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	AddAgentControlProxy(r, admin)
@@ -93,7 +94,7 @@ func TestAgentControlListsKubernetesAgentsItselfAndServicesFromTheHost(t *testin
 	out := acGet(t, srv.URL+"/api/agent-control")
 	b, _ := json.Marshal(out)
 	s := string(b)
-	for _, want := range []string{`"tossi-anaf/cu-agent"`, `"fleet":true`, `"CrashLoopBackOff"`, `"tossi-nms/ran-agents"`, `"tossi-ran-deploy.service"`} {
+	for _, want := range []string{`"tossi-anaf/ran-layers-agent"`, `"fleet":true`, `"CrashLoopBackOff"`, `"tossi-nms/ran-live"`, `"tossi-ran-deploy.service"`} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("missing %s in %s", want, s)
 		}
@@ -105,16 +106,16 @@ func TestAgentControlListsKubernetesAgentsItselfAndServicesFromTheHost(t *testin
 
 func TestAKubernetesAgentIsScaledByTheNmsAndAServiceGoesToTheHost(t *testing.T) {
 	srv, calls := agentControlWorld(t, true, nil)
-	if code, body := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-nms/ran-agents","action":"start"}`); code != 200 {
+	if code, body := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-nms/ran-live","action":"start"}`); code != 200 {
 		t.Fatalf("start: %d %s", code, body)
 	}
-	if !strings.Contains(calls.all(), `PATCH /apis/apps/v1/namespaces/tossi-nms/deployments/ran-agents/scale {"spec":{"replicas":1}}`) {
+	if !strings.Contains(calls.all(), `PATCH /apis/apps/v1/namespaces/tossi-nms/deployments/ran-live/scale {"spec":{"replicas":1}}`) {
 		t.Fatalf("no scale call: %s", calls.all())
 	}
-	if code, body := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/cu-agent","action":"stop"}`); code != 200 || !strings.Contains(body, "fleet") {
+	if code, body := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/ran-layers-agent","action":"stop"}`); code != 200 || !strings.Contains(body, "fleet") {
 		t.Fatalf("stop: %d %s", code, body)
 	}
-	if code, _ := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/cu-agent","action":"start"}`); code != 200 {
+	if code, _ := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/ran-layers-agent","action":"start"}`); code != 200 {
 		t.Fatalf("start of a running agent: %d", code)
 	}
 	if code, _ := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-ran-deploy.service","action":"stop"}`); code != 200 ||
@@ -130,7 +131,7 @@ func TestOnlyTheAgentsAreSwitched(t *testing.T) {
 			t.Fatalf("%s: %d, want 404", n, code)
 		}
 	}
-	if code, _ := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/cu-agent","action":"delete"}`); code != http.StatusBadRequest {
+	if code, _ := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/ran-layers-agent","action":"delete"}`); code != http.StatusBadRequest {
 		t.Fatalf("an unknown action: %d", code)
 	}
 }
@@ -139,7 +140,7 @@ func TestWithoutTheHostTheKubernetesAgentsStillShow(t *testing.T) {
 	srv, _ := agentControlWorld(t, false, nil)
 	out := acGet(t, srv.URL+"/api/agent-control")
 	b, _ := json.Marshal(out)
-	if !strings.Contains(string(b), `"tossi-anaf/cu-agent"`) || !strings.Contains(string(b), "does not answer") {
+	if !strings.Contains(string(b), `"tossi-anaf/ran-layers-agent"`) || !strings.Contains(string(b), "does not answer") {
 		t.Fatalf("%s", b)
 	}
 }
@@ -148,7 +149,7 @@ func TestSwitchingIsForAdminsOnly(t *testing.T) {
 	srv, _ := agentControlWorld(t, true, func(h func(*gin.Context)) func(*gin.Context) {
 		return func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) }
 	})
-	if code, _ := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/cu-agent","action":"stop"}`); code != http.StatusForbidden {
+	if code, _ := acPost(t, srv.URL+"/api/agent-control", `{"name":"tossi-anaf/ran-layers-agent","action":"stop"}`); code != http.StatusForbidden {
 		t.Fatalf("%d", code)
 	}
 	_ = time.Second

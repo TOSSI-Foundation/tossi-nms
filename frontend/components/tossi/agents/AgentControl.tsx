@@ -34,10 +34,11 @@ const AGENT: [RegExp, string, string][] = [
   [/^tossicore-cp-agent/, "Core control-plane agent", "Watches and repairs the core's control plane (AMF, SMF and the others)"],
   [/^tossicore-upf-agent/, "User-plane agent", "Watches and repairs the UPF"],
   [/^ran-layers-agent/, "RAN layers agent", "Looks after one RAN stack: its CU, DU and every layer; each change has an undo"],
-  [/^cu-agent/, "CU agent", "Watches and repairs a RAN central unit"],
-  [/^du-agent/, "DU agent", "Watches and repairs a RAN distributed unit"],
+  // the CU and DU agents retired for the RAN layers agent (2026-12-07); an install from before still lists them until
+  // its next install removes them
+  [/^cu-agent/, "CU agent (retired)", "Replaced by the RAN layers agent; removed by the next install"],
+  [/^du-agent/, "DU agent (retired)", "Replaced by the RAN layers agent; removed by the next install"],
   [/^tei-embed$/, "Learning memory", "Lets the agents search what they learned from past incidents"],
-  [/^ran-agents$/, "RAN layer agents", "The RAN team's agents for each RAN layer"],
 ];
 const SERVICE: Record<string, [string, string]> = {
   "tossi-deploy": ["TOSSI Core deploy agent", "Installs TOSSI Core, and installs and reinstalls the parts on this page"],
@@ -54,6 +55,7 @@ const SERVICE: Record<string, [string, string]> = {
 const STEP_PART: Record<string, [string, string]> = {
   "agent-control": ["Agent Control", "Turns the parts on this page on and off; works when every agent is down"],
   monitoring: ["Metrics", "Collects the network's metrics (Prometheus)"],
+  "ran-services": ["RAN live backend", "Reads the RAN's cells, UEs and alarms for the RAN pages"],
 };
 
 // the host services say systemd's words, the Kubernetes agents their own: one set of words here
@@ -100,8 +102,8 @@ function products(services: { name: string; on: boolean; state: string; why?: st
       about: <>Installs TOSSI Core when you deploy it, and installs and reinstalls the parts on this page.{where("/core/components", "The core", "TOSSI Core")}</> },
     { key: "ran", name: "TOSSI RAN installer", steps: ["ran-agent"], parts: has([svc("tossi-ran-deploy")]),
       about: <>Installs RAN stacks on the servers when you deploy them.{where("/ran/overview", "The RAN", "TOSSI RAN")}</> },
-    { key: "ran-services", name: "RAN services", steps: ["ran-services"], parts: k8s((n) => n === "tossi-nms/ran-agents"),
-      about: "The live RAN data the RAN pages show, and the RAN team's agents for each RAN layer." },
+    { key: "ran-services", name: "RAN services", steps: ["ran-services"], parts: has([stepPart("ran-services")]),
+      about: "The live RAN data the RAN pages show." },
     { key: "smo", name: "SMO installer and ops agent", steps: ["smo-agent", "smo-ops-agent"], parts: has([svc("tossi-smo-deploy"), svc("tossi-smo-ops")]),
       about: <>Installs the SMO, then watches and repairs it while it runs.{where("/smo/overview", "The SMO", "TOSSI SMO")}</> },
     { key: "ric", name: "NRT RIC installer and ops agent", steps: ["ric-agent"], parts: has([svc("tossi-ric-deploy"), svc("tossi-xapp-deploy"), svc("tossi-ric-ops")]),

@@ -8,7 +8,6 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/utils/auth";
 import { ALL_SITES, useAgents, useSite } from "@/utils/agents/hooks";
-import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { SEVERITIES, SEVERITY_LABEL, useAlarms } from "@/utils/alarms";
 import { Icon, type IconName } from "./Icon";
 import { useUnmsSite } from "./unms/shared";
@@ -247,24 +246,13 @@ export default function Sidebar() {
   const alarmText = SEVERITIES.filter((s) => alarms.count[s] > 0)
     .map((s) => `${alarms.count[s]} ${SEVERITY_LABEL[s].toLowerCase()}`)
     .join(", ");
-  // the RAN agents' decisions waiting for an operator to approve or decline (Agents, RAN agents tab)
-  const ranQ = useRanPoll<{ pending?: unknown[] }>("/api/agents", 5000);
-  const ranWaiting = ranQ.data?.pending?.length ?? 0;
+  // the agents' requests waiting for an admin to approve or decline (Changes, Agents' requests for an admin)
+  const asks = data?.approvals?.filter((r) => !r.decision).length ?? 0;
 
   // what each badge counts; with RAN decisions waiting, the Agents item opens them
   const badges: Record<string, Partial<Item>> = {
     "/alarms": { badge: alarmCount, badgeText: `${alarmCount} active: ${alarmText}`, badgeTone: worst },
-    "/agents":
-      !ranQ.data && ranQ.isError
-        ? {
-            badge: "?",
-            badgeText: `TOSSI RAN ${ranQ.error instanceof RanUnauthorized ? "needs its access token" : "is not answering"}: the RAN agents' decisions waiting for approval are not known`,
-          }
-        : {
-            ...(ranWaiting ? { href: "/agents?view=ran" } : {}),
-            badge: ranWaiting,
-            badgeText: `${ranWaiting} RAN ${ranWaiting === 1 ? "decision" : "decisions"} waiting for approval`,
-          },
+    "/agents": { ...(asks ? { href: "/agents/changes#approvals" } : {}), badge: asks, badgeText: `${asks} ${asks === 1 ? "request waits" : "requests wait"} for an admin's decision` },
     "/agents/incidents": { badge: openIncidents, badgeText: `${openIncidents} open` },
     "/agents/changes":
       data?.changesUnread && !data.changesUnread.since

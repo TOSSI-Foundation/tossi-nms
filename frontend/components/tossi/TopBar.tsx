@@ -17,7 +17,6 @@ import { AlarmBar } from "./Severity";
 import { Toast, ago, isUtc, setUtc } from "./ui";
 import { ChangePasswordModal } from "@/app/(nms)/system/users/modals";
 import { useMlEvaluations } from "@/utils/ml";
-import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { setCoreServer } from "@/utils/core";
 import { RanJobBar } from "./ran/RanActivity";
 import { RAN_SAMPLE, SAMPLE, SAMPLE_PARTS } from "@/utils/sample";
@@ -105,22 +104,16 @@ function SampleNote() {
 function NeedsYou() {
   const aq = useAgents();
   const data = aq.data;
-  const ranQ = useRanPoll<{ pending?: { created?: number }[] }>("/api/agents", 5000);
-  const ran = ranQ.data?.pending ?? [];
   const mlQ = useMlEvaluations();
   const models = (mlQ.data ?? []).filter((m) => m.decision?.state === "awaiting-approval").length;
   const changes = (data?.changes ?? []).filter((c) => c.status === "awaiting-approval" || c.status === "paused").length;
   const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-  const ranAt = ran.map((p) => p.created).filter((x): x is number => typeof x === "number");
   const items: { id: string; title: string; detail: string; at?: string; href: string }[] = [
     ...(data?.needsYou ?? []),
     ...(changes ? [{ id: "changes", title: `${plural(changes, "change waits", "changes wait")} for an admin`, detail: "TOSSI Agents · Changes", href: "/agents/changes" }] : []),
-    ...(ran.length
-      ? [{ id: "ran", title: `RAN agents: ${plural(ran.length, "decision", "decisions")} waiting for approval`, detail: "TOSSI RAN · Agents, RAN agents tab", at: ranAt.length ? new Date(Math.min(...ranAt) * 1000).toISOString() : undefined, href: "/agents?view=ran" }]
-      : []),
     ...(models ? [{ id: "models", title: `${plural(models, "model version waits", "model versions wait")} for an admin's decision`, detail: "ML Training · Evaluations", href: "/ml/evaluations" }] : []),
   ];
-  const total = (data?.needsYou?.length ?? 0) + changes + ran.length + models;
+  const total = (data?.needsYou?.length ?? 0) + changes + models;
   // what cannot be known is said, never "nothing is waiting"
   const why = aq.error instanceof Error ? aq.error.message : "";
   const unread =
@@ -133,9 +126,6 @@ function NeedsYou() {
         : "";
   const notes = [
     unread,
-    !ranQ.data && ranQ.isError
-      ? `TOSSI RAN ${ranQ.error instanceof RanUnauthorized ? "needs its access token" : "is not answering"}: the RAN agents' decisions waiting for approval are not known.`
-      : "",
     !mlQ.data && mlQ.isError ? "ML Training is not answering: model versions waiting for a decision are not known." : "",
   ].filter(Boolean);
   return (

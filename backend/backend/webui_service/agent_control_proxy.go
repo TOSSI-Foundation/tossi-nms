@@ -23,7 +23,7 @@ import (
 // Agent Control (Q137/Q140, operator 2026-11-30: "can't our NMS backend handle it?"): every agent on this server on or off.
 //
 //   - The TOSSI Agents run in Kubernetes: the NMS turns them on and off itself, through the Kubernetes API with its own
-//     service account (deployments/scale in the agents' namespace, and the RAN layer agents' Deployment in its own; nothing
+//     service account (deployments/scale in the agents' namespace, and any Deployment TOSSI_AGENT_CONTROL_EXTRA names in its own; nothing
 //     else). start = 1 replica (a running one is never changed), stop = 0, restart = a rollout.
 //   - The deploy agents are systemd services on the server, which a pod cannot run: only those go to TOSSI Agent Control on
 //     the host (TOSSI_AGENT_CONTROL_URL, its token TOSSI_AGENT_CONTROL_TOKEN added here). When it does not answer, the
@@ -50,7 +50,7 @@ type agentControl struct {
 	hostURL  string
 	token    string
 	agentsNS string
-	extra    map[string][]string // namespace -> the only Deployments switched there (the RAN layer agents)
+	extra    map[string][]string // namespace -> the only Deployments switched there (TOSSI_AGENT_CONTROL_EXTRA)
 	client   *http.Client
 }
 
@@ -63,7 +63,7 @@ func newAgentControl() *agentControl {
 		ns = "tossi-anaf"
 	}
 	extra := map[string][]string{}
-	for _, x := range strings.Split(envOr("TOSSI_AGENT_CONTROL_EXTRA", "tossi-nms/ran-agents"), ",") {
+	for _, x := range strings.Split(envOr("TOSSI_AGENT_CONTROL_EXTRA", ""), ",") {
 		if m := agentDeploy.FindStringSubmatch(strings.TrimSpace(x)); m != nil {
 			extra[m[1]] = append(extra[m[1]], m[2])
 		}

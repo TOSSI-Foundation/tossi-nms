@@ -31,7 +31,7 @@ import { useStacks } from "@/components/tossi/overview/StacksPanel";
 import { useServers as useSmoServers } from "@/utils/smo/api";
 import { useServers as useRicServers } from "@/utils/ric/api";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
-import { RanUnauthorized, useRanPoll, type Pending } from "@/utils/ran/api";
+import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { SEVERITIES, SEVERITY_LABEL, useAlarms } from "@/utils/alarms";
 import { ConBars, Counter, buckets } from "@/components/tossi/console/Console";
 import { PAGES as NAV_PAGES } from "@/components/tossi/Sidebar";
@@ -49,10 +49,11 @@ type Cause = { text: string; tone: "danger" | "warn"; detail?: string; pod?: boo
 
 const CP = ["tossicore-cp-agent"];
 const UP = ["tossicore-upf-agent"];
-// ponytail: the CU's and the DU's readings come from the CU and DU agents; when the RAN layers agent takes over from them
-// (phase 5) these read its readings, split by name (it reports both halves', so listing it under both doubles them)
-const CU = ["cu-agent"];
-const DU = ["du-agent"];
+// one agent per RAN stack (2026-12-07): the RAN layers agent reports its CU's and its DU's readings under their own names.
+// The CU's are these (the CU half's KPIs, as live.ts humanize() names them); every other reading is the DU's
+const RAN = ["ran-layers-agent"];
+const CU_READINGS = ["AMF connected", "CU CPU percent", "Handover success rate", "PDCP DL mbps", "PDCP UL mbps",
+  "PDU session setup success rate", "RRC connected UES", "RRC setup success rate"];
 
 // readings by element, by the exact names live.ts humanize() produces
 const UU_DU = ["UL BLER", "DL HARQ success", "UL HARQ success"];
@@ -405,11 +406,6 @@ export default function OverviewPage() {
     useQuery({ queryKey: ["deploy", "workloads", core?.name], queryFn: () => getWorkloads(core!.name), enabled: !!core, retry: false, refetchInterval: 15000 }),
   );
   const ranUes = useRanPoll<{ ues: UeInfo[] }>("/api/ues", 10_000);
-  // the TOSSI RAN agents' decisions waiting for an operator to approve or decline (the sidebar's Agents badge; Agents, RAN
-  // agents tab acts on them). After a failed read the last answer stays: no answer has decided them, so they still count,
-  // said as last known on their row.
-  const ranAgentsQ = useRanPoll<{ pending?: Pending[] }>("/api/agents", 5000);
-  const ranPending = ranAgentsQ.data?.pending ?? [];
   // every source's alarms, as the top bar and the Alarms page count them
   const alarms = useAlarms();
   const stacksSum = useStacks();
@@ -456,8 +452,7 @@ export default function OverviewPage() {
     const want: [string[], string[]][] = [
       [CP, [N2_CP, N4_STABLE, N4_PFCP, "Registration success rate"]],
       [UP, ["Active PFCP sessions", "UPF throughput bps"]],
-      [DU, [...UU_DU, "Cells on air", "UES connected", "DL throughput mbps"]],
-      [CU, [...UU_CU, N2_CU]],
+      [RAN, [...UU_DU, "Cells on air", "UES connected", "DL throughput mbps", ...UU_CU, N2_CU]],
       [["infra-agent"], [...CP_HOST, ...UP_HOST, ...N6_HOST]],
     ];
     const miss: string[] = [];
@@ -496,7 +491,7 @@ export default function OverviewPage() {
   const coreServer = norm(core?.address) || (targetsQ.data ? "" : norm(of([...CP, ...UP]).find((a) => a.server)?.server));
   const coreInfra = ag.find((a) => a.domain === "infra" && !!coreServer && norm(a.server) === coreServer) ?? (core?.host ? ag.find((a) => a.id === "infra-agent") : undefined);
   const hostR = coreInfra ? rs([coreInfra]) : [];
-  const ranAgents = of([...CU, ...DU]);
+  const ranAgents = of(RAN);
   const ranServer = norm(ranAgents[0]?.server);
   const siteOf = (addr: string) => (addr ? A?.sites.find((s) => norm(s.address) === addr || norm(s.key) === addr || s.id === addr) : undefined);
   const coreSite = siteOf(coreServer);
@@ -506,7 +501,7 @@ export default function OverviewPage() {
   const ranStacks = (A?.sites ?? []).flatMap((s) => s.stacks.filter((k) => k.domain === "ran" && k.watched).map((k) => ({ name: k.name, address: s.address || s.name })));
 
   // the UEs TOSSI RAN's backend sees connected now (RAN overview's count), while it answers. After a failed read the
-  // query keeps its last answer, which is no longer "now": the DU agent's readings stand in, as when it never answered.
+  // query keeps its last answer, which is no longer "now": the RAN layers agent's readings stand in, as when it never answered.
   const ranLiveUes = ranStacks.length && ranUes.data && !ranUes.isError ? (ranUes.data.ues ?? []).filter((u) => u.live) : undefined;
 
   const gnbMeasured = A?.gnb?.source === "amf-kernel-sctp";
@@ -605,8 +600,8 @@ export default function OverviewPage() {
     partial: upFresh && upAgents.some((a) => !fresh(a)),
   });
 
-  const duR = rs(of(DU));
-  const cuR = rs(of(CU));
+  const duR = rs(of(RAN)).filter((r) => !CU_READINGS.includes(r.name));
+  const cuR = rs(of(RAN)).filter((r) => CU_READINGS.includes(r.name));
   const ranFresh = ranAgents.some(fresh);
   const ranReadings = [...duR.filter((r) => !UU_DU.includes(r.name)), ...cuR.filter((r) => !UU_CU.includes(r.name) && r.name !== N2_CU)];
   // The RAN backend's own critical and major alarms (a process that exited, a link that dropped, a UE's BLER past its
@@ -642,7 +637,7 @@ export default function OverviewPage() {
     key: "ran",
     name: "RAN",
     href: "/ran/kpis",
-    causes: [...(ranServer ? serverDown(ranSite, ranServer) : []), ...judge(ranReadings.filter((r) => r.fresh)), ...ranLostCause, ...ranAlarms, ...incCauses(incOf([...CU, ...DU]))],
+    causes: [...(ranServer ? serverDown(ranSite, ranServer) : []), ...judge(ranReadings.filter((r) => r.fresh)), ...ranLostCause, ...ranAlarms, ...incCauses(incOf(RAN))],
     idle: !A
       ? { word: "Not measured", note: agentsDown ? "TOSSI Agents not answering" : "TOSSI Agents not connected" }
       : ranAgents.length === 0
@@ -663,7 +658,7 @@ export default function OverviewPage() {
     "N2",
     "RAN and control plane",
     [...cuR.filter((r) => r.name === N2_CU), ...rs(of(CP)).filter((r) => r.name === N2_CP)],
-    [...of(CU), ...of(CP)].some(fresh) || gnbFresh,
+    [...of(RAN), ...of(CP)].some(fresh) || gnbFresh,
     { danger: gnbFresh && gnbCount === 0 && ranAgents.length > 0 ? "No gNB connected to the AMF" : undefined, ok: gnbFresh && gnbCount > 0 },
   );
   const lkN4 = linkOf("n4", "N4", "control plane and user plane", [...rs(of(CP)).filter((r) => [N4_STABLE, N4_PFCP].includes(r.name)), ...hostR.filter((r) => r.name === N4_STABLE)], cpFresh);
@@ -715,11 +710,12 @@ export default function OverviewPage() {
   })();
 
   const ranSec: Sec = (() => {
-    // the RAN's incidents that need you and the TOSSI RAN agents' decisions waiting for approval, as Needs you lists them
+    // the RAN's incidents that need you and the RAN layers agent's requests waiting for an admin, as Needs you lists them
     const nInc = needInc("ran");
+    const ranPending = (A?.approvals ?? []).filter((r) => !r.decision && (r.agentId ?? "").startsWith("ran-layers-agent"));
     const nWait = nInc + ranPending.length;
     const attention = ranPending.length
-      ? { n: nWait, text: `${[nInc ? plural(nInc, "incident") : "", plural(ranPending.length, "decision")].filter(Boolean).join(" · ")} pending` }
+      ? { n: nWait, text: `${[nInc ? plural(nInc, "incident") : "", plural(ranPending.length, "request")].filter(Boolean).join(" · ")} pending` }
       : needs(nInc);
     const base = { key: "ran", name: "TOSSI RAN", icon: "radio" as IconName, href: "/ran/overview", page: "RAN overview", attention };
     const stackText = ranStacks[0] ? `${ranStacks[0].name} on ${ranStacks[0].address}` : ranServer ? `CU and DU on ${ranServer}` : "No RAN stack found";
@@ -1023,28 +1019,6 @@ export default function OverviewPage() {
   }
   for (const n of approvals)
     queue.push({ key: `n-${n.id}`, tier: 3, at: n.at, id: n.id, pill: { tone: "rose", text: "Approve" }, title: n.title, ctx: [n.detail, `waiting ${since(n.at)}`, ...adminNote], verb: isAdmin ? "Review" : "View", href: n.href });
-  // the TOSSI RAN agents' decisions waiting for approval: one row, counted as the sidebar's Agents badge counts them; the
-  // RAN agents tab shows each with what it changes and its impact
-  if (ranPending.length) {
-    const at = new Date(Math.min(...ranPending.map((p) => p.created)) * 1000).toISOString();
-    const pcis = Array.from(new Set(ranPending.map((p) => p.args.pci ?? p.expected_effect?.scope.pci).filter((x): x is number => typeof x === "number"))).sort((a, b) => a - b);
-    queue.push({
-      key: "ran-pending",
-      tier: 3,
-      at,
-      id: "ran-pending",
-      pill: { tone: "rose", text: "Approve" },
-      title: `RAN agents: ${plural(ranPending.length, "decision")} waiting for approval`,
-      ctx: [
-        ...(pcis.length ? [pcis.map((n) => `PCI ${n}`).join(", ")] : []),
-        `waiting ${since(at)}`,
-        ...(ranAgentsQ.isError ? [ranAgentsQ.error instanceof RanUnauthorized ? "last known: the RAN backend needs its access token" : "last known: the RAN backend is not answering"] : []),
-        ...adminNote,
-      ],
-      verb: isAdmin ? "Review" : "View",
-      href: "/agents?view=ran",
-    });
-  }
   const NEEDS = ["answer", "approve", "resume-or-cancel", "check", ""];
   const NEEDS_UI: Record<string, { pill: string; verb: string }> = {
     answer: { pill: "Answer", verb: "Answer" },
@@ -1106,11 +1080,10 @@ export default function OverviewPage() {
     incidents: (A?.incidents ?? []).filter((i) => i.status === "failed" || i.status === "needs-you").length,
     changes: awaiting.length,
     approvals: approvals.length,
-    ran: ranPending.length,
     models: mlWaiting.length,
   };
   // one count for the verdict, the queue head and the screen-reader status, taken from the lists the queue shows
-  const waitingTotal = qCounts.incidents + qCounts.changes + qCounts.approvals + qCounts.ran + qCounts.models;
+  const waitingTotal = qCounts.incidents + qCounts.changes + qCounts.approvals + qCounts.models;
 
   // ---- setup steps
   const showGetStarted = deployed === false;
@@ -1181,12 +1154,12 @@ export default function OverviewPage() {
   const nfRowsOnly = rows ? rows.filter(isNf) : null;           // network functions only (not MongoDB, Kafka, helpers)
   const fnOk = nfRowsOnly ? nfRowsOnly.filter((r) => r.state === "ok").length : null;
   const worstSev = SEVERITIES.find((s) => alarms.count[s] > 0);
-  // UEs and traffic from the RAN backend when it answers (what RAN overview shows), else the DU agent's readings
+  // UEs and traffic from the RAN backend when it answers (what RAN overview shows), else the RAN layers agent's readings
   const duUes = pick(duR, "UES connected");
   const duDl = pick(duR, "DL throughput mbps");
   const ueCount = ranLiveUes ? ranLiveUes.length : duUes && duUes.value !== null ? duUes.value : null;
   const dlNow = ranLiveUes ? ranLiveUes.reduce((s, u) => s + (u.metrics.dl_brate ?? 0), 0) / 1e6 : duDl && duDl.value !== null ? duDl.value : null;
-  const ranSource = ranLiveUes ? "the TOSSI RAN backend, now" : duUes ? `the DU agent${duUes.fresh ? "" : ", last known"}` : "";
+  const ranSource = ranLiveUes ? "the TOSSI RAN backend, now" : duUes ? `the RAN layers agent${duUes.fresh ? "" : ", last known"}` : "";
   const mcCounters: McCounter[] = [
     {
       key: "alarms",
@@ -1210,7 +1183,7 @@ export default function OverviewPage() {
       value: ueCount,
       stale: !ranLiveUes && !!duUes && !duUes.fresh,
       href: "/ran/ues",
-      title: ranSource ? `From ${ranSource}` : "Not measured: neither the RAN backend nor a DU agent answers",
+      title: ranSource ? `From ${ranSource}` : "Not measured: neither the RAN backend nor the RAN layers agent answers",
     },
     {
       key: "dl",
@@ -1425,7 +1398,6 @@ export default function OverviewPage() {
       qCounts.incidents ? plural(qCounts.incidents, "incident") : "",
       qCounts.changes ? plural(qCounts.changes, "change") : "",
       qCounts.approvals ? plural(qCounts.approvals, "approval") : "",
-      qCounts.ran ? plural(qCounts.ran, "RAN decision") : "",
       qCounts.models ? plural(qCounts.models, "model") : "",
     ].filter(Boolean).join(" · ");
     const gnbC = stacksSum.gnbs.value === null ? byKey("gnb") ?? stacksSum.gnbs : stacksSum.gnbs;
@@ -1434,7 +1406,7 @@ export default function OverviewPage() {
       { c: byKey("alarms"), sub: <SevSplit count={alarms.count} /> },
       { c: byKey("wait"), sub: waitParts ? <span title={waitParts}>{waitParts}</span> : "Nothing waiting" },
       { c: byKey("nf"), sub: rows && fnOk !== null && nfRowsOnly && fnOk < nfRowsOnly.length ? `Down: ${nfRowsOnly.filter((r) => r.state !== "ok").map((r) => r.label).join(", ")}` : coreServer ? `On ${coreServer}` : "" },
-      { c: byKey("ues"), sub: ranLiveUes ? "Read from TOSSI RAN" : ranSource ? "Read from the DU agent" : "" },
+      { c: byKey("ues"), sub: ranLiveUes ? "Read from TOSSI RAN" : ranSource ? "Read from the RAN layers agent" : "" },
       { c: gnbC && { ...gnbC, label: gnbC.value === 1 ? "gNB on N2" : "gNBs on N2" }, sub: "Associated with the AMF" },
       { c: stacksSum.sessions, sub: "Read from the core" },
       { c: byKey("dl"), sub: "Downlink, all UEs" },
@@ -2936,7 +2908,7 @@ function NeedsYou({
   lean?: boolean;
   items: QItemView[];
   total: number;
-  counts: { incidents: number; changes: number; approvals: number; ran: number; models: number };
+  counts: { incidents: number; changes: number; approvals: number; models: number };
   pending: boolean;
   /** nothing read from TOSSI Agents: no link to them (503), or an outage since the page opened */
   offline: "not connected" | "not answering" | null;
@@ -2953,7 +2925,6 @@ function NeedsYou({
     counts.incidents ? plural(counts.incidents, "incident") : "",
     counts.changes ? plural(counts.changes, "change") : "",
     counts.approvals ? plural(counts.approvals, "approval") : "",
-    counts.ran ? plural(counts.ran, "RAN decision") : "",
     counts.models ? plural(counts.models, "model") : "",
   ].filter(Boolean);
   return (
@@ -3042,7 +3013,7 @@ function NeedsYou({
               </button>
             </div>
           )}
-          {/* the RAN agents' decisions list without TOSSI Agents: what they would add is not known, never "nothing" */}
+          {/* the list without TOSSI Agents: what they would add is not known, never "nothing" */}
           {offline && (
             <div className="t-ov-qmore t-muted">
               {offline === "not answering"

@@ -82,7 +82,7 @@
    "id": "INC-1459",
    "root": "kpi:cells_on_air",
    "owner": "du",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "status": "needs-you",
    "noise": true,
    "parked": false,
@@ -104,7 +104,7 @@
    "steps": {
     "detected": {
      "at": 1793338749.76908,
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "lane": null
     },
     "diagnosed": null,
@@ -153,7 +153,7 @@
    "id": "INC-1440",
    "root": "du-access:1",
    "owner": "du",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "status": "cleared",
    "noise": false,
    "parked": false,
@@ -170,7 +170,7 @@
    "steps": {
     "detected": {
      "at": 1793338283.9084904,
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "lane": "main"
     },
     "diagnosed": {
@@ -250,7 +250,7 @@
    "id": "INC-1444",
    "root": "kpi:ul_harq_success",
    "owner": "du",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "status": "cleared",
    "noise": true,
    "parked": false,
@@ -267,7 +267,7 @@
    "steps": {
     "detected": {
      "at": 1793338029.1640556,
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "lane": null
     },
     "diagnosed": null,
@@ -322,7 +322,7 @@
    "id": "INC-1443",
    "root": "kpi:ul_bler",
    "owner": "du",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "status": "cleared",
    "noise": true,
    "parked": false,
@@ -339,7 +339,7 @@
    "steps": {
     "detected": {
      "at": 1793338029.164042,
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "lane": null
     },
     "diagnosed": null,
@@ -380,7 +380,7 @@
    "id": "INC-1445",
    "root": "kpi:dl_harq_success",
    "owner": "du",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "status": "cleared",
    "noise": true,
    "parked": false,
@@ -397,7 +397,7 @@
    "steps": {
     "detected": {
      "at": 1793338029.1640213,
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "lane": null
     },
     "diagnosed": null,
@@ -438,7 +438,7 @@
    "id": "INC-1442",
    "root": "du-harq:1",
    "owner": "du",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "status": "cleared",
    "noise": false,
    "parked": false,
@@ -455,7 +455,7 @@
    "steps": {
     "detected": {
      "at": 1793337788.9432213,
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "lane": null
     },
     "diagnosed": null,
@@ -2968,7 +2968,7 @@
    "id": "INC-1492",
    "root": "du-late-harqs:1",
    "owner": "du",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "status": "cleared",
    "noise": false,
    "parked": false,
@@ -2985,7 +2985,7 @@
    "steps": {
     "detected": {
      "at": 1793328649.270557,
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "lane": null
     },
     "diagnosed": null,

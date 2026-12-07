@@ -3,13 +3,17 @@
 // Agents, RAN layers agent (phase 4, operator 2026-12-07): the one agent that looks after each RAN stack, beside the core
 // agents. What it sees in every RAN layer (PHY, MAC, RLC, PDCP, RRC, slices, the RU), its specialists' recommendations,
 // every change it made with its outcome (verified, no effect, rolled back), and the layers whose changes need the
-// operator's approval after a rollback. Read from the master (GET /api/v1/agents/ran-layers).
+// operator's approval after a rollback. Read from the master (GET /api/v1/agents/ran-layers). Phase 5: the operator's
+// brakes, its autonomy level and its kill switch (POST /api/v1/agents/ran-layers, admins only).
 import { Fragment, useState, type MouseEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Summary, State, type Tally } from "@/components/tossi/Summary";
 import { Icon } from "@/components/tossi/Icon";
-import { agentsGet } from "@/utils/agents/live";
+import { ConfirmAction } from "@/components/tossi/ran/Confirm";
+import { Toast } from "@/components/tossi/ui";
+import { agentsGet, agentsPost } from "@/utils/agents/live";
 import { agoS } from "@/utils/ran/api";
+import { useAuth } from "@/utils/auth";
 
 type Json = Record<string, any>;
 type Tone = "ok" | "warn" | "danger" | "idle";
@@ -19,8 +23,11 @@ type Layer = { id: string; status: string; evidence?: string; layer?: string; du
 type Change = { at: number; kind: string; agent: string; tool?: string; layer?: string; ok?: boolean; detail?: string; why?: string;
   verdict?: string; pre?: number | null; post?: number | null; guard?: string | null; undo?: Json | null; approved_by?: string | null;
   args?: Json; kpi?: string };
+type Level = "observe" | "recommend" | "act";
+type Control = { killed: boolean; autonomy: Level; by?: string; at?: number };
 type View = { agents: Record<string, { ts?: number; shadow?: boolean; frozen?: boolean; layers: Layer[] }>; changes: Change[];
-  chains: Record<string, { ok: boolean; records: number; broken_at: number | null }>; demoted: Record<string, Record<string, number>> };
+  chains: Record<string, { ok: boolean; records: number; broken_at: number | null }>; demoted: Record<string, Record<string, number>>;
+  control?: Control };
 
 const LAYER: Record<string, string> = { phy: "PHY", mac: "MAC", rlc: "RLC", pdcp: "PDCP", rrc: "RRC", slice: "Slice", ru: "RU" };
 const ORDER = ["phy", "mac", "rlc", "pdcp", "rrc", "slice", "ru"];
@@ -30,7 +37,14 @@ const TOOL: Record<string, string> = {
   "rl-slice-ratio": "Slice PRB share", "rl-ssb-power": "SSB power", "rl-ru-gain": "RU gain", "rl-ue-sched": "UE scheduling",
   "rl-la-policy": "Link adaptation (off or shadow)", "rl-la-policy-active": "Link adaptation (active)", "rl-handover": "Handover",
   "rl-mobility-config": "Mobility reports", "rl-gnb-config": "gNB start-up setting", "rl-dapp-state": "dApp on or off",
-  "rl-dapp-config": "dApp settings",
+  "rl-dapp-config": "dApp settings", "rl-release-ue": "Release a UE", "rl-ru-time-offset": "RU time offset",
+  "rl-la-reset": "Link adaptation off", "rl-console": "Console command",
+};
+// the autonomy levels, as the RAN team's layer agents named them
+const LEVEL: Record<Level, [string, string]> = {
+  observe: ["Observe", "It watches and diagnoses, and changes nothing on its own."],
+  recommend: ["Recommend", "Every change it would make waits for an admin, on Changes."],
+  act: ["Act", "It makes its changes; the ones that need approval still wait for an admin."],
 };
 
 const instanceName = (a: string) => {
@@ -44,6 +58,7 @@ const pct = (x: unknown) => (typeof x === "number" ? `${Math.round(x * 100)} %` 
 const num = (x: unknown) => (typeof x === "number" ? (Math.abs(x) < 1 ? x.toFixed(3) : x.toFixed(1)) : "no reading");
 
 function result(c: Change): [string, Tone] {
+  if (c.kind === "kill-switch") return ["Kill switch", "warn"];
   if (c.kind === "refused") return ["Refused", "idle"];
   if (c.kind === "assurance")
     return c.verdict === "verified" ? ["Verified", "ok"] : c.verdict === "rolled_back" ? ["Rolled back", "danger"] : ["No effect", "idle"];
@@ -139,7 +154,8 @@ function ChangeRow({ c, now, open, toggle, many }: { c: Change; now: number; ope
   const click = (e: MouseEvent) => {
     if (!(e.target as HTMLElement).closest("a, button")) toggle();
   };
-  const what = c.kind === "assurance" ? `Measured: ${TOOL[c.tool ?? ""] ?? c.tool}` : TOOL[c.tool ?? ""] ?? c.tool ?? c.kind;
+  const what = c.kind === "kill-switch" ? "Kill switch: put back what it changes"
+    : c.kind === "assurance" ? `Measured: ${TOOL[c.tool ?? ""] ?? c.tool}` : TOOL[c.tool ?? ""] ?? c.tool ?? c.kind;
   const detail =
     c.kind === "refused" ? c.why
       : c.kind === "assurance" ? `${c.kpi ?? ""} ${num(c.pre)} to ${num(c.post)}${c.guard ? `; ${c.guard}` : ""}`
@@ -195,9 +211,63 @@ function ChangeRow({ c, now, open, toggle, many }: { c: Change; now: number; ope
   );
 }
 
+/** The operator's brakes: one setting for every RAN layers agent */
+function Brakes({ c, onSet, admin }: { c: Control; onSet: (body: Record<string, unknown>, said: string) => Promise<void>; admin: boolean }) {
+  const [want, setWant] = useState<Level | "">("");
+  const notAdmin = admin ? undefined : "Only admins can change this";
+  const set = c.by ? ` Set by ${c.by}${c.at ? ` ${agoS(c.at)}` : ""}.` : "";
+  return (
+    <section className="t-core-sec" aria-labelledby="rl-brakes-h">
+      <div className="t-core-sec__head">
+        <h2 id="rl-brakes-h">Autonomy and kill switch</h2>
+        <p>
+          {c.killed
+            ? "The kill switch is on: the agent changes nothing on its own. An admin's approval and the undo of its own last change still run."
+            : `Autonomy: ${LEVEL[c.autonomy][0]}. ${LEVEL[c.autonomy][1]}`}
+          {set}
+        </p>
+      </div>
+      <div className="t-rl-brakes">
+        <div className="t-rl-brakes__levels" role="group" aria-label="Autonomy">
+          {(Object.keys(LEVEL) as Level[]).map((l) => (
+            <button key={l} type="button" className={`t-chipbtn${(want || c.autonomy) === l ? " is-on" : ""}`} aria-pressed={c.autonomy === l}
+              disabled={!admin || (c.killed && l !== "observe")} title={notAdmin ?? (c.killed && l !== "observe" ? "Release the kill switch first" : LEVEL[l][1])}
+              onClick={() => setWant(l === c.autonomy ? "" : l)}>
+              {LEVEL[l][0]}
+            </button>
+          ))}
+          {want && want !== c.autonomy && (
+            <ConfirmAction label={`Set to ${LEVEL[want][0]}`} className="t-btn t-btn--sm t-btn--primary" danger={want === "act"} disabled={!admin}
+              question={`Set the RAN layers agent's autonomy to ${LEVEL[want][0]}?`} detail={LEVEL[want][1]} yes={`Set to ${LEVEL[want][0]}`}
+              onConfirm={() => onSet({ op: "autonomy", level: want }, `Autonomy set to ${LEVEL[want][0]}`).then(() => setWant(""))} />
+          )}
+        </div>
+        {c.killed ? (
+          <ConfirmAction label="Release the kill switch" danger={false} disabled={!admin} title={notAdmin}
+            question="Release the kill switch?" detail="The autonomy stays at Observe: raise it when you are ready." yes="Release"
+            onConfirm={() => onSet({ op: "kill", on: false }, "Kill switch released")} />
+        ) : (
+          <ConfirmAction label="Kill switch" className="t-btn t-btn--sm t-btn--danger" disabled={!admin} title={notAdmin}
+            question="Stop every change the RAN layers agent makes on its own?"
+            detail="Its autonomy drops to Observe, every link adaptation policy goes back off, every active dApp is deactivated, and its waiting requests are declined."
+            yes="Turn the kill switch on" onConfirm={() => onSet({ op: "kill", on: true }, "Kill switch on")} />
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function RanLayersAgent() {
   const q = useQuery({ queryKey: ["agents", "ran-layers"], queryFn: () => agentsGet("ran-layers") as Promise<View>, refetchInterval: 10_000, retry: false });
   const [open, setOpen] = useState<string>("");
+  const [toast, setToast] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const admin = useAuth().user?.role === 1;
+  const onSet = async (body: Record<string, unknown>, said: string) => {
+    const r = await agentsPost("ran-layers", body);
+    setToast(r.ok === false ? `Not changed: ${r.error || "refused"}` : `${said}${r.declined ? `; ${r.declined} waiting requests declined` : ""}.`);
+    await qc.invalidateQueries({ queryKey: ["agents"] });
+  };
   const now = Date.now();
   const v = q.data;
   const names = Object.keys(v?.agents ?? {}).sort();
@@ -228,8 +298,9 @@ export function RanLayersAgent() {
   const lines = [
     q.isError ? `TOSSI Agents did not answer: ${(q.error as Error).message}` : "",
     v && !names.length ? "The master starts one RAN layers agent for each RAN stack it watches. Deploy or watch a RAN stack and it shows here." : "",
-    watching.length ? `Watching only, beside the CU and DU agents: it reports what it sees and changes nothing until it takes over from them.` : "",
-    !watching.length && frozen.length ? "Frozen: it recommends and changes nothing." : "",
+    watching.length ? "Watching only: it reports what it sees and hands the master no diagnosis." : "",
+    frozen.length ? "Frozen by the install: it recommends and changes nothing." : "",
+    v?.control?.killed ? "The kill switch is on: it changes nothing on its own." : "",
   ];
   const tallies: Tally[] = [
     { k: "stacks", label: "RAN stacks", n: v ? names.length : null, means: "One agent each" },
@@ -242,6 +313,7 @@ export function RanLayersAgent() {
   return (
     <div className="t-smo-page t-rl-page">
       <Summary id="rl-head" title={title} lines={lines} tallies={tallies} />
+      {v?.control && <Brakes c={v.control} onSet={onSet} admin={admin} />}
 
       {demoted.length > 0 && (
         <section className="t-core-sec" aria-labelledby="rl-appr-h">
@@ -332,6 +404,7 @@ export function RanLayersAgent() {
           <p className="t-rl__empty">{v ? "No change yet." : "Reading…"}</p>
         )}
       </section>
+      <Toast text={toast} onDone={() => setToast(null)} />
     </div>
   );
 }

@@ -228,3 +228,8 @@
 .t-rl__bad { color: var(--danger-fg); }
 .t-skin .t-rl__empty, .t-rl__empty { max-width: none; margin: 0; padding: 14px 16px; font-size: 13.5px; color: var(--text-muted); }
 .t-skin .t-alm-table td.t-rl__part, td.t-rl__part { white-space: nowrap !important; }
+
+/* the RAN layers agent's brakes: its autonomy level, then the kill switch */
+.t-rl-brakes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 16px;
+  .t-btn { margin: 0; }
+  &__levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } }

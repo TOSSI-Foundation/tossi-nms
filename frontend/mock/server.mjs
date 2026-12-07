@@ -48,7 +48,7 @@ function ranLayersSample() {
   const t = Date.now() / 1000;
   const L = (id, layer, status, evidence, extra = {}) => ({ id, layer, status, evidence, owner: "rl", ...extra });
   return {
-    agents: { "ran-layers-agent": { ts: t - 8, shadow: true, frozen: true, layers: [
+    agents: { "ran-layers-agent": { ts: t - 8, shadow: false, frozen: false, killed: RL_CONTROL.killed, autonomy: RL_CONTROL.autonomy, layers: [
       L("rl-phy:ocudu-du", "phy", "ok", "no problem in the last reports", { du: "ocudu-du", scope: "PHY of ocudu-du" }),
       L("rl-mac:1", "mac", "fail", "RNTI 0x4601 DL BLER 31%; RNTI 0x4601 low CQI 4", { du: "ocudu-du", pci: "1", scope: "MAC of ocudu-du, cell PCI 1",
         findings: ["RNTI 0x4601 DL BLER 31%", "RNTI 0x4601 low CQI 4"],
@@ -73,7 +73,23 @@ function ranLayersSample() {
     ],
     chains: { "ran-layers-agent": { ok: true, records: 3, broken_at: null } },
     demoted: { "ran-layers-agent": { slice: t + 4 * 3600 } },
+    control: { ...RL_CONTROL },
   };
+}
+// the RAN layers agent's brakes (sample): set by POST ran-layers, as the master keeps them (ran_layers_agent/control.py)
+const RL_CONTROL = { killed: false, autonomy: "act", by: "", at: 0 };
+function ranLayersControl(b) {
+  const levels = ["observe", "recommend", "act"];
+  if (b.op === "kill") {
+    if (b.on && !RL_CONTROL.killed) RL_CONTROL.autonomy = "observe";
+    RL_CONTROL.killed = !!b.on;
+  } else if (b.op === "autonomy") {
+    if (!levels.includes(b.level)) return [409, { ok: false, error: `autonomy is one of ${levels.join(", ")}` }];
+    if (RL_CONTROL.killed && b.level !== "observe") return [409, { ok: false, error: "the kill switch is on: release it first" }];
+    RL_CONTROL.autonomy = b.level;
+  } else return [400, { ok: false, error: "op is kill or autonomy" }];
+  Object.assign(RL_CONTROL, { by: "admin", at: Date.now() / 1000 });
+  return [200, { ok: true, control: { ...RL_CONTROL }, declined: 0 }];
 }
 // the platform as ./tossi install left it (sample): every part in place but the learning memory
 const PLATFORM_STEPS = { agents: "Agents", monitoring: "Metrics", learning: "Learning memory", "agent-control": "TOSSI Agent Control",
@@ -135,24 +151,24 @@ async function liveKpis() {
   const ulOk = s.sum(s.ues.map((u) => u.ul_nof_ok)), ulNok = s.sum(s.ues.map((u) => u.ul_nof_nok));
   const dlHarq = pctOk(dlOk, dlNok), ulHarq = pctOk(ulOk, ulNok);
   const ulBler = ulHarq === null ? null : round1(100 - ulHarq);
-  set("du-agent", "cells_on_air", s.cells.length, on, `cells reporting scheduler metrics (${s.gnbs.length} DU(s))`);
-  set("du-agent", "ues_connected", on ? s.ues.length : null, on ? true : null, on ? "UEs with a C-RNTI on a cell, all DUs" : "no cell on air");
-  set("du-agent", "dl_throughput_mbps", on ? round1(s.dl / 1e6) : null, on ? true : null);
-  set("du-agent", "ul_throughput_mbps", on ? round1(s.ul / 1e6) : null, on ? true : null);
-  set("du-agent", "dl_harq_success", dlHarq, dlHarq === null ? null : dlHarq >= 90, dlHarq === null ? "no DL HARQ traffic" : "DL HARQ transmissions acknowledged, all UEs (%)");
-  set("du-agent", "ul_harq_success", ulHarq, ulHarq === null ? null : ulHarq >= 90, ulHarq === null ? "no UL traffic" : "UL HARQ transmissions decoded, all UEs (%)");
-  set("du-agent", "late_harqs", on ? s.late : null, on ? s.late < 0.01 * s.slots : null, on ? "late DL and UL HARQs in the last 30 s, all DUs (healthy below 1 % of the slots)" : "no cell on air");
-  set("du-agent", "ul_bler", ulBler, ulBler === null ? null : ulBler <= 10, "PHY UL BLER (%, all UEs; healthy at 10 % or less)");
-  set("du-agent", "ofh_ul_on_time", null, null, "no split-7.2 fronthaul: the DU runs on rfsim");
-  set("cu-agent", "amf_connected", s.gnbs.length ? 1 : 0, s.gnbs.length > 0);
-  set("cu-agent", "rrc_connected_ues", on ? s.ues.length : null, on ? true : null);
-  set("cu-agent", "pdcp_dl_mbps", on ? round1(s.dl / 1e6) : null, on ? true : null);
-  set("cu-agent", "pdcp_ul_mbps", on ? round1(s.ul / 1e6) : null, on ? true : null);
+  set("ran-layers-agent", "cells_on_air", s.cells.length, on, `cells reporting scheduler metrics (${s.gnbs.length} DU(s))`);
+  set("ran-layers-agent", "ues_connected", on ? s.ues.length : null, on ? true : null, on ? "UEs with a C-RNTI on a cell, all DUs" : "no cell on air");
+  set("ran-layers-agent", "dl_throughput_mbps", on ? round1(s.dl / 1e6) : null, on ? true : null);
+  set("ran-layers-agent", "ul_throughput_mbps", on ? round1(s.ul / 1e6) : null, on ? true : null);
+  set("ran-layers-agent", "dl_harq_success", dlHarq, dlHarq === null ? null : dlHarq >= 90, dlHarq === null ? "no DL HARQ traffic" : "DL HARQ transmissions acknowledged, all UEs (%)");
+  set("ran-layers-agent", "ul_harq_success", ulHarq, ulHarq === null ? null : ulHarq >= 90, ulHarq === null ? "no UL traffic" : "UL HARQ transmissions decoded, all UEs (%)");
+  set("ran-layers-agent", "late_harqs", on ? s.late : null, on ? s.late < 0.01 * s.slots : null, on ? "late DL and UL HARQs in the last 30 s, all DUs (healthy below 1 % of the slots)" : "no cell on air");
+  set("ran-layers-agent", "ul_bler", ulBler, ulBler === null ? null : ulBler <= 10, "PHY UL BLER (%, all UEs; healthy at 10 % or less)");
+  set("ran-layers-agent", "ofh_ul_on_time", null, null, "no split-7.2 fronthaul: the DU runs on rfsim");
+  set("ran-layers-agent", "amf_connected", s.gnbs.length ? 1 : 0, s.gnbs.length > 0);
+  set("ran-layers-agent", "rrc_connected_ues", on ? s.ues.length : null, on ? true : null);
+  set("ran-layers-agent", "pdcp_dl_mbps", on ? round1(s.dl / 1e6) : null, on ? true : null);
+  set("ran-layers-agent", "pdcp_ul_mbps", on ? round1(s.ul / 1e6) : null, on ? true : null);
   set("tossicore-cp-agent", "connected_gnb_count", s.gnbs.length, s.gnbs.length > 0);
   set("tossicore-upf-agent", "active_pfcp_sessions", s.sessions, true);
   // bit/s stays far below the epoch-second range fresh() moves (1.6e9 to 2.1e9)
   set("tossicore-upf-agent", "upf_throughput_bps", Math.round(s.dl + s.ul), true, "UPF throughput, downlink plus uplink (bit/s)");
-  for (const id of ["du-agent", "cu-agent"]) if (k.kpis[id]) k.kpis[id].service_active = s.gnbs.length > 0;
+  for (const id of ["ran-layers-agent"]) if (k.kpis[id]) k.kpis[id].service_active = s.gnbs.length > 0;
   Object.values(k.kpis).forEach((a, i) => {
     a.ts = CAPTURED - ((s.now + 7 * i) % 30);
   });
@@ -317,7 +333,7 @@ const routes = [
     if (p.startsWith("intent")) return [200, { intents: [] }];
     return [200, {}];
   }],
-  ["POST", /^\/api\/agents\/api\/v1\/agents\/(.+)$/, () => [200, { ok: true, note: "sample data: not sent to any agent" }]],
+  ["POST", /^\/api\/agents\/api\/v1\/agents\/(.+)$/, (m, b) => (m[1] === "ran-layers" ? ranLayersControl(b) : [200, { ok: true, note: "sample data: not sent to any agent" }])],
 ];
 
 createServer(async (req, res) => {

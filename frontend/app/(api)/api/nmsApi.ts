@@ -130,6 +130,10 @@ const ADDED: Json = {
     ...read("The AI model", "The model the agents reason with (the main one and, if set, the root cause model): provider, model and whether its key is set; never the key."),
     ...agentsPostOp("Test or save the AI model", `op test: try the settings without saving them. op save: the agents use them from now on. ${ADMIN}`, { type: "object", properties: { op: { type: "string", enum: ["test", "save"] }, main: { type: "object" }, rca: { type: "object" } } }),
   },
+  [`${AGENTS}/ran-layers`]: {
+    ...read("The RAN layers agent", "Each RAN stack's layers (PHY, MAC, RLC, PDCP, RRC, slice, RU) with their recommendations, every change it made and how it turned out, the layers that need approval after a rollback, and its brakes (control: killed, autonomy)."),
+    ...agentsPostOp("Set the RAN layers agent's brakes", `op kill with on: stop (true) or release (false) every change it makes on its own; a kill drops its autonomy to observe, turns link adaptation off, deactivates every active dApp and declines its waiting requests. op autonomy with level: observe, recommend or act. ${ADMIN}`, { type: "object", properties: { op: { type: "string", enum: ["kill", "autonomy"] }, on: { type: "boolean" }, level: { type: "string", enum: ["observe", "recommend", "act"] } } }),
+  },
   [`${AGENTS}/intents`]: read("Intents", "The goals given to the agents in plain words, newest first, with how far each got."),
   [`${AGENTS}/intent-reading/{id}`]: {
     get: { ...read("How the agents read an intent", "What the agents made of an intent sent with POST intent (its reading_id): the questions they ask before acting, the change they plan, and how far it got.").get, parameters: [path("id", "READING-ID")] },
