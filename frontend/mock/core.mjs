@@ -110,7 +110,14 @@ export function mcx(method, path, body) {
 // ---- TOSSI Agent Control -------------------------------------------------------------------------------------------
 const UNITS = [["tossi-deploy", true], ["tossi-ran-deploy", true], ["tossi-smo-deploy", false], ["tossi-smo-ops", false],
   ["tossi-ric-deploy", false], ["tossi-xapp-deploy", false], ["tossi-ric-ops", false], ["tossi-o1-agent", false]];
+// the agents in Kubernetes as Agent Control lists them (sample): the base ones run, the per-stack ones wait for a stack
+const AGENT_DEPLOYS = [
+  ["master-agent", true], ["infra-agent", true], ["toolgateway", true], ["tossi-anaf-registry", true], ["tossi-anaf-orchestration", true],
+  ["tossicore-cp-agent", true, true], ["tossicore-upf-agent", true, true], ["cu-agent", false, true], ["du-agent", false, true],
+  ["tossi-anaf-sandbox", false], ["tei-embed", true],
+].map(([n, on, fleet]) => ({ name: `tossi-anaf/${n}`, on, wanted: on ? 1 : 0, ready: on ? 1 : 0, state: on ? "running" : "off", why: "", fleet: !!fleet }))
+  .concat([{ name: "tossi-nms/ran-agents", on: true, wanted: 1, ready: 1, state: "running", why: "", fleet: false }]);
 export function agentControl(method) {
-  if (method === "GET") return [200, { services: UNITS.map(([name, on]) => ({ name: `${name}.service`, on, state: on ? "active" : "inactive" })), agents: [] }];
+  if (method === "GET") return [200, { services: UNITS.map(([name, on]) => ({ name: `${name}.service`, on, state: on ? "active" : "inactive" })), agents: AGENT_DEPLOYS }];
   return [200, { ok: false, why: SAMPLE }];
 }

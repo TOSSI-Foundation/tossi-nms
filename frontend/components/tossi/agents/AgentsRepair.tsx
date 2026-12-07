@@ -21,7 +21,7 @@ export function AgentsRepair({ inline = false }: { inline?: boolean }) {
   const step = q.data?.steps.find((s) => s.step === "agents");
   const job = q.data?.jobs?.agents;
   const action = step?.status === "done" ? "redeploy" : "install";
-  const verb = action === "redeploy" ? "Redeploy" : "Install";
+  const verb = action === "redeploy" ? "Reinstall" : "Install";
   const go = async () => {
     setAsking(false);
     setErr("");
@@ -44,12 +44,12 @@ export function AgentsRepair({ inline = false }: { inline?: boolean }) {
   return (
     <div className={`t-agents-repair${inline ? " is-inline" : ""}`}>
       {job?.state === "running" ? (
-        <span className="t-agents-repair__note">{job.action === "redeploy" ? "Redeploying TOSSI Agents…" : "Installing TOSSI Agents…"} This takes a few minutes.</span>
+        <span className="t-agents-repair__note">{job.action === "redeploy" ? "Reinstalling TOSSI Agents…" : "Installing TOSSI Agents…"} This takes a few minutes.</span>
       ) : asking ? (
         <span className="t-agents-repair__ask">
           <span>
             {action === "redeploy"
-              ? "Redeploy TOSSI Agents? Their manifests are applied again as the release has them; agents stopped or changed by hand come back. Incidents and settings are kept."
+              ? "Reinstall TOSSI Agents? They are put back as the release has them: agents that were turned off, deleted or changed come back. Incidents and settings are kept."
               : "Install TOSSI Agents on this server? This takes a few minutes."}
           </span>
           <button type="button" className="t-btn t-btn--primary t-btn--sm" onClick={go}>{`Yes, ${verb.toLowerCase()}`}</button>

@@ -3,181 +3,317 @@
 
 "use client";
 
-// Agents › Control (Q135, operator 2026-11-29: "clean, an on/off toggle instead of start / restart / stop, the Why column shows
-// nothing"): every agent and TOSSI service on this server, grouped, each with its state and one on/off toggle, through the TOSSI
-// Agent Control (/api/agent-control, not an agent: it works when every agent is down, which is when this page is needed). A reason shows under
-// an agent only when there is one; an agent the MDO's fleet gives to a running stack says so (the MDO starts it again).
-import { useState } from "react";
+// Agents, Control (redesign 2026-12-07, operator: "very confusing, the language is hard to understand; make it like the
+// rest of the platform"): one section per product (TOSSI Agents, TOSSI Core, TOSSI RAN, SMO, NRT RIC, O1, platform
+// services), each with its parts in one table. A part shows its state in plain words and, for an admin, one on/off switch
+// (Q135, 2026-11-29: a switch, not start / restart / stop); off is asked first. A product is installed or reinstalled as
+// a whole by the core deploy agent (its platform steps). On and off go through TOSSI Agent Control (/api/agent-control:
+// not an agent, so it works when every agent is down); install and reinstall through the core deploy agent.
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardHead } from "@/components/tossi/ui";
+import { Summary, State, type Tally } from "@/components/tossi/Summary";
+import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { failed } from "@/utils/cluster/view";
 import { serviceAction, useAgentControl, type ControlledAgent } from "@/utils/services";
-import { PART, partState, platformStep, usePlatform, type PlatformAction } from "@/utils/platform";
-import { State } from "@/components/tossi/Summary";
-import { ConfirmAction } from "@/components/tossi/ran/Confirm";
+import { platformStep, usePlatform, type Platform, type PlatformJob } from "@/utils/platform";
 
-type Row = { id: string; name: string; tech: string; on: boolean; state: string; why: string; fleet: boolean };
+type Tone = "ok" | "warn" | "danger" | "idle";
+/** one part as the table shows it: id is what Agent Control switches ("tossi-ran-deploy.service", "tossi-anaf/cu-agent") */
+type Part = { id: string; name: string; what: string; on: boolean; state: string; why: string; auto: boolean; switchable: boolean };
+type Product = { key: string; name: string; about: string; steps: string[]; parts: Part[] };
 
-const SERVICES: Record<string, string> = {
-  "tossi-deploy": "TOSSI Core deploy agent", "tossi-ran-deploy": "TOSSI RAN deploy agent", "tossi-smo-deploy": "SMO deploy agent",
-  "tossi-smo-ops": "SMO ops agent", "tossi-ric-deploy": "NRT RIC deploy agent", "tossi-ric-ops": "NRT RIC ops agent",
-  "tossi-xapp-deploy": "xApp deploy agent", "tossi-o1-agent": "O1 agent",
-};
-const AGENTS: [RegExp, string][] = [
-  [/^master-agent$/, "MDO (master agent)"], [/^cu-agent/, "CU agent"], [/^du-agent/, "DU agent"], [/^infra-agent/, "Infra agent"],
-  [/^tossicore-cp-agent$/, "Core control-plane agent"], [/^tossicore-upf-agent$/, "UPF agent"], [/^tei-embed$/, "Embeddings"],
-  [/^toolgateway$/, "Tool gateway"], [/^tossi-anaf-orchestration$/, "Orchestration center"], [/^tossi-anaf-registry$/, "Agent registry"],
-  [/^tossi-anaf-sandbox$/, "Sandbox"], [/^ran-agents$/, "RAN layer agents"],
+// each Kubernetes agent by its name ("cu-agent-192-168-1-113" is "CU agent for 192.168.1.113") and what it does
+const AGENT: [RegExp, string, string][] = [
+  [/^master-agent$/, "Master agent", "Combines every agent's reports into one view, opens incidents and approves repairs"],
+  [/^infra-agent/, "Infrastructure agent", "Watches a server: its health, Kubernetes and the stacks on it"],
+  [/^toolgateway$/, "Tool gateway", "Checks every repair an agent wants to make before it runs"],
+  [/^tossi-anaf-registry$/, "Agent registry", "Lists the agents and what each one can do"],
+  [/^tossi-anaf-orchestration$/, "Orchestration", "Turns an intent into a plan of agent tasks and runs it"],
+  [/^tossi-anaf-sandbox$/, "Sandbox", "A closed space to try a repair before it runs for real"],
+  [/^tossicore-cp-agent/, "Core control-plane agent", "Watches and repairs the core's control plane (AMF, SMF and the others)"],
+  [/^tossicore-upf-agent/, "User-plane agent", "Watches and repairs the UPF"],
+  [/^cu-agent/, "CU agent", "Watches and repairs a RAN central unit"],
+  [/^du-agent/, "DU agent", "Watches and repairs a RAN distributed unit"],
+  [/^tei-embed$/, "Learning memory", "Lets the agents search what they learned from past incidents"],
+  [/^ran-agents$/, "RAN layer agents", "The RAN team's agents for each RAN layer"],
 ];
-const WORD: Record<string, string> = { running: "Running", off: "Off", starting: "Starting…", failed: "Failed" };
+const SERVICE: Record<string, [string, string]> = {
+  "tossi-deploy": ["TOSSI Core deploy agent", "Deploys TOSSI Core, and installs and reinstalls the parts on this page"],
+  "tossi-ran-deploy": ["RAN deploy agent", "Deploys RAN stacks on the servers"],
+  "tossi-smo-deploy": ["SMO deploy agent", "Deploys and removes the SMO"],
+  "tossi-smo-ops": ["SMO ops agent", "Watches and repairs a running SMO"],
+  "tossi-ric-deploy": ["NRT RIC deploy agent", "Deploys and removes the Near-RT RIC"],
+  "tossi-xapp-deploy": ["xApp deploy agent", "Deploys xApps on the Near-RT RIC"],
+  "tossi-ric-ops": ["NRT RIC ops agent", "Watches and repairs a running Near-RT RIC"],
+  "tossi-o1-agent": ["O1 agent", "Connects the RAN to the SMO over O1"],
+};
+// platform parts with nothing to switch here (no service or agent of their own in the listing): shown from the deploy
+// agent's state
+const STEP_PART: Record<string, [string, string]> = {
+  "agent-control": ["Agent Control", "Turns the parts on this page on and off; works when every agent is down"],
+  monitoring: ["Metrics", "Collects the network's metrics (Prometheus)"],
+};
 
-/** "cu-agent-192-168-1-113" -> "CU agent on 192.168.1.113" */
-function agentName(n: string): string {
-  const base = AGENTS.find(([re]) => re.test(n))?.[1] ?? n;
-  const m = n.match(/-(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})$/);
-  return m ? `${base} on ${m[1].replace(/-/g, ".")}` : base;
+// the host services say systemd's words, the Kubernetes agents their own: one set of words here
+const NORM: Record<string, string> = { active: "running", inactive: "off", activating: "starting", deactivating: "stopping" };
+const STATE_WORD: Record<string, [string, Tone]> = {
+  stopping: ["Stopping", "warn"],
+  running: ["Running", "ok"], off: ["Stopped", "idle"], starting: ["Starting", "warn"], failed: ["Failed", "danger"],
+};
+
+function agentPart(a: ControlledAgent): Part {
+  const n = a.name.split("/")[1] ?? a.name;
+  const [, name, what] = AGENT.find(([re]) => re.test(n)) ?? [null, n, ""];
+  const ip = n.match(/-(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})$/)?.[1]?.replace(/-/g, ".");
+  // the sandbox is off unless the install turns it on: never counted as turned off
+  const optional = n === "tossi-anaf-sandbox";
+  return { id: a.name, name: ip ? `${name} for ${ip}` : name, what, on: a.on, state: a.state, why: a.why, auto: a.fleet || optional, switchable: true };
 }
 
-function Group({ title, rows, admin, busy, onToggle }: { title: string; rows: Row[]; admin: boolean; busy: string; onToggle: (r: Row) => void }) {
-  if (!rows.length) return null;
+/** the products and their parts, from Agent Control's listing and the deploy agent's platform state */
+function products(services: { name: string; on: boolean; state: string; why?: string }[], agents: ControlledAgent[], platform?: Platform): Product[] {
+  const svc = (unit: string): Part | null => {
+    const s = services.find((x) => x.name.replace(/\.service$/, "") === unit);
+    if (!s) return null;
+    const [name, what] = SERVICE[unit] ?? [unit, ""];
+    return { id: s.name, name, what, on: s.on, state: NORM[s.state] ?? s.state, why: s.why ?? "", auto: false, switchable: true };
+  };
+  const k8s = (test: (n: string) => boolean) => agents.filter((a) => test(a.name)).map(agentPart);
+  const stepPart = (step: string): Part | null => {
+    const st = platform?.steps.find((s) => s.step === step);
+    if (!st || !STEP_PART[step]) return null;
+    const [name, what] = STEP_PART[step];
+    const on = st.status === "done";
+    return { id: `step:${step}`, name, what, on, state: on ? "running" : "missing", why: "", auto: false, switchable: false };
+  };
+  const has = (xs: (Part | null)[]) => xs.filter(Boolean) as Part[];
+  const anaf = (n: string) => n.startsWith("tossi-anaf/") && n !== "tossi-anaf/tei-embed";
+  return [
+    { key: "agents", name: "TOSSI Agents", steps: ["agents"], about: "Watch the network, find faults and repair them.", parts: k8s(anaf) },
+    { key: "core", name: "TOSSI Core", steps: [], about: "Its deploy agent. The core itself is deployed from Deploy.", parts: has([svc("tossi-deploy")]) },
+    { key: "ran", name: "TOSSI RAN", steps: ["ran-agent", "ran-services"], about: "Deploys RAN stacks and runs the RAN layer agents.",
+      parts: [...has([svc("tossi-ran-deploy")]), ...k8s((n) => n === "tossi-nms/ran-agents")] },
+    { key: "smo", name: "SMO", steps: ["smo-agent", "smo-ops-agent"], about: "Deploys the SMO and keeps it running.", parts: has([svc("tossi-smo-deploy"), svc("tossi-smo-ops")]) },
+    { key: "ric", name: "NRT RIC", steps: ["ric-agent"], about: "Deploys the Near-RT RIC and its xApps, and keeps them running.",
+      parts: has([svc("tossi-ric-deploy"), svc("tossi-xapp-deploy"), svc("tossi-ric-ops")]) },
+    { key: "o1", name: "O1", steps: ["o1-agent"], about: "Connects the RAN to the SMO.", parts: has([svc("tossi-o1-agent")]) },
+    { key: "platform", name: "Platform services", steps: [], about: "Shared by the parts above.",
+      parts: [...has([stepPart("agent-control"), stepPart("monitoring")]), ...k8s((n) => n === "tossi-anaf/tei-embed")] },
+  ];
+}
+
+/** a part's state in plain words */
+function partWord(p: Part): [string, Tone] {
+  if (p.state === "missing") return ["Not installed", "warn"];
+  if (p.on && p.why) return ["Has a problem", "danger"];
+  return STATE_WORD[p.state] ?? [p.state.replace(/^./, (c) => c.toUpperCase()), "idle"];
+}
+
+/** a product's install state from its platform steps: what its button does */
+function productStep(pr: Product, p?: Platform): { action: "install" | "redeploy"; job?: PlatformJob; due: boolean } | null {
+  if (!p?.installed || !pr.steps.length) return null;
+  const due = pr.steps.some((s) => p.steps.find((x) => x.step === s)?.status === "will-run");
+  const jobs = pr.steps.map((s) => p.jobs[s]).filter(Boolean) as PlatformJob[];
+  const job = jobs.find((j) => j.state === "running") ?? jobs.find((j) => j.state === "failed") ?? jobs[0];
+  // not installed: none of its parts is here; installed but changed or out of date: some are
+  return { action: due && !pr.parts.length ? "install" : "redeploy", job, due };
+}
+
+/** the product's own state, its install job first */
+function productWord(pr: Product, st: ReturnType<typeof productStep>): [string, Tone] {
+  if (st?.job?.state === "running") return [st.job.action === "redeploy" ? "Reinstalling" : "Installing", "warn"];
+  if (!pr.parts.length || st?.action === "install") return ["Not installed", "warn"];
+  const ws = pr.parts.map(partWord);
+  if (ws.some(([, t]) => t === "danger")) return ["Has a problem", "danger"];
+  if (ws.some(([, t]) => t === "warn")) return ["Starting", "warn"];
+  const up = ws.filter(([, t]) => t === "ok").length;
+  // the agents the master runs for a stack sit at 0 while no stack runs: not "stopped"
+  const off = pr.parts.filter((p) => p.state === "off" && !p.auto).length;
+  if (!up) return ["Stopped", "idle"];
+  if (off) return [`${up} of ${up + off} running`, "warn"];
+  return ["Running", "ok"];
+}
+
+function Switch({ p, admin, busy, onTurn }: { p: Part; admin: boolean; busy: boolean; onTurn: (verb: "start" | "stop") => void }) {
+  const [asking, setAsking] = useState(false);
+  if (asking)
+    return (
+      <span className="t-ctl2__ask">
+        <span>{p.auto && !p.id.endsWith("/tossi-anaf-sandbox") ? "Turn off? The master agent starts it again while its stack runs." : "Turn off? It stays off until it is turned on here."}</span>
+        <button type="button" className="t-btn t-btn--danger t-btn--sm" onClick={() => { setAsking(false); onTurn("stop"); }}>Turn off</button>
+        <button type="button" className="t-btn t-btn--sm" onClick={() => setAsking(false)}>Keep on</button>
+      </span>
+    );
   return (
-    <section className="t-ctl">
-      <div className="t-ctl__title">{title}<span className="t-faint">{`${rows.filter((r) => r.on).length} of ${rows.length} on`}</span></div>
-      <div className="t-agentlist">
-        {rows.map((r) => (
-          <div key={r.id} className={`t-agentlist__row is-${r.state === "failed" || (r.on && r.why) ? "bad" : r.on ? "on" : "off"}`}>
-            <span className="t-ctl__name">
-              <span className="t-agentlist__name">{r.name}</span>
-              <span className="t-ctl__tech t-mono">{r.tech}</span>
-              {r.why && <span className="t-ctl__why">{r.why}</span>}
-              {r.fleet && <span className="t-ctl__note">The MDO runs it for a running stack: turned off, it comes back while that stack runs.</span>}
-            </span>
-            <span className="t-agentlist__state">{busy === r.id ? (r.on ? "Turning off…" : "Turning on…") : WORD[r.state] ?? r.state}</span>
-            <button type="button" role="switch" aria-checked={r.on} aria-label={r.name} className={`t-switch${r.on ? " is-on" : ""}`}
-              disabled={!admin || !!busy} title={admin ? (r.on ? "Turn off" : "Turn on") : "Only an admin turns agents on and off"}
-              onClick={() => onToggle(r)}>
-              <span />
-            </button>
-          </div>
-        ))}
-      </div>
-    </section>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={p.on}
+      aria-label={`${p.name}: ${p.on ? "on" : "off"}`}
+      className={`t-switch${p.on ? " is-on" : ""}`}
+      disabled={!admin || busy}
+      title={admin ? (p.on ? "Turn off" : "Turn on") : "Only an admin turns parts on and off"}
+      onClick={() => (p.on ? setAsking(true) : onTurn("start"))}
+    >
+      <span />
+    </button>
   );
 }
 
-// Installation (operator 2026-12-07: "the agents are part of the NMS: it controls them fully; if one is down the NMS
-// redeploys it"): each platform part the core deploy agent installs for the NMS, its state, and Install (not in place)
-// or Redeploy (applied again as the release has it: what was stopped, deleted or changed by hand comes back).
-function Installation({ admin }: { admin: boolean }) {
-  const q = usePlatform();
-  const qc = useQueryClient();
-  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const act = async (step: string, action: PlatformAction) => {
-    setNote(null);
-    try {
-      const r = await platformStep(step, action);
-      setNote({ ok: true, text: `${PART[step] ?? step}: ${r.said ?? (action === "redeploy" ? "redeploying" : "installing")}. Its state shows here.` });
-    } catch (e) {
-      setNote({ ok: false, text: `${PART[step] ?? step}: ${(e as Error).message}` });
-    }
-    qc.invalidateQueries({ queryKey: ["deploy", "platform"] });
-  };
-  const p = q.data;
+function Section({ pr, state, action, children }: { pr: Product; state: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="t-ctl">
-      <div className="t-ctl__title">Installation<span className="t-faint">installed and kept as the release has them by the core deploy agent</span></div>
-      {q.isError && <div className="t-banner t-banner--warn"><span>{(q.error as Error).message}. Installing and redeploying need the core deploy agent.</span></div>}
-      {p && !p.installed && <div className="t-banner t-banner--warn"><span>{`${p.why ?? "The platform here was not installed with ./tossi install"}. Run ./tossi install on this server once; after that the NMS installs and redeploys each part.`}</span></div>}
-      {note && <div className={`t-banner ${note.ok ? "t-banner--ok" : "t-banner--warn"}`}><span>{note.text}</span></div>}
-      {!p && !q.isError && <span className="t-faint">Reading…</span>}
-      {p?.installed && (
-        <div className="t-agentlist">
-          {p.steps.map((s) => {
-            const j = p.jobs[s.step];
-            const st = partState(s, j);
-            const name = PART[s.step] ?? s.title ?? s.step;
-            const action: PlatformAction = s.status === "done" ? "redeploy" : "install";
-            return (
-              <div key={s.step} className={`t-agentlist__row is-${st.tone === "ok" ? "on" : st.tone === "danger" ? "bad" : "off"}`}>
-                <span className="t-ctl__name">
-                  <span className="t-agentlist__name">{name}</span>
-                  <span className="t-ctl__tech t-mono">{s.step}</span>
-                  {j?.state === "failed" && j.why && <span className="t-ctl__why">{j.why}</span>}
-                </span>
-                <span className="t-agentlist__state"><State tone={st.tone}>{st.word}</State></span>
-                <ConfirmAction
-                  label={action === "redeploy" ? "Redeploy" : "Install"}
-                  disabled={!admin || j?.state === "running"}
-                  title={admin ? undefined : "Only an admin installs and redeploys"}
-                  question={action === "redeploy" ? `Redeploy ${name}?` : `Install ${name}?`}
-                  detail={action === "redeploy" ? "It is applied again as the release has it; what was stopped, deleted or changed by hand comes back. Its data and settings are kept." : "The core deploy agent installs it on this server. This can take a few minutes."}
-                  yes={action === "redeploy" ? "Yes, redeploy" : "Yes, install"}
-                  danger={false}
-                  onConfirm={() => act(s.step, action)}
-                />
-              </div>
-            );
-          })}
-        </div>
-      )}
+    <section className="t-core-sec t-ctl2" aria-labelledby={`ctl-${pr.key}-h`}>
+      <div className="t-core-sec__head">
+        <h2 id={`ctl-${pr.key}-h`}>{pr.name}</h2>
+        {state}
+        <p>{pr.about}</p>
+        {action && <span className="t-ctl2__act">{action}</span>}
+      </div>
+      {children}
     </section>
   );
 }
 
 export function AgentControl({ admin }: { admin: boolean }) {
   const q = useAgentControl();
+  const pq = usePlatform();
   const qc = useQueryClient();
   const [busy, setBusy] = useState("");
-  const [ask, setAsk] = useState<Row | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
-  const run = async (r: Row, verb: "start" | "stop") => {
-    setAsk(null);
+  const list = products(q.data?.services ?? [], q.data?.agents ?? [], pq.data);
+  const parts = list.flatMap((p) => p.parts);
+
+  const turn = async (p: Part, verb: "start" | "stop") => {
     setNote(null);
-    setBusy(r.id);
+    setBusy(p.id);
     try {
-      const res = await serviceAction(r.id, verb);
-      setNote({ ok: true, text: `${r.name}: ${verb === "start" ? (res.changed === false ? "already on" : "turned on") : "turned off"}${res.note ? ` (${res.note})` : ""}` });
+      const res = await serviceAction(p.id, verb);
+      setNote({ ok: true, text: `${p.name} ${verb === "start" ? (res.changed === false ? "was already on" : "turned on") : "turned off"}.${res.note ? ` ${res.note}` : ""}` });
     } catch (e) {
-      setNote({ ok: false, text: `${r.name}: ${(e as Error).message}` });
+      setNote({ ok: false, text: `${p.name} could not be turned ${verb === "start" ? "on" : "off"}: ${(e as Error).message}` });
     }
     setBusy("");
     qc.invalidateQueries({ queryKey: ["services"] });
   };
-  const toggle = (r: Row) => (r.on ? setAsk(r) : run(r, "start"));
-
-  const services: Row[] = (q.data?.services ?? []).map((s) => {
-    const unit = s.name.replace(/\.service$/, "");
-    return { id: s.name, name: SERVICES[unit] ?? unit, tech: s.name, on: s.on, state: s.state, why: s.why ?? "", fleet: false };
-  });
-  const asRow = (a: ControlledAgent): Row => {
-    const n = a.name.split("/")[1] ?? a.name;
-    return { id: a.name, name: agentName(n), tech: a.name, on: a.on, state: a.state, why: a.why, fleet: a.fleet };
+  const reinstall = async (pr: Product, action: "install" | "redeploy") => {
+    setNote(null);
+    try {
+      for (const s of pr.steps) await platformStep(s, action);
+      setNote({ ok: true, text: `${action === "install" ? "Installing" : "Reinstalling"} ${pr.name}. This takes a few minutes; its state shows below.` });
+    } catch (e) {
+      setNote({ ok: false, text: `${pr.name} could not be ${action === "install" ? "installed" : "reinstalled"}: ${(e as Error).message}` });
+    }
+    qc.invalidateQueries({ queryKey: ["deploy", "platform"] });
   };
-  const agents = (q.data?.agents ?? []).filter((a) => !a.name.startsWith("tossi-nms/")).map(asRow);
-  const ran = (q.data?.agents ?? []).filter((a) => a.name.startsWith("tossi-nms/")).map(asRow);
+
+  // the summary: what runs, what is stopped, what has a problem, what is not installed
+  const words = parts.map(partWord);
+  const nRun = words.filter(([, t]) => t === "ok").length;
+  const nBad = words.filter(([, t]) => t === "danger").length;
+  const nOff = parts.filter((p) => p.state === "off" && !p.auto).length;
+  const nMissing = parts.filter((p) => p.state === "missing").length + list.filter((pr) => productStep(pr, pq.data)?.action === "install").length;
+  const masterUp = parts.some((p) => p.id === "tossi-anaf/master-agent" && p.state === "running");
+  const title = !q.data
+    ? failed(q) ? "The parts cannot be read" : "Reading the parts"
+    : !masterUp
+      ? "TOSSI Agents are not running"
+      : nBad
+        ? `${nBad} ${nBad === 1 ? "part has" : "parts have"} a problem`
+        : nMissing
+          ? `${nMissing} ${nMissing === 1 ? "part is" : "parts are"} not installed`
+          : nOff
+            ? `${nOff} ${nOff === 1 ? "part is" : "parts are"} turned off`
+            : "Everything is running";
+  const tallies: Tally[] = [
+    { k: "run", label: "Running", n: q.data ? nRun : null, tone: nRun ? "ok" : undefined, means: `Of ${parts.length} parts` },
+    { k: "off", label: "Turned off", n: q.data ? nOff : null, means: nOff ? "Turn them on below" : "None" },
+    { k: "bad", label: "Problems", n: q.data ? nBad : null, tone: nBad ? "danger" : undefined, means: nBad ? "See the parts below" : "None" },
+    { k: "missing", label: "Not installed", n: pq.data ? nMissing : null, tone: nMissing ? "warn" : undefined, means: nMissing ? "Install them below" : "None" },
+  ];
+  const lines = [
+    q.data && !masterUp ? (admin ? "Reinstall TOSSI Agents below to bring them back. Incidents and settings are kept." : "An admin can reinstall them from this page.") : "",
+    "Every part of TOSSI on this server, by product. This page works when the agents themselves are down.",
+    admin ? "" : "Only an admin can turn parts on or off, or install them.",
+  ];
 
   return (
-    <Card style={{ marginTop: 16 }}>
-      <CardHead title="Control" meta={<span className="t-faint">every agent on this server, on or off; works when the agents themselves are down</span>} />
-      <div className="t-card__body t-stack" style={{ gap: 18 }}>
-        {failed(q) && <div className="t-banner t-banner--down"><span>{(q.error as Error)?.message}. On the server: <span className="t-mono">sudo systemctl restart tossi-agent-control.socket</span>.</span></div>}
-        {(q.data?.errors ?? []).map((e) => <div key={e} className="t-banner t-banner--warn"><span>{e}</span></div>)}
-        {note && <div className={`t-banner ${note.ok ? "t-banner--ok" : "t-banner--warn"}`}><span>{note.text}</span></div>}
-        {ask && (
-          <div className="t-banner t-banner--warn t-ctl__ask">
-            <span>{`Turn off ${ask.name}? It stays off until it is turned on here${ask.fleet ? ", or the MDO starts it again for its stack" : ""}.`}</span>
-            <span className="t-row" style={{ gap: 6 }}>
-              <button type="button" className="t-btn t-btn--danger t-btn--sm" onClick={() => run(ask, "stop")}>Turn off</button>
-              <button type="button" className="t-btn t-btn--sm" onClick={() => setAsk(null)}>Keep on</button>
-            </span>
-          </div>
-        )}
-        <Installation admin={admin} />
-        {!q.data && !failed(q) && <span className="t-faint">Reading…</span>}
-        <Group title="Deploy agents and services" rows={services} admin={admin} busy={busy} onToggle={toggle} />
-        <Group title="TOSSI Agents" rows={agents} admin={admin} busy={busy} onToggle={toggle} />
-        <Group title="RAN layer agents" rows={ran} admin={admin} busy={busy} onToggle={toggle} />
-      </div>
-    </Card>
+    <div className="t-smo-page t-ctl2-page">
+      <Summary id="ctl-head" title={title} lines={lines} tallies={tallies} />
+      {failed(q) && (
+        <div className="t-smo-note is-bad">
+          {`${(q.error as Error)?.message}. Turning parts on and off needs TOSSI Agent Control. On the server, run `}
+          <span className="t-mono">sudo systemctl restart tossi-agent-control.socket</span>.
+        </div>
+      )}
+      {(q.data?.errors ?? []).map((e) => <div key={e} className="t-smo-note is-warn">{e}</div>)}
+      {pq.isError && <div className="t-smo-note is-warn">{`${(pq.error as Error).message}. Installing and reinstalling need the core deploy agent.`}</div>}
+      {pq.data && !pq.data.installed && <div className="t-smo-note is-warn">This server was not set up with ./tossi install, so parts cannot be installed or reinstalled from here. Run it once on the server.</div>}
+      {note && <div className={`t-smo-note ${note.ok ? "is-ok" : "is-bad"}`} role="status">{note.text}</div>}
+
+      {list.map((pr) => {
+        const st = productStep(pr, pq.data);
+        const running = st?.job?.state === "running";
+        const head = productWord(pr, st);
+        const verb = st?.action === "install" ? "Install" : "Reinstall";
+        // the button stands out only when the product is not installed: a part turned off is turned on with its switch
+        const urgent = st?.action === "install";
+        const action = st && (
+          <ConfirmAction
+            label={running ? `${head[0]}…` : verb}
+            className={`t-btn t-btn--sm${urgent ? " t-btn--primary" : ""}`}
+            disabled={!admin || running}
+            title={admin ? undefined : "Only an admin installs and reinstalls"}
+            question={`${verb} ${pr.name}?`}
+            detail={st.action === "install"
+              ? "It is installed on this server. This takes a few minutes."
+              : "It is put back as the release has it: parts that were turned off, deleted or changed come back. Its data and settings are kept. This takes a few minutes."}
+            yes={`Yes, ${verb.toLowerCase()}`}
+            danger={false}
+            onConfirm={() => reinstall(pr, st.action)}
+          />
+        );
+        return (
+          <Section key={pr.key} pr={pr} state={<State tone={head[1]}>{head[0]}</State>} action={action}>
+            {st?.job?.state === "failed" && (
+              <div className="t-smo-note is-bad t-ctl2__note">{`The last ${st.job.action === "install" ? "install" : "reinstall"} did not finish: ${st.job.why || "see the deploy agent's log"}`}</div>
+            )}
+            {pr.parts.length ? (
+              <table className="t-alm-table t-ctl2__table">
+                <thead>
+                  <tr>
+                    <th scope="col">Part</th>
+                    <th scope="col">State</th>
+                    <th scope="col">What it does</th>
+                    <th scope="col">On</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pr.parts.map((p) => {
+                    const [w, t] = partWord(p);
+                    const doing = busy === p.id;
+                    return (
+                      <tr key={p.id}>
+                        <td className="t-ctl2__name">{p.name}</td>
+                        <td className="t-ctl2__state">
+                          <State tone={doing ? "warn" : t}>{doing ? (p.on ? "Turning off" : "Turning on") : w}</State>
+                        </td>
+                        <td className="t-ctl2__what">
+                          {p.what}
+                          {p.why && <span className="t-ctl2__why">{p.why}</span>}
+                          {p.auto && <span className="t-ctl2__auto">{p.id.endsWith("/tossi-anaf-sandbox") ? "Off unless it is turned on in the install settings." : "Runs by itself while its stack runs."}</span>}
+                        </td>
+                        <td className="t-ctl2__switch">{p.switchable && <Switch p={p} admin={admin} busy={!!busy} onTurn={(v) => turn(p, v)} />}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <p className="t-ctl2__empty">{q.data ? `Not installed on this server.${st && admin ? " Install it with the button above." : ""}` : "Reading…"}</p>
+            )}
+          </Section>
+        );
+      })}
+    </div>
   );
 }

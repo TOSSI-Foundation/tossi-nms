@@ -170,7 +170,7 @@ export function AgentsOffline({ what, bar = "navy" }: { what: string; bar?: Bar 
             </>
           }
         >
-          {`TOSSI Agents not answering (${why}). An admin can redeploy them from here; incidents and settings are kept.`}
+          {`TOSSI Agents not answering (${why}). An admin can reinstall them from here; incidents and settings are kept.`}
         </Empty>
       </Card>
     );
