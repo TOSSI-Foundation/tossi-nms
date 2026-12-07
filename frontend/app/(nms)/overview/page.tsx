@@ -1668,7 +1668,8 @@ function Summary({ v, fresh, ledger, sev, stacks, path }: { v: VerdictModel; fre
             {v.causes.slice(0, MAX).map((c) => (
               <li key={c.key}>
                 <Link href={c.href}>
-                  <span className="t-ovb-sum__where">{c.label}</span>
+                  {/* the hidden ":" and space make it read (aloud, and by the copilot) "TOSSI Core: SMF ...", never "TOSSI CoreSMF ..." */}
+                  <span className="t-ovb-sum__where">{c.label}<span className="t-readsep">{":\u00a0"}</span></span>
                   {upperFirst(dots(c.text))}
                 </Link>
               </li>
@@ -1851,7 +1852,7 @@ function StatusHead({ v, waitingTotal, nothingWaits, stacks, fresh, compact }: {
               {v.causes.map((c) => (
                 <li key={c.key}>
                   <Link href={c.href}>
-                    <b>{c.label}</b>
+                    <b>{c.label}<span className="t-readsep">{":\u00a0"}</span></b>
                     <span>{c.text}</span>
                     <Icon.chevronRight size={14} />
                   </Link>

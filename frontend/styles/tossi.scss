@@ -5977,3 +5977,6 @@ button.t-orch__row {
 .t-planterm__end.is-cancel { background: transparent; color: #f6c177; border: 1px solid #8a6a2f; }
 .t-steps__part[class*="is-"] { color: var(--text-muted); }
 .t-steps__row.is-running .t-steps__part { color: var(--selected); }
+
+/* text that is read (screen readers, the copilot's page text) but not seen: inline, so it stays on its line */
+.t-readsep { font-size: 0; }
