@@ -4,15 +4,15 @@
 'use client'
 /**
  * react-router's hooks as the ported skyline screens use them, on Next's router, with skyline's routes mapped to the
- * NMS pages (TossiRAN > Scenes, Scenario builder; ISAC > Simulation, RT simulation).
+ * NMS pages (TOSSI RAN > Scenes, Scenario builder; ISAC > Simulation, RT simulation).
  */
 import { usePathname, useRouter, useSearchParams as useNextSearchParams } from 'next/navigation'
 import { useCallback, useMemo } from 'react'
 
 const ROUTES: [RegExp, string][] = [
   [/^\/builder(?=$|[?#])/, '/ran/scenario-builder'],
-  [/^\/sensing\/sionna(?=$|[?#])/, '/isac?view=rt'],
-  [/^\/sensing\/live(?=$|[?#])/, '/isac?view=sim'],
+  [/^\/sensing\/sionna(?=$|[?#])/, '/ran/isac?view=rt'],
+  [/^\/sensing\/live(?=$|[?#])/, '/ran/isac?view=sim'],
   [/^\/scenes(?=$|[?#])/, '/ran/scenes'],
 ]
 

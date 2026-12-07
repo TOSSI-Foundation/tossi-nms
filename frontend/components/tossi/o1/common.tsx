@@ -14,7 +14,7 @@ export function O1Problem({ error, what }: { error: Error | null; what: string }
   return (
     <Card>
       <CardHead title="TOSSI O1 not answering" />
-      <Empty icon="coordinator" title={`No ${what}`}>
+      <Empty icon="coordinator" title={`Cannot read ${what}`}>
         {error?.message
           ? `${error.message} The O1 agent is set with TOSSI_O1_URL on the NMS; check it runs and that this NMS has its token.`
           : "The O1 agent did not answer."}

@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Card, CardHead } from "@/components/tossi/ui";
+import { Step } from "@/components/tossi/smo/common";
 import { ServerCard } from "@/components/tossi/smo/ServerCard";
 import { Icon } from "@/components/tossi/Icon";
 import { RAN_RULE, orderServers, ricApi, serverBadge, sharedNotice, useRicAdmin, useRicRefresh, useServers, useTargets, isRanServer, type ServerLook, type Servers } from "@/utils/ric/api";
@@ -49,42 +49,50 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
   };
 
   return (
-    <Card>
-      <CardHead
-        title="1 · Where to install it"
-        meta="The RIC is 14 pods. It may share a server with the SMO, and with the RAN (a warning). A cluster that already runs other things is allowed, and checked."
-        actions={
-          <button type="button" className="t-btn t-btn--sm" disabled={looking || servers.isFetching} onClick={lookAgain}>
-            <Icon.check size={15} /> {looking || servers.isFetching ? "Looking…" : "Look again"}
-          </button>
-        }
-      />
-      <div className="t-card__body t-stack" style={{ gap: 12 }}>
+    <Step
+      n={1}
+      id="ric-s1"
+      title="Where to install it"
+      note="The RIC is 14 pods. It may share a server with the SMO, and with the RAN (a warning). A cluster that already runs other things is allowed, and checked."
+      actions={
+        <button type="button" className="t-btn t-btn--sm" disabled={looking || servers.isFetching} onClick={lookAgain}>
+          <Icon.check size={15} /> {looking || servers.isFetching ? "Looking…" : "Look again"}
+        </button>
+      }
+    >
+      <div className="t-core-sec__body t-smo-stepbody">
         {servers.isPending ? (
-          <span className="t-faint">Looking at the servers (read-only; each one is asked over SSH)…</span>
+          <p className="t-smo-quiet">Looking at the servers (read-only; each one is asked over SSH).</p>
         ) : servers.error && !servers.data ? (
           <div className="t-banner t-banner--down">{servers.error.message}</div>
         ) : (
           <div className="t-smo-servers" role="radiogroup" aria-label="The server the RIC goes on">
             {list.map((s) => {
-              const never = false;   // a RAN server is allowed, with a warning (operator 2026-11-29)
+              const never = false; // a RAN server is allowed, with a warning (operator 2026-11-29)
               return (
-                <ServerCard key={s.name} s={s} badge={serverBadge(s)} on={s.name === selected} never={never} rule={RAN_RULE}
+                <ServerCard
+                  key={s.name}
+                  s={s}
+                  badge={serverBadge(s)}
+                  on={s.name === selected}
+                  never={never}
+                  rule={RAN_RULE}
                   disabled={!admin || !!disabled || never}
                   why={never ? RAN_RULE : disabled ? "A job is running: the server cannot be changed now" : admin ? undefined : why}
-                  onChoose={() => choose(s.name)} />
+                  onChoose={() => choose(s.name)}
+                />
               );
             })}
           </div>
         )}
         {err && <div className="t-banner t-banner--down">{err}</div>}
         {isRanServer(chosen) && (
-          <div className="t-banner t-banner--warn">
+          <div className="t-smo-note is-warn">
             <b>This server runs the RAN.</b> The RIC can go here too: it shares the server&rsquo;s CPU and memory with the RAN.
           </div>
         )}
         {notice && (
-          <div className="t-banner t-banner--warn t-smo-notice">
+          <div className="t-smo-note is-warn">
             <b>{notice.title}</b>
             <ul>
               {notice.lines.map((l) => (
@@ -93,10 +101,8 @@ export function RicServers({ disabled }: { disabled?: boolean }) {
             </ul>
           </div>
         )}
-        {!servers.isPending && list.length === 1 && (
-          <span className="t-faint">Only one server is listed. Another server shows up here once it is added on the Servers page.</span>
-        )}
+        {!servers.isPending && list.length === 1 && <p className="t-smo-quiet">Only one server is listed. Another server shows up here once it is added on the Servers page.</p>}
       </div>
-    </Card>
+    </Step>
   );
 }

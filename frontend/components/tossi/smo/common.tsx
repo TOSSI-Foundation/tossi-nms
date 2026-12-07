@@ -13,7 +13,7 @@ export function SmoProblem({ error, what }: { error: Error | null; what: string 
   return (
     <Card>
       <CardHead title="TOSSI SMO not answering" />
-      <Empty icon="coordinator" title={`No ${what}`}>
+      <Empty icon="coordinator" title={`Cannot read ${what}`}>
         {error?.message
           ? `${error.message} The SMO agent is set with TOSSI_SMO_URL on the NMS; check it runs and that this NMS has its token.`
           : "The SMO agent did not answer."}
@@ -111,7 +111,7 @@ const LINE: [RegExp, string][] = [
   [/^\$\s|^\.\/|^git |^kubectl |^helm /, "is-cmd"],
 ];
 
-/** A log in the dark terminal: follows the end unless you scroll up. */
+/** A log on a light sheet (the terminal's colours, light): follows the end unless you scroll up. */
 export function SmoTerm({ text, title, state }: { text: string; title: ReactNode; state?: string }) {
   const ref = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
@@ -119,7 +119,7 @@ export function SmoTerm({ text, title, state }: { text: string; title: ReactNode
     if (follow.current && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [text]);
   return (
-    <div className="t-term">
+    <div className="t-term t-term--light">
       <div className="t-term__head">
         <span className="t-ran-term__title">{title}</span>
         {state && <span className="t-term__state">{state}</span>}
@@ -173,3 +173,24 @@ export function FoldCard({ id, title, meta, children }: { id: string; title: str
     </Card>
   );
 }
+
+/** A step of a deploy or a setup: its number, its name and a note, its actions at the right (O1 Setup, SMO Deploy). */
+export function Step({ n, id, title, note, actions, children }: { n: number; id: string; title: ReactNode; note?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="t-core-sec t-smo-step" aria-labelledby={id}>
+      <div className="t-core-sec__head">
+        <h2 id={id}>
+          <span className="t-smo-step__n" aria-hidden>
+            {n}
+          </span>
+          <span className="u-off-screen">{`Step ${n}: `}</span>
+          {title}
+        </h2>
+        {note && <p>{note}</p>}
+        {actions && <span className="t-smo-step__act">{actions}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+

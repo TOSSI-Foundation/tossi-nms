@@ -25,7 +25,7 @@ const OUTCOME: Record<Outcome, { label: string; tone: Tone }> = {
   failed: { label: "Failed", tone: "danger" },
 };
 const what = (j: JournalEntry) => (j.key ? actionWords(j.key, { failed: j.result !== "ok", noop: j.noop }) : j.action);
-const where = (j: JournalEntry) => [j.server, (j.touches ?? []).map((t) => (t === "upf" ? "UPF" : t)).join(", ")].filter(Boolean).join(" · ") || j.target || "—";
+const where = (j: JournalEntry) => [j.server, (j.touches ?? []).map((t) => (t === "upf" ? "UPF" : t)).join(", ")].filter(Boolean).join(", ") || j.target || "—";
 
 // The shown rows as CSV, for an audit or a ticket. A cell that starts like a formula is quoted with a leading
 // apostrophe, so a spreadsheet shows it instead of running it.
@@ -129,7 +129,7 @@ export function JournalView({ head }: { head: ReactNode }) {
         />
         <input className="t-input t-jrn-find" type="search" aria-label="Find in the journal" placeholder="Find an action, server, problem or command" value={find} onChange={(e) => setFind(e.target.value)} />
         {fault && (
-          <Link className="t-chipbtn is-on" href="/changes?view=history" title="Show the actions on every check" style={{ height: "auto", minHeight: 24, whiteSpace: "normal", textDecoration: "none" }}>
+          <Link className="t-chipbtn is-on" href="/agents/changes?view=history" title="Show the actions on every check" style={{ height: "auto", minHeight: 24, whiteSpace: "normal", textDecoration: "none" }}>
             Only: {faultText} <Icon.x size={13} />
           </Link>
         )}
@@ -143,7 +143,7 @@ export function JournalView({ head }: { head: ReactNode }) {
                 : fault
                 ? "No action on this check is in the journal."
                 : site !== ALL_SITES
-                  ? `No action on ${site} is on record; with All sites picked in the top bar, the journal shows every server.`
+                  ? `No action on ${site} is on record; with All sites selected in the top bar, the journal shows every server.`
                   : "No action on the network is on record yet."
               : "No entry matches these filters."}
           </Empty>
@@ -170,7 +170,7 @@ export function JournalView({ head }: { head: ReactNode }) {
                 return (
                   <Fragment key={id}>
                     <tr>
-                      <td className="t-num" style={{ whiteSpace: "nowrap", fontSize: 15.5 }} title={`${stampZ(j.at)} · ${ago(j.at, now)}`}>
+                      <td className="t-num" style={{ whiteSpace: "nowrap", fontSize: 15.5 }} title={`${stampZ(j.at)}, ${ago(j.at, now)}`}>
                         {stamp(j.at)}
                       </td>
                       <td style={{ whiteSpace: "nowrap" }}>
@@ -192,7 +192,7 @@ export function JournalView({ head }: { head: ReactNode }) {
                         )}
                         {j.faultText && (
                           <div className="t-cell-sub">
-                            For: {j.incidentId ? <Link href={`/incidents?id=${encodeURIComponent(j.incidentId)}`}>{j.faultText}</Link> : j.faultText}
+                            For: {j.incidentId ? <Link href={`/agents/incidents?id=${encodeURIComponent(j.incidentId)}`}>{j.faultText}</Link> : j.faultText}
                           </div>
                         )}
                       </td>

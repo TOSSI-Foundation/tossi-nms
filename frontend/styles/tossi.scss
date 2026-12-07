@@ -4,6 +4,8 @@
 @use "tokens";
 @use "console";
 @use "overview";
+@use "overview3";
+@use "overview-glass";
 @use "ml";
 @use "con-net";
 @use "con-agents";
@@ -14,51 +16,87 @@
 @use "ran-ops";
 @use "ran-tabs";
 @use "help";
+@use "alarms";
+@use "deploy";
+@use "subscribers";
+@use "core";
+@use "topology";
+@use "fleet";
+@use "copilot";
 @use "skyline";
 @use "ai-studio";
 @use "smo";
+@use "shell";
 
-/* Nunito, the previous TOSSI NMS's font (self-hosted, OFL: public/fonts/Nunito-LICENSE.txt) */
+/* IBM Plex Sans (text) and IBM Plex Mono (numbers, identifiers, times), chosen by the operator 2026-12-04:
+   self-hosted, latin, OFL (public/fonts/IBMPlex-LICENSE.txt) */
 @font-face {
-  font-family: "Nunito";
-  src: url("/fonts/nunito-latin-400-normal.woff2") format("woff2");
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-300.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-300.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-400.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Nunito";
-  src: url("/fonts/nunito-latin-500-normal.woff2") format("woff2");
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-500.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Nunito";
-  src: url("/fonts/nunito-latin-600-normal.woff2") format("woff2");
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-600.woff2") format("woff2");
   font-weight: 600;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Nunito";
-  src: url("/fonts/nunito-latin-700-normal.woff2") format("woff2");
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-700.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "Nunito";
-  src: url("/fonts/nunito-latin-800-normal.woff2") format("woff2");
-  font-weight: 800;
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
+  font-weight: 500 700;
   font-style: normal;
   font-display: swap;
 }
 
-
-/* TOSSI NMS styles: flat neutral surfaces, TOSSI navy for the chrome and for
-   actions, TOSSI teal for "where you are" and for data, status colours for
-   status only. Fonts: Manrope for text, Roboto Mono for identifiers. */
+/* TOSSI NMS styles, H2 design language: a black system bar, light square panels, one TOSSI teal for actions and
+   "where you are", status colours for status only. Fonts: IBM Plex Sans for text, IBM Plex Mono for numbers,
+   identifiers and times. */
 
 /* ---------------------------------------------------------------- base */
 
@@ -89,25 +127,25 @@ body > div:has(> .p-modal) :is(p, input, select, textarea, button, label, table)
 .t-skin h4,
 body > div:has(> .p-modal) :is(h1, h2, h3, h4) {
   font-family: var(--font-sans) !important;
-  font-weight: 700 !important;
+  font-weight: 500 !important;
   color: var(--heading);
 }
-/* Vanilla's bold is 550; bold text is 700, as in the previous NMS */
+/* bold text is semibold, as Ericsson's (Vanilla's own is 550) */
 .t-skin :is(b, strong) {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 body {
-  font-size: 15.5px;
-  font-weight: 500;            /* Nunito's 400 reads thin on screens (the previous NMS used 500) */
-  line-height: 22px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 .t-skin a {
   color: var(--text-link);
-  font-weight: 500;
+  font-weight: inherit;
   text-decoration: none;
 }
 /* links inside running text are underlined so they don't rely on colour alone */
@@ -123,14 +161,14 @@ body {
 .t-skin code,
 .t-skin pre {
   font-family: var(--font-mono) !important;
-  font-weight: 500;
+  font-weight: 400;
 }
 .t-mono {
-  font-size: 14.5px;
+  font-size: 13px;
 }
 .t-skin :is(input, textarea, p, b, strong).t-mono {
   font-family: var(--font-mono) !important;
-  font-weight: 500;
+  font-weight: 400;
 }
 .t-num {
   font-variant-numeric: tabular-nums;
@@ -181,445 +219,8 @@ body {
   --card-coat: transparent;
 }
 
-/* --------------------------------------------------------------- shell */
+/* --------------------------------------------------------------- shell: styles/_shell.scss */
 
-.t-app {
-  display: flex;
-  min-height: 100vh;
-  background: var(--app-bg);
-}
-
-.t-sidebar-wrap {
-  width: var(--sidebar-w);
-  flex: 0 0 var(--sidebar-w);
-  background-color: var(--sidebar-bg);
-  background-image: var(--sidebar-bg-image, none);
-  border-right: 1px solid var(--sidebar-edge);
-  z-index: 20;
-  transition: width 0.2s ease, flex-basis 0.2s ease;
-  &.is-collapsed {
-    width: var(--sidebar-w-collapsed);
-    flex-basis: var(--sidebar-w-collapsed);
-  }
-}
-.t-sidebar {
-  width: 100%;
-  height: 100vh;
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 8px 0 12px;
-  color: var(--sidebar-text);
-  -webkit-font-smoothing: antialiased;   /* light text on the dark band: crisp, not heavy */
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  overflow-y: auto;
-  overflow-x: hidden;
-  /* its own thin scrollbar in sidebar colours, not the page's grey one */
-  scrollbar-width: thin;
-  scrollbar-color: var(--sidebar-badge-bg) transparent;
-  &::-webkit-scrollbar {
-    width: 8px;
-  }
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  &::-webkit-scrollbar-thumb {
-    background-color: var(--sidebar-badge-bg);
-  }
-}
-
-/* brand row: 8px sidebar padding + 64px = 72px, the top bar's bottom (it sits 8px down + 64px tall), so its divider lines up with
-   the top bar's bottom border; the 36px logo sits centred at y=26 */
-.t-sidebar__top {
-  box-sizing: border-box;
-  flex: 0 0 auto;
-  height: 64px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px 7px 16px;
-  border-bottom: 1px solid var(--sidebar-divider);
-  margin-bottom: 14px;   /* room between the brand row and the first item */
-}
-.t-sidebar.is-collapsed .t-sidebar__top {
-  height: auto;
-  flex-direction: column;
-  padding: 0 0 12px;
-}
-.t-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-  text-decoration: none !important;
-}
-/* the logo as drawn, on a thin white edge so its navy ring stays visible on the navy sidebar */
-.t-brand__logo {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  border-radius: 50%;
-  background: #fff;
-  padding: 2px;
-  display: block;
-  object-fit: contain;
-}
-.t-brand__text {
-  min-width: 0;
-}
-.t-brand__name {
-  font-size: 19px;
-  font-weight: 700;
-  line-height: 22px;
-  color: var(--sidebar-text-strong);
-}
-.t-brand__sub {
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 17px;
-  color: var(--sidebar-muted);
-  white-space: nowrap;
-}
-
-/* scoped to the sidebar so it outranks Vanilla's button[aria-expanded="true"] fill */
-.t-sidebar .t-collapse {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--sidebar-divider);
-  background: transparent;
-  color: var(--sidebar-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  margin: 0;
-  transition: background-color 0.12s ease, color 0.12s ease;
-  &:hover,
-  &:active {
-    background-color: var(--sidebar-hover);
-    border-color: var(--sidebar-divider);
-    color: var(--sidebar-text-strong);
-  }
-}
-
-/* Nav sections: a header button that folds the section, then its items. The
-   header sits on the item grid: chevron in the icon column, label in the text
-   column, a folded section's badge sum where the item badges sit. */
-.t-nav__group + .t-nav__group {
-  margin-top: 16px;
-}
-.t-sidebar.is-collapsed .t-nav__group + .t-nav__group {
-  margin-top: 0;
-}
-.t-sidebar .t-nav__list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  > li {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  &[hidden] {
-    display: none;
-  }
-}
-.t-sidebar .t-nav__head {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  width: calc(100% - 20px);
-  min-height: 28px;
-  margin: 0 10px 4px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--sidebar-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;   /* section names quieter than the items they hold */
-  line-height: 16px;
-  text-align: left;
-  white-space: nowrap;
-  overflow: visible;
-  cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
-  &:hover {
-    background-color: var(--sidebar-hover);
-    color: var(--sidebar-text-strong);
-  }
-  /* the section holding the current page stays open, so its header does nothing */
-  &[aria-disabled="true"] {
-    cursor: default;
-    &:hover {
-      background-color: transparent;
-      color: var(--sidebar-muted);
-    }
-  }
-}
-.t-nav__chev {
-  width: 22px;
-  height: 16px;
-  flex: 0 0 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  svg {
-    transition: transform 0.12s ease;
-  }
-}
-.t-nav__head[aria-expanded="false"] .t-nav__chev svg {
-  transform: rotate(-90deg);
-}
-/* locked open (it holds the current page): the chevron dims so it does not look foldable */
-.t-nav__head[aria-disabled="true"] .t-nav__chev {
-  opacity: 0.4;
-}
-.t-nav__headtext {
-  flex: 1;
-  min-width: 0;
-  white-space: normal;      /* a long section name wraps onto a 2nd line, never cut to "…" (operator 2026-11-29) */
-  overflow-wrap: anywhere;
-  padding-block: 6px;
-}
-/* Before React has read the saved nav state (.is-ready), the first paint of a hard load
-   shows it from the attributes Sidebar's inline script put on <html>: a folded section's
-   list is already hidden, unless it holds the current page. Ids as in Sidebar.tsx. */
-@each $id in core, ran, smo, ric, apps, apps-rapps, agents, ml, system {
-  html[data-nav-folded~="#{$id}"] .t-sidebar-wrap:not(.is-ready) [data-nav-section="#{$id}"] {
-    > .t-nav__list {
-      display: none;
-    }
-    .t-nav__chev svg {
-      transform: rotate(-90deg);
-    }
-  }
-}
-/* saved icon-only: the sidebar keeps the narrow width from the start, its full-width
-   contents unseen until the icon-only nav replaces them */
-html[data-nav-collapsed] .t-sidebar-wrap:not(.is-ready) {
-  width: var(--sidebar-w-collapsed);
-  flex-basis: var(--sidebar-w-collapsed);
-  > .t-sidebar {
-    visibility: hidden;
-  }
-}
-// a divider above an item, between the groups of one section: brighter than the section dividers, so it reads
-.t-nav__list > li.t-nav__gap::before {
-  content: "";
-  display: block;
-  margin: 8px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.35);
-}
-/* collapsed to icons, folding is ignored; a short divider keeps the sections apart */
-.t-nav__sep {
-  height: 0;
-  margin: 12px 16px;
-  border-top: 1px solid var(--sidebar-divider);
-}
-.t-nav__item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 34px;
-  margin: 0 10px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 20px;
-  color: var(--sidebar-text) !important;
-  white-space: nowrap;
-  text-decoration: none !important;
-  transition: background-color 0.12s ease, color 0.12s ease;
-  &:hover {
-    background-color: var(--sidebar-hover);
-  }
-  &.is-active {
-    background-color: var(--sidebar-active-bg);
-    color: var(--sidebar-text-strong) !important;
-    font-weight: 700;
-    &::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 6px;
-      bottom: 6px;
-      width: 3px;
-      border-radius: 0 2px 2px 0;
-      background: var(--sidebar-indicator);
-    }
-  }
-}
-.t-nav__icon {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  color: inherit;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.t-nav__text {
-  flex: 1;
-  min-width: 0;
-}
-.t-sidebar.is-collapsed .t-nav__item {
-  justify-content: center;
-  margin-left: 12px;
-  margin-right: 12px;
-  padding: 0;
-}
-.t-nav__badge {
-  margin-left: auto;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--sidebar-badge-bg);
-  color: var(--sidebar-text-strong);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.t-sidebar.is-collapsed .t-nav__badge {
-  position: absolute;
-  top: 0;
-  right: 0;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-}
-.t-sidebar__foot {
-  margin-top: auto;
-  padding: 8px 8px 0;
-  border-top: 1px solid var(--sidebar-divider);
-}
-/* stacked on the nav item grid: icon at x=21, label at x=50 */
-.t-sidebar__links {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-  a {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 28px;
-    padding: 0 10px;
-    border-radius: var(--radius-md);
-    font-size: 14.5px;
-    font-weight: 500;
-    line-height: 18px;
-    color: var(--sidebar-muted) !important;
-    white-space: nowrap;
-    text-decoration: none !important;
-    transition: background-color 0.12s ease, color 0.12s ease;
-    &:hover {
-      background-color: var(--sidebar-hover);
-      color: var(--sidebar-text-strong) !important;
-    }
-    svg {
-      flex: 0 0 16px;
-      margin: 0 3px;
-    }
-  }
-}
-.t-sidebar.is-collapsed .t-sidebar__links {
-  flex-direction: column;
-  align-items: stretch;
-  a {
-    justify-content: center;
-    margin: 0 4px;
-    padding: 0;
-  }
-}
-.t-sidebar__sign {
-  margin-top: 2px;
-  padding: 0 10px 0 42px;
-  border-radius: var(--radius-md);
-  font-size: 14.5px;
-  font-weight: 500;
-  line-height: 28px;
-  color: var(--sidebar-muted) !important;
-  transition: color 0.12s ease;
-  &:hover {
-    color: var(--sidebar-text-strong) !important;
-  }
-}
-
-.t-sidebar a:focus-visible,
-.t-sidebar button:focus-visible {
-  outline: 2px solid var(--sidebar-focus);
-  outline-offset: 2px;
-}
-/* keep a focused item's outline above its neighbours */
-.t-sidebar .t-nav__item:focus-visible,
-.t-sidebar .t-nav__head:focus-visible {
-  position: relative;
-  z-index: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .t-sidebar-wrap,
-  .t-nav__item,
-  .t-sidebar .t-nav__head,
-  .t-nav__chev svg,
-  .t-collapse,
-  .t-sidebar__links a,
-  .t-sidebar__sign {
-    transition: none;
-  }
-}
-
-.t-main {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-  isolation: isolate;
-  overflow-x: clip;
-}
-.t-page {
-  padding: 16px 32px 48px;
-  max-width: 1520px;
-}
-.t-page > .t-card + .t-card, .t-page > .t-card + .t-grid, .t-page > .t-grid + .t-card, .t-page > .t-seg + .t-card { margin-top: 16px; }
-
-/* ---------------------------------------------------------- top bar */
-
-/* A full-width strip: out to the sidebar on the left and to the viewport edge
-   on the right (.t-main clips the overflow); the items stay on the page grid. */
-.t-topbar {
-  position: relative;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  height: 64px;   /* = sidebar padding 8px + brand row 56px */
-  margin: -16px calc(-32px - 100vw) 0 -32px;
-  padding: 0 calc(32px + 100vw) 0 32px;
-  background: var(--topbar-bg);
-  border-bottom: 1px solid var(--card-edge);
-}
 .t-topbtn {
   height: 32px;
   min-width: 32px;
@@ -629,7 +230,7 @@ html[data-nav-collapsed] .t-sidebar-wrap:not(.is-ready) {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   cursor: pointer;
@@ -649,19 +250,6 @@ button.t-topbtn:hover,
   color: var(--ink);
   background: var(--surface-hover);
   border-color: transparent;
-}
-/* the site selector is a control, so it is outlined */
-.t-topbar > :first-child .t-topbtn,
-.t-auth__theme .t-topbtn {
-  padding: 0 10px;
-  color: var(--ink);
-  background: var(--surface);
-  border-color: var(--border-strong);
-  &:hover,
-  &.is-open {
-    background: var(--surface-hover);
-    border-color: var(--input-border);
-  }
 }
 .t-topbtn__dot {
   position: absolute;
@@ -703,7 +291,7 @@ button.t-topbtn:hover,
   width: 340px;
   padding: 4px 0;
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
@@ -729,7 +317,7 @@ button.t-topbtn:hover,
   border: none;
   background: transparent;
   color: var(--ink) !important;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 500 !important;
   line-height: 20px;
   text-align: left;
@@ -751,51 +339,35 @@ button.t-topbtn:hover,
 }
 .t-popover__note {
   padding: 8px 12px;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
 }
 
 /* ------------------------------------------------------- page header */
 
-/* Tall enough for a title and a two-line subtitle, so content starts at the
-   same height on every page. */
+/* What a page says about itself and its actions, at its top; its title is in the app bar (H2). */
 .t-pagehead {
-  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  min-height: 112px;
-  margin: 0;
-  padding: 24px 0 16px;
+  margin: 0 0 16px;
+  padding: 0;
   flex-wrap: wrap;
 }
-.t-pagehead .t-pagehead__title {
-  font-family: var(--font-sans) !important;
-  font-size: 24px;
-  font-weight: 600 !important;
-  line-height: 28px;
-  letter-spacing: -0.01em;
-  color: var(--heading);
-  margin: 0;
-  padding: 0;
-}
 .t-pagehead__sub {
-  margin-top: 4px;
-  max-width: 72ch;
-  font-size: 15.5px;
-  font-weight: 500;
+  flex: 1 1 320px;
+  max-width: 90ch;
+  font-size: 13.5px;
   line-height: 20px;
   color: var(--text-muted);
 }
-/* centred on the title line (32px buttons on a 28px line) */
 .t-pagehead__actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: -2px;
 }
 .t-pagehead__actions .p-button {
   margin: 0 !important;
@@ -806,7 +378,7 @@ button.t-topbtn:hover,
 /* Panel: one flat definition; the bar= variants all look the same. */
 .t-card {
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   min-width: 0;
   overflow: hidden;
@@ -826,13 +398,13 @@ button.t-topbtn:hover,
 }
 .t-card__title {
   font-family: var(--font-sans);
-  font-size: 15.5px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 500;
   line-height: 20px;
   color: var(--heading);
 }
 .t-card__meta {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--text-muted);
@@ -843,7 +415,7 @@ button.t-topbtn:hover,
 
 .t-box {
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 12px 16px;
 }
@@ -864,7 +436,7 @@ a.t-box {
 }
 .t-drawer :has(> .t-box + .t-box):not(:has(> :not(.t-box))) {
   gap: 0 !important;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   > .t-box {
@@ -918,10 +490,6 @@ a.t-box {
   .t-page {
     padding: 12px 16px 40px;
   }
-  .t-topbar {
-    margin: -12px calc(-16px - 100vw) 0 -16px;
-    padding: 0 calc(16px + 100vw) 0 16px;
-  }
 }
 
 /* Stat tile: icon and label on the first line, the value and sub-line under
@@ -950,7 +518,7 @@ a.t-box {
 .t-stat__label {
   grid-column: 2;
   font-family: var(--font-sans);
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   white-space: nowrap;
@@ -961,16 +529,17 @@ a.t-box {
 .t-stat__value {
   grid-column: 1 / -1;
   margin-top: 4px;
-  font-size: 30px;
-  font-weight: 600;
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
   color: var(--ink);
-  line-height: 32px;
+  line-height: 36px;
   font-variant-numeric: tabular-nums;
 }
 .t-stat__sub {
   grid-column: 1 / -1;
   margin-top: 4px;
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--text-muted);
@@ -978,7 +547,7 @@ a.t-box {
 
 .t-kpi {
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 12px 16px;
   display: grid;
@@ -998,7 +567,7 @@ a.t-box {
     border-bottom: 0;
   }
   .t-card__title {
-    font-size: 17.5px;
+    font-size: 16px;
     line-height: 24px;
   }
   > .t-card__body {
@@ -1007,20 +576,22 @@ a.t-box {
 }
 .t-kpi__label {
   font-family: var(--font-sans);
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--text-muted);
 }
 .t-kpi__value {
+  font-family: var(--font-mono);
   font-size: 30px;
-  font-weight: 600;
+  font-weight: 300;
+  letter-spacing: -0.03em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  line-height: 32px;
+  line-height: 36px;
 }
 .t-kpi__unit {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-faint);
   margin-left: 4px;
@@ -1031,50 +602,50 @@ a.t-box {
   color: var(--text-faint);
 }
 
-/* Status pill: status fg on its bg, no outline. */
+/* Status tag (H2): a thin outline in the status colour, its icon and word in the status's text colour. */
 .t-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   height: 20px;
-  border-radius: 999px;
-  padding: 0 8px;
-  font-size: 13px;
+  border-radius: var(--radius-sm);
+  padding: 0 7px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  background: var(--idle-bg);
+  background: var(--surface);
   color: var(--idle-fg);
-  border: 1px solid transparent;
+  border: 1px solid var(--border-strong);
   svg {
     flex: 0 0 auto;
   }
   &--ok {
-    background: var(--ok-bg);
+    border-color: var(--ok-solid);
     color: var(--ok-fg);
   }
   &--warn {
-    background: var(--warn-bg);
+    border-color: var(--warn-solid);
     color: var(--warn-fg);
   }
   &--danger {
-    background: var(--danger-bg);
+    border-color: var(--danger-solid);
     color: var(--danger-fg);
   }
   &--info {
-    background: var(--info-bg);
+    border-color: var(--info-solid);
     color: var(--info-fg);
   }
   /* a fact about TOSSI, not a status */
   &--brand {
-    background: var(--surface);
-    border-color: var(--border-strong);
+    border-color: var(--ink);
     color: var(--heading);
   }
   /* an operator has to act: filled, never confused with a plain warning */
   &--rose {
     background: var(--attn-bg);
+    border-color: var(--attn-bg);
     color: var(--attn-fg);
   }
 }
@@ -1086,11 +657,11 @@ a.t-box {
   min-height: 24px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   color: var(--ink);
   white-space: nowrap;
 }
@@ -1101,13 +672,13 @@ a.t-box {
   justify-content: center;
   gap: 6px;
   min-height: 32px;
-  padding: 0 12px;
+  padding: 0 14px;
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--ink);
   background: var(--surface);
   color: var(--ink);
-  font-size: 15.5px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 400;
   cursor: pointer;
   white-space: nowrap;
   margin: 0;
@@ -1116,7 +687,7 @@ a.t-box {
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   &:hover {
     background: var(--surface-hover);
-    border-color: var(--input-border);
+    border-color: var(--ink);
   }
   &:focus-visible {
     outline: 2px solid var(--focus);
@@ -1137,6 +708,7 @@ a.t-box {
   }
   &--danger {
     color: var(--danger-fg);
+    border-color: var(--danger-solid);
     &:hover {
       background: var(--danger-bg);
       border-color: var(--danger-solid);
@@ -1145,17 +717,17 @@ a.t-box {
   &--ghost {
     border-color: transparent;
     background: transparent;
-    color: var(--text-muted);
+    color: var(--text-link);
     &:hover {
-      background: var(--surface-muted);
+      background: var(--surface-hover);
       border-color: transparent;
-      color: var(--ink);
+      color: var(--primary-hover);
     }
   }
   &--sm {
     min-height: 28px;
-    padding: 0 10px;
-    font-size: 14.5px;
+    padding: 0 11px;
+    font-size: 13px;
     line-height: 18px;
   }
   &:disabled,
@@ -1169,48 +741,58 @@ a.t-box {
   }
 }
 .t-skin a.t-btn {
-  font-weight: 500;
+  font-weight: 400;
 }
 
-/* Segmented control: a muted track; the chosen option is a raised white key. */
+/* Button group (H2, Ericsson's): square keys side by side; the chosen one is a dark key. */
 .t-seg {
   display: inline-flex;
-  padding: 2px;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--surface-muted);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 .t-seg__opt {
-  height: 28px;
-  padding: 0 12px;
-  font-size: 14.5px;
-  font-weight: 500;
+  position: relative;
+  height: 30px;
+  padding: 0 13px;
+  font-size: 13.5px;
+  font-weight: 400;
   line-height: 18px;
-  color: var(--text-muted);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--input-border);
+  border-radius: 0;
+  background: var(--surface);
   cursor: pointer;
-  margin: 0;
+  margin: 0 0 0 -1px;
   display: inline-flex;
   gap: 6px;
   align-items: center;
   transition: background-color 0.12s ease, color 0.12s ease;
+  &:first-child {
+    margin-left: 0;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  }
+  &:last-child {
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
   &:hover {
-    background: transparent;
+    background: var(--surface-hover);
     color: var(--ink);
   }
   &:focus-visible {
+    z-index: 2;
     outline: 2px solid var(--focus);
     outline-offset: 0;
   }
   &.is-active,
   &.is-active:hover {
-    color: var(--ink);
-    font-weight: 600;
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--input-border);
+    z-index: 1;
+    color: #fff;
+    font-weight: 500;
+    background: var(--seg-on);
+    border-color: var(--seg-on);
+    box-shadow: none;
   }
 }
 .t-count {
@@ -1221,7 +803,7 @@ a.t-box {
   height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
   font-size: 13px;
@@ -1238,16 +820,16 @@ a.t-box {
   font-variant-numeric: tabular-nums;
   margin: 0 !important;
   th {
-    height: 36px;
+    height: 38px;
     text-align: left;
     font-family: var(--font-sans) !important;
     font-size: 13px !important;
-    font-weight: 600 !important;
+    font-weight: 500 !important;
     line-height: 16px;
-    color: var(--text-muted) !important;
+    color: var(--ink) !important;
     padding: 0 12px !important;
-    background: var(--surface-muted);
-    border-bottom: 1.5px solid var(--border) !important;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border) !important;
     border-top: none !important;
     white-space: nowrap;
     vertical-align: middle;
@@ -1255,10 +837,10 @@ a.t-box {
     letter-spacing: 0 !important;
   }
   td {
-    height: 44px;
-    padding: 10px 12px !important;
-    font-size: 15.5px;
-    font-weight: 500;
+    height: 40px;
+    padding: 9px 12px !important;
+    font-size: 14px;
+    font-weight: 400;
     line-height: 20px;
     color: var(--ink);
     border-bottom: 1px solid var(--divider) !important;
@@ -1278,7 +860,7 @@ a.t-box {
     border-bottom: none !important;
   }
   .t-mono {
-    font-size: 14.5px;
+    font-size: 13px;
   }
   tbody tr.is-clickable {
     cursor: pointer;
@@ -1292,7 +874,7 @@ a.t-box {
   color: var(--ink);
 }
 .t-cell-sub {
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
   margin-top: 2px;
@@ -1305,7 +887,7 @@ a.t-box {
 .t-empty {
   text-align: center;
   padding: 40px 16px;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
 }
@@ -1322,7 +904,7 @@ a.t-box {
 }
 .t-empty__title {
   font-family: var(--font-sans);
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   color: var(--ink);
@@ -1338,22 +920,22 @@ a.t-box {
     transition: none;
   }
 }
+/* Notice (H2): a white box with a status edge on its left and the status's icon. */
 .t-banner {
   --banner-fg: var(--info-fg);
-  --banner-bg: var(--info-bg);
   --banner-solid: var(--info-solid);
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
   border-radius: var(--radius-md);
-  font-size: 15.5px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 400;
   line-height: 20px;
-  background: var(--banner-bg);
+  background: var(--surface);
   color: var(--ink);
-  border: 1px solid color-mix(in srgb, var(--banner-fg) 25%, transparent);
-  border-left: 3px solid var(--banner-solid);
+  border: 1px solid var(--card-edge);
+  border-left: 4px solid var(--banner-solid);
   > svg {
     flex: 0 0 auto;
     color: var(--banner-fg);
@@ -1363,19 +945,16 @@ a.t-box {
   }
   &--ok {
     --banner-fg: var(--ok-fg);
-    --banner-bg: var(--ok-bg);
     --banner-solid: var(--ok-solid);
   }
   &--warn {
     --banner-fg: var(--warn-fg);
-    --banner-bg: var(--warn-bg);
     --banner-solid: var(--warn-solid);
   }
   /* --rose is the add-inventory error, so it is the danger pair like --down */
   &--down,
   &--rose {
     --banner-fg: var(--danger-fg);
-    --banner-bg: var(--danger-bg);
     --banner-solid: var(--danger-solid);
   }
 }
@@ -1392,12 +971,12 @@ a.t-box {
     margin: 0 !important;
   }
   dt {
-    font-size: 14.5px !important;
+    font-size: 13px !important;
     color: var(--text-muted);
     font-weight: 500;
   }
   dd {
-    font-size: 15.5px !important;
+    font-size: 14px !important;
     color: var(--ink);
     font-weight: 500;
     min-width: 0;
@@ -1407,10 +986,10 @@ a.t-box {
 
 .t-code {
   font-family: var(--font-mono) !important;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   background: var(--surface-muted);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 8px 12px;
   color: var(--ink);
@@ -1433,7 +1012,7 @@ a.t-box {
   flex: 1;
   position: relative;
   text-align: center;
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--text-faint);
@@ -1469,7 +1048,7 @@ a.t-box {
   height: 28px;
   margin: 0 auto 7px;
   border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   display: flex;
   align-items: center;
@@ -1544,20 +1123,20 @@ a.t-box {
   flex-wrap: wrap;
 }
 .t-tl__title {
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   color: var(--ink);
 }
 .t-tl__time {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
 .t-tl__body {
   margin-top: 6px;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--text-muted);
   display: grid;
@@ -1570,7 +1149,7 @@ a.t-box {
   align-items: start;
 }
 .t-tl__key {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
   padding-top: 2px;
@@ -1590,7 +1169,7 @@ a.t-box {
   bottom: 0;
   width: min(720px, 94vw);
   background: var(--surface);
-  border-left: 1.5px solid var(--border);
+  border-left: 1px solid var(--border);
   box-shadow: var(--shadow-overlay);
   z-index: 61;
   display: flex;
@@ -1605,7 +1184,7 @@ a.t-box {
   align-items: flex-start;
 }
 .t-drawer__title {
-  font-size: 17.5px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 24px;
   color: var(--heading);
@@ -1620,14 +1199,14 @@ a.t-box {
 }
 .t-drawer__foot {
   padding: 16px 24px;
-  border-top: 1.5px solid var(--border);
+  border-top: 1px solid var(--border);
   display: flex;
   gap: 10px;
   justify-content: flex-end;
   background: var(--surface);
 }
 .t-section-title {
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   color: var(--heading);
@@ -1653,7 +1232,7 @@ a.t-box {
   color: var(--ink) !important;
   border-radius: var(--radius-md) !important;
   padding: 7px 10px !important;
-  font-size: 15.5px !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
   line-height: 20px !important;
   box-shadow: none !important;
@@ -1683,7 +1262,7 @@ a.t-box {
   max-width: none !important;
 }
 .t-field__label {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--ink);
@@ -1705,10 +1284,10 @@ a.t-box {
   min-height: 24px;
   padding: 2px 10px;
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   background-color: var(--surface);
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   cursor: pointer;
@@ -1836,11 +1415,6 @@ a.t-box {
   padding: 40px 16px;
   background: var(--app-bg);
 }
-.t-auth__theme {
-  position: absolute;
-  top: 18px;
-  right: 22px;
-}
 .t-auth__brand {
   display: flex;
   flex-direction: column;
@@ -1861,7 +1435,7 @@ a.t-box {
 }
 .t-auth__tag {
   margin-top: 4px;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
   color: var(--text-muted);
@@ -1870,7 +1444,7 @@ a.t-box {
   width: 100%;
   max-width: 400px;
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-raised);
   overflow: hidden;
@@ -1879,7 +1453,7 @@ a.t-box {
   padding: 24px 24px 0;
 }
 .t-auth .t-auth__title {
-  font-size: 17.5px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 24px;
   margin: 0;
@@ -1888,7 +1462,7 @@ a.t-box {
 }
 .t-auth__sub {
   margin-top: 4px;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--text-muted);
 }
@@ -1974,11 +1548,11 @@ body > div:has(> .p-modal) {
     gap: 6px;
     min-height: 32px;
     padding: 0 12px;
-    border: 1.5px solid var(--border-strong);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-md);
     background-color: var(--surface);
     color: var(--ink);
-    font-size: 15.5px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     opacity: 1;
@@ -2007,7 +1581,7 @@ body > div:has(> .p-modal) {
     }
     &.is-small {
       padding: 0 8px;
-      font-size: 14.5px;
+      font-size: 13px;
     }
     &.has-icon {
       padding: 0 7px;
@@ -2118,7 +1692,7 @@ body > div:has(> .p-modal) {
   .p-main-table,
   table:not(.t-table) {
     background: var(--surface);
-    border: 1.5px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     border-collapse: separate;
     border-spacing: 0;
@@ -2133,7 +1707,7 @@ body > div:has(> .p-modal) {
     color: var(--text-muted);
     background: var(--surface-muted);
     padding: 10px 12px;
-    border-bottom: 1.5px solid var(--border);
+    border-bottom: 1px solid var(--border);
     text-transform: none;
     letter-spacing: 0;
   }
@@ -2142,13 +1716,13 @@ body > div:has(> .p-modal) {
     vertical-align: middle;
     height: 44px;
     padding: 10px 12px;
-    font-size: 15.5px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
     &.t-mono {
-      font-size: 14.5px;
+      font-size: 13px;
     }
     border-top: none;
     border-bottom: 1px solid var(--divider);
@@ -2197,7 +1771,7 @@ body > div:has(> .p-modal) {
     background-color: var(--input-bg);
     color: var(--ink);
     box-shadow: none;
-    font-size: 15.5px;
+    font-size: 14px;
     font-weight: 500;
     line-height: 20px;
     transition: border-color 0.12s ease;
@@ -2252,7 +1826,7 @@ body > div:has(> .p-modal) {
   label:not([class]),
   .p-form__label {
     font-weight: 500;
-    font-size: 14.5px;
+    font-size: 13px;
     color: var(--ink);
   }
   .p-form-help-text,
@@ -2295,7 +1869,7 @@ body > div:has(> .p-modal) {
       background-color: transparent;
       border: none;
       color: var(--text-link);
-      font-size: 14.5px;
+      font-size: 13px;
       font-weight: 500;
       &:hover {
         background-color: transparent;
@@ -2312,7 +1886,7 @@ body > div:has(> .p-modal) {
   .p-modal__dialog {
     background: var(--surface) !important;
     color: var(--ink);
-    border: 1.5px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg) !important;
     box-shadow: var(--shadow-overlay) !important;
     padding: 0 !important;
@@ -2326,13 +1900,13 @@ body > div:has(> .p-modal) {
     // sections (fieldsets) in the theme's colours: the base theme paints them white, unreadable in dark
     fieldset {
       background: var(--surface) !important;
-      border: 1.5px solid var(--border) !important;
+      border: 1px solid var(--border) !important;
       border-radius: var(--radius-lg);
       padding: 6px 14px 10px !important;
       margin-bottom: 14px;
     }
     legend {
-      font-size: 14.5px;
+      font-size: 13px;
       font-weight: 600;
       color: var(--ink) !important;
       background: none !important;
@@ -2361,7 +1935,7 @@ body > div:has(> .p-modal) {
     }
   }
   .p-modal__title {
-    font-size: 17.5px;
+    font-size: 16px;
     font-weight: 600;
     line-height: 24px;
     margin: 0;
@@ -2465,13 +2039,13 @@ body > div:has(> .p-modal) {
     --note-icon: var(--icon-success);
   }
   .p-notification__title {
-    font-size: 15.5px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--ink);
   }
   .p-notification__message,
   .p-notification__content {
-    font-size: 15.5px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--ink);
   }
@@ -2480,7 +2054,7 @@ body > div:has(> .p-modal) {
   .p-tabs__list {
     display: inline-flex;
     border: 0;
-    border-bottom: 1.5px solid var(--border);
+    border-bottom: 1px solid var(--border);
     border-radius: 0;
     overflow: hidden;
     box-shadow: none;
@@ -2498,7 +2072,7 @@ body > div:has(> .p-modal) {
     align-items: center;
     min-height: 40px;
     padding: 0 12px !important;
-    font-size: 15.5px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--text-muted);
     border: none !important;
@@ -2519,14 +2093,14 @@ body > div:has(> .p-modal) {
 
   .p-contextual-menu__dropdown {
     background: var(--surface) !important;
-    border: 1.5px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-overlay);
     overflow: hidden;
   }
   .p-contextual-menu__link {
     color: var(--ink) !important;
-    font-size: 15.5px;
+    font-size: 14px;
     &:hover {
       background: var(--surface-hover) !important;
     }
@@ -2536,7 +2110,7 @@ body > div:has(> .p-modal) {
   .p-code-snippet__block,
   pre {
     background: var(--surface-muted) !important;
-    border: 1.5px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius-md);
     color: var(--ink);
   }
@@ -2607,10 +2181,10 @@ body > div:has(> .p-modal) {
   gap: 7px;
   padding: 2px 10px 2px 3px;
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -2672,12 +2246,12 @@ body > div:has(> .p-modal) {
   gap: 10px;
   padding: 9px 12px;
   margin-bottom: 12px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-muted);
 }
 .t-agentcol__title {
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   color: var(--heading);
@@ -2701,7 +2275,7 @@ body > div:has(> .p-modal) {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
 }
 .t-agentcol__list {
   display: grid;
@@ -2713,7 +2287,7 @@ body > div:has(> .p-modal) {
   padding: 18px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 14.5px;
+  font-size: 13px;
 }
 
 /* one neutral card for every agent, the coordinator included */
@@ -2727,7 +2301,7 @@ body > div:has(> .p-modal) {
   padding: 0;
   cursor: pointer;
   color: var(--ink);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--surface);
@@ -2750,7 +2324,7 @@ body > div:has(> .p-modal) {
 }
 .t-agent__name {
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--heading);
 }
@@ -2770,7 +2344,7 @@ body > div:has(> .p-modal) {
   gap: 10px;
 }
 .t-agent__role {
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
 }
@@ -2807,7 +2381,7 @@ body > div:has(> .p-modal) {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14.5px;
+  font-size: 13px;
   min-width: 0;
   > span:first-of-type {
     flex: 1;
@@ -2979,7 +2553,7 @@ body > div:has(> .p-modal) {
   gap: 6px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--surface);
   font-family: var(--font-mono);
   font-size: 13px;
@@ -3049,7 +2623,7 @@ body > div:has(> .p-modal) {
   padding: 0;
   cursor: pointer;
   color: var(--ink);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--surface);
@@ -3078,7 +2652,7 @@ body > div:has(> .p-modal) {
 }
 .t-node__name {
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--heading);
 }
@@ -3105,10 +2679,10 @@ body > div:has(> .p-modal) {
   gap: 6px;
   padding: 3px 10px;
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   background: var(--surface-muted);
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   &.is-off { border-style: dashed; color: var(--text-faint); background: transparent; }
@@ -3145,7 +2719,7 @@ body > div:has(> .p-modal) {
   border-radius: var(--radius-lg);
   background: transparent;
   transition: border-color 0.12s ease, background-color 0.12s ease;
-  b { font-family: var(--font-mono); font-size: 14.5px; font-weight: 500; color: var(--ink); }
+  b { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--ink); }
   > span:not(.t-found__add) { grid-column: 2; font-size: 13px; }
   &:hover,
   &:active {
@@ -3165,14 +2739,14 @@ body > div:has(> .p-modal) {
 }
 /* a problem's cause: the edge carries its health colour (--link, set by the page) */
 .t-cause {
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--link);
   border-radius: var(--radius-md);
   padding: 9px 11px;
   background: var(--surface-muted);
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 1.45;
-  b { display: block; color: var(--ink); font-size: 14.5px; font-weight: 600; margin-bottom: 2px; }
+  b { display: block; color: var(--ink); font-size: 13px; font-weight: 600; margin-bottom: 2px; }
 }
 .t-topo__add {
   width: 100%;
@@ -3183,7 +2757,7 @@ body > div:has(> .p-modal) {
   background: transparent;
   color: var(--text-muted);
   font-weight: 500;
-  font-size: 15.5px;
+  font-size: 14px;
   cursor: pointer;
   display: flex;
   gap: 8px;
@@ -3198,26 +2772,13 @@ body > div:has(> .p-modal) {
   }
 }
 
-/* status banners: status bg, a faint status border and a 3px edge in the solid colour */
-.t-banner--down,
-.t-banner--warn,
-.t-banner--ok {
-  color: var(--ink);
-  background: var(--banner-bg);
-  border: 1px solid color-mix(in srgb, var(--banner-fg) 25%, transparent);
-  border-left: 3px solid var(--banner-solid);
-  > svg { color: var(--banner-fg); }
-}
-.t-banner--down { --banner-fg: var(--danger-fg); --banner-bg: var(--danger-bg); --banner-solid: var(--danger-solid); }
-.t-banner--warn { --banner-fg: var(--warn-fg); --banner-bg: var(--warn-bg); --banner-solid: var(--warn-solid); }
-.t-banner--ok { --banner-fg: var(--ok-fg); --banner-bg: var(--ok-bg); --banner-solid: var(--ok-solid); }
 .t-src {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 3px 12px;
-  border-radius: 999px;
-  border: 1.5px solid transparent;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
   background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--src-ring) border-box;
   color: var(--ink);
   font-size: 12.5px;
@@ -3225,8 +2786,8 @@ body > div:has(> .p-modal) {
   cursor: default;
   outline: none;
 }
-.t-src--cluster { --src-ring: linear-gradient(90deg, #2563eb, #22d3ee); }
-.t-src--agent { --src-ring: linear-gradient(90deg, #16a34a, #2dd4bf); }
+.t-src--cluster { --src-ring: linear-gradient(var(--primary), var(--primary)); }
+.t-src--agent { --src-ring: linear-gradient(var(--ok-solid), var(--ok-solid)); }
 .t-src__tip {
   position: absolute;
   top: calc(100% + 10px);
@@ -3269,8 +2830,7 @@ body > div:has(> .p-modal) {
   font-size: 13.5px;
   font-weight: 400;
   line-height: 18px;
-  background: color-mix(in srgb, var(--banner-bg) 45%, transparent);
-  border-left-width: 1px;
+  border-left-width: 3px;
 }
 
 /* filter chips: neutral; the selected one is marked in teal */
@@ -3282,10 +2842,10 @@ body > div:has(> .p-modal) {
   height: 24px;
   padding: 0 10px;
   border-radius: var(--radius-md);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   cursor: pointer;
@@ -3335,9 +2895,6 @@ body > div:has(> .p-modal) {
 .t-card {
   position: relative;
 }
-.t-nav__item.is-active::before {
-  left: 0;
-}
 .t-auth__head {
   padding-top: 22px;
 }
@@ -3363,7 +2920,7 @@ body > div:has(> .p-modal) {
   gap: 12px;
   padding: 10px 12px;
   border-radius: var(--radius-lg);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--surface);
   cursor: pointer;
   transition: border-color 0.12s ease, background-color 0.12s ease;
@@ -3421,7 +2978,7 @@ body > div:has(> .p-modal) {
   font-variant-numeric: tabular-nums;
 }
 .t-mini__label {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -3456,7 +3013,7 @@ body > div:has(> .p-modal) {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
   cursor: pointer;
@@ -3488,7 +3045,7 @@ body > div:has(> .p-modal) {
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   color: var(--text-muted);
   background: var(--surface);
 }
@@ -3567,13 +3124,13 @@ body > div:has(> .p-modal) {
   text-align: left;
   padding: 12px 14px;
   border-radius: var(--radius-lg);
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
   transition: border-color 0.12s ease, background-color 0.12s ease;
-  b { font-size: 15.5px; font-weight: 600; color: var(--heading); }
-  span { font-size: 14.5px; color: var(--text-muted); line-height: 1.45; }
+  b { font-size: 14px; font-weight: 600; color: var(--heading); }
+  span { font-size: 13px; color: var(--text-muted); line-height: 1.45; }
   &.is-on {
     border-color: var(--selected);
     box-shadow: inset 0 0 0 1px var(--selected);
@@ -3667,7 +3224,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
     align-items: center;
     gap: 9px;
     color: var(--heading);
-    b { font-size: 17.5px; font-weight: 600; }
+    b { font-size: 16px; font-weight: 600; }
     svg { color: var(--warn-fg); flex: 0 0 auto; }
   }
   &__steps {
@@ -3675,7 +3232,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
     padding-left: 24px;
     display: grid;
     gap: 7px;
-    font-size: 15.5px;
+    font-size: 14px;
     color: var(--ink);
     li::marker { color: var(--warn-fg); font-weight: 600; }
   }
@@ -3689,13 +3246,13 @@ button.t-choice:not(.is-on):not(:disabled):hover {
     cursor: pointer;
     padding: 12px 14px;
     border-radius: var(--radius-md);
-    border: 1.5px solid var(--border-strong);
+    border: 1px solid var(--border-strong);
     background: var(--surface);
     transition: border-color 0.12s ease, background-color 0.12s ease;
     input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); cursor: pointer; }
     > span { display: grid; gap: 2px; }
-    b { font-size: 15.5px; font-weight: 600; color: var(--heading); }
-    span span { font-size: 14.5px; color: var(--text-muted); }
+    b { font-size: 14px; font-weight: 600; color: var(--heading); }
+    span span { font-size: 13px; color: var(--text-muted); }
     &:hover { border-color: var(--input-border); }
   }
   // ticked: the warning is answered, so the box calms down to a selected state
@@ -3712,7 +3269,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 15.5px;
+  font-size: 14px;
 }
 .t-deploystep__mark {
   width: 22px;
@@ -3721,7 +3278,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   color: var(--text-muted);
   &.is-done, &.is-skipped, &.is-running { border-color: var(--selected); color: var(--selected); }
   &.is-failed { border-color: var(--danger-solid); color: var(--danger-fg); }
@@ -3800,7 +3357,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
   gap: 3px 8px;
   font-size: 13px !important;
   i { font-style: normal; color: var(--text-muted); font-weight: 500; }
-  code { font-family: var(--font-mono); color: var(--ink); word-break: break-all; font-size: 14.5px; background: none; padding: 0; }
+  code { font-family: var(--font-mono); color: var(--ink); word-break: break-all; font-size: 13px; background: none; padding: 0; }
 }
 .t-count-step {
   display: inline-flex;
@@ -3818,7 +3375,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
     border: 0;
     background: transparent;
     color: var(--heading);
-    font-size: 17.5px;
+    font-size: 16px;
     font-weight: 500;
     cursor: pointer;
     transition: background-color 0.12s ease;
@@ -3830,11 +3387,11 @@ button.t-choice:not(.is-on):not(:disabled):hover {
     height: 32px;
     margin: 0;
     border: 0;
-    border-left: 1.5px solid var(--border);
-    border-right: 1.5px solid var(--border);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
     text-align: center;
     font-weight: 600;
-    font-size: 15.5px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
     color: var(--ink);
     background: transparent;
@@ -3860,7 +3417,7 @@ button.t-choice:not(.is-on):not(:disabled):hover {
 
 /* ------------------------------------------------- state as a plain fact */
 .t-fact {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
@@ -3948,42 +3505,9 @@ button.t-choice:not(.is-on):not(:disabled):hover {
   margin-bottom: 4px;
 }
 
-/* sidebar collapse: inside the sidebar, level with "TOSSI" on the right, clear of everything */
-.t-sidebar__top {
-  position: relative;
-  padding-right: 52px;
-}
-.t-collapse {
-  position: absolute;
-  top: calc((100% - 7px - 24px) / 2);   /* level with the logo: the brand row less its 7px bottom padding, less the 24px button */
-  right: 14px;
-  z-index: 40;
-}
-.t-sidebar.is-collapsed .t-sidebar__top {
-  padding-right: 0;
-}
-.t-sidebar.is-collapsed .t-collapse {
-  position: static;
-  margin-top: 2px;
-}
 .t-table tr.is-selected > td {
   background: var(--selected-tint);
 }
-.t-sidebar:not(.is-collapsed) .t-nav__item.is-nested {
-  padding-left: 28px;
-  font-weight: 500;
-}
-.t-sidebar__links a.t-sidebar__aif {
-  font-size: 13px;
-}
-a.t-sidebar__sign {
-  display: block;
-  text-decoration: none !important;
-  &:hover {
-    text-decoration: underline !important;
-  }
-}
-
 /* LAN scan progress, from the master's scan state */
 .t-scan {
   display: grid;
@@ -4011,7 +3535,7 @@ a.t-sidebar__sign {
 }
 .t-scan.is-bad .t-scan__bar > span { background: var(--danger-solid); }
 .t-scan__text {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
@@ -4064,7 +3588,7 @@ a.t-sidebar__sign {
   text-align: left;
   cursor: pointer;
   color: var(--ink);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--link);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -4089,7 +3613,7 @@ a.t-sidebar__sign {
   color: var(--text-muted);
   b {
     font-family: var(--font-mono);
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 500;
     color: var(--ink);
     white-space: nowrap;
@@ -4133,8 +3657,8 @@ a.t-sidebar__sign {
   border-bottom: 1px solid var(--divider);
   &:last-child { border-bottom: 0; }
 }
-.t-kvrow__label { color: var(--text-muted); font-size: 14.5px; font-weight: 500; }
-.t-kvrow__value { font-size: 14.5px; word-break: break-all; color: var(--ink); }
+.t-kvrow__label { color: var(--text-muted); font-size: 13px; font-weight: 500; }
+.t-kvrow__value { font-size: 13px; word-break: break-all; color: var(--ink); }
 @media (max-width: 520px) {
   .t-kvrow { grid-template-columns: minmax(0, 1fr) auto; }
   .t-kvrow__label { grid-column: 1 / -1; }
@@ -4154,7 +3678,7 @@ a.t-sidebar__sign {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 16px;
-  border-bottom: 1.5px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 .t-wintab {
   display: flex;
@@ -4192,7 +3716,7 @@ a.t-sidebar__sign {
   background: none;
   border: 0;
   cursor: pointer;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 500;
   min-width: 0;
 }
@@ -4227,14 +3751,14 @@ a.t-sidebar__sign {
   background: var(--surface-muted);
   cursor: pointer;
   text-align: left;
-  font-size: 15.5px;
+  font-size: 14px;
   transition: background-color 0.12s ease, border-color 0.12s ease;
   &:hover { border-color: var(--border-strong); background: var(--surface-hover); }
 }
-.t-runrow__go { display: inline-flex; align-items: center; gap: 4px; color: var(--text-link); font-weight: 500; font-size: 14.5px; white-space: nowrap; }
+.t-runrow__go { display: inline-flex; align-items: center; gap: 4px; color: var(--text-link); font-weight: 500; font-size: 13px; white-space: nowrap; }
 
 .t-nfgroup__title {
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--heading);
   margin-bottom: 8px;
@@ -4245,7 +3769,7 @@ a.t-sidebar__sign {
   gap: 10px;
 }
 .t-nf {
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--ok-solid);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -4256,9 +3780,9 @@ a.t-sidebar__sign {
   &.is-warn { border-left-color: var(--warn-solid); }
   &.is-bad { border-left-color: var(--danger-solid); }
 }
-.t-nf__name { font-size: 17.5px; font-weight: 600; color: var(--heading); }
+.t-nf__name { font-size: 16px; font-weight: 600; color: var(--heading); }
 .t-nf__what { color: var(--text-muted); font-size: 13px; }
-.t-nf__state { font-weight: 600; font-size: 14.5px; margin-top: 4px; }
+.t-nf__state { font-weight: 600; font-size: 13px; margin-top: 4px; }
 .t-nf.is-ok .t-nf__state { color: var(--ok-fg); }
 .t-nf.is-warn .t-nf__state { color: var(--warn-fg); }
 .t-nf.is-bad .t-nf__state { color: var(--danger-fg); }
@@ -4278,7 +3802,7 @@ a.t-sidebar__sign {
   color: var(--heading);
   line-height: 28px;
 }
-.t-deployed__sub { margin-top: 4px; font-size: 15.5px; color: var(--ink); }
+.t-deployed__sub { margin-top: 4px; font-size: 14px; color: var(--ink); }
 .t-linkbtn {
   background: none;
   border: 0;
@@ -4298,7 +3822,7 @@ a.t-sidebar__sign {
   background: var(--surface-muted);
   display: grid;
   gap: 6px;
-  font-size: 14.5px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .t-scanres__head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
@@ -4317,7 +3841,7 @@ a.t-sidebar__sign {
   display: grid;
   gap: 12px;
   padding: 14px 16px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -4326,8 +3850,8 @@ a.t-sidebar__sign {
   grid-template-columns: 1fr auto;
   gap: 2px 12px;
   align-items: start;
-  b { font-size: 15.5px; font-weight: 600; color: var(--heading); }
-  span { grid-column: 1; font-size: 14.5px; color: var(--text-muted); }
+  b { font-size: 14px; font-weight: 600; color: var(--heading); }
+  span { grid-column: 1; font-size: 13px; color: var(--text-muted); }
   .t-btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
 }
 .t-subform__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -4336,7 +3860,7 @@ a.t-sidebar__sign {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 18px;
-  font-size: 14.5px;
+  font-size: 13px;
   color: var(--text-muted);
   b { color: var(--ink); font-weight: 600; }
 }
@@ -4347,9 +3871,9 @@ a.t-sidebar__sign {
   padding: 0 12px;
   border-radius: var(--radius-md);
   background: var(--surface-muted);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 15.5px;
+  font-size: 14px;
   white-space: nowrap;
 }
 /* a list looks like one. A select has no ::after, so its field draws the chevron (the same 16px mask in
@@ -4389,12 +3913,12 @@ select.t-input {
 .t-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .t-progress__step {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px;
-  border: 1.5px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
-  font-size: 14.5px; font-weight: 500; color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface);
+  font-size: 13px; font-weight: 500; color: var(--text-muted);
 }
 .t-progress__dot {
   flex: 0 0 auto; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-  border: 1.5px solid var(--border-strong); background: var(--surface);
+  border: 1px solid var(--border-strong); background: var(--surface);
   font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .t-progress__step.is-done { color: var(--ink); }
@@ -4427,7 +3951,7 @@ select.t-input {
   gap: 6px;
   height: 32px;
   padding: 0 4px;
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
   white-space: nowrap;
@@ -4441,7 +3965,7 @@ select.t-input {
   line-height: 1.15;
 }
 .t-topuser__name {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink);
 }
@@ -4454,14 +3978,14 @@ select.t-input {
 /* a popover row: what, one line of detail, then when */
 .t-popover__title {
   display: block;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 600;
   color: var(--ink);
 }
 .t-popover__detail {
   display: block;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   font-weight: 500;
   color: var(--text-muted);
@@ -4495,6 +4019,15 @@ select.t-input {
   width: 3px;
   background: var(--sev-edge);
 }
+/* a resolved incident keeps its severity word, but only open ones stay solid red (H2: red for what is wrong now) */
+.t-inc.is-resolved > .t-inc__edge {
+  background: var(--border-strong);
+}
+.t-inc.is-resolved .t-sev {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px currentColor;
+  &.is-critical { color: var(--danger-fg); }
+}
 
 /* an incident's five stages in the list: done and current in teal, a failed stage in red */
 .t-incprog {
@@ -4506,7 +4039,7 @@ select.t-input {
 .t-incprog__seg {
   height: 6px;
   border-radius: var(--radius-sm);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--border);
   &.is-done {
     border-color: var(--selected);
@@ -4528,11 +4061,11 @@ select.t-input {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1;
   color: var(--heading);
@@ -4542,14 +4075,14 @@ select.t-input {
 /* a row with a title and one line of text (Overview steps, Intent help) */
 .t-item__title {
   display: block;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 600;
   color: var(--heading);
 }
 .t-item__text {
   display: block;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   font-weight: 500;
   color: var(--text-muted);
@@ -4561,7 +4094,7 @@ select.t-input {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   &.is-current {
@@ -4574,7 +4107,7 @@ select.t-input {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   background: var(--surface);
   display: inline-flex;
   align-items: center;
@@ -4599,7 +4132,7 @@ select.t-input {
   color: var(--danger-fg);
 }
 .t-plan__text {
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 500;
   color: var(--ink);
@@ -4623,7 +4156,7 @@ select.t-input {
 
 /* KPIs: a reading with no value yet, and the reading's description */
 .t-kpi__value.t-kpi__value--none {
-  font-size: 17.5px;
+  font-size: 16px;
   font-weight: 500;
   line-height: 32px;
   color: var(--text-faint);
@@ -4642,7 +4175,7 @@ select.t-input {
 .t-empty__body {
   max-width: 48ch;
   margin: 0 auto;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--text-muted);
 }
@@ -4666,11 +4199,11 @@ select.t-input {
   gap: 10px;
   padding: 12px 16px;
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--info-solid);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--ink);
   svg {
@@ -4691,7 +4224,7 @@ select.t-input {
   max-width: none;
   margin: 0 0 8px;
   padding: 0;
-  font-size: 17.5px;
+  font-size: 16px;
   line-height: 24px;
   font-weight: 600;
   color: var(--heading);
@@ -4713,7 +4246,7 @@ select.t-input {
   max-width: none;
   margin: 16px 0 8px;
   padding: 0;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   font-weight: 600;
   color: var(--heading);
@@ -4726,7 +4259,7 @@ select.t-input {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--text-muted);
@@ -4750,7 +4283,7 @@ select.t-input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 17.5px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 32px;
   svg {
@@ -4818,7 +4351,7 @@ select.t-input {
 
 /* deploy: a server's host ID in the choice title */
 .t-choice b > .t-mono {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: inherit;
   color: inherit;
@@ -4840,9 +4373,9 @@ select.t-input {
 }
 
 /* ------------------------------------------------------------ distinct boxes */
-/* Boxes read as boxes in one calm tone (operator 2026-11-13: "in harmony, not many colours"): a 1px edge from the navy
-   family (--card-edge) and a faint shadow on white, card titles on a light band. Only width and colour change, so dashed
-   boxes stay dashed, and status edges (a rule with more classes) keep their colour. Navy stays for actions and lines. */
+/* Boxes read as boxes in one calm tone (H2): a 1px neutral edge on white, the title on the box's own white with a line
+   under it. Only width and colour change, so dashed boxes stay dashed, and status edges (a rule with more classes) keep
+   their colour. Teal stays for actions, links and "where you are". */
 .t-card,
 .t-box,
 .t-kpi,
@@ -4852,11 +4385,10 @@ select.t-input {
 .t-auth__card,
 .t-ml-frame,
 .t-ran-comp,
-.t-ran-layer,
 .t-ran-chart,
 .t-drawer {
-  border-width: 2px;               /* bold lines on every box (operator 2026-11-14), as the fleet topology */
-  border-color: var(--primary);
+  border-width: 1px;
+  border-color: var(--card-edge);
 }
 .t-card,
 .t-kpi {
@@ -4864,15 +4396,14 @@ select.t-input {
 }
 /* the Overview's status-by-section cards are boxes too (in the narrow layout they become rows and drop the edge) */
 .t-ov-sec {
-  border: 2px solid var(--primary);        /* bold like every box; a state's colour is its own stripe (::before) */
-  box-shadow: var(--card-shadow);
+  border: 1px solid var(--card-edge);      /* a state's colour is its own stripe (::before) */
 }
 .t-card__head .t-card__title {
-  font-weight: 700;
+  font-weight: 500;
 }
 .t-card__head {
-  background: var(--surface-muted);
-  border-bottom: 1px solid var(--card-edge);
+  background: var(--surface);
+  border-bottom: 1px solid var(--divider);
 }
 
 /* a planned data network (Deploy: To be done): shown so operators see what is coming, never picked */
@@ -4885,14 +4416,9 @@ select.t-input {
   }
 }
 
-/* ------------------------------------------------------------ sign-in page: the previous TOSSI NMS look */
-/* The previous TOSSI NMS's sign-in layout in this console's plain colours: no gradients anywhere (user, 11-03). */
+/* ------------------------------------------------------------ sign-in page (H2) */
+/* The sign-in layout in H2: the logo, a quiet name, a square white box with a thin edge; no gradients, no glow. */
 @mixin auth-light {
-  --auth-ground: var(--app-bg);
-  --auth-name: var(--heading);
-  --auth-tag: var(--text-muted);
-}
-@mixin auth-dark {
   --auth-ground: var(--app-bg);
   --auth-name: var(--heading);
   --auth-tag: var(--text-muted);
@@ -4901,9 +4427,9 @@ select.t-input {
   @include auth-light;
   /* inside the box: the dashboard's own colours (each token has its light and dark value) */
   --auth-card-bg: var(--surface);
-  --auth-card-border: var(--primary);
-  --auth-card-head: var(--surface-muted);
-  --auth-head-line: var(--border-strong);
+  --auth-card-border: var(--card-edge);
+  --auth-card-head: var(--surface);
+  --auth-head-line: var(--divider);
   --auth-title: var(--heading);
   --auth-sub: var(--text-muted);
   --auth-input-bg: var(--input-bg);
@@ -4913,16 +4439,8 @@ select.t-input {
   --auth-btn-hover: var(--primary-hover);
   background: var(--auth-ground);
   background-attachment: fixed;
-  font-size: 15.5px;               /* the previous sign-in page's text size and weight */
-  font-weight: 500;
-}
-:root[data-theme="dark"] .t-auth {
-  @include auth-dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .t-auth {
-    @include auth-dark;
-  }
+  font-size: 14px;
+  font-weight: 400;
 }
 /* the logo in one thin navy ring, as the dashboard's boxes */
 .t-auth .t-logo {
@@ -4949,18 +4467,17 @@ select.t-input {
 }
 .t-auth__name {
   margin-top: 24px;
-  font-size: 42px;
-  font-weight: 700;
-  letter-spacing: 3px;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   line-height: 1;
   color: var(--auth-name);
 }
 .t-auth__tag {
-  margin-top: 8px;
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--auth-tag);
 }
 /* the box: a navy boundary (as the dashboard's boxes), a grey title band, the dashboard's colours inside */
@@ -4968,14 +4485,10 @@ select.t-input {
   width: 100%;
   max-width: 440px;
   overflow: hidden;
-  border: 2px solid var(--auth-card-border);
-  border-radius: 14px;
+  border: 1px solid var(--auth-card-border);
+  border-radius: var(--radius-lg);
   background: var(--auth-card-bg);
-  box-shadow: 0 26px 54px -30px rgba(24, 72, 108, 0.5);
-  transition: box-shadow 0.2s ease;
-  &:hover {
-    box-shadow: 0 0 0 5px var(--auth-glow), 0 26px 54px -30px rgba(24, 72, 108, 0.5);
-  }
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
 }
 .t-auth__head {
   padding: 18px 24px 14px;
@@ -4985,15 +4498,15 @@ select.t-input {
 /* two classes: the console's own .t-auth .t-auth__title (16px) comes earlier with the same weight */
 .t-auth .t-auth__title {
   margin: 0;
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: 0.2px;
+  font-weight: 400 !important;
+  letter-spacing: 0;
   color: var(--auth-title);
 }
 .t-auth__sub {
   margin-top: 4px;
-  font-size: 15.5px;
+  font-size: 14px;
   color: var(--auth-sub);
 }
 .t-auth__body {
@@ -5001,70 +4514,44 @@ select.t-input {
 }
 .t-auth .t-auth__body label {
   color: var(--auth-title);
-  font-size: 15.5px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
 }
 .t-auth .t-auth__body input[type="text"],
 .t-auth .t-auth__body input[type="password"] {
-  min-height: 46px;
-  padding: 10px 14px !important;   /* Vanilla's own input padding is !important */
+  min-height: 40px;
+  padding: 8px 12px !important;   /* Vanilla's own input padding is !important */
   border: 1px solid var(--auth-input-border);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   background: var(--auth-input-bg);
   box-shadow: none;
-  font-size: 15.5px;
+  font-size: 14px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   &:hover {
-    border-color: var(--auth-card-border);
-    box-shadow: 0 0 0 3px var(--auth-glow);
+    border-color: var(--ink);
   }
   &:focus {
-    border-color: var(--auth-card-border);
-    box-shadow: 0 0 0 4px var(--auth-glow), 0 0 0 1px var(--auth-card-border);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
     outline: none;
   }
 }
 .t-auth .t-auth__body .p-button--positive {
   width: 100%;
   margin-top: 8px;
-  padding: 12px 16px;
+  padding: 9px 16px;
   border-color: transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--auth-btn);
   color: #ffffff;
-  font-size: 16.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
   &:hover:not(:disabled) {
     background: var(--auth-btn-hover);
   }
   &:disabled {
-    opacity: 0.8;
-    filter: saturate(0.75);
-  }
-}
-
-/* ------------------------------------------------------------ sidebar sections: clear headers, nested items */
-/* A section's header reads as a header (bigger, extra-bold, uppercase, the sidebar's strong white) and its items sit
-   under it (indented, a guide line on the left), so a section's pages never look level with its header. The top items
-   (Overview, Alarms, Deploy) have no header and stay at the edge; the collapsed (icons only) bar is unchanged. */
-.t-sidebar:not(.is-collapsed) .t-nav__head {
-  min-height: 34px;
-  color: var(--sidebar-text-strong);
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  &[aria-disabled="true"]:hover {
-    color: var(--sidebar-text-strong);
-  }
-}
-.t-sidebar:not(.is-collapsed) .t-nav__list[aria-labelledby] {
-  margin: 2px 0 4px 26px;
-  padding-left: 4px;
-  border-left: 1.5px solid var(--sidebar-divider);
-  .t-nav__item {
-    margin: 0 8px 0 0;
+    opacity: 0.45;
   }
 }
 
@@ -5100,7 +4587,7 @@ select.t-input {
   font-weight: 600;
 }
 .t-agentcol__head {
-  border: 1.5px solid var(--primary);
+  border: 1px solid var(--primary);
   background: var(--selected-tint);
   .t-glyph__shape {
     fill: var(--surface);
@@ -5109,32 +4596,6 @@ select.t-input {
 }
 .t-agentcol__title {
   font-weight: 800;
-}
-
-/* ------------------------------------------------------------ top bar: every control a clear pill */
-/* Each top-bar control is its own bordered pill, as in the previous TOSSI NMS, in the dashboard's colours: the site
-   picker, the core's name, Find, the alarm summary, the bell, the theme switch and the account. (:root lifts these
-   over the console's own `.t-topbar > :first-child .t-topbtn`, which has the same weight and comes earlier.) */
-:root .t-topbar .t-topbtn,
-:root .t-topbar .t-topbar__meta {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--heading);
-  font-weight: 600;
-}
-:root .t-topbar button.t-topbtn:hover,
-:root .t-topbar a.t-topbtn:hover,
-:root .t-topbar .t-topbtn.is-open {
-  border-color: var(--primary);
-  background: var(--surface-hover);
-  color: var(--heading);
 }
 
 /* ------------------------------------------------------------ console cells: whole words, ticks in their squares */
@@ -5158,8 +4619,8 @@ select.t-input {
 /* Every colour is the dashboard's own: a server's frame and light fill say its state (OK green, warning amber, down red,
    found-not-watched grey and dashed); the lines are TOSSI navy, each server's line in its state colour. */
 .t-srv {
-  border-width: 2px;
-  border-left-width: 4px;
+  border-width: 1px;
+  border-left-width: 3px;
   &.is-ok { border-color: var(--ok-solid); background: var(--ok-bg); }
   &.is-warn { border-color: var(--warn-solid); background: var(--warn-bg); }
   &.is-down { border-color: var(--danger-solid); background: var(--danger-bg); }
@@ -5167,7 +4628,7 @@ select.t-input {
   &:hover { box-shadow: 0 0 0 3px var(--selected-tint); }
 }
 .t-node--host {
-  border: 2px solid var(--primary);
+  border: 1px solid var(--card-edge);
   background: var(--selected-tint);
   &.is-down { border-color: var(--danger-solid); background: var(--danger-bg); }
 }
@@ -5178,7 +4639,7 @@ select.t-input {
   &.is-ok { --link: var(--ok-solid); }
 }
 .t-topo__buslabel {
-  border: 1.5px solid var(--primary);
+  border: 1px solid var(--primary);
   background: var(--surface);
   font-weight: 600;
 }
@@ -5187,7 +4648,7 @@ select.t-input {
   background: var(--surface-muted);
 }
 .t-stackchip {
-  border: 1.5px solid var(--selected);
+  border: 1px solid var(--selected);
   background: var(--selected-tint);
   color: var(--heading);
   font-weight: 600;
@@ -5200,18 +4661,7 @@ select.t-input {
 .t-box { padding: 14px 18px; }
 .t-grid { gap: 20px; }
 .t-stack { gap: 20px; }
-.t-page { padding: 24px 36px 56px; }
 .t-gloss { padding: 6px 20px 18px; }
-/* the core's name in the top bar is a link to Deploy: it looks and hovers like the other pills */
-:root .t-topbar a.t-topbar__meta {
-  text-decoration: none;
-  cursor: pointer;
-  &:hover {
-    border-color: var(--primary);
-    background: var(--surface-hover);
-  }
-}
-
 /* ------------------------------------------------------------ console: every block in its own clear column */
 /* The charts row is laid out like the counters: equal columns, each after the first behind a clear line. */
 .t-con .t-con__charts {
@@ -5225,13 +4675,6 @@ select.t-input {
     padding-left: 0;
     border-left: 0;
   }
-}
-
-/* ------------------------------------------------------------ sidebar: icons on a few items only */
-/* Open, only Overview, Deploy, Servers, AI model and Knowledge base show their icon; in a list that mixes both, the
-   names without an icon start where the others' names do (icon 22px + gap 10px). The collapsed bar shows every icon. */
-.t-sidebar:not(.is-collapsed) .t-nav__list:has(.t-nav__icon) .t-nav__item:not(:has(.t-nav__icon)) {
-  padding-left: 42px;
 }
 
 /* ------------------------------------------------------------ agent network: boxes lined up in shared rows */
@@ -5261,7 +4704,7 @@ select.t-input {
 /* ---------------------------------------------------------------- change details: sections that read at a glance */
 .t-drawer .t-chg-sec {
   padding: 14px 0;
-  border-top: 1.5px solid var(--border-strong);
+  border-top: 1px solid var(--border-strong);
   &:first-child { border-top: 0; padding-top: 0; }
   > .t-section-title {
     margin-bottom: 10px;
@@ -5289,7 +4732,7 @@ select.t-input {
 .t-chg-diff__from { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 .t-chg-diff__to { font-weight: 700; }
 .t-chg-kept { margin-top: 8px; font-size: 14px; color: var(--text-muted); > span:first-child { font-weight: 700; color: var(--heading); } }
-.t-chg-plain { margin: 6px 0 0; font-size: 15.5px; line-height: 22px; }
+.t-chg-plain { margin: 6px 0 0; font-size: 14px; line-height: 22px; }
 .t-chg-quote {
   display: grid; gap: 2px; margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--primary);
   border-radius: 0 var(--radius-md) var(--radius-md) 0; background: var(--surface-muted); font-size: 15px; line-height: 21px;
@@ -5410,14 +4853,14 @@ select.t-input {
   display: grid;
   gap: 10px;
   margin-top: 10px;
-  font-size: 14.5px;
+  font-size: 13px;
 }
 .t-runsteps {
   margin: 0;
   padding-left: 20px;
   display: grid;
   gap: 8px;
-  font-size: 14.5px;
+  font-size: 13px;
   > li { display: grid; gap: 2px; }
 }
 .t-runsteps__what { font-weight: 600; }
@@ -5482,7 +4925,7 @@ select.t-input {
   align-content: center;
   gap: 2px;
   padding: 6px 6px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--ink);
@@ -5554,27 +4997,25 @@ select.t-input {
 .t-ranserver__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .t-ranserver__part { min-width: 90px; font-weight: 600; color: var(--heading); }
 .t-ranserver__pills { display: inline-flex; flex-wrap: wrap; gap: 8px; }
-.t-ranserver__pill { margin: 0; height: 34px; padding: 0 14px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
+.t-ranserver__pill { margin: 0; height: 34px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
 .t-ranserver__pill:hover:not(:disabled):not(.is-on) { border-color: var(--input-border); background: var(--surface-hover); }
 .t-ranserver__pill.is-on { border-color: var(--selected); box-shadow: inset 0 0 0 1px var(--selected); background: var(--selected-tint); color: var(--heading); font-weight: 600; }
 .t-ranserver__pill:disabled { cursor: not-allowed; opacity: 0.6; }
 
 /* Servers: the fleet topology reads bold (operator 2026-11-14: "its lines are not visible"): a navy frame, 4px lines,
    the dashed line to Add server and the LAN label in strong tones; other cards keep the calm edge */
-.t-card.t-topocard { border: 2px solid var(--primary); }
+.t-card.t-topocard { border: 1px solid var(--card-edge); }
 .t-topocard .t-topo__trunk { width: 4px; }
 .t-topocard .t-topo__bus { height: 4px; }
 .t-topocard .t-topo__drop { border-left-width: 4px; }
 .t-topocard .t-topo__drop.is-pending { --link: var(--input-border); }
-.t-topocard .t-topo__buslabel { border-width: 2px; color: var(--heading); }
+.t-topocard .t-topo__buslabel { border-width: 1px; color: var(--heading); }
 .t-topocard .t-topo__add { border-color: var(--input-border); }
 
-/* ------------------------------------------------------------ bold lines on every box (operator 2026-11-14) */
-/* cards: the 2px navy frame (above); their title band a clear line; agent cards the same frame */
-.t-card__head { border-bottom: 1.5px solid var(--border-strong); }
-.t-agent { border: 2px solid var(--primary); }
-.t-agent__band { border-bottom: 1.5px solid var(--border-strong); }
-/* tiles inside a card: a 2px strong line in the page's grey (dashed stays dashed; selected and failing keep colour) */
+/* ------------------------------------------------------------ lines on every box (H2: 1px) */
+.t-agent { border: 1px solid var(--card-edge); }
+.t-agent__band { border-bottom: 1px solid var(--divider); }
+/* tiles inside a card: a 1px line in the page's grey (dashed stays dashed; selected and failing keep colour) */
 .t-choice,
 .t-found__item,
 .t-org__mini,
@@ -5582,15 +5023,12 @@ select.t-input {
 .t-stackchip,
 .t-chg-diff,
 .t-agentcol__head,
-.t-simcard { border-width: 2px; }
+.t-simcard { border-width: 1px; }
 .t-choice:not(.is-on),
 .t-found__item,
 .t-org__mini:not(.is-bad),
 .t-ranserver__pill:not(.is-on),
 .t-chg-diff { border-color: var(--input-border); }
-.t-ov-setup .t-ov-product:hover,
-.t-ov-setup .t-ov-setupbox:hover { border-color: var(--primary); }
-
 /* Knowledge base: TossiKB on this server, its packs */
 .t-kbpacks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .t-kbpack { display: grid; gap: 4px; align-content: start; margin: 0; padding: 12px 14px; border: 2px solid var(--input-border); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -5612,7 +5050,7 @@ select.t-input {
 .t-kbpack.is-locked .t-kbpack__tag { color: var(--selected); }
 /* Deploy › TossiRAN: a stack connected to TossiCore, in one box just above its readiness and Deploy (operator
    2026-11-14: "the integrating option should come just before deploying, in a clear box") */
-.t-corelink { display: grid; gap: 12px; padding: 16px 18px; border: 2px solid var(--primary); border-radius: var(--radius-md); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); }
+.t-corelink { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--card-edge); border-radius: var(--radius-md); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06); }
 .t-corelink.is-on { border-color: var(--ok-solid); }
 .t-corelink__head, .t-corelink__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .t-corelink__title { display: inline-flex; align-items: center; gap: 8px; color: var(--heading); font-size: 16px; font-weight: 700; }
@@ -5623,7 +5061,7 @@ select.t-input {
 .t-corelink__what { font-size: 13.5px; color: var(--ink); }
 .t-corelink__core { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-muted); }
 .t-corelink__core + .t-corelink__core { margin-top: 4px; }
-.t-corelink__name { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14.5px; color: var(--ink); }
+.t-corelink__name { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: var(--ink); }
 .t-corelink__kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px 20px; margin: 0; }
 .t-corelink__kv div { display: grid; gap: 2px; min-width: 0; }
 .t-corelink__kv dt, .t-corelink__kv dd { margin: 0; padding: 0; line-height: 1.35; }  /* Vanilla spaces dt/dd apart */
@@ -5644,7 +5082,7 @@ select.t-input {
   }
 }
 .t-orch__box {
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   overflow: hidden;
@@ -5655,7 +5093,7 @@ select.t-input {
     gap: 12px;
     padding: 10px 14px;
     background: var(--surface-muted);
-    border-bottom: 1.5px solid var(--border);
+    border-bottom: 1px solid var(--border);
     border-left: 4px solid var(--primary);
     b {
       font-size: 16px;
@@ -5678,13 +5116,13 @@ select.t-input {
   padding: 12px;
 }
 .t-orch__part {
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 9px 11px;
   display: grid;
   gap: 3px;
   b {
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 700;
   }
   span {
@@ -5704,7 +5142,7 @@ select.t-input {
   gap: 0;
   width: 100%;
   align-items: stretch;
-  border: 2px solid var(--primary);
+  border: 1px solid var(--card-edge);
   border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
@@ -5713,10 +5151,10 @@ select.t-input {
     border-radius: 0;
   }
   > .t-orch__box + .t-orch__box {
-    border-left: 1.5px solid var(--border);
+    border-left: 1px solid var(--border);
     @media (max-width: 1100px) {
       border-left: 0;
-      border-top: 1.5px solid var(--border);
+      border-top: 1px solid var(--border);
     }
   }
   @media (max-width: 1100px) {
@@ -5768,14 +5206,14 @@ button.t-orch__part {
   width: 100%;
   gap: 2px;
   padding: 8px 10px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
   text-align: left;
   b {
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 600;
   }
   span {
@@ -5798,7 +5236,7 @@ button.t-orch__row {
    every column. */
 .t-mdotop {
   width: 100%;
-  border: 3px solid var(--primary);
+  border: 1px solid var(--card-edge);
   > header {
     flex-direction: column;
     align-items: flex-start;
@@ -5847,11 +5285,11 @@ button.t-orch__row {
 /* Clearer, bolder boxes (operator 2026-11-26: "make the E2 and TossiCore boxes cleaner, borders bolder, the boxes to click
    bigger, fonts a little bigger; the same for the other boxes and the TossiCore / TossiRAN / SMO / NRT RIC switch") */
 .t-card { border-width: 1.5px; }
-.t-corelink { border-width: 3px; padding: 18px 20px; gap: 14px; }
+.t-corelink { border-width: 1px; padding: 18px 20px; gap: 14px; }
 .t-corelink__title { font-size: 17px; }
 .t-corelink__state { font-size: 13.5px; padding: 4px 12px; }
 .t-corelink__what, .t-corelink__note { font-size: 14px; }
-.t-corelink__name { font-size: 15.5px; }
+.t-corelink__name { font-size: 14px; }
 .t-corelink__kv dd { font-size: 15px; }
 .t-corelink label { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer; }
 .t-corelink input[type="checkbox"],
@@ -5859,12 +5297,21 @@ button.t-orch__row {
 .t-corelink [role="radiogroup"] { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; }
 .t-corelink [role="radiogroup"] label { padding: 10px 14px; border: 2px solid var(--border); border-radius: var(--radius-md); background: var(--surface); font-weight: 500; }
 .t-corelink [role="radiogroup"] label:has(input:checked) { border-color: var(--primary); background: var(--selected-tint); font-weight: 600; }
-.t-ran-tabswitch .t-seg { padding: 4px; border: 2px solid var(--border); border-radius: var(--radius-lg); }
-.t-ran-tabswitch .t-seg__opt { height: 38px; padding: 0 20px; font-size: 15.5px; font-weight: 600; }
-/* the Deploy page's product switch (TossiCore | TossiRAN | Tossi SMO | Tossi NRT RIC): the top level, bolder than any switch below it */
-.t-ran-tabswitch--primary .t-seg { padding: 5px; border: 3px solid var(--primary); }
-.t-ran-tabswitch--primary .t-seg__opt { height: 44px; padding: 0 24px; font-size: 16.5px; font-weight: 700; color: var(--text); }
-.t-ran-tabswitch--primary .t-seg__opt.is-active { box-shadow: inset 0 0 0 2px var(--primary); color: var(--text-link); }
+/* a page's own tabs (RAN: Overview | KPIs | Cells | UEs; Deploy: the products), H2: underlined tabs on one line */
+.t-ran-tabswitch .t-seg { display: flex; gap: 28px; width: 100%; padding: 0; border: 0; border-bottom: 1px solid var(--card-edge); border-radius: 0; background: none; }
+.t-ran-tabswitch .t-seg__opt,
+.t-ran-tabswitch .t-seg__opt:first-child,
+.t-ran-tabswitch .t-seg__opt:last-child {
+  height: 40px; margin: 0 0 -1px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: none; color: var(--text-muted); font-size: 14px; font-weight: 400;
+}
+.t-ran-tabswitch .t-seg__opt:hover { background: none; color: var(--ink); }
+.t-ran-tabswitch .t-seg__opt.is-active,
+.t-ran-tabswitch .t-seg__opt.is-active:hover { background: none; color: var(--ink); border-bottom-color: var(--primary); font-weight: 500; box-shadow: none; }
+/* the Deploy page's product switch: the top level, a little larger than any switch below it */
+.t-ran-tabswitch--primary .t-seg__opt,
+.t-ran-tabswitch--primary .t-seg__opt:first-child,
+.t-ran-tabswitch--primary .t-seg__opt:last-child { height: 44px; font-size: 15px; }
 .t-corelink label.t-corelink__title { font-size: 17px; font-weight: 700; color: var(--heading); }
 
 /* A box of options (the UNMS choices in the SMO's Deploy step and card): bolder, bigger to click (operator 2026-11-26) */
@@ -5872,32 +5319,30 @@ button.t-orch__row {
 .t-optbox.is-on { border-color: var(--primary); }
 .t-optbox__check { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; line-height: 1.45; color: var(--ink); cursor: pointer; }
 .t-optbox__check input[type="checkbox"] { width: 20px; height: 20px; margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--primary); cursor: pointer; }
-.t-optbox__main { font-size: 15.5px; }
+.t-optbox__main { font-size: 14px; }
 .t-optbox__fields { display: grid; gap: 14px; padding-left: 32px; border-left: 3px solid var(--selected-tint); }
 .t-optbox__field { display: grid; gap: 6px; max-width: 460px; font-size: 14px; font-weight: 600; color: var(--ink); }
 .t-optbox__field .t-faint { font-weight: 400; }
-.t-optbox__field .t-input { height: 40px; font-size: 15px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); }
+.t-optbox__field .t-input { height: 40px; font-size: 15px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .t-optbox__field .t-input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--selected-tint); }
 
 /* The deploy pages' main panels in the look of the TossiCore and E2 boxes (operator 2026-11-26: "create these boxes in
    the other places too, TossiCore included"): Running, the core<->RAN link, RAN over E2, E2 nodes, xApps, UNMS */
-.t-card.t-boxcard { border: 2.5px solid var(--primary); border-radius: var(--radius-md); }
+.t-card.t-boxcard { border: 1px solid var(--card-edge); border-radius: var(--radius-lg); }
 .t-card.t-boxcard .t-card__head { padding-top: 14px; padding-bottom: 12px; }
-.t-card.t-boxcard .t-card__title { font-size: 17px; font-weight: 700; }
+.t-card.t-boxcard .t-card__title { font-size: 15px; font-weight: 500; }
 .t-card.t-boxcard .t-card__meta { font-size: 13.5px; }
-.t-card.t-boxcard .t-card__body { font-size: 14.5px; }
+.t-card.t-boxcard .t-card__body { font-size: 13px; }
 .t-card.t-boxcard input[type="checkbox"], .t-card.t-boxcard input[type="radio"] { width: 20px; height: 20px; accent-color: var(--primary); }
 
-/* the closed section holding the current page: its header says "you are in here" */
-.t-nav__group[data-holds-page]:not([data-nav-section="apps"]) > .t-nav__head[aria-expanded="false"] { color: var(--sidebar-text-strong); box-shadow: inset 3px 0 0 var(--sidebar-indicator); }
 
 /* Running: one slim line per running thing, at the top of every Deploy page */
 .t-running .t-running__body { display: grid; gap: 6px; padding-block: 10px; }
-.t-running__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; color: inherit; text-align: left; width: 100%; }
+.t-running__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; color: inherit; text-align: left; width: 100%; }
 .t-running__row.is-link { cursor: pointer; }
 .t-running__row.is-link:hover { border-color: var(--primary); }
 .t-running__what { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; }
-.t-running__kind { font-size: 12px; font-weight: 600; letter-spacing: .03em; padding: 1px 8px; border-radius: 999px; background: var(--surface-2, rgba(14, 102, 128, .10)); color: var(--text-strong, inherit); }
+.t-running__kind { font-size: 12px; font-weight: 600; letter-spacing: .03em; padding: 1px 8px; border-radius: 999px; background: var(--surface-2, rgba(48, 84, 113, .10)); color: var(--text-strong, inherit); }
 .t-running__where { font-weight: 600; color: var(--text-strong, inherit); }
 .t-running .t-running__body > * { margin: 0; }
 
@@ -5908,7 +5353,7 @@ button.t-orch__row {
 .t-pwd { position: relative; display: block; width: 100%; max-width: 460px; }
 .t-pwd .t-input { width: 100%; padding-right: 64px; }
 .t-pwd__eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--text-link, var(--primary)); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
-.t-pwd__eye:hover { background: rgba(14, 102, 128, .08); }
+.t-pwd__eye:hover { background: rgba(48, 84, 113, .08); }
 
 /* the UNMS fields one width */
 .t-optbox__field > .t-input { width: 100%; max-width: 460px; }
@@ -5942,27 +5387,24 @@ button.t-orch__row {
 @media (prefers-reduced-motion: reduce) { .t-ranjob__bar::after { animation: none; left: 0; width: 100%; opacity: .5; } }
 .t-ranrun {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px;
-  border: 1.5px solid var(--border); border-radius: var(--radius-md); font-size: 13.5px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); font-size: 13.5px;
 }
 .t-ranrun__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-solid); }
 
 /* A1: one RIC per row */
-.t-a1-row { padding: 6px 0; border-bottom: 1.5px solid var(--border); }
+.t-a1-row { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .t-a1-row:last-of-type { border-bottom: 0; }
 
-/* Overview (operator 2026-11-26): Build your network with bolder lines, four products, four setup tiles */
-/* Build your network: one bold line on all four sides of the box and of every tile in it (operator 2026-11-27) */
-.t-ov-setup.t-card { border-width: 3px; border-color: var(--primary); }
+/* Overview: Build your network, four products, then the setup tiles (H2: flat, thin edges, teal on hover) */
 /* the Overview's title sits closer to Build your network (operator 2026-12-01); other pages keep the full head */
 .t-pagehead:has(~ .t-ov-setup) { min-height: 72px; padding-bottom: 8px; }
 .t-ov-setup .t-ov-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1200px) { .t-ov-setup .t-ov-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .t-ov-setup .t-ov-products { grid-template-columns: minmax(0, 1fr); } }
-.t-ov-setup .t-ov-product { border-width: 3px; border-left-width: 6px; border-color: var(--ink-faint, var(--input-border)); border-left-color: var(--primary); }
-/* a soft teal shade from the stripe across the tile (operator 2026-11-27): the products read as the page's main choices */
-.t-ov-setup .t-ov-product { background: linear-gradient(90deg, var(--selected-tint) 0%, var(--selected-tint) 35%, var(--surface) 100%); }
-.t-ov-setup .t-ov-product:hover { background: var(--selected-tint); }
-.t-ov-setup .t-ov-setupbox { border-width: 3px; border-color: var(--ink-faint, var(--input-border)); }
+.t-ov-setup .t-ov-product,
+.t-ov-setup .t-ov-setupbox { border: 1px solid var(--card-edge); border-radius: var(--radius-md); background: var(--surface); }
+.t-ov-setup .t-ov-product:hover,
+.t-ov-setup .t-ov-setupbox:hover { border-color: var(--primary); background: var(--surface-hover); }
 /* six tiles (Q129): the setup, then the Intelligent RAN Apps, three a row */
 .t-ov-setup .t-ov-setups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .t-ov-setup .t-ov-setups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -5971,24 +5413,24 @@ button.t-orch__row {
 .t-ov-running { margin-top: 16px; }
 .t-stack-runs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 900px) { .t-stack-runs { grid-template-columns: minmax(0, 1fr); } }
-.t-stack-run { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 3px solid var(--border); border-radius: var(--radius-md);
+.t-stack-run { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--card-edge); border-radius: var(--radius-md);
   background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color .15s; }
 .t-stack-run:hover { border-color: var(--primary); }
 .t-stack-run__head { display: flex; align-items: center; gap: 12px; }
-.t-stack-run__icon { display: inline-flex; padding: 8px; border-radius: 10px; background: var(--selected-tint, rgba(14, 102, 128, .10)); color: var(--primary); }
-.t-stack-run__title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 15.5px; }
+.t-stack-run__icon { display: inline-flex; padding: 7px; border-radius: var(--radius-md); background: var(--selected-tint); color: var(--primary); }
+.t-stack-run__title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 14px; }
 .t-stack-run__title .t-faint { font-size: 13px; }
 .t-stack-run__parts { display: flex; flex-wrap: wrap; gap: 6px; }
-.t-part { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
-  border: 1.5px solid var(--border); background: var(--surface-muted, transparent); color: var(--ink); }
+.t-part { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: var(--radius-sm); font-size: 12.5px; font-weight: 500;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); }
 .t-part__n { font-weight: 500; opacity: .75; }
-.t-part--warn { border-color: var(--warn, #b7791f); color: var(--warn-ink, var(--warn, #b7791f)); }
-.t-part--bad { border-color: var(--danger, #c53030); color: var(--danger, #c53030); }
-.t-stack-run__foot { font-size: 13px; color: var(--danger, #c53030); font-weight: 600; }
+.t-part--warn { border-color: var(--warn-solid); color: var(--warn-fg); }
+.t-part--bad { border-color: var(--danger-solid); color: var(--danger-fg); }
+.t-stack-run__foot { font-size: 13px; color: var(--danger-fg); font-weight: 500; }
 .t-stack-run--wide { grid-column: 1 / -1; order: 10; }          /* many parts: a full row below the small stacks */
 .t-part-groups { display: flex; flex-direction: column; gap: 10px; }
 .t-part-group { display: grid; grid-template-columns: 152px minmax(0, 1fr); gap: 10px; align-items: start; }
-.t-part-group + .t-part-group { padding-top: 10px; border-top: 1.5px solid var(--border); }
+.t-part-group + .t-part-group { padding-top: 10px; border-top: 1px solid var(--border); }
 .t-part-group__label { padding-top: 4px; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--text-muted); }
 .t-part-group__n { margin-left: 4px; font-weight: 600; color: var(--text-faint); }
 @media (max-width: 640px) { .t-part-group { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
@@ -6030,12 +5472,10 @@ button.t-orch__row {
 }
 .t-agent__health.is-stale .t-agent__bar { opacity: 0.45; }
 .t-mdotop__label {
-  padding: 10px 14px 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  padding: 12px 14px 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--heading);
 }
 .t-mdotop__doms {
   display: grid;
@@ -6045,11 +5485,14 @@ button.t-orch__row {
 }
 .t-mdotop__dom {
   display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  align-content: start;
   gap: 2px;
   text-align: left;
   padding: 10px 12px;
-  border: 2px solid var(--border);
-  border-left: 5px solid var(--primary);
+  border: 1px solid var(--card-edge);
+  border-left: 4px solid var(--primary);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
@@ -6070,12 +5513,12 @@ button.t-orch__row {
   width: 100%;
   text-align: left;
   padding: 8px 10px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
-  b { font-size: 14.5px; }
+  b { font-size: 13px; }
   &:hover { background: var(--surface-muted); }
 }
 
@@ -6123,60 +5566,42 @@ button.t-orch__row {
 .t-corefw__detail { margin: 8px 0 4px 114px; display: grid; gap: 4px; }
 @media (max-width: 700px) { .t-corefw__bad, .t-corefw__detail { padding-left: 0; margin-left: 0; } }
 
-/* Sensing page: the SenF's four numbers */
-.t-sensing__nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px;
-  > div { display: grid; gap: 2px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); }
-  b { font-size: 22px; color: var(--heading); font-variant-numeric: tabular-nums; }
-  span { font-size: 13px; color: var(--text-muted); } }
-@media (max-width: 700px) { .t-sensing__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-/* Overview top panel: one tile per running stack (in the console's dark panel) */
+/* Overview top panel: one tile per running stack (H2: a white key, a thin edge, a status bar on the left) */
 .t-stackrow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
-.t-stackrow__none { color: var(--term-dim, #8b949e); font-size: 14px; }
-/* a stack box (operator 2026-11-29: clean and plain): a dark card, a thin border, one status bar on the left */
-.t-stackrow__item { display: grid; grid-template-columns: 1fr; gap: 3px; justify-items: start; align-content: start; min-width: 210px; padding: 10px 14px 10px 12px; border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.22); border-left: 4px solid var(--term-ok, #3fb950);
-  background: rgba(0, 0, 0, 0.22);
-  b { font-size: 15px; font-weight: 700; color: #fff; }
-  > span { font-size: 13px; color: rgba(255, 255, 255, 0.78); line-height: 1.35; }
-  &.is-bad { border-left-color: var(--term-warn, #d29922); } }
+.t-stackrow__none { color: var(--text-faint); font-size: 14px; }
+.t-stackrow__item { display: grid; grid-template-columns: 1fr; gap: 3px; justify-items: start; align-content: start; min-width: 210px; padding: 10px 14px 10px 12px; border-radius: var(--radius-md);
+  border: 1px solid var(--card-edge); border-left: 3px solid var(--ok-solid);
+  background: var(--surface);
+  b { font-size: 14px; font-weight: 600; color: var(--heading); }
+  > span { font-size: 13px; color: var(--text-muted); line-height: 1.35; }
+  &.is-bad { border-left-color: var(--warn-solid); } }
 .t-stackrow__top { justify-self: stretch; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.t-stackrow__state { font-size: 12.5px; font-weight: 600; color: var(--term-ok, #3fb950);
-  .is-bad & { color: var(--term-warn, #d29922); } }
-
-/* a small "ask about this domain" box on the core, SMO, RIC and O1 pages */
-.t-assist { margin: 8px 0 14px; }
-.t-assist__toggle { all: unset; cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14.5px; }
-.t-assist__body { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
-.t-assist__ans { white-space: pre-wrap; font-size: 14.5px; line-height: 1.5; }
-.t-assist__chat { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
-.t-assist__q { align-self: flex-end; max-width: 85%; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; font-size: 14.5px;
-  background: color-mix(in srgb, var(--primary) 10%, transparent); }
-.t-assist__wait { font-size: 13.5px; color: var(--text-muted); }
+.t-stackrow__state { font-size: 12.5px; font-weight: 500; color: var(--ok-fg);
+  .is-bad & { color: var(--warn-fg); } }
 
 // A1 policies and xApp settings (the RIC's Deploy page)
-.t-a1-row { border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.t-a1-row { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
 .t-a1-value { margin: 6px 0 0; font-size: 12px; white-space: pre-wrap; word-break: break-all; color: var(--text-muted); }
-.t-a1-edit { border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-muted); }
+.t-a1-edit { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface-muted); }
 .t-a1-edit textarea { width: 100%; font-size: 12px; resize: vertical; }
 
 // a stack tile opens its components (operator 2026-11-28: "clicking shows which NFs / components run")
 .t-stackrow__item { cursor: pointer; text-align: left; font: inherit;
-  &:hover { filter: brightness(1.15); }
-  &.is-open { outline: 2px solid var(--term-fg, #e6edf3); outline-offset: 1px; } }
+  &:hover { background: var(--surface-hover); }
+  &.is-open { outline: 2px solid var(--primary); outline-offset: 1px; } }
 .t-stackparts { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 14px;
-  padding: 10px 12px; border-radius: 6px; border: 1.5px solid color-mix(in srgb, var(--term-fg, #e6edf3) 25%, transparent); }
-.t-stackparts__head { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--term-fg, #e6edf3); }
-.t-stackparts__row { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--term-dim, #8b949e);
-  b { color: var(--term-ok, #3fb950); font-weight: 600; }
-  &.is-bad b { color: var(--term-warn, #d29922); } }
+  padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--card-edge); background: var(--surface-muted); }
+.t-stackparts__head { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--heading); }
+.t-stackparts__row { display: flex; gap: 8px; align-items: baseline; font-size: 12.5px; color: var(--text-muted);
+  b { color: var(--ok-fg); font-weight: 600; }
+  &.is-bad b { color: var(--warn-fg); } }
 
 // each stack's components up, by name (operator 2026-11-28: "108 running, not individual: which, which")
-.t-stacksum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--term-dim, #8b949e); }
+.t-stacksum { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--text-muted); }
 .t-stacksum__item { all: unset; cursor: pointer; font-variant-numeric: tabular-nums;
-  b { color: var(--term-fg, #e6edf3); font-weight: 600; margin-right: 4px; }
+  b { color: var(--heading); font-weight: 600; margin-right: 4px; }
   &:hover b { text-decoration: underline; }
-  &.is-bad { color: var(--term-warn, #d29922); } }
+  &.is-bad { color: var(--warn-fg); } }
 
 // the Core and domains card: each stack and its components (RAN parts, SMO / RIC components)
 .t-corefw__stack { margin: 4px 0 8px; font-size: 13.5px; }
@@ -6186,47 +5611,11 @@ button.t-orch__row {
   .is-bad b { color: var(--warn-fg); } }
 .t-stackparts__row b, .t-corefw__parts b { white-space: nowrap; }
 
-// the sensing test's readiness: each line from live data, with what to do when it is not met
-.t-senfchecks { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px;
-  b { display: inline-block; width: 16px; color: var(--text-faint); }
-  .is-ok b { color: var(--ok-fg); }
-  .is-bad { color: var(--ink); b { color: var(--danger-fg); } span { color: var(--text-muted); } } }
-
-// the sensing test's map: the area, the gNB, each tracked object's trail and latest position
-.t-sensmap { margin: 6px 0 0; max-width: 360px;
-  svg { display: block; width: 100%; height: auto; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
-  figcaption { margin-top: 4px; font-size: 12.5px; } }
-.t-sensmap__area { fill: color-mix(in srgb, var(--primary) 8%, transparent); stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.t-sensmap__axis { stroke: var(--divider); stroke-width: 1; }
-.t-sensmap__n { fill: var(--text-faint); font-size: 11px; }
-.t-sensmap__gnb { fill: var(--heading); }
-.t-sensmap__trail { fill: none; stroke: var(--warn-fg); stroke-width: 1.5; stroke-opacity: 0.6; }
-.t-sensmap__obj { fill: var(--warn-fg); }
-.t-sensmap__label { fill: var(--ink); font-size: 11px; font-family: var(--font-mono); }
-
-// the Sensing page: a gap between its cards; the test's views side by side, wrapping on narrow screens
-.t-sensing-page { display: grid; gap: 16px;
-  > .t-card { margin-top: 0 !important; } }
-.t-sensviews { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-top: 8px; }
-.t-senschart { margin: 0; flex: 1 1 360px; max-width: 540px;
-  figcaption { font-size: 13px; margin-bottom: 4px; }
-  canvas { display: block; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
-  svg { display: block; width: 100%; height: auto; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
-  &.t-senschart--small { flex: 1 1 240px; max-width: 320px; } }
-.t-senschart__scale { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--text-muted);
-  i { display: block; width: 140px; height: 8px; border-radius: 4px; } }
-.t-senschart__axis { stroke: var(--divider); }
-.t-senschart__tick { fill: var(--text-faint); font-size: 10px; }
-.t-senschart__legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);
-  i { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; } }
-
 // every page: a card never touches what is above it (operator 2026-11-28, RIC and Sensing pages: "boxes connecting with
 // other boxes, give a gap"). Pages render their cards straight into .t-page; grids and stacks keep their own gaps.
 .t-page > * + .t-card { margin-top: 16px; }
 
 :root { --bar-teal: #0e7c94; --bar-violet: #7d5ab0; --bar-rose: #c7303a; --bar-navy: #2d5f8a; --bar-amber: #b07a0c; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bar-teal: #3fc4dc; --bar-violet: #b394e0; --bar-rose: #f0726f; --bar-navy: #6fa3d6; --bar-amber: #e0a63a; } }
-:root[data-theme="dark"] { --bar-teal: #3fc4dc; --bar-violet: #b394e0; --bar-rose: #f0726f; --bar-navy: #6fa3d6; --bar-amber: #e0a63a; }
 .t-bar { height: 10px; border-radius: 999px; background: var(--idle-bg); overflow: hidden; }
 .t-bar__fill { height: 100%; border-radius: 999px; transition: width .4s ease; background: var(--bar-teal); }
 .t-bar__fill.is-violet { background: var(--bar-violet); }
@@ -6270,25 +5659,6 @@ button.t-orch__row {
   gap: 10px;
 }
 
-.t-sidebar:not(.is-collapsed) .t-nav__head.t-nav__subhead {
-  width: calc(100% - 8px);
-  min-height: 34px;
-  margin: 0 8px 0 0;
-  padding: 0 12px;
-  color: var(--sidebar-text);
-  font-size: 14.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  line-height: 20px;
-  text-transform: none;
-  .t-nav__chev {
-    order: 1;
-    margin-left: auto;
-  }
-}
-.t-sidebar:not(.is-collapsed) .t-nav__sub > .t-nav__list[aria-labelledby] {
-  margin: 2px 0 4px 16px;
-}
 .t-nav__none {
   display: flex;
   align-items: center;
@@ -6298,9 +5668,6 @@ button.t-orch__row {
   font-size: 14px;
   font-weight: 500;
 }
-
-// the Ask box's proposed change: what will happen, then Confirm (admins)
-.t-assist__plan { margin-top: 8px; padding: 10px 12px; border: 1.5px solid var(--primary); border-radius: 8px; background: color-mix(in srgb, var(--primary) 6%, transparent); font-size: 14px; }
 
 /* ---------------------------------------------- agent card (Q126, operator 2026-11-29: clean, a real on/off toggle) */
 .t-agentcard {
@@ -6386,7 +5753,7 @@ button.t-orch__row {
   &.is-bad { border-left-color: var(--danger-solid); }
 }
 .t-agentlist__name {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--heading);
 }
@@ -6403,7 +5770,7 @@ button.t-orch__row {
   display: grid;
   gap: 10px;
   padding: 12px 14px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-muted);
 }
@@ -6433,8 +5800,6 @@ button.t-orch__row {
 .t-ctl__why { font-size: 12.5px; color: var(--danger-fg); }
 .t-ctl__note { font-size: 12.5px; color: var(--text-muted); }
 .t-ctl__ask { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
-.t-ran-tabswitch .t-seg { border-color: var(--border-strong); }
-.t-ran-tabswitch .t-seg__opt.is-active { font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--border-strong); }
 
 /* Q141: the configs box is small; Edit opens it */
 .t-cfgbox { gap: 6px; padding: 8px 12px; }
@@ -6447,19 +5812,18 @@ button.t-orch__row {
 .t-builder {
   color: var(--heading);
   .t-faint, .t-cfgbox__sum, .t-cfgbox__label, .t-muted { color: var(--text-muted); font-weight: 500; }
-  .t-field__label, .t-ran-tree__label { color: var(--heading); font-weight: 650; }
-  .t-ran-tree__cells button, .t-ran-tree__cells span { font-weight: 550; }
-  .t-cfgbox__head b { font-weight: 750; }
+  .t-field__label { color: var(--heading); font-weight: 500; }
+  .t-cfgbox__head b { font-weight: 600; }
   .t-banner span { font-weight: 500; }
   li { font-weight: 500; }
 }
 .t-pickrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .t-pickrow__help { font-size: 13px; color: var(--text-muted); font-weight: 500; }
-.t-seg2 { display: inline-flex; align-items: stretch; padding: 0; margin: 0; min-height: 0; height: auto; gap: 0; border: 1.5px solid var(--selected); border-radius: 8px; overflow: hidden; }
+.t-seg2 { display: inline-flex; align-items: stretch; padding: 0; margin: 0; min-height: 0; height: auto; gap: 0; border: 1px solid var(--selected); border-radius: 8px; overflow: hidden; }
 .t-seg2__opt {
   margin: 0; min-height: 0; height: auto; align-self: stretch; display: inline-flex; align-items: center; border-radius: 0; box-shadow: none;
   border: 0; background: transparent; color: var(--selected); font-weight: 650; font-size: 13.5px; padding: 6px 14px; cursor: pointer;
-  & + & { border-left: 1.5px solid var(--selected); }
+  & + & { border-left: 1px solid var(--selected); }
   &.is-on { background: var(--selected); color: #fff; }
   &:focus-visible { outline: 2px solid var(--selected); outline-offset: 2px; }
 }
@@ -6479,8 +5843,8 @@ button.t-orch__row {
 .t-jobline.is-run { border-left: 4px solid var(--selected); }
 
 // Q149: the whole network's tile, full width above the four stacks
-.t-ov-setup .t-ov-product--whole { display: flex; margin-bottom: 12px; border-left-width: 8px; }
-.t-ov-setup .t-ov-product--whole .t-ov-product__name { font-size: 17px; }
+.t-ov-setup .t-ov-product--whole { display: flex; margin-bottom: 12px; border-left: 3px solid var(--primary); }
+.t-ov-setup .t-ov-product--whole .t-ov-product__name { font-size: 16px; }
 .t-ov-product__state.is-bad { color: var(--danger-fg); font-weight: 700; }
 
 // Q156: the SIMs of a deploy, as IMSI / K / OPc / how many
@@ -6505,8 +5869,7 @@ button.t-orch__row {
 .t-inputrow > .t-btn { flex: 0 0 auto; margin: 0; height: auto; align-self: stretch; }
 
 // Q161: on the Deploy page the stack sections are the outer frame: a little thicker and tinted, so the boxes inside read as inside
-.t-builder .t-builder__sec { --card-line: color-mix(in srgb, var(--selected) 45%, var(--border)); border-width: 2px; border-color: var(--card-line); }
-.t-builder .t-builder__sec > .t-card__head { border-bottom: 2px solid var(--card-line); }
+.t-builder .t-builder__sec { border-width: 1px; border-color: var(--card-edge); }
 
 // Q163: the four stack tiles read on one line: text from the top (not centred, so a 2-line tile never shifts its name down),
 // the same sizes in every tile, Deploy › level with the name
@@ -6528,7 +5891,7 @@ button.t-orch__row {
 .t-planterm { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 480px; overflow: auto; }
 .t-planterm__head { display: flex; align-items: baseline; gap: 10px; margin-top: 10px; font-size: 14px; color: #e6edf3; }
 .t-planterm__head:first-child { margin-top: 0; }
-.t-planterm__part { font-size: 15.5px; font-weight: 800; letter-spacing: .03em; padding: 1px 8px; border-radius: 5px; color: #0b1220; }
+.t-planterm__part { font-size: 14px; font-weight: 800; letter-spacing: .03em; padding: 1px 8px; border-radius: 5px; color: #0b1220; }
 .t-planterm__n { color: #8b98a5; font-weight: 600; }
 .t-planterm__part.is-core { background: #4fd1c5; }
 .t-planterm__part.is-ran { background: #63b3ed; }
@@ -6550,12 +5913,19 @@ button.t-orch__row {
 
 // Q175: the domain sections a little bolder; a configs box sits inside its domain (its colour on the left, its title in it);
 // open, its parts are short labelled sections
-.t-builder .t-builder__sec { --card-line: color-mix(in srgb, var(--selected) 70%, var(--border)); border-width: 2.5px; }
-.t-builder .t-builder__sec > .t-card__head { border-bottom-width: 2.5px; }
+/* the Deploy button and why it cannot run yet, pinned under the page (H2: the action always in sight) */
+.t-builder__go {
+  position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 14px;
+  padding: 12px 16px; background: var(--surface); border: 1px solid var(--card-edge); border-radius: var(--radius-lg);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06);
+}
+.t-builder__why { font-size: 13.5px; color: var(--text-muted); }
+.t-builder__steps { margin-left: auto; font-size: 13px; color: var(--text-faint); }
 .t-cfgbox { border-left-width: 5px !important; }
-.t-cfgbox--core { --cfg-tone: #0f9c8e; } .t-cfgbox--ran { --cfg-tone: #2f7fc1; } .t-cfgbox--smo { --cfg-tone: #c9861a; } .t-cfgbox--ric { --cfg-tone: #7c55c7; }
+/* domain edges in the TOSSI banner family: navy, steel, the logo ring's teal, a muted violet (no amber: amber means warning) */
+.t-cfgbox--core { --cfg-tone: #305471; } .t-cfgbox--ran { --cfg-tone: #4d7ca2; } .t-cfgbox--smo { --cfg-tone: #3f7a7a; } .t-cfgbox--ric { --cfg-tone: #6e5a8a; }
 .t-cfgbox[class*="t-cfgbox--"] { border-left-color: var(--cfg-tone) !important; }
-.t-cfgbox[class*="t-cfgbox--"] .t-cfgbox__head > b { color: var(--cfg-tone); font-size: 15px; }
+.t-cfgbox[class*="t-cfgbox--"] .t-cfgbox__head > b { color: var(--heading); font-size: 15px; }
 .t-cfgbox.is-open { background: color-mix(in srgb, var(--cfg-tone, var(--selected)) 5%, var(--surface)); }
 .t-cfgsec { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
 .t-cfgbox__body > .t-cfgsec:first-child, .t-cfgbox__body > div:first-child + .t-cfgsec { }
@@ -6582,8 +5952,8 @@ button.t-orch__row {
 }
 .t-steps__n { color: var(--text-muted); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .t-steps__part { font-size: 11.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-steps__part.is-core { color: #0f9c8e; } .t-steps__part.is-ran { color: #2f7fc1; } .t-steps__part.is-ric { color: #7c55c7; }
-.t-steps__part.is-smo { color: #c9861a; } .t-steps__part.is-xapp { color: #c2417e; } .t-steps__part.is-link, .t-steps__part.is-plain { color: var(--text-muted); }
+.t-steps__part.is-core { color: #305471; } .t-steps__part.is-ran { color: #4d7ca2; } .t-steps__part.is-ric { color: #6e5a8a; }
+.t-steps__part.is-smo { color: #3f7a7a; } .t-steps__part.is-xapp { color: #a8557a; } .t-steps__part.is-link, .t-steps__part.is-plain { color: var(--text-muted); }
 .t-steps__title { font-weight: 600; color: var(--heading); min-width: 0; }
 .t-steps__row.is-running .t-steps__title { font-weight: 800; }
 .t-steps__time { text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -6596,7 +5966,7 @@ button.t-orch__row {
 
 // Q189 (operator 2026-11-30: "too much colouring"): calmer log. A part header is bold text with a thin coloured edge, not a
 // coloured chip; the lines under it are grey; OK stays a soft green, FAILED red; the last line is outlined, not filled
-.t-planterm__part { background: transparent !important; color: #e6edf3; padding: 0 0 0 8px; border-left: 3px solid #a0aec0; border-radius: 0; font-size: 14.5px; }
+.t-planterm__part { background: transparent !important; color: #e6edf3; padding: 0 0 0 8px; border-left: 3px solid #a0aec0; border-radius: 0; font-size: 13px; }
 .t-planterm__part.is-core { border-left-color: #4fd1c5; } .t-planterm__part.is-ran { border-left-color: #63b3ed; }
 .t-planterm__part.is-ric { border-left-color: #b794f4; } .t-planterm__part.is-smo { border-left-color: #f6c177; }
 .t-planterm__part.is-xapp { border-left-color: #f687b3; }

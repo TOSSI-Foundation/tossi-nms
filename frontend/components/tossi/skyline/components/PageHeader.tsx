@@ -13,9 +13,8 @@ const LINE = '#DFE7EA'
 const HEAD = '#0B1E26'          // the Dashboard heading's ink
 const MUTED = '#5B6E77'         // the Dashboard's secondary text
 const TEAL = '#0E7C86'
-// The heading's face: Sora, a geometric sans with a technical cut (loaded in index.html); the rest stays in the
-// app's Plus Jakarta Sans.
-const DISPLAY = "'Sora', 'Plus Jakarta Sans', system-ui, sans-serif"
+// The heading's face: the NMS's own (H2, operator 2026-12-02)
+const DISPLAY = "var(--font-sans)"
 // hover for the tabs (inline styles have no :hover)
 const CSS = `.pg-tab{transition:color .15s} .pg-tab:hover{color:${'#0B1E26'}} .pg-tab[aria-selected="true"]:hover{color:${'#0B1E26'}}`
 
@@ -47,14 +46,14 @@ export function PageHeader<K extends string>({ title, scene, tabs, tab, onTab, t
                                    // the side panels' colour: T.panel, one solid value both use, so they always match
                                    background: T.panel,
                                    borderBottom: '1px solid #E2E8EA',
-                                   boxShadow: 'inset 0 1px 0 rgba(255,255,255,.9), 0 6px 18px rgba(24,52,66,.08)',
+                                   boxShadow: 'none',
                                    padding: '16px 32px', position: 'relative', zIndex: 4 }}>
       <style>{CSS}</style>
       {/* the heading, and on the right the status and the page's actions */}
       {/* wraps on a narrow window (or a zoomed browser): the actions go to a second line, never over the tabs */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 24, rowGap: 10, flexWrap: 'wrap' }}>
         <div style={{ minWidth: 0 }}>
-          <h1 style={{ margin: 0, fontFamily: DISPLAY, fontSize: 27, fontWeight: 650, letterSpacing: '-.7px', color: HEAD, lineHeight: 1.15, whiteSpace: 'nowrap' }}>{title}</h1>
+          <h1 style={{ margin: 0, fontFamily: DISPLAY, fontSize: 20, fontWeight: 400, letterSpacing: 0, color: HEAD, lineHeight: 1.3, whiteSpace: 'nowrap' }}>{title}</h1>
           {scene && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 6, whiteSpace: 'nowrap' }}>
               <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '1.1px', textTransform: 'uppercase', color: '#7D8F96' }}>Scene</span>

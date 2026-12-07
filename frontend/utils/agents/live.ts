@@ -74,20 +74,20 @@ export function stackServerOf(id: string): string {
 
 export function agentName(id: string): string {
   const role = roleOf(id);
-  if (role !== id) return `${agentName(role)} · ${stackServerOf(id)}`;
+  if (role !== id) return `${agentName(role)} on ${stackServerOf(id)}`;
   if (id === "master" || id === "Master" || id.startsWith("master")) return "MDO";
   const told = TITLES.get(id);
   if (told) return told;
   if (id === "ran-supervisor-agent") return "RAN supervisor";
   const layer = id.match(/^ran-([a-z0-9]+)-agent$/);
   if (layer) return `${layer[1].toUpperCase()} agent`;
-  if (id.startsWith("infra-agent@")) return `Infra agent · ${id.slice(12)}`;
+  if (id.startsWith("infra-agent@")) return `Infra agent on ${id.slice(12)}`;
   if (id === "tossicore-cp-agent") return "Core control-plane agent";
   if (id === "tossicore-upf-agent") return "Core user-plane agent";
   if (id === "cu-agent") return "CU agent";
   if (id === "du-agent") return "DU agent";
-  if (id === "infra-agent") return "Infra agent · TOSSI host";
-  if (id.startsWith("infra-agent-")) return `Infra agent · ${addrOf(id)}`;
+  if (id === "infra-agent") return "Infra agent on the TOSSI host";
+  if (id.startsWith("infra-agent-")) return `Infra agent on ${addrOf(id)}`;
   return id;
 }
 
@@ -99,12 +99,15 @@ export function domainOf(id: string): Domain {
   return "master";
 }
 
-// the agents' own words, with the name the NMS gives them (Tossi ANAF is TOSSI Agents); a verb
-// written for the one name agrees with the new one ("Tossi ANAF sets them first": "TOSSI Agents set them first")
+// the agents' own words, with the name the NMS gives them (TOSSI ANAF is TOSSI Agents); a verb
+// written for the one name agrees with the new one ("TOSSI ANAF sets them first": "TOSSI Agents set them first")
 const PLURAL: Record<string, string> = { sets: "set", has: "have", is: "are", does: "do", reaches: "reach", keeps: "keep", makes: "make", runs: "run", needs: "need", finds: "find", uses: "use" };
 const say = (s: unknown) =>
   String(s ?? "")
-    .replace(/\b(TossiANAF|TossiAN)\b/g, "TOSSI Agents")
+    .replace(/\b(TossiANAF|TossiAN|Tossi ANAF)\b/g, "TOSSI Agents")
+    .replace(/\bTossiCore\b/g, "TOSSI Core")
+    .replace(/\bTossiRAN\b/g, "TOSSI RAN")
+    .replace(/\bTossiKB\b/g, "TOSSI KB")
     .replace(/\bTOSSI Agents (sets|has|is|does|reaches|keeps|makes|runs|needs|finds|uses)\b/g, (_, v: string) => `TOSSI Agents ${PLURAL[v]}`);
 
 const humanize = (k: string) =>
@@ -516,14 +519,14 @@ export function changeDetail(r: Json | null | undefined): ChangeDetail {
 const SILENT_S = 180;
 // the agents' own stack
 export const isAgentsStack = (id?: string): boolean => id === "tossi-anaf";
-const STACK_LABEL: Record<string, string> = { tossicore: "TossiCore", tossiran: "TossiRAN", "tossi-anaf": "TOSSI Agents", ocudu: "OCUDU" };
-// What the UI calls a stack: TossiCore and TossiRAN only for what is named so (ours); any other core or RAN keeps the
-// name of the stack the agents found (operator 2026-11-13: a core in aether-5gc showed as "TossiCore running").
+const STACK_LABEL: Record<string, string> = { tossicore: "TOSSI Core", tossiran: "TOSSI RAN", "tossi-anaf": "TOSSI Agents", ocudu: "OCUDU" };
+// What the UI calls a stack: TOSSI Core and TOSSI RAN only for what is named so (ours); any other core or RAN keeps the
+// name of the stack the agents found (operator 2026-11-13: a core in aether-5gc showed as "TOSSI Core running").
 export const stackName = (s?: string): string => {
   if (!s) return "";
   if (STACK_LABEL[s]) return STACK_LABEL[s];
-  if (/^tossi-?core$/i.test(s)) return "TossiCore";
-  if (/^tossi-?ran$/i.test(s)) return "TossiRAN";
+  if (/^tossi-?core$/i.test(s)) return "TOSSI Core";
+  if (/^tossi-?ran$/i.test(s)) return "TOSSI RAN";
   return s;
 };
 const STACK_DOMAIN: Record<string, Domain> = { tossicore: "core", tossiran: "ran", ocudu: "ran", "tossi-anaf": "master" };
@@ -1027,7 +1030,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
     title: String(a.request || a.action),
     detail: `${agentName(a.agent)}${a.detail ? " · " + a.detail : ""}`,
     at: iso(a.created ?? a.ts),
-    href: "/changes#approvals",
+    href: "/agents/changes#approvals",
   }));
   // the agents' requests for an admin's decision: waiting (approvals), then decided (approved, declined, or expired
   // with nobody answering)

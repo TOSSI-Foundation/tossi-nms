@@ -83,7 +83,7 @@ const rangeChip = (on: boolean): CSSProperties => ({
   background: on ? '#E3F3F4' : '#fff', color: on ? '#0E7C86' : T.ink, fontSize: 11.5, fontWeight: 750, fontFamily: 'inherit' })
 const f1 = (v: number | null | undefined, d = 1, u = '') => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(d)}${u}`)
 const signed = (v: number | null | undefined, d = 1, u = '') => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(d)}${u}`)
-const CARD: React.CSSProperties = { ...GLASS, borderRadius: 12, padding: '12px 14px', minWidth: 0 }
+const CARD: React.CSSProperties = { ...GLASS, borderRadius: 3, padding: '12px 14px', minWidth: 0 }
 
 function CardHead({ title, sub, right }: { title: string; sub?: React.ReactNode; right?: React.ReactNode }) {
   return (
@@ -401,7 +401,7 @@ export function ScreenLive() {
 
         {tab === 'map' && (
           // Top-right of the map, beside the run panel: the map's own navigation menu opens on the left.
-          <div data-live-overlay style={{ ...GLASS, position: 'absolute', zIndex: 2, top: 14, width: 330, borderRadius: 14,
+          <div data-live-overlay style={{ ...GLASS, position: 'absolute', zIndex: 2, top: 14, width: 330, borderRadius: 3,
                                           right: panelFolded ? 34 : PANEL_W + PANEL_INSET + 34, transition: 'right .22s ease',
                                           padding: '10px 12px', boxShadow: '0 10px 30px rgba(24,52,66,.16)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
@@ -575,7 +575,7 @@ export function ScreenLive() {
             strokeLinejoin="round" style={{ transform: panelFolded ? 'none' : 'rotate(180deg)' }}><path d="M10 3 5 8l5 5" /></svg>
         </button>
         <div style={{ position: 'absolute', zIndex: 3, top: PANEL_INSET, right: PANEL_INSET, bottom: PANEL_INSET, width: PANEL_W,
-                      borderRadius: 16, overflowY: 'auto', overflowX: 'hidden',
+                      borderRadius: 3, overflowY: 'auto', overflowX: 'hidden',
                       transform: panelFolded ? `translateX(calc(100% + ${PANEL_INSET * 2}px))` : 'none', transition: 'transform .22s ease',
                       pointerEvents: panelFolded ? 'none' : 'auto',
                       background: T.panel, backdropFilter: 'blur(16px) saturate(160%)', WebkitBackdropFilter: 'blur(16px) saturate(160%)',
@@ -619,7 +619,7 @@ export function ScreenLive() {
             <Section n={2} title="Settings" open={step === 'settings'} onToggle={() => openStep('settings')}
               summary={`${opts.node || 'any node'} · ${[opts.noise && 'noise', opts.clutter && 'scene echoes'].filter(Boolean).join(' + ') || 'clean link'} · +${opts.isolation_db} dB isolation · CPI ${opts.cpi} · ${opts.replay === 'once' ? 'once' : 'loop'}${opts.unfold ? ' · unfold' : ''}`}>
               <Pick label="Run the RAN on" value={opts.node} onChange={(v) => setOpts({ ...opts, node: v })}
-                options={[{ v: '', label: 'any node (the deploy agent picks)' },
+                options={[{ v: '', label: 'any node (selected by the deploy agent)' },
                           ...(nodes ?? []).map((n) => ({ v: n.name, label: `${n.name}${n.ips?.length ? ` · ${n.ips[0]}` : ''}${n.agent ? ' (the deploy agent’s)' : ''}` }))]} />
               <div style={{ height: 8 }} />
               <Label>Real-world channel</Label>
@@ -676,7 +676,7 @@ export function ScreenLive() {
             const up = parts.filter(Boolean).length
             const lastStep = status?.steps?.[status.steps.length - 1]
             return (
-              <div data-live-stack style={{ margin: `0 ${S.lg}px 16px`, padding: '10px 12px', borderRadius: 12, background: 'rgba(255,255,255,.72)',
+              <div data-live-stack style={{ margin: `0 ${S.lg}px 16px`, padding: '10px 12px', borderRadius: 3, background: 'rgba(255,255,255,.72)',
                                             border: '1px solid rgba(226,233,234,.9)' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4 }}>
                   <span style={{ fontSize: 13.5, fontWeight: 800, color: T.ink }}>Stack</span>

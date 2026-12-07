@@ -10,7 +10,7 @@ import type { ReactElement } from "react";
 import type { Hop, Job, O1Config, Ran, Status } from "@/utils/o1/model";
 
 const auth = { role: 1 };
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/o1/setup" }));
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/smo/o1/setup" }));
 jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: auth }) }));
 
 import { O1Overview } from "./O1Overview";
@@ -56,7 +56,7 @@ describe("Overview", () => {
 
   it("shows the RAN that works: connected, every link, and the images", () => {
     const t = text(page(<O1Overview />));
-    expect(t).toContain("O1 integration");
+    expect(t).toContain("The RANs connected to the SMO over O1");
     expect(t).toContain("Connected, every check passes");
     expect(t).toContain("7 of 7");
     for (const l of ["gNB", "Pod", "Adapter", "SDNC", "CM", "FM", "PM"]) expect(t).toContain(l);
@@ -69,7 +69,7 @@ describe("Overview", () => {
     const html = page(<O1Overview />, [LAB, SEVEN]);
     const t = text(html);
     expect(t).toContain("Not connected: the first deploy failed");
-    expect(t).toContain("gNB · fix this first");
+    expect(t).toContain("gNB Fix this first");
     expect(t).toContain("192.168.1.150:8001: connection refused");
     expect(t).toContain("Nothing answers on the gNB's remote-control port.");
     expect(t).toContain("Start the gNB with remote_control enabled (port 8001).");
@@ -88,7 +88,7 @@ describe("Overview", () => {
 describe("Setup", () => {
   it("has the steps, the actions, and the job with its steps and log", () => {
     const t = text(page(<O1Setup />));
-    for (const s of ["1 · ran-seven", "2 · Is it ready?", "3 · Deploy and verify", "4 · Performance data (PM)", "Job", "Deploy", "Verify (deep)", "Stop", "Remove the RAN", "Add a RAN…"]) expect(t).toContain(s);
+    for (const s of ["Step 1: ran-seven", "Step 2: Is it ready?", "Step 3: Deploy and verify", "Step 4: Performance data (PM)", "Job", "Deploy", "Verify (deep)", "Stop", "Remove the RAN", "Add a RAN…"]) expect(t).toContain(s);
     expect(t).toContain("Failed");
     expect(t).toContain("attempt 1: RAN (gNB): connection refused");
   });
@@ -105,7 +105,7 @@ describe("Setup", () => {
   it("asks for the kubeconfig only to add a RAN, and says it is sent once and never shown again", () => {
     // the page opens on a RAN: with none, the form is the add form
     const t = text(page(<O1Setup />, []));
-    expect(t).toContain("1 · Add a RAN");
+    expect(t).toContain("Step 1: Add a RAN");
     expect(t).toContain("It is sent once and never shown again");
     expect(page(<O1Setup />, [])).toContain("<textarea");
     expect(t).toContain("Add the RAN");

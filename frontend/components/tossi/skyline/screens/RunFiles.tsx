@@ -64,7 +64,7 @@ export function RunFiles({ runId }: { runId: string }) {
           <tbody>
             {files.map((f) => (
               <tr key={f.name} style={{ borderBottom: '1px solid ' + T.bd }}>
-                <td style={{ padding: '5px 9px', fontWeight: 750, fontFamily: "'IBM Plex Mono', monospace", whiteSpace: 'nowrap' }}>{f.name}</td>
+                <td style={{ padding: '5px 9px', fontWeight: 750, fontFamily: "var(--font-mono)", whiteSpace: 'nowrap' }}>{f.name}</td>
                 <td style={{ padding: '5px 9px', color: T.mut, fontWeight: 600 }}>{f.what}</td>
                 <td style={{ padding: '5px 9px', color: T.mut, fontWeight: 600, whiteSpace: 'nowrap', textAlign: 'right' }}>{size(f.bytes)}</td>
                 <td style={{ padding: '5px 9px', whiteSpace: 'nowrap', textAlign: 'right' }}>
@@ -78,7 +78,7 @@ export function RunFiles({ runId }: { runId: string }) {
       )}
       {view && (
         <pre data-run-file-view style={{ margin: '8px 0 0', maxHeight: 420, overflow: 'auto', background: '#0E1A20', color: '#CFE3E8', borderRadius: 8,
-                      padding: '10px 12px', fontSize: 11.5, lineHeight: 1.5, fontFamily: "'IBM Plex Mono', monospace", whiteSpace: 'pre-wrap' }}>
+                      padding: '10px 12px', fontSize: 11.5, lineHeight: 1.5, fontFamily: "var(--font-mono)", whiteSpace: 'pre-wrap' }}>
           {view.text}
         </pre>
       )}

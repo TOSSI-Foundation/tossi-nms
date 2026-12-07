@@ -108,12 +108,12 @@ function DeployXapp({ admin, agentOn, onJob }: { admin: boolean; agentOn: boolea
         </div>
         {xapp && <span className="t-faint">{`${xapp.what} · ${xapp.image}`}</span>}
         {agentOn && list.data && !free.length && (
-          <span className="t-faint">{`${rows.length === 1 ? "The one xApp in the list runs" : `All ${rows.length} xApps in the list run`}. To deploy another, add your own under Bring your own xApp below.`}</span>
+          <span className="t-faint">{`${rows.length === 1 ? "The one xApp in the list runs" : `All ${rows.length} xApps in the list run`}. To deploy another, add a custom xApp under Custom xApps below.`}</span>
         )}
         {mine.length > 0 && (
           <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start", borderTop: "1px solid var(--t-line, rgba(127,127,127,.25))", paddingTop: 12 }}>
             <div className="t-field" style={{ flex: "1 1 220px" }}>
-              <span className="t-field__label">Remove from list (your own xApps)</span>
+              <span className="t-field__label">Remove from list (custom xApps)</span>
               <div className="t-row" style={{ gap: 16, alignItems: "stretch" }}>
               <select className="t-input" style={{ flex: "1 1 auto", minWidth: 0 }} value={drop} onChange={(e) => { setDrop(e.target.value); setForget(""); }}>
                 {mine.map((x) => <option key={x.name} value={x.name}>{x.title}</option>)}
@@ -191,7 +191,7 @@ export function XappsPage() {
       </div>
       {!agentOn && !st.isPending && (
         <div className="t-banner t-banner--warn">
-          <span>The xApp deploy agent does not answer: what runs still shows below; deploying and removing are off until you turn the agent on (the switch above).</span>
+          <span>The xApp deploy agent does not answer: what runs still shows below; deploying and removing are disabled until the agent is started (switch above).</span>
         </div>
       )}
 

@@ -23,7 +23,7 @@ const fmt = (v: any, d = 1, u = '') => (v == null || !Number.isFinite(Number(v))
 
 /* ---------------------------------------------------------------- layout */
 
-export const CARD: React.CSSProperties = { background: '#fff', border: '1px solid ' + T.bd, borderRadius: 12, padding: '14px 16px', minWidth: 0 }
+export const CARD: React.CSSProperties = { background: '#fff', border: '1px solid ' + T.bd, borderRadius: 3, padding: '14px 16px', minWidth: 0 }
 const GRID2: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 440px), 1fr))', gap: 14 }
 
 export function Card({ title, sub, right, children, ...rest }: { title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode } & Record<string, any>) {
@@ -58,12 +58,12 @@ export function RecordShell({ kindLabel, r, actions, tiles, error, charts, detai
     <div data-run-record style={{ background: '#F6F9FA', padding: '16px 18px 20px', display: 'grid', gap: 14, minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.5px', color: TEAL, background: '#E3F3F5', borderRadius: 6, padding: '3px 8px' }}>{kindLabel.toUpperCase()}</span>
-        <span style={{ fontFamily: "'Sora', inherit", fontSize: 17, fontWeight: 750, color: T.ink }}>{r.scene_name || r.scene_id || '—'}</span>
+        <span style={{ fontFamily: "inherit", fontSize: 17, fontWeight: 750, color: T.ink }}>{r.scene_name || r.scene_id || '—'}</span>
         <span style={{ fontSize: 12.5, fontWeight: 650, color: T.mut }}>
           {new Date(r.started * 1000).toLocaleString()}{dur != null ? ` · ${dur >= 90 ? `${(dur / 60).toFixed(1)} min` : `${dur.toFixed(0)} s`}` : ''}
         </span>
         <span style={{ fontSize: 11, fontWeight: 800, borderRadius: 999, padding: '2px 9px', color: fg, background: bg }}>{r.state}</span>
-        <span style={{ fontSize: 11, fontWeight: 600, color: T.dim, fontFamily: "'IBM Plex Mono', monospace" }}>{r.id}</span>
+        <span style={{ fontSize: 11, fontWeight: 600, color: T.dim, fontFamily: "var(--font-mono)" }}>{r.id}</span>
         <span style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{actions}</div>
       </div>
@@ -524,7 +524,7 @@ export function RunList({ cols, rows, attr, renderOpen, onOpen, ...rest }: {
     return () => ro.disconnect()
   }, [])
   return (
-    <div {...rest} style={{ background: '#fff', border: '1px solid ' + T.bd, borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 3px rgba(16,36,48,.05)' }}>
+    <div {...rest} style={{ background: '#fff', border: '1px solid ' + T.bd, borderRadius: 3, overflow: 'hidden', boxShadow: '0 1px 3px rgba(16,36,48,.05)' }}>
       <style>{'.sk-runrow:hover>td{background:#F4F9FA}'}</style>
       <div ref={box} style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', color: T.ink }}>

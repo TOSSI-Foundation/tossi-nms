@@ -40,7 +40,7 @@ import { fullTime } from "../ops/shared";
 // rolls back what makes the network worse. The kill switch stops them all.
 
 const SUB =
-  "The RAN's own AI agents. Give the supervisor an intent; it runs a specialist per problem.";
+  "AI agents for the RAN. The supervisor takes an intent and assigns a specialist agent to each problem.";
 
 // what each change tool does, in words, and what approving it costs (the RAN backend's configure tools); `stops`: it can
 // take service from UEs, so approving it asks with a red Yes
@@ -154,7 +154,7 @@ const STAGE_MARK: Partial<Record<Stage["state"], string>> = { done: "✓ ", fail
 const STAGE_WORD: Record<Stage["state"], string> = {
   done: "done",
   active: "in progress",
-  waiting: "waiting for you",
+  waiting: "awaiting operator",
   pending: "not yet",
   failed: "failed",
   skipped: "skipped",
@@ -305,7 +305,7 @@ function RightNow({ s }: { s: AgentsState }) {
       <div className="t-card__body t-ran-stack">
         {s.pending.length > 0 && (
           <div className="t-ran-warn">
-            {s.pending.length === 1 ? "1 decision waits" : `${s.pending.length} decisions wait`} for you, below.
+            {s.pending.length === 1 ? "1 decision awaits approval" : `${s.pending.length} decisions await approval`}, listed below.
           </div>
         )}
         {s.assurance.map((w) => (
@@ -323,7 +323,7 @@ function RightNow({ s }: { s: AgentsState }) {
                 turn {e.turn ?? 1} of 10 · running {secs(e.t)}
               </span>
               <span className="t-ran-now__what">
-                {e.chat ? "Your question" : e.parent ? "Task" : "Cycle"}: {trigger(e)}
+                {e.chat ? "Operator question" : e.parent ? "Task" : "Cycle"}: {trigger(e)}
               </span>
             </div>
           ))}
@@ -467,7 +467,7 @@ function Supervisor({ s, llm, onChange, admin, why }: { s: AgentsState; llm: Llm
           <ConfirmBox
             danger={false}
             question="Let specialists act on their own within policy (L2)?"
-            detail="Risky tools still need your approval, and Assurance rolls back bad changes."
+            detail="High-risk tools still require operator approval, and Assurance rolls back failed changes."
             yes="Yes, let them act"
             onCancel={() => setToAct(false)}
             onYes={async () => {
@@ -577,9 +577,9 @@ function Cycles({ s }: { s: AgentsState }) {
 function Assurance({ s }: { s: AgentsState }) {
   return (
     <Card>
-      <CardHead title="Assurance: changes under watch" meta={s.assurance.length ? `${s.assurance.length} watching` : undefined} />
+      <CardHead title="Assurance: changes under observation" meta={s.assurance.length ? `${s.assurance.length} monitored` : undefined} />
       {s.assurance.length === 0 ? (
-        <Empty icon="shield" title="Nothing under watch">
+        <Empty icon="shield" title="No changes under verification">
           No change is being verified right now.
         </Empty>
       ) : (
@@ -712,7 +712,7 @@ function McpClients({ s, refresh, admin, why }: { s: AgentsState; refresh: () =>
       <CardHead title="MCP clients" meta={`${clients.length} ${clients.length === 1 ? "client" : "clients"}`} />
       <div className="t-card__body t-ran-stack">
         <div className="t-muted">
-          MCP clients use the RAN through <span className="t-mono">/mcp</span>, with the grant and data class you pick. Classes 3 and 4 open
+          MCP clients use the RAN through <span className="t-mono">/mcp</span>, with the selected grant and data class. Classes 3 and 4 open
           subscriber data: give them only when needed.
         </div>
         <form
@@ -724,7 +724,7 @@ function McpClients({ s, refresh, admin, why }: { s: AgentsState; refresh: () =>
           }}
         >
           <Field label="Client name" hint={name && !nameOk ? "Letters, digits and _ . - only, at most 40" : undefined}>
-            <input className="t-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="claude-code" disabled={!admin} />
+            <input className="t-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="my-mcp-client" disabled={!admin} />
           </Field>
           <Field label="Grant">
             <select className="t-input" value={grant} onChange={(e) => setGrant(Number(e.target.value))} disabled={!admin}>
@@ -768,7 +768,7 @@ function McpClients({ s, refresh, admin, why }: { s: AgentsState; refresh: () =>
           <ConfirmBox
             danger={false}
             question={`Let ${toAct} act on its own within policy (L2)?`}
-            detail="It can then make changes through the gateway without asking; risky tools still need your approval."
+            detail="It can then make changes through the gateway without confirmation; high-risk tools still require operator approval."
             yes="Yes, let it act"
             onCancel={() => setToAct(null)}
             onYes={async () => {
@@ -785,9 +785,9 @@ function McpClients({ s, refresh, admin, why }: { s: AgentsState; refresh: () =>
                 <Icon.x size={15} />
               </button>
             </div>
-            <CopyCode text={`claude mcp add --transport http tossi-ran ${MCP_URL} --header "Authorization: Bearer ${created.token}"`} />
+            <CopyCode text={JSON.stringify({ mcpServers: { "tossi-ran": { type: "http", url: MCP_URL, headers: { Authorization: `Bearer ${created.token}` } } } }, null, 2)} />
             <div className="t-faint">
-              Put the RAN server&apos;s address in place of <span className="t-mono">&lt;RAN server&gt;</span>.
+              Add this to the MCP client&apos;s settings, with the RAN server&apos;s address in place of <span className="t-mono">&lt;RAN server&gt;</span>.
             </div>
           </div>
         )}
@@ -901,7 +901,7 @@ function LlmCard({ llm, onChange, admin, why }: { llm: LlmView; onChange: () => 
       <CardHead title="LLM connections" meta={<span className="t-mono">keys stored in {llm.file}</span>} />
       {llm.connections.length === 0 ? (
         <Empty icon="cpu" title="No connection yet">
-          Add one below: nothing runs until a connection is the default or is picked on an agent.
+          Add one below: nothing runs until a connection is set as default or selected on an agent.
         </Empty>
       ) : (
         <div className="t-ran-scroll">
@@ -926,7 +926,7 @@ function LlmCard({ llm, onChange, admin, why }: { llm: LlmView; onChange: () => 
                       )}
                     </span>
                   </td>
-                  <td>{c.provider === "openai" ? "OpenAI-compatible" : "Anthropic"}</td>
+                  <td>{c.provider === "openai" ? "OpenAI-compatible" : c.provider}</td>
                   <td className="t-mono">{c.model}</td>
                   <td className="t-mono">{c.base_url || "—"}</td>
                   <td>{c.key_set ? "set" : "none"}</td>
@@ -996,7 +996,6 @@ function LlmCard({ llm, onChange, admin, why }: { llm: LlmView; onChange: () => 
                 Choose…
               </option>
               <option value="openai">OpenAI-compatible (llama.cpp, Ollama, vLLM, OpenAI)</option>
-              <option value="anthropic">Anthropic</option>
             </select>
           </Field>
           <Field label={openai ? "Base URL" : "Base URL (optional)"}>
@@ -1009,7 +1008,7 @@ function LlmCard({ llm, onChange, admin, why }: { llm: LlmView; onChange: () => 
             />
           </Field>
           <Field label="Model">
-            <input className="t-input t-mono" value={f.model} disabled={!admin} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder="as your provider names it" />
+            <input className="t-input t-mono" value={f.model} disabled={!admin} onChange={(e) => setF({ ...f, model: e.target.value })} placeholder="as named by the provider" />
           </Field>
           <Field label="API key">
             <input
@@ -1042,7 +1041,7 @@ function LlmCard({ llm, onChange, admin, why }: { llm: LlmView; onChange: () => 
         </form>
         <ErrLine text={err} />
         <div className="t-faint">
-          Nothing is used until you pick one. Changing a provider or URL clears its key.
+          None is used until one is selected. Changing a provider or URL clears its key.
         </div>
       </div>
     </Card>
@@ -1132,17 +1131,16 @@ function RanAgentsConsole({ s, stale }: { s: AgentsState; stale: boolean }) {
   const title = s.killed
     ? "Kill switch engaged: every agent is stopped"
     : s.pending.length
-      ? `${s.pending.length === 1 ? "1 decision waits" : `${s.pending.length} decisions wait`} for you`
+      ? `${s.pending.length === 1 ? "1 decision awaits approval" : `${s.pending.length} decisions await approval`}`
       : s.live.length
         ? `${s.live.length} at work`
         : s.intents.length
-          ? "Agents watching your intents"
+          ? "Agents monitoring intents"
           : "Agents waiting for an intent";
   const tokens = s.agents.filter((a) => a.tokens_today > 0).sort((a, b) => b.tokens_today - a.tokens_today);
   const top = Math.max(1, ...tokens.map((a) => a.tokens_today));
   return (
     <Console
-      ran
       label="RAN agents at a glance"
       title={lastKnown(title, stale)}
       sub={s.live.length ? undefined : s.next.why}
@@ -1301,7 +1299,7 @@ function RanNetwork({ s }: { s: AgentsState }) {
         </div>
         {fed === false && (
           <div className="t-faint" style={{ marginTop: 14 }}>
-            No RAN feeds these agents now (no cell, no gNB control link): they wait for a running TossiRAN gNB.
+            No RAN feeds these agents now (no cell, no gNB control link): they wait for a running TOSSI RAN gNB.
           </div>
         )}
       </div>
@@ -1350,7 +1348,7 @@ function RanAgentsView({ tabs }: { tabs: ReactNode }) {
       danger={false}
       yes="Yes, release it"
       question="Release the kill switch?"
-      detail="The supervisor resumes at Observe until you raise its authority."
+      detail="The supervisor resumes at Observe until its authority is raised."
       disabled={!admin}
       title={why || undefined}
       onConfirm={() => kill(false)}
@@ -1393,7 +1391,7 @@ function RanAgentsView({ tabs }: { tabs: ReactNode }) {
         <RightNow s={s} />
         <Supervisor s={s} llm={llm} onChange={refresh} admin={admin} why={why} />
         <Card>
-          <CardHead title="Decisions waiting for you" actions={<Pill tone={s.pending.length ? "rose" : "ok"}>{`${s.pending.length} waiting`}</Pill>} />
+          <CardHead title="Pending decisions" actions={<Pill tone={s.pending.length ? "rose" : "ok"}>{`${s.pending.length} waiting`}</Pill>} />
           {said && (
             <div className="t-card__body">
               <div className={`t-banner t-banner--${said.tone}`} role="status">

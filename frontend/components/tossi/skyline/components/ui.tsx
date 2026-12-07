@@ -20,11 +20,11 @@ export function StatusPill({
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 7,
-        borderRadius: 999,
-        padding: '6px 13px',
-        fontSize: 12.5,
-        fontWeight: 700,
+        gap: 6,
+        borderRadius: 2,
+        padding: '3px 9px',
+        fontSize: 12,
+        fontWeight: 500,
         background: bg,
         color: fg,
       }}
@@ -50,8 +50,8 @@ export function Card({
     <div
       style={{
         background: '#fff',
-        border: '1px solid #E2E9EA',
-        borderRadius: 16,
+        border: '1px solid #D9D9D9',
+        borderRadius: 3,
         padding: typeof pad === 'number' ? `${pad}px` : pad,
         ...style,
       }}
@@ -73,9 +73,9 @@ export function PageHeader({
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
       <div>
-        <div style={{ fontSize: 32, fontWeight: 800, letterSpacing: '-.9px' }}>{title}</div>
+        <div style={{ fontSize: 20, fontWeight: 400, letterSpacing: 0 }}>{title}</div>
         {subtitle && (
-          <div style={{ fontSize: 15, color: '#5B6E77', marginTop: 6, fontWeight: 500, maxWidth: 720 }}>
+          <div style={{ fontSize: 13.5, color: '#5E5E5E', marginTop: 4, fontWeight: 400, maxWidth: 720 }}>
             {subtitle}
           </div>
         )}
@@ -155,10 +155,10 @@ export function SegTabs({
     <div
       style={{
         display: 'flex',
-        background: '#F3F7F8',
-        border: '1px solid #E7EEEF',
-        borderRadius: 9,
-        padding: 3,
+        background: 'none',
+        border: 0,
+        borderRadius: 0,
+        padding: 0,
       }}
     >
       {options.map((o) => {
@@ -168,13 +168,14 @@ export function SegTabs({
             key={o}
             onClick={() => onChange?.(o)}
             style={{
-              padding: '6px 14px',
-              fontSize: 12.5,
-              fontWeight: 700,
-              color: on ? '#0D7A8C' : '#7B8D95',
-              background: on ? '#fff' : 'transparent',
-              borderRadius: 7,
-              border: 'none',
+              padding: '5px 13px',
+              fontSize: 13,
+              fontWeight: on ? 500 : 400,
+              color: on ? '#fff' : '#1A1A1A',
+              background: on ? '#3D3D3D' : '#fff',
+              borderRadius: 0,
+              border: `1px solid ${on ? '#3D3D3D' : '#8C8C8C'}`,
+              marginLeft: -1,
               cursor: 'pointer',
               fontFamily: 'inherit',
             }}

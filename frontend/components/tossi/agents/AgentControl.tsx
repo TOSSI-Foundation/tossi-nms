@@ -16,7 +16,7 @@ import { serviceAction, useAgentControl, type ControlledAgent } from "@/utils/se
 type Row = { id: string; name: string; tech: string; on: boolean; state: string; why: string; fleet: boolean };
 
 const SERVICES: Record<string, string> = {
-  "tossi-deploy": "TossiCore deploy agent", "tossi-ran-deploy": "TossiRAN deploy agent", "tossi-smo-deploy": "SMO deploy agent",
+  "tossi-deploy": "TOSSI Core deploy agent", "tossi-ran-deploy": "TOSSI RAN deploy agent", "tossi-smo-deploy": "SMO deploy agent",
   "tossi-smo-ops": "SMO ops agent", "tossi-ric-deploy": "NRT RIC deploy agent", "tossi-ric-ops": "NRT RIC ops agent",
   "tossi-xapp-deploy": "xApp deploy agent", "tossi-o1-agent": "O1 agent",
 };
@@ -28,11 +28,11 @@ const AGENTS: [RegExp, string][] = [
 ];
 const WORD: Record<string, string> = { running: "Running", off: "Off", starting: "Starting…", failed: "Failed" };
 
-/** "cu-agent-192-168-1-113" -> "CU agent · 192.168.1.113" */
+/** "cu-agent-192-168-1-113" -> "CU agent on 192.168.1.113" */
 function agentName(n: string): string {
   const base = AGENTS.find(([re]) => re.test(n))?.[1] ?? n;
   const m = n.match(/-(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})$/);
-  return m ? `${base} · ${m[1].replace(/-/g, ".")}` : base;
+  return m ? `${base} on ${m[1].replace(/-/g, ".")}` : base;
 }
 
 function Group({ title, rows, admin, busy, onToggle }: { title: string; rows: Row[]; admin: boolean; busy: string; onToggle: (r: Row) => void }) {

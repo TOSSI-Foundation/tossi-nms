@@ -191,7 +191,7 @@ export function AiSim() {
       <div className="t-ai-dock">
         <Card bar="steel">
           <CardHead title="Recordings" meta={<span className="t-faint">the DU&apos;s per-UE metrics beside the link&apos;s numbers, one row per report</span>}
-            actions={<Link className="t-btn t-btn--sm t-btn--ghost" href="/ai-studio?view=main">Open the data lake</Link>} />
+            actions={<Link className="t-btn t-btn--sm t-btn--ghost" href="/ran/ai-studio?view=main">Open the data lake</Link>} />
           {!recordings.length ? (
             <Empty icon="journal" title="No recordings yet">A run over a scene records here; the DU&apos;s own datasets of the run go to the data lake as for any AI-RAN run.</Empty>
           ) : (

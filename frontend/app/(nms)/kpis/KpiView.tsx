@@ -13,6 +13,7 @@ import type { Agent, KpiGroup, KpiReading } from "@/utils/agents/types";
 import { AgentsOffline, Card, Empty, PageHead, Term, ago, stampZ, useNow } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { ConCells, ConMeters, ConShare, Console, type ConCounter, type ConPart } from "@/components/tossi/console/Console";
+import { State, Summary, type Tally } from "@/components/tossi/Summary";
 
 // "all" is the /kpis page (every group, for old links); "core" and "ran" are the TOSSI Core and TOSSI RAN pages. Each
 // shows the same data, filtered. Every value is a TOSSI Agents reading as its agent last sent it: per agent, the KPIs
@@ -185,7 +186,7 @@ function Reading({ r, stale, asOf }: { r: KpiReading; stale: boolean; asOf: stri
   const tone = DOWN_WHEN_FAILING.includes(r.name) ? "danger" : "warn";
   const means = readingMeans(r.name);
   return (
-    <div className="t-kpi" title={stale ? `${asOf}${r.detail ? ` · ${r.detail}` : ""}` : r.detail}>
+    <div className="t-kpi" title={stale ? `${asOf}${r.detail ? `. ${r.detail}` : ""}` : r.detail}>
       <div className="t-kpi__label">
         {means ? (
           <abbr className="t-abbr" title={means}>
@@ -224,12 +225,12 @@ function Reading({ r, stale, asOf }: { r: KpiReading; stale: boolean; asOf: stri
 // (names match case-insensitively: the agents' "ues" reads "UES")
 const WATCH: Record<KpiScope, { name: string; label: string; href?: string }[]> = {
   all: [
-    { name: "Connected GNB count", label: "gNBs on N2", href: "/inventory" },
+    { name: "Connected GNB count", label: "gNBs on N2", href: "/core/inventory" },
     { name: "Cells on air", label: "cells on air", href: "/ran/cells" },
     { name: "UEs connected", label: "UEs connected", href: "/ran/ues" },
   ],
   core: [
-    { name: "Connected GNB count", label: "gNBs on N2", href: "/inventory" },
+    { name: "Connected GNB count", label: "gNBs on N2", href: "/core/inventory" },
     { name: "Active PFCP sessions", label: "active PFCP sessions" },
     { name: "UPF throughput bps", label: "UPF throughput" },
     { name: "Registration success rate", label: "registration success" },
@@ -257,7 +258,8 @@ function counterOf(r: KpiReading): Pick<ConCounter, "value" | "text" | "unit" | 
 const failingNow = (r: KpiReading) => r.healthy === false || (r.healthy === null && isCheckReading(r) && r.value === 0);
 const FAILING = "Health checks that fail, and KPIs their agent marks failing";
 
-function KpiConsole({ scope, shown, live, now, lastSeen }: { scope: KpiScope; shown: Shown[]; live: boolean; now: number; lastSeen?: string }) {
+// what the console and the Core KPIs summary both show: the counts, the headline, the loads and the checks
+function summarize(scope: KpiScope, shown: Shown[]) {
   const all = shown.flatMap((g) => g.readings.map((r) => ({ r, g })));
   const checks = all.filter(({ r }) => isCheckName(r.name));
   const kpis = all.filter(({ r }) => !isCheckName(r.name));
@@ -295,7 +297,8 @@ function KpiConsole({ scope, shown, live, now, lastSeen }: { scope: KpiScope; sh
         key: w.name,
         label: w.label,
         href: w.href,
-        title: [readingMeans(r.name), r.detail, old ? "Last known: its agent is not reporting" : ""].filter(Boolean).join(" · "),
+        // each part a sentence of its own (the meanings end in a full stop; the agents' details do not)
+        title: [readingMeans(r.name), r.detail, old ? "Last known: its agent is not reporting" : ""].filter((x): x is string => !!x).map((x) => x.replace(/\.?$/, ".")).join(" "),
         tone: r.healthy === false ? "danger" : "none",
         stale: old,
         ...counterOf(r),
@@ -352,7 +355,7 @@ function KpiConsole({ scope, shown, live, now, lastSeen }: { scope: KpiScope; sh
       const v = counterOf(r).value ?? 0;
       const busy = /cpu|load/i.test(r.name);
       const tone = r.healthy === false || (busy && v >= 90) ? "danger" : busy && v >= 75 ? "warn" : "teal";
-      return { key: `${g.key}-${r.name}`, label: readingLabel(r.name), value: v, unit: "%", decimals: Number.isInteger(v) ? 0 : 1, tone, title: `${g.title}${r.detail ? ` · ${r.detail}` : ""}` } as const;
+      return { key: `${g.key}-${r.name}`, label: readingLabel(r.name), value: v, unit: "%", decimals: Number.isInteger(v) ? 0 : 1, tone, title: `${g.title}${r.detail ? `: ${r.detail}` : ""}` } as const;
     });
 
   const cells: ConPart[] = checks.map(({ r, g }) => {
@@ -363,10 +366,15 @@ function KpiConsole({ scope, shown, live, now, lastSeen }: { scope: KpiScope; sh
       label: readingLabel(r.name),
       value: 1,
       tone: empty ? "idle" : bad ? (DOWN_WHEN_FAILING.includes(r.name) ? "danger" : "warn") : "ok",
-      title: `${g.title} · ${readingLabel(r.name)}: ${empty ? "no reading" : bad ? "failing" : "OK"}${g.stale ? " at last report" : ""}${r.detail ? ` · ${r.detail}` : ""}`,
+      title: `${g.title}, ${readingLabel(r.name)}: ${empty ? "no reading" : bad ? "failing" : "OK"}${g.stale ? " at last report" : ""}${r.detail ? `. ${r.detail}` : ""}`,
     };
   });
 
+  return { counters, headline, sub, loads, cells, passing, failing, values, checksFailing, none, all, noun };
+}
+
+function KpiConsole({ scope, shown, live, now, lastSeen }: { scope: KpiScope; shown: Shown[]; live: boolean; now: number; lastSeen?: string }) {
+  const { counters, headline, sub, loads, cells, passing, failing, values, checksFailing, none, all, noun } = summarize(scope, shown);
   return (
     <Console
       label={`${HEAD[scope].title} at a glance`}
@@ -386,8 +394,127 @@ function KpiConsole({ scope, shown, live, now, lastSeen }: { scope: KpiScope; sh
         unit="readings"
       />
       {loads.length > 0 && <ConMeters title="Loads and success rates" rows={loads} />}
-      {cells.length > 0 && <ConCells title={`Every ${noun}health check`} cells={cells} meta={`${passing} OK · ${checksFailing} failing · ${none.length} no reading`} wide />}
+      {cells.length > 0 && <ConCells title={noun ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)}health checks` : "Health checks"} cells={cells} meta={`${passing} passing, ${checksFailing} failing, ${none.length} without a reading`} wide />}
     </Console>
+  );
+}
+
+// Core KPIs (redesign 2026-12-05, tossi-nms-ui-research/CORE-DESIGN.md): the summary card every Core page opens with,
+// then one section per agent: its KPIs in a table, its health checks under them. RAN overview and /kpis keep the console.
+const cap = (l: string) => (/^[a-z][A-Z]/.test(l) ? l : `${l.charAt(0).toUpperCase()}${l.slice(1)}`);
+
+/** Core KPIs and RAN KPIs: the summary card, then one table per agent */
+function CoreKpis({ scope, shown, live, now, lastSeen, staleNote }: { scope: "core" | "ran"; shown: Shown[]; live: boolean; now: number; lastSeen?: string; staleNote: string | null }) {
+  const s = summarize(scope, shown);
+  const who = scope === "core" ? "the core agents" : "the RAN agents";
+  const tallies: Tally[] = s.counters.map((c) => ({
+    k: c.key,
+    label: cap(c.label),
+    n: c.value === null ? null : Number(c.value.toFixed(c.decimals ?? 0)),
+    text: c.value === null ? c.text : undefined,
+    unit: c.unit?.trim() || undefined,
+    means: [c.of != null && `Out of ${c.of}`, c.stale && "Last known"].filter(Boolean).join(", ") || undefined,
+    tone: c.tone === "ok" || c.tone === "warn" || c.tone === "danger" ? c.tone : undefined,
+    href: c.href,
+    title: c.title,
+  }));
+  const empty = s.all.length - s.passing - s.failing.length - s.values;
+  const lines = [s.sub, empty > 0 && `${plural(empty, "reading")} without a value yet.`, staleNote];
+  const source = !live ? "TOSSI Agents are not answering." : lastSeen ? `From ${who}. Last report ${ago(lastSeen, now)}.` : `No report from ${who} yet.`;
+
+  return (
+    <>
+      <Summary id="kpi-head" title={s.headline} lines={lines} source={source} tallies={tallies} />
+      {shown.map((g) => {
+        const seen = g.agent?.lastSeen;
+        const kpis = g.readings.filter((r) => !isCheckName(r.name));
+        const checks = g.readings.filter((r) => isCheckName(r.name));
+        const okChecks = checks.filter((r) => !failingNow(r) && !(r.value === null && r.healthy === null)).length;
+        const meta = [kpis.length ? plural(kpis.length, "KPI") : "", checks.length ? plural(checks.length, "health check") : ""].filter(Boolean).join(", ");
+        const old = g.stale ? ", at last report" : "";
+        return (
+          <section key={g.key} className="t-alm-list t-core-sec" aria-labelledby={`kg-${g.key}`}>
+            <div className="t-core-sec__head">
+              <h2 id={`kg-${g.key}`}>{g.title}</h2>
+              <p>
+                {meta}
+                {g.meta && <>, {g.meta}</>}.
+              </p>
+              <span className="t-senf-state" title={seen ? `Last report ${stampZ(seen)}` : undefined}>
+                <State tone={g.stale ? "warn" : seen ? "ok" : "idle"}>
+                  {seen ? `${g.stale ? "Not reporting, last report" : "Last report"} ${ago(seen, now)}` : "No report yet"}
+                </State>
+              </span>
+            </div>
+            <div className="t-alm-scroll">
+              <table className="t-alm-table t-kpi-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{kpis.length ? "Reading" : "Check"}</th>
+                    <th scope="col">{kpis.length ? "Value" : "Result"}</th>
+                    <th scope="col">Detail from the agent</th>
+                  </tr>
+                </thead>
+                {kpis.length > 0 && (
+                  <tbody>
+                    {kpis.map((r) => {
+                      const f = formatReading(r);
+                      const bad = r.healthy === false;
+                      return (
+                        <tr key={r.name}>
+                          <th scope="row">
+                            {readingLabel(r.name)}
+                            {readingMeans(r.name) && <span>{readingMeans(r.name)}</span>}
+                          </th>
+                          <td className="t-num">
+                            <b className={f.none ? "is-none" : undefined}>{f.text}</b>
+                            {f.unit && ` ${f.unit}`}
+                            {bad && (
+                              <State tone={g.stale ? "idle" : DOWN_WHEN_FAILING.includes(r.name) ? "danger" : "warn"}>{`Failing${old}`}</State>
+                            )}
+                            {g.stale && !bad && <span className="t-faint">At last report</span>}
+                          </td>
+                          <td>{r.detail ? cap(r.detail) : <span className="t-faint">None</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                )}
+                {checks.length > 0 && (
+                  <tbody>
+                    {kpis.length > 0 && (
+                      <tr className="t-kpi-table__sub">
+                        <th scope="colgroup" colSpan={3}>
+                          Health checks, {okChecks} of {checks.length} passing{old}
+                        </th>
+                      </tr>
+                    )}
+                    {checks.map((r) => {
+                      const empty = r.value === null && r.healthy === null;
+                      const bad = failingNow(r);
+                      return (
+                        <tr key={r.name}>
+                          <th scope="row">
+                            {readingLabel(r.name)}
+                            {readingMeans(r.name) && <span>{readingMeans(r.name)}</span>}
+                          </th>
+                          <td>
+                            <State tone={empty ? "idle" : g.stale ? "idle" : bad ? (DOWN_WHEN_FAILING.includes(r.name) ? "danger" : "warn") : "ok"}>
+                              {empty ? "No reading yet" : `${bad ? "Failing" : "OK"}${old}`}
+                            </State>
+                          </td>
+                          <td>{r.detail ? cap(r.detail) : <span className="t-faint">None</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                )}
+              </table>
+            </div>
+          </section>
+        );
+      })}
+    </>
   );
 }
 
@@ -410,7 +537,7 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
   const where = (a?: Agent) => norm(a?.server) || "";
   const stackName = (w: string) => {
     const names = (ranRun.data?.running ?? []).filter((r) => (r.address || norm(r.server)) === w).map((r) => r.stack);
-    return [names.join(", "), w].filter(Boolean).join(" · ") || "this TOSSI host";
+    return names.length ? `${names.join(", ")} on ${w}` : w || "this TOSSI host";
   };
   // live readings: every agent's group on /kpis, else only the agents of this page's domain
   const all: Shown[] = kpiGroups
@@ -422,9 +549,9 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
   const stacks = Array.from(new Set(all.map((g) => g.where ?? ""))).sort();
   const many = stacks.length > 1;
   const shown: Shown[] = (many && pick !== "all" ? all.filter((g) => g.where === pick) : all).map((g) =>
-    many ? { ...g, meta: <>· {stackName(g.where ?? "")}</> } : g);
+    many ? { ...g, meta: <>{stackName(g.where ?? "")}</> } : g);
 
-  // /core-kpis: the NWDAF's analytics and what it collects in a section of their own (the control-plane agent reads
+  // /core/kpis: the NWDAF's analytics and what it collects in a section of their own (the control-plane agent reads
   // them, so they come in its group)
   if (scope === "core") {
     const isNwdaf = (r: KpiReading) => /^Nwdaf /.test(r.name);
@@ -442,7 +569,7 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
     }
   }
 
-  // /core-kpis also shows the core server's own checks from its infra agent (the server the core agents run on)
+  // /core/kpis also shows the core server's own checks from its infra agent (the server the core agents run on)
   if (scope === "core") {
     const coreServers = new Set(agents.filter((a) => a.domain === "core" && a.server).map((a) => norm(a.server)));
     const host = agents.find((a) => a.domain === "infra" && !!a.server && coreServers.has(norm(a.server)));
@@ -481,7 +608,8 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
 
   return (
     <>
-      <PageHead title={head.title} sub={head.sub} />
+      <PageHead title={head.title} sub={head.sub}
+        actions={scope !== "all" ? <button type="button" className="t-btn" onClick={() => q.refetch()}>Refresh</button> : undefined} />
       {scope === "ran" && <RanNetTabs />}
       {many && (
         <div className="t-kpi-stacks">
@@ -490,8 +618,10 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
             value={stacks.includes(pick) ? pick : "all"} onChange={setPick} />
         </div>
       )}
-      {shown.length > 0 && <KpiConsole scope={scope} shown={shown} live={live} now={now} lastSeen={lastSeen} />}
-      {shown.length ? (
+      {shown.length > 0 && scope === "all" && <KpiConsole scope={scope} shown={shown} live={live} now={now} lastSeen={lastSeen} />}
+      {shown.length && scope !== "all" ? (
+        <CoreKpis scope={scope} shown={shown} live={live} now={now} lastSeen={lastSeen} staleNote={staleNote} />
+      ) : shown.length ? (
         <>
           {staleNote && (
             <div className="t-banner t-banner--warn" role="status" style={{ marginBottom: 16 }}>
@@ -507,7 +637,7 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
               const kpis = g.readings.filter((r) => !isCheckName(r.name));
               const checks = g.readings.filter((r) => isCheckName(r.name));
               const okChecks = checks.filter((r) => !failingNow(r) && !(r.value === null && r.healthy === null)).length;
-              const meta = [kpis.length ? plural(kpis.length, "KPI") : "", checks.length ? plural(checks.length, "health check") : ""].filter(Boolean).join(" · ");
+              const meta = [kpis.length ? plural(kpis.length, "KPI") : "", checks.length ? plural(checks.length, "health check") : ""].filter(Boolean).join(", ");
               return (
                 <section key={g.key} className={`t-kpigroup${g.stale ? " is-stale" : ""}`}>
                   <h2 className="t-kpigroup__title">
@@ -519,7 +649,7 @@ export default function KpiView({ scope }: { scope: KpiScope }) {
                     {(seen || g.stale) && (
                       <span className={`t-kpigroup__age${g.stale ? " is-stale" : ""}`} title={seen ? `Last report ${stampZ(seen)}` : undefined}>
                         {g.stale && <Icon.clock size={14} width={2} />}
-                        {seen ? `${g.stale ? "Not reporting · last report" : "Last report"} ${ago(seen, now)}` : "No report yet"}
+                        {seen ? `${g.stale ? "Not reporting, last report" : "Last report"} ${ago(seen, now)}` : "No report yet"}
                       </span>
                     )}
                   </h2>

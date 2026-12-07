@@ -234,6 +234,12 @@ const WOULD_REMOVE = (t) => [`on ${t}: the Helm releases r4-* and the namespaces
   "the RIC's persistent volumes (pv-ricplt-*), its IngressClass ric-kong and the folders /mnt/pv-ricplt-* (only on a node of that cluster)",
   "nothing of the SMO or of anything else: other namespaces, volumes, the Kong CRDs and the class `kong` are never touched; nor Kubernetes"];
 
+/** the RICs running here, for the SMO sample's A1 */
+export const ricsUp = () => Object.keys(SERVERS).filter((t) => ["healthy", "degraded", "partial"].includes((state.ric[t] || {}).phase)).map((t) => ({ name: regName(t), server: t, address: SERVERS[t].ip }));
+const XAPPS = [
+  { name: "kpimon", title: "KPI monitor", what: "Reads the cells' KPIs over E2", image: "kpimon-go:1.0.1", a1_types: [], chart: "kpimon-go", pods: 1 },
+  { name: "ts", title: "Traffic steering", what: "Steers UEs between cells by A1 policy", image: "ts:1.2.4", a1_types: [20008], chart: "trafficxapp", pods: 1 },
+];
 export function ric(method, path, q, body) {
   const target = (body && body.target) || q.get("target") || state.selected;
   state.jobs.forEach(tick);
@@ -278,6 +284,13 @@ export function ric(method, path, q, body) {
   }
   if (method === "GET" && path === "/status") return SERVERS[target] ? [200, status(target)] : [400, { detail: `${target} is not a server the agents reach: add it on the NMS Servers page first` }];
   if (method === "GET" && path === "/jobs") return [200, state.jobs.map((j) => view(j))];
+  // what a running RIC reports: the sample gNB on E2, two xApps
+  if (method === "GET" && path === "/e2/nodes")
+    return [200, ricsUp().length ? { ok: true, nodes: [{ name: "gnb_001_001_00019b", status: "CONNECTED", part: "gnb", gnb: "411" }] } : { ok: false, why: "no Near-RT RIC is running", nodes: [] }];
+  if (method === "GET" && path === "/xapps") {
+    const up = ricsUp().length > 0;
+    return [200, { ok: true, xapps: XAPPS.map((x) => ({ ...x, installed: up, release_status: up ? "deployed" : "", ready: up ? x.pods : 0, pods: up ? x.pods : 0 })) }];
+  }
   let m;
   if ((m = path.match(/^\/jobs\/([\w-]+)$/)) && method === "GET") {
     const j = state.jobs.find((x) => x.id === m[1]);

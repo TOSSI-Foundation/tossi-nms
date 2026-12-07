@@ -21,7 +21,7 @@ const FINE = new Set(["healthy", "deployed", "running"]);
 export function RunningCard({ rows, loading, empty }: { rows: RunRow[]; loading?: boolean; empty: ReactNode }) {
   return (
     <Card className="t-deploycard t-boxcard t-running" style={{ marginBottom: 16 }}>
-      <CardHead title="Running" meta={loading ? "reading…" : "deployed by the TOSSI deploy agents, watched by the TOSSI agents"} />
+      <CardHead title="Running" meta={loading ? "Reading" : "Deployed by the TOSSI deploy agents, monitored by TOSSI Agents"} />
       <div className="t-card__body t-running__body">
         {!loading && rows.length === 0 && <div className="t-faint">{empty}</div>}
         {rows.map((r) => {

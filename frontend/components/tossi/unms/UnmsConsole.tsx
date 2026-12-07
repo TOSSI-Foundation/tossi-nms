@@ -17,7 +17,7 @@ import { AgentsTab } from "./AgentsTab";
 import { LogsTab } from "./LogsTab";
 import { AuditTab } from "./AuditTab";
 
-const SUB = "Watch UNMS, the SMO operations portal: health, rApps, agents, logs and audit, signed in with your UNMS account.";
+const SUB = "Monitor UNMS, the SMO operations portal: health, rApps, agents, logs and audit, signed in with a UNMS account.";
 
 function Panel({ tab, session }: { tab: TabId; session: Session }) {
   switch (tab) {

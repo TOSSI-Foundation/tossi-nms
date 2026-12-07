@@ -8,7 +8,8 @@
 // here; and, on the picked stack's Readiness tab, whether it can deploy on the agent's cluster now (Readiness).
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Card, CardHead, Empty, Pill, type Tone } from "@/components/tossi/ui";
+import { Card, CardHead, Empty } from "@/components/tossi/ui";
+import { State } from "@/components/tossi/Summary";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 
 type Problem = { level: "block" | "warn"; text: string; fix?: string };
@@ -37,9 +38,9 @@ type ChatView = {
   llm: { provider: string; model: string; key_set: boolean };
 };
 
-const VERDICT: Record<Report["verdict"], [Tone, string]> = {
+const VERDICT: Record<Report["verdict"], ["ok" | "warn" | "danger", string]> = {
   ready: ["ok", "Ready to deploy"],
-  prepare: ["info", "Ready: the deploy prepares the node first"],
+  prepare: ["warn", "Ready: the deploy prepares the node first"],
   incompatible: ["danger", "Cannot deploy yet"],
 };
 // what approving a change does, in words
@@ -142,12 +143,13 @@ export function Readiness({ stack }: { stack: string }) {
   return (
     <div className="t-ran-agent__check">
       <div className="t-ran-agent__head">
-        <Pill tone={tone}>{word}</Pill>
+        <State tone={tone}>{word}</State>
         <span className="t-faint">
-          {rep.target}
-          {rep.node ? ` · ${rep.node}` : ""}
-          {rep.core ? ` · core ${rep.core.name} (${rep.core.profile}, AMF ${rep.core.amf ?? "?"})` : " · no core"}
-          {rep.resources ? ` · asks ${rep.resources.cpu} CPUs` : ""}
+          {[
+            `On ${rep.target}${rep.node ? `, node ${rep.node}` : ""}`,
+            rep.core ? `core ${rep.core.name} (${rep.core.profile}, AMF ${rep.core.amf ?? "not known"})` : "no core",
+            rep.resources ? `asks for ${rep.resources.cpu} CPUs` : "",
+          ].filter(Boolean).join(", ")}.
         </span>
         <button type="button" className="t-btn t-btn--sm" disabled={busy} onClick={() => read(true)}>
           {busy ? "Checking…" : "Check again"}
@@ -208,7 +210,7 @@ export function AgentChat({ stack, admin, why, base = "/api/deploy/agent", hint,
   return (
     <div className="t-ran-agent__chat">
       <div className="t-ran-agent__items" aria-live="polite" ref={box}>
-        {!n && <div className="t-faint">{hint ?? "Ask the deploy agent to check, deploy, debug or stop a stack, e.g. “why is the UE not attaching?”"}</div>}
+        {!n && <div className="t-faint">{hint ?? "Ask the deploy agent to check, deploy, debug or stop a stack, for example “Why is the UE not attaching?”"}</div>}
         {!n && chips.length > 0 && (
           <div className="t-row" style={{ flexWrap: "wrap", gap: 8 }}>
             {chips.map((c) => (
@@ -304,10 +306,10 @@ export function DeployAgentCard({ stack, admin, why }: { stack?: string; admin: 
   return (
     <Card>
       <CardHead
-        title="TOSSI RAN deploy agent"
+        title="Ask the RAN deploy agent"
         meta={
           <span className="t-faint">
-            Changes wait for your approval{llm ? ` · ${llm.model}` : ""}
+            {`It changes nothing until an admin approves.${llm ? ` Model ${llm.model}.` : ""}`}
           </span>
         }
       />

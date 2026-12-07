@@ -17,9 +17,9 @@ interface Props {
 }
 
 const PAGES: Record<string, [string, IconName]> = {
-  "/subscribers": ["Subscribers", "subscribers"],
-  "/inventory": ["gNB inventory", "inventory"],
-  "/users": ["Users", "users"],
+  "/core/subscribers": ["Subscribers", "subscribers"],
+  "/core/inventory": ["gNB inventory", "inventory"],
+  "/system/users": ["Users", "users"],
 };
 
 const EmptyStatePage: FC<Props> = ({ title, pageTitle, icon, message = "", onClick, buttonText }) => {

@@ -11,23 +11,25 @@ import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, ty
 import { Running } from "@/components/tossi/deploy/Running";
 import { SmoA1Card } from "./A1";
 import { UNMS_DEFAULT, UnmsCard, UnmsWithSmo, unmsWhy, useUnms, type UnmsChoice } from "./Unms";
-import { Card, CardHead, Empty, PageHead, Pill, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
+import { Empty, PageHead, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
+import { State, Summary, type Tally } from "@/components/tossi/Summary";
 import { Icon } from "@/components/tossi/Icon";
 import { Check } from "@/components/tossi/ran/ops/shared";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
-import { SmoProblem, SmoTerm } from "./common";
+import { HEALTH_TEXT, SmoProblem, SmoTerm, Step } from "./common";
 import { SmoServers } from "./SmoServers";
 import { StateBanner } from "./SmoParts";
 import {
-  fullSelection, healthOf, ruleProblems, selection, serverLabel, sharedNotice, smoApi, whichChoice, useChoices, useFlavours, useJob, useJobs, useServers, useSmoAdmin, useSmoRefresh, useSmoStatus, useTargets, VERDICT_TEXT,
+  fullSelection, healthOf, notUp, ruleProblems, selection, serverLabel, sharedNotice, smoApi, whichChoice, useChoices, useFlavours, useJob, useJobs, useServers, useSmoAdmin, useSmoRefresh, useSmoStatus, useTargets, VERDICT_TEXT,
   type Choice, type Job, type Needs, type Report, type Verdict,
 } from "@/utils/smo/api";
 
 const SUB_TAB = "Deploy the O-RAN SC SMO in four steps.";
-const SUB = "Install the O-RAN SC SMO (it/dep, smo-install) on a Kubernetes cluster, by an agent that checks the cluster first, installs what is missing and heals the first install by itself.";
+const SUB = "Install the O-RAN SC SMO (it/dep, smo-install) on a Kubernetes cluster, by an agent that checks the cluster first, installs what is missing and repairs the first install automatically.";
 const VERDICT_TONE = { ready: "ok", prepare: "warn", incompatible: "danger" } as const;
-const JOB_TONE = { running: "info", ok: "ok", failed: "danger", cancelled: "idle" } as const;
+const JOB_TONE = { running: "idle", ok: "ok", failed: "danger", cancelled: "idle" } as const;
+const JOB_WORD = { running: "Running", ok: "Done", failed: "Failed", cancelled: "Cancelled" } as const;
 const ACTION_TEXT = { check: "Check", deploy: "Deploy", stop: "Stop", reinstall: "Reinstall" } as const;
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -54,40 +56,44 @@ function Picker({ choices, sel, onChange, disabled }: { choices: Choice[]; sel: 
   const bad = ruleProblems(choices, sel);
   const which = whichChoice(choices, sel);
   return (
-    <div className="t-stack" style={{ gap: 14 }}>
-      <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <Pill tone={which === "recommended" ? "ok" : which === "full" ? "warn" : "info"}>
-          {which === "recommended" ? "Recommended" : which === "full" ? "Full SMO" : "Your own choice"}
-        </Pill>
-        <span className="t-faint">The recommended choice is preselected: the SMO without its common services and RANPM. Turn components on or off as you like.</span>
-        {which !== "recommended" && (
-          <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => onChange(selection(choices))}>
-            Recommended
-          </button>
-        )}
-        {which !== "full" && (
-          <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => onChange(fullSelection(choices))}>
-            Full SMO (smo-install&apos;s default)
-          </button>
-        )}
+    <div className="t-core-sec__body t-smo-stepbody">
+      <div className="t-smo-which">
+        <State tone={which === "recommended" ? "ok" : which === "full" ? "warn" : "idle"}>{which === "recommended" ? "Recommended" : which === "full" ? "Full SMO" : "Custom"}</State>
+        <span>The SMO without its common services and RANPM is preselected. Each component can be turned on or off.</span>
+        <span className="t-smo-which__act">
+          {which !== "recommended" && (
+            <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => onChange(selection(choices))}>
+              Use the recommended
+            </button>
+          )}
+          {which !== "full" && (
+            <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => onChange(fullSelection(choices))}>
+              Full SMO (smo-install&apos;s default)
+            </button>
+          )}
+        </span>
       </div>
       <div className="t-smo-groups">
         {groups.map((g) => (
-          <div key={g.title} className="t-box t-smo-group">
-            <div className="t-section-title">{g.title}</div>
+          <fieldset key={g.title} className="t-smo-group">
+            <legend>{`${g.title}, ${g.keys.filter((c) => sel[c.key]).length} of ${g.keys.length}`}</legend>
             {g.keys.map((c) => (
               <Check key={c.key} checked={!!sel[c.key]} onChange={(v) => !disabled && onChange({ ...sel, [c.key]: v })}>
                 {c.name}
-                {!c.default && <span className="t-faint">{" (off in the default flavour)"}</span>}
+                {!c.default && <span className="t-smo-group__off">Off in the default flavour</span>}
               </Check>
             ))}
-          </div>
+          </fieldset>
         ))}
       </div>
       {bad.length > 0 && (
-        <div className="t-smo-list is-bad" role="alert">
-          <div className="t-section-title">This choice cannot be installed</div>
-          <ul>{bad.map((b) => <li key={b}>{b}</li>)}</ul>
+        <div className="t-smo-note is-bad" role="alert">
+          <b>This choice cannot be installed</b>
+          <ul>
+            {bad.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
         </div>
       )}
     </div>
@@ -99,43 +105,64 @@ function ReportView({ r }: { r: Report }) {
   const shared = sharedNotice(r.cluster ? { name: r.target, kind: "shared", fits: true, recommended: false, summary: "", blocks: [], facts: { cluster: r.cluster } } : undefined);
   return (
     <>
-      <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <Pill tone={VERDICT_TONE[r.verdict as Verdict]}>{VERDICT_TEXT[r.verdict as Verdict]}</Pill>
-        <span className="t-faint">{`checked ${stamp(r.t * 1000)} on ${addr(r.target || "host")}`}</span>
-      </div>
+      <p className="t-smo-verdict">
+        <State tone={VERDICT_TONE[r.verdict as Verdict]}>{VERDICT_TEXT[r.verdict as Verdict]}</State>
+        <span>{`Checked ${stamp(r.t * 1000)} on ${addr(r.target || "host")}.`}</span>
+      </p>
       {shared && (
-        <div className="t-smo-list">
-          <div className="t-section-title">{shared.title}</div>
-          <ul>{shared.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+        <div className="t-smo-note is-warn t-smo-pad">
+          <b>{shared.title}</b>
+          <ul>
+            {shared.lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
         </div>
       )}
-      <div className="t-ran-scroll">
-        <table className="t-table">
+      <div className="t-alm-scroll">
+        <table className="t-alm-table t-o1-hops">
           <thead>
-            <tr>{["Requirement", "Needed", "Found", ""].map((h) => <th key={h}>{h}</th>)}</tr>
+            <tr>
+              {["Requirement", "Needed", "Found", "State"].map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
           </thead>
           <tbody>
             {r.checks.map((c) => (
               <tr key={c.name}>
-                <td>{c.name}</td>
+                <td className="t-o1-hops__link">{c.name}</td>
                 <td className="t-mono">{c.need}</td>
                 <td className="t-mono">{c.found}</td>
-                <td>{c.ok ? <Pill tone="ok">Met</Pill> : <Pill tone="warn">The deploy sets it up</Pill>}</td>
+                <td>{c.ok ? <State tone="ok">Met</State> : <State tone="warn">The deploy sets it up</State>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {r.problems.length > 0 && (
-        <div className="t-smo-list is-bad">
-          <div className="t-section-title">What blocks it</div>
-          <ul>{r.problems.map((p) => <li key={p.text}>{p.text}{p.fix && <span className="t-faint">{` ${p.fix}`}</span>}</li>)}</ul>
+        <div className="t-smo-note is-bad t-smo-pad">
+          <b>What blocks it</b>
+          <ul>
+            {r.problems.map((p) => (
+              <li key={p.text}>
+                {p.text}
+                {p.fix && <span className="t-smo-note__fix">{` ${p.fix}`}</span>}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       {r.prepare.length > 0 && (
-        <div className="t-smo-list">
-          <div className="t-section-title">What the deploy sets up first</div>
-          <ul>{r.prepare.map((p) => <li key={p}>{p}</li>)}</ul>
+        <div className="t-smo-note t-smo-pad">
+          <b>What the deploy sets up first</b>
+          <ul>
+            {r.prepare.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
         </div>
       )}
     </>
@@ -156,8 +183,8 @@ function JobView({ id }: { id: string }) {
   return (
     <div className="t-stack" style={{ gap: 12 }}>
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <Pill tone={JOB_TONE[j.state]}>{j.state === "running" ? "Running" : j.state === "ok" ? "Done" : j.state === "failed" ? "Failed" : "Cancelled"}</Pill>
-        <span>{ACTION_TEXT[j.action]}</span>
+        <State tone={JOB_TONE[j.state]}>{JOB_WORD[j.state]}</State>
+        <b>{ACTION_TEXT[j.action]}</b>
         <span className="t-faint">{`on ${addr(j.target || "host")}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
         {j.state === "running" && (
           <button
@@ -189,19 +216,27 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
   const addr = useAddr();
   if (jobs.length < 2) return null;
   return (
-    <div className="t-ran-scroll">
-      <table className="t-table">
+    <div className="t-alm-scroll">
+      <table className="t-alm-table t-o1-jobs">
         <thead>
-          <tr>{["Action", "Cluster", "State", "Duration", "When"].map((h) => <th key={h}>{h}</th>)}</tr>
+          <tr>
+            {["Job", "Server", "State", "Took", "Started"].map((h) => (
+              <th key={h} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
         </thead>
         <tbody>
           {jobs.slice(0, 8).map((j) => (
-            <tr key={j.id} className={`is-clickable${j.id === current ? " is-selected" : ""}`} onClick={() => onPick(j.id)}>
+            <tr key={j.id} className={`t-alm-row${j.id === current ? " is-open" : ""}`} onClick={() => onPick(j.id)} aria-selected={j.id === current}>
               <td>{ACTION_TEXT[j.action]}</td>
               <td className="t-mono">{addr(j.target || "host")}</td>
-              <td><Pill tone={JOB_TONE[j.state]}>{j.state}</Pill></td>
-              <td>{dur((j.ended ?? Date.now() / 1000) - j.started)}</td>
-              <td>{stamp(j.started * 1000)}</td>
+              <td>
+                <State tone={JOB_TONE[j.state]}>{JOB_WORD[j.state]}</State>
+              </td>
+              <td className="t-num">{dur((j.ended ?? Date.now() / 1000) - j.started)}</td>
+              <td className="t-num">{stamp(j.started * 1000)}</td>
             </tr>
           ))}
         </tbody>
@@ -211,7 +246,7 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
 }
 
 /** TOSSI SMO, Deploy: choose what to install, check the cluster, start the deploy, watch its job, stop it.
- *  `tabs`: the Deploy page's switch (TossiCore, TossiRAN, Tossi SMO, Tossi NRT RIC) when this is its tab. */
+ *  `tabs`: the Deploy page's switch (TOSSI Core, TOSSI RAN, TOSSI SMO, TOSSI NRT RIC) when this is its tab. */
 // every deploy is a window (Q154, operator 2026-11-30): its server, its choices and its job; opening a window again selects
 // its server in the agent, and its log is read from the agent by the job's id
 export function SmoDeploy({ tabs }: { tabs?: ReactNode } = {}) {
@@ -274,9 +309,13 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
       <div className="t-deploy-page">
         <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} />
         {tabs}
-        <div className="t-grid t-ov-metrics"><AgentSwitch /></div>
-        <SmoProblem error={(failed(fl) && !fl.data ? fl.error : ch.error) ?? null} what={failed(fl) && !fl.data ? "flavours" : "components"} />
-        <div className="t-faint">Deploying needs the SMO deploy agent: turn it on above. What runs now is on <a href="/smo/overview">TOSSI SMO › Overview</a> (read from the cluster).</div>
+        <div className="t-smo-page">
+          <AgentSwitch />
+          <SmoProblem error={(failed(fl) && !fl.data ? fl.error : ch.error) ?? null} what={failed(fl) && !fl.data ? "flavours" : "components"} />
+          <p className="t-smo-quiet">
+            Deploying needs the SMO deploy agent: turn it on above. What runs now is on <a href="/smo/overview">SMO overview</a>, read from the cluster.
+          </p>
+        </div>
       </div>
     );
   const needs: Needs | undefined = fl.data?.needs;
@@ -312,7 +351,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   const serverWhy = !servers.data
     ? "Looking at the servers first (step 1)"
     : !chosen
-      ? "Pick the server in step 1"
+      ? "Select the server in step 1"
       : !chosen.fits && chosen.kind !== "ours"
         ? `${where} cannot take the SMO: ${chosen.summary}`
         : "";
@@ -327,19 +366,38 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
         : h === "starting"
           ? "An install is already running"
           : here
-            ? "An SMO is already here: to change what is installed, use Reinstall with this choice. For another SMO, pick another server in step 1 (one SMO per cluster)"
+            ? "An SMO is already here: to change what is installed, use Reinstall with this choice. For another SMO, select another server in step 1 (one SMO per cluster)"
             : needsK8s
               ? `${where} has no Kubernetes: tick "Install Kubernetes" in step 3 to let the deploy install it`
               : "";
   const reinstallWhy = !admin ? why : running ? `A ${running.action} job is running` : bad.length ? "This choice cannot be installed: see the rules above" : "";
 
+  // the summary: what is on the chosen server, and the job
+  const comps = st?.components ?? [];
+  const down = notUp(comps);
+  const title =
+    h === "none" ? `No SMO on ${where} yet` : st?.stopping ? `The SMO on ${where} is stopping` : h === "starting" ? `Installing the SMO on ${where}` : h === "ok" ? `The SMO runs on ${where}` : h === "failing" ? `The SMO on ${where} is failing` : `The SMO on ${where} is up with problems`;
+  const lines = [
+    h === "none" ? "Choose the server, what to install, check it, then deploy." : `${st?.flavour ? `Flavour ${st.flavour}. ` : ""}${comps.length ? `${comps.length - down.length} of ${comps.length} components up.` : ""}`,
+    running ? `A ${ACTION_TEXT[running.action].toLowerCase()} job is running.` : "",
+  ];
+  const last = list[0];
+  const tallies: Tally[] = [
+    { k: "server", label: "Server", n: null, text: where, means: chosen?.kind === "ours" ? "This agent's SMO is here" : chosen ? (chosen.fits ? "Can take the SMO" : "Cannot take the SMO") : "Being looked at" },
+    { k: "state", label: "SMO", n: null, text: st?.stopping ? "Stopping" : HEALTH_TEXT[h], tone: h === "failing" ? "danger" : h === "partial" || h === "degraded" ? "warn" : undefined, means: h === "starting" ? `Attempt ${st?.cycle ?? 1} of ${st?.max_cycles ?? 2}` : h === "none" ? "Nothing installed" : `${comps.length - down.length} of ${comps.length} components up` },
+    { k: "choice", label: "Components chosen", n: Object.values(sel).filter(Boolean).length, unit: `of ${choices.length}`, means: whichChoice(choices, sel) === "recommended" ? "The recommended choice" : whichChoice(choices, sel) === "full" ? "The full SMO" : "A custom choice" },
+    { k: "job", label: "Job", n: null, text: running ? ACTION_TEXT[running.action] : last ? JOB_WORD[last.state] : "None", tone: !running && last?.state === "failed" ? "danger" : undefined, means: running ? "Running now" : last ? `Last ${ACTION_TEXT[last.action].toLowerCase()} on ${stamp(last.started * 1000)}` : "No job yet" },
+  ];
+
   return (
     <div className="t-deploy-page">
       <PageHead title={tabs ? "Deploy" : "Deploy SMO"} sub={tabs ? SUB_TAB : SUB} actions={<NewDeployButton w={w} />} />
+      {tabs}
       <PlanBanner parts={["TOSSI SMO", "A1 SMO-RIC"]} name="TOSSI SMO" />
       <DeployTabs w={w} labelOf={(x) => (x.draft?.target as string) || undefined} />
-      {tabs}
-      <div className="t-grid t-ov-metrics"><AgentSwitch /></div>
+      <Summary id="smo-deploy-head" title={title} lines={lines} tallies={tallies} />
+      <div className="t-smo-page">
+      <AgentSwitch />
       <Running what="SMO" servers={servers.data?.servers} label={serverLabel} selected={target}
         onOpen={(name) => { setErr(""); smoApi("/targets", { name }).then(refresh).catch((e: Error) => setErr(e.message)); }} />
       <ErrLine text={err} />
@@ -347,18 +405,16 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
 
       <SmoServers disabled={!!running || h === "starting"} />
 
-      <Card>
-        <CardHead title="2 · What to install" meta="What smo-install puts on the cluster" />
-        <div className="t-card__body">
-          {ch.isPending ? <span className="t-faint">Reading the components…</span> : <Picker choices={choices} sel={sel} onChange={setPicks} disabled={!!running || h === "starting"} />}
-        </div>
-      </Card>
+      <Step n={2} id="smo-s2" title="What to install" note="What smo-install puts on the cluster.">
+        {ch.isPending ? <p className="t-smo-quiet t-smo-pad">Reading the components.</p> : <Picker choices={choices} sel={sel} onChange={setPicks} disabled={!!running || h === "starting"} />}
+      </Step>
 
-      <Card>
-        <CardHead
-          title="3 · Is the server ready?"
-          meta={needs ? `Docs: ${needs.cpu} vCPU, ${needs.mem_gb} GB memory, ${needs.disk_gb} GB disk, Kubernetes ${needs.k8s}+, Helm ${needs.helm_min}+ (below ${needs.helm_max})` : undefined}
-          actions={
+      <Step
+        n={3}
+        id="smo-s3"
+        title="Is the server ready?"
+        note={needs ? `The SMO's documentation asks for ${needs.cpu} vCPU, ${needs.mem_gb} GB memory, ${needs.disk_gb} GB disk, Kubernetes ${needs.k8s} or later, and Helm ${needs.helm_min} or later, below ${needs.helm_max}.` : undefined}
+        actions={
             <button
               type="button"
               className="t-btn t-btn--sm"
@@ -379,29 +435,20 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
               <Icon.check size={15} /> {checking ? "Checking…" : `Check ${where}`}
             </button>
           }
-        />
-        <div className="t-card__body t-stack" style={{ gap: 12 }}>
-          {checkErr && <ErrLine text={checkErr} />}
-          {checking && <span className="t-faint">Checking {where}: the server, its Kubernetes and Docker Hub — up to a minute or two on a slow line.</span>}
-          {report && !rep && !checking && (
-            <span className="t-faint">The last check was for another server or setting: press Check again to see this one.</span>
-          )}
-          <span className="t-faint">
-            Kubernetes: the deploy agent decides. A cluster it finds on {where} is used; a clean server without one gets Kubernetes
-            1.32.8 (containerd, Calico; swap off for good). A server with Kubernetes parts but no working cluster is refused.
-          </span>
-          {rep ? <ReportView r={rep} /> : <span className="t-faint">Not checked yet. A check reads the server and changes nothing; a deploy runs it first anyway.</span>}
-        </div>
-      </Card>
+      >
+        {checkErr && <div className="t-smo-pad"><ErrLine text={checkErr} /></div>}
+        {checking && <p className="t-smo-quiet t-smo-pad">Checking {where}: the server, its Kubernetes and Docker Hub. This can take a minute or two on a slow line.</p>}
+        {report && !rep && !checking && <p className="t-smo-quiet t-smo-pad">The last check was for another server or setting. Select Check again to check this one.</p>}
+        <p className="t-smo-quiet t-smo-pad t-smo-k8s">
+          Kubernetes: the deploy agent decides. A cluster it finds on {where} is used; a clean server without one gets Kubernetes 1.32.8 (containerd, Calico; swap off for good). A server with Kubernetes parts but no working cluster is refused.
+        </p>
+        {rep ? <ReportView r={rep} /> : <p className="t-smo-quiet t-smo-pad">Not checked yet. A check reads the server and changes nothing; a deploy runs it first anyway.</p>}
+      </Step>
 
       <SmoA1Card admin={admin} why={why} target={target ?? ""} onJob={setPicked} />
 
-      <Card>
-        <CardHead
-          title="4 · Deploy"
-          meta={st && h !== "none" ? `${where}: ${st.flavour ?? "SMO"} ${h === "starting" ? `(attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2})` : ""}` : undefined}
-        />
-        <div className="t-card__body t-row t-ran-actions" style={{ gap: 10, flexWrap: "wrap" }}>
+      <Step n={4} id="smo-s4" title="Deploy" note={st && h !== "none" ? `On ${where}${st.flavour ? `, flavour ${st.flavour}` : ""}${h === "starting" ? `, attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2}` : ""}.` : `On ${where}.`}>
+        <div className="t-core-sec__body t-smo-deploy">
           {!unmsQ.data?.installed && <UnmsWithSmo c={unmsC} set={setUnmsC} disabled={!admin} smoHere={!!here} others={smoElsewhere} />}
           {(here || !!unmsC.smo) && unmsC.on && !unmsQ.data?.installed && (
             <button
@@ -431,7 +478,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
               disabled={!!reinstallWhy || !target}
               title={reinstallWhy || undefined}
               question="Reinstall the SMO with the choice made above?"
-              detail="The SMO is removed first: everything in it (policies, rApps, data) is wiped, then it is installed again with the components chosen above. The first attempt after a reinstall heals itself."
+              detail="The SMO is removed first: everything in it (policies, rApps, data) is wiped, then it is installed again with the components chosen above. The first attempt after a reinstall recovers automatically."
               yes="Yes, wipe it and reinstall"
               onConfirm={() => run(async () => setPicked((await smoApi<Job>("/reinstall", { confirm: "reinstall", components: sel })).id))}
             />
@@ -446,25 +493,29 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             yes="Yes, remove it"
             onConfirm={() => run(async () => setPicked((await smoApi<Job>("/stop", { confirm: "stop" })).id))}
           />
-          {deployWhy && !running && !(here && !bad.length && admin) && <span className="t-faint">{deployWhy}</span>}
+          {deployWhy && !running && !(here && !bad.length && admin) && <p className="t-smo-why">{deployWhy}</p>}
         </div>
-      </Card>
+      </Step>
 
       <UnmsCard admin={admin} target={target ?? ""} onJob={setPicked} />
 
-      <Card>
-        <CardHead title="Job" />
-        <div className="t-card__body t-stack" style={{ gap: 14 }}>
-          {shown ? (
-            <>
-              <JobView id={shown} />
-              <PastJobs jobs={list} current={shown} onPick={setPicked} />
-            </>
-          ) : (
-            <Empty icon="play" title="No job yet">A deploy or a stop shows here: its steps and its log, as the agent runs them.</Empty>
-          )}
+      <section className="t-core-sec" aria-labelledby="smo-job-h">
+        <div className="t-core-sec__head">
+          <h2 id="smo-job-h">Job</h2>
+          <p>A check, a deploy or a stop: its steps and its log as the agent runs them.</p>
         </div>
-      </Card>
+        {shown ? (
+          <div className="t-core-sec__body t-smo-stepbody">
+            <JobView id={shown} />
+            <PastJobs jobs={list} current={shown} onPick={setPicked} />
+          </div>
+        ) : (
+          <Empty icon="play" title="No job yet">
+            A deploy or a stop shows here: its steps and its log, as the agent runs them.
+          </Empty>
+        )}
+      </section>
+      </div>
     </div>
   );
 }

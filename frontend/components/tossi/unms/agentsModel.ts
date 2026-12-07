@@ -74,4 +74,4 @@ export function statusTone(s: RunStatus): "info" | "warn" | "ok" | "danger" {
 }
 
 export const statusWord = (r: AgentRun) =>
-  r.status === "awaiting" ? "waiting for you" : r.status === "paused" ? "held" : r.status === "blocked" ? "blocked" : r.status;
+  r.status === "awaiting" ? "awaiting operator" : r.status === "paused" ? "held" : r.status === "blocked" ? "blocked" : r.status;

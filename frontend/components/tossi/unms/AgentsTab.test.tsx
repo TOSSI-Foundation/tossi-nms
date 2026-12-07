@@ -34,7 +34,7 @@ describe("AgentsTab", () => {
   it("shows the task box only for admins, with the waiting count and agents", () => {
     const admin = wrap(<AgentsTab admin />);
     expect(admin).toContain("Send to UNMS");
-    expect(admin).toContain("1 waiting for you");
+    expect(admin).toContain("1 awaiting operator");
     expect(admin).toContain("Restart the policy service");
     expect(admin).toContain("Deploy Agent");
     expect(admin).toContain("autonomy L0 (Advisory)");

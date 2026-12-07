@@ -111,10 +111,11 @@ function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId)
         const open = list.reduce((t, a) => t + (a.openIncidents ?? 0), 0);
         const bad = silent > 0 || failing > 0 || open > 0;
         const words = !list.length
-          ? "no agents here"
+          ? "No agents here"
           : [silent ? `${silent} not reporting` : "all reporting", failing ? plural(failing, "check") + " failing" : "", open ? plural(open, "open incident") : ""]
               .filter(Boolean)
-              .join(" · ");
+              .join(", ")
+              .replace(/^./, (x) => x.toUpperCase());
         return (
           <button key={d.domain} type="button" className={`t-mdotop__dom${bad ? " is-bad" : ""}`} onClick={() => onOpen(d.key)}>
             <b>{d.label}</b>
@@ -144,17 +145,17 @@ export function MdoTop({ mdo, onOpen, agents = [] }: { mdo: Json; onOpen: (p: Pa
   return (
     <section className="t-orch__box t-mdotop">
       <header>
-        <b>MDO · Multi-Domain Orchestrator</b>
-        <span>The main orchestrator: it oversees every domain and all {plural(agents.filter((a) => a.domain !== "master").length, "agent")} below, decides who fixes what, and holds one change lock and one AI gateway for all of them</span>
+        <b>Multi-Domain Orchestrator (MDO)</b>
+        <span>The top-level orchestrator. It coordinates every domain and the {plural(agents.filter((a) => a.domain !== "master").length, "agent")} below, assigns each repair, and holds the shared change lock and AI gateway.</span>
       </header>
-      <div className="t-mdotop__label">Oversees</div>
+      <div className="t-mdotop__label">Domains</div>
       <Oversees agents={agents} onOpen={onOpen} />
-      <div className="t-mdotop__label">What it does</div>
+      <div className="t-mdotop__label">Functions</div>
       <div className="t-orch__parts t-orch__parts--4">
-        <Tile name={TITLE.imf} value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? ` · ${waiting} waiting for you` : ""}`} onOpen={() => onOpen("imf")} />
+        <Tile name={TITLE.imf} value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? `, ${waiting} awaiting operator` : ""}`} onOpen={() => onOpen("imf")} />
         <Tile name={TITLE.cda} value={open ? plural(open, "open incident") : "No open incident"} bad={open > 0} onOpen={() => onOpen("cda")} />
         <Tile name={TITLE.so} value="gNBs matched to their core" onOpen={() => onOpen("so")} />
-        <Tile name={TITLE.inv} value={`${plural((inv.network_functions ?? []).length, "network function")} · ${plural((inv.servers ?? []).length + 1, "server")}`} onOpen={() => onOpen("inv")} />
+        <Tile name={TITLE.inv} value={`${plural((inv.network_functions ?? []).length, "network function")}, ${plural((inv.servers ?? []).length + 1, "server")}`} onOpen={() => onOpen("inv")} />
       </div>
     </section>
   );
@@ -169,7 +170,7 @@ export function SharedStrip({ shared, onOpen }: { shared: Json; onOpen: (p: Pane
     <section className="t-orch__box t-shared">
       <header>
         <b>Shared services</b>
-        <span>one of each, for every agent and every MAO: a fault can cross domains</span>
+        <span>One of each, for every agent and every MAO: a fault can cross domains.</span>
       </header>
       <div className="t-orch__parts t-orch__parts--6">
         <Tile name={TITLE.coord} value={held ? `${plural(held, "repair")} holding the lock` : "Lock free"} onOpen={() => onOpen("coord")} />
@@ -219,9 +220,9 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
           <Section title={`Open incidents in ${DOMAIN[id]}`}>
             <Rows empty="None.">
               {(d.incidents ?? []).map((i: Json) => (
-                <Link key={i.id} href={`/incidents?id=${encodeURIComponent(i.id)}`} className="t-orch__row">
+                <Link key={i.id} href={`/agents/incidents?id=${encodeURIComponent(i.id)}`} className="t-orch__row">
                   <b>{i.title || i.root}</b>
-                  <span>{[i.agent, since(i.opened)].filter(Boolean).join(" · ")}</span>
+                  <span>{[i.agent, since(i.opened)].filter(Boolean).join(", ")}</span>
                 </Link>
               ))}
             </Rows>
@@ -231,7 +232,7 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
               {(d.held ?? []).map((l: Json) => (
                 <div key={l.root} className="t-orch__row">
                   <b>{l.fault || l.root}</b>
-                  <span>{[l.holder, since(l.since)].filter(Boolean).join(" · ")}</span>
+                  <span>{[l.holder, since(l.since)].filter(Boolean).join(", ")}</span>
                 </div>
               ))}
             </Rows>
@@ -246,25 +247,25 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
             {(imf.recent ?? []).map((r: Json) => (
               <div key={r.execution_id} className="t-orch__row">
                 <b>{r.intent}</b>
-                <span>{[r.status, since(r.started)].filter(Boolean).join(" · ")}</span>
+                <span>{[r.status, since(r.started)].filter(Boolean).join(", ")}</span>
               </div>
             ))}
           </Rows>
-          <div style={{ marginTop: 12 }}>{go("/intent", "Open the Intent page")}</div>
+          <div style={{ marginTop: 12 }}>{go("/agents/intent", "Open the Intent page")}</div>
         </Section>
       );
     case "cda":
       return (
-        <Section title={`Open incidents · network ${cda.overall ?? "unknown"}`}>
+        <Section title={`Open incidents, network ${cda.overall ?? "unknown"}`}>
           <Rows empty="No open incident: every domain is well.">
             {(cda.incidents ?? []).map((i: Json) => (
-              <Link key={i.id} href={`/incidents?id=${encodeURIComponent(i.id)}`} className="t-orch__row">
+              <Link key={i.id} href={`/agents/incidents?id=${encodeURIComponent(i.id)}`} className="t-orch__row">
                 <b>{i.title || i.root}</b>
-                <span>{[DOMAIN[i.domain] ?? i.domain, i.agent, since(i.opened)].filter(Boolean).join(" · ")}</span>
+                <span>{[DOMAIN[i.domain] ?? i.domain, i.agent, since(i.opened)].filter(Boolean).join(", ")}</span>
               </Link>
             ))}
           </Rows>
-          <div style={{ marginTop: 12 }}>{go("/incidents", "Open Incidents")}</div>
+          <div style={{ marginTop: 12 }}>{go("/agents/incidents", "Open Incidents")}</div>
         </Section>
       );
     case "so":
@@ -277,7 +278,7 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
     case "inv":
       return (
         <>
-          <Section title={`Network functions the agents watch · ${(inv.network_functions ?? []).length}`}>
+          <Section title={`Network functions monitored by TOSSI Agents, ${(inv.network_functions ?? []).length}`}>
             <div className="t-row" style={{ gap: 6, flexWrap: "wrap" }}>
               {(inv.network_functions ?? []).map((n: string) => (
                 <span key={n} className="t-tag t-mono">{n}</span>
@@ -285,7 +286,7 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
               {!(inv.network_functions ?? []).length && <span className="t-muted">None reported yet.</span>}
             </div>
           </Section>
-          <Section title={`Servers · ${(inv.servers ?? []).length}`}>
+          <Section title={`Servers, ${(inv.servers ?? []).length}`}>
             <Rows empty="Only the TOSSI host.">
               {(inv.servers ?? []).map((s: Json) => (
                 <div key={s.name} className="t-orch__row">
@@ -300,20 +301,20 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
               {(inv.known_good ?? []).map((k: Json, n: number) => (
                 <div key={n} className="t-orch__row">
                   <b>{(k.servers ?? []).join(", ") || "—"}</b>
-                  <span>{[k.times ? `seen ${k.times} times` : "", since(k.last_seen)].filter(Boolean).join(" · ")}</span>
+                  <span>{[k.times ? `seen ${k.times} times` : "", since(k.last_seen)].filter(Boolean).join(", ")}</span>
                 </div>
               ))}
             </Rows>
           </Section>
-          <div>{go("/servers", "Open Servers")}</div>
+          <div>{go("/system/servers", "Open Servers")}</div>
         </>
       );
     case "reg":
       return (
-        <Section title={`Agents · ${reg.reporting ?? 0} of ${(reg.agents ?? []).length} reporting`}>
+        <Section title={`Agents, ${reg.reporting ?? 0} of ${(reg.agents ?? []).length} reporting`}>
           <Rows empty="No agent registered.">
             {(reg.agents ?? []).map((a: Json) =>
-              agentRow(a.agent, [a.role, DOMAIN[a.domain] ?? a.domain, a.server, a.reporting ? "reporting" : "not reporting"].filter(Boolean).join(" · ")),
+              agentRow(a.agent, [a.role, DOMAIN[a.domain] ?? a.domain, a.server, a.reporting ? "reporting" : "not reporting"].filter(Boolean).join(", ")),
             )}
           </Rows>
         </Section>
@@ -334,12 +335,12 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
               ]}
             />
           </Section>
-          <Section title={`Holding it now · ${co.leases ?? 0}`}>
+          <Section title={`Holding it now, ${co.leases ?? 0}`}>
             <Rows empty="No repair under way.">
               {(co.held ?? []).map((l: Json) => (
                 <div key={l.root} className="t-orch__row">
                   <b>{l.fault || l.root}</b>
-                  <span>{[l.holder, (l.addresses ?? []).join(", "), since(l.since)].filter(Boolean).join(" · ")}</span>
+                  <span>{[l.holder, (l.addresses ?? []).join(", "), since(l.since)].filter(Boolean).join(", ")}</span>
                 </div>
               ))}
             </Rows>
@@ -354,26 +355,26 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
             <Kv rows={Object.entries(ai.models ?? {}).map(([role, name]) => [role === "rca" ? "Root cause" : "Main", String(name)]) as [string, ReactNode][]} />
             {!Object.keys(ai.models ?? {}).length && <div className="t-muted">No model set: the agents repair only causes they measure and fixes they learned.</div>}
           </Section>
-          <Section title={`Using a model now · ${(ai.running ?? []).length}${ai.waiting ? ` · ${ai.waiting} waiting` : ""}`}>
+          <Section title={`Using a model now, ${(ai.running ?? []).length}${ai.waiting ? `, ${ai.waiting} waiting` : ""}`}>
             <Rows empty="Nobody is using a model now.">
               {(ai.running ?? []).map((x: Json, n: number) => (
                 <div key={n} className="t-orch__row">
                   <b>{x.root}</b>
-                  <span>{[x.holder, x.for_s ? `${x.for_s} s` : ""].filter(Boolean).join(" · ")}</span>
+                  <span>{[x.holder, x.for_s ? `${x.for_s} s` : ""].filter(Boolean).join(", ")}</span>
                 </div>
               ))}
             </Rows>
           </Section>
-          <div>{go("/models", "Open AI model")}</div>
+          <div>{go("/system/models", "Open AI model")}</div>
         </>
       );
     case "mgr":
       return (
-        <Section title={`Agents running · ${(mgr.instances ?? []).length}`}>
+        <Section title={`Agents running, ${(mgr.instances ?? []).length}`}>
           <Rows empty="No agent bound to a server yet.">
-            {(mgr.instances ?? []).map((x: Json) => agentRow(x.agent, [x.server && `on ${x.server}`, x.stack && `watches ${x.stack}`].filter(Boolean).join(" · ")))}
+            {(mgr.instances ?? []).map((x: Json) => agentRow(x.agent, [x.server && `on ${x.server}`, x.stack && `monitors ${x.stack}`].filter(Boolean).join(", ")))}
           </Rows>
-          <div style={{ marginTop: 12 }}>{go("/servers", "Choose what the agents watch (Servers)")}</div>
+          <div style={{ marginTop: 12 }}>{go("/system/servers", "Select what TOSSI Agents monitor (Servers)")}</div>
         </Section>
       );
     case "gate":
@@ -382,7 +383,7 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
           <div className="t-muted" style={{ lineHeight: 1.5 }}>
             Every change any agent makes goes through it: typed tools only, never free commands; the agent&apos;s token and confidence are checked; the old value is backed up; every call is recorded.
           </div>
-          <div style={{ marginTop: 12 }}>{go("/changes", "Open Changes")}</div>
+          <div style={{ marginTop: 12 }}>{go("/agents/changes", "Open Changes")}</div>
         </Section>
       );
     case "audit":
@@ -393,7 +394,7 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
               {(aud.changes ?? []).map((c: Json) => (
                 <div key={c.id} className="t-orch__row">
                   <b>{c.action} {c.target}</b>
-                  <span>{[c.by, since(c.ts)].filter(Boolean).join(" · ")}</span>
+                  <span>{[c.by, since(c.ts)].filter(Boolean).join(", ")}</span>
                 </div>
               ))}
             </Rows>
@@ -403,12 +404,12 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
               {(aud.activity ?? []).map((e: Json, n: number) => (
                 <div key={n} className="t-orch__row">
                   <b>{e.detail}</b>
-                  <span>{[e.kind, e.agent, since(e.ts)].filter(Boolean).join(" · ")}</span>
+                  <span>{[e.kind, e.agent, since(e.ts)].filter(Boolean).join(", ")}</span>
                 </div>
               ))}
             </Rows>
           </Section>
-          <div>{go("/changes?view=history", "Open the history")}</div>
+          <div>{go("/agents/changes?view=history", "Open the history")}</div>
         </>
       );
   }

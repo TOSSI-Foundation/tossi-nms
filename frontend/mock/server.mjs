@@ -19,6 +19,8 @@ import { smoOps } from "./smo-ops.mjs";
 import { ric } from "./ric.mjs";
 import { o1 } from "./o1.mjs";
 import { cluster } from "./cluster.mjs";
+import { agentControl, coreStatus, mcx, sensing } from "./core.mjs";
+import { copilot, coreStatus as coreDeployStatus } from "./copilot.mjs";
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
 const PORT = Number(process.env.MOCK_PORT || 4010);
@@ -214,6 +216,15 @@ const routes = [
     for (const g of Object.values(CFG["device-group"])) if (Array.isArray(g.imsis)) g.imsis = g.imsis.filter((i) => i !== m[1]);
     return [200, {}];
   }],
+  // TOSSI Core: the NMS's own read of the core, sensing, MCX and Agent Control (mock/core.mjs)
+  // the machine this NMS runs on: the TOSSI Agents host here (MOCK_NMS_HOST=<address> tries another)
+  ["GET", /^\/api\/nms\/host$/, () => [200, { address: process.env.MOCK_NMS_HOST ?? "10.10.1.111", node: "tossi-111", namespace: "tossi-nms", how: "pod", at: new Date().toISOString() }]],
+  ["GET", /^\/api\/core\/status$/, async () => [200, coreStatus(await simulation(), AGENTS.status.gnb, CAPTURED)]],
+  ["GET", /^\/api\/sensing\/gnbs$/, (m, b) => sensing("GET", "/api/sensing/gnbs", b)],
+  ["GET", /^\/api\/deploy\/(senf(?:\/test)?|mcx)$/, (m, b) => (m[1] === "mcx" ? mcx : sensing)("GET", `/api/deploy/${m[1]}`, b)],
+  ["POST", /^\/api\/deploy\/(senf(?:\/test)?|mcx(?:\/users)?)$/, (m, b) => (m[1].startsWith("mcx") ? mcx : sensing)("POST", `/api/deploy/${m[1]}`, b)],
+  ["GET", /^\/api\/agent-control$/, () => agentControl("GET")],
+  ["POST", /^\/api\/agent-control$/, () => agentControl("POST")],
   // the deploy agent (Deploy page)
   // status and workloads are per server: a server with no core deployed answers as one
   ["GET", /^\/api\/deploy\/([a-z-]+)$/, (m, b, q) => {
@@ -221,9 +232,17 @@ const routes = [
     const bare = !!t && !(DEPLOY.targets?.targets ?? []).some((x) => x.name === t && x.deployed);
     if (bare && m[1] === "status") return [200, { running: false, busy_on: null, lines: [], last: {}, deployed: false, record: null, target: t }];
     if (bare && m[1] === "workloads") return [200, { ok: true, namespace: "tossi-core", nfs: [], target: t }];
+    if (m[1] === "status") return [200, coreDeployStatus(DEPLOY.status ?? {})];   // MOCK_DEPLOY_FAILED: a failed last deploy
     return DEPLOY[m[1]] ? [200, DEPLOY[m[1]]] : [200, {}];
   }],
+  // the copilot (sample: a scripted stand-in for TOSSI Agents' copilot)
+  ["POST", /^\/api\/copilot(\/apply|\/_mode|\/turn\/[a-f0-9]+\/stop)?$/, (m, b) => copilot("POST", "/api/copilot" + (m[1] ?? ""), b)],
+  ["GET", /^\/api\/copilot\/(turn\/[a-f0-9]+|_last)$/, (m, b) => copilot("GET", m[0], b)],
   ["POST", /^\/api\/deploy\/check$/, () => [200, DEPLOY.check]],
+  // a RAN stack's TOSSI Core: the one core deployed, already the stack's (RAN Deploy, CoreLink)
+  ["GET", /^\/api\/deploy\/links\/prepare$/, (m, b, q) => [200, { stack: q.get("stack") ?? "", server: q.get("server") ?? "", saved: {}, errors: [], job: null,
+    cores: [{ server: "10-10-1-111", where: "10-10-1-111", same_server: false, matches: q.get("stack") === "rfsim-multi-ue",
+      settings: { AMF: "10.10.1.111", PLMN: "00101", TAC: "1", SST: "1", SD: "66051", DNN: "internet" } }] }]],
   ["POST", /^\/api\/deploy\/links\/connect$/, () => [200, { ok: false, why: "Sample data: nothing is connected. This NMS is not connected to a real deploy agent." }]],
   // sample data: nothing is deployed or removed, and the answers say so (the Deploy page shows an ok:false's why)
   ["POST", /^\/api\/deploy\/apply$/, () => [200, { ok: false, why: "Sample data: nothing is deployed. This NMS is not connected to a real deploy agent." }]],

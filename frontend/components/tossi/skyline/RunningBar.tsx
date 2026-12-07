@@ -46,7 +46,7 @@ function pages(j: Job): { go: string; logs: string } {
     const tab = j.kind === 'comm' ? 'comm' : null
     return { go: `/sensing/sionna${q({ scene, job: j.job_id, tab })}`, logs: `/sensing/sionna${q({ scene, job: j.job_id, tab: 'logs' })}` }
   }
-  if (j.kind === 'channel-export') return { go: '/ai-studio?view=sim', logs: '/ai-studio?view=sim' }
+  if (j.kind === 'channel-export') return { go: '/ran/ai-studio?view=sim', logs: '/ran/ai-studio?view=sim' }
   return { go: `/builder${q({ scene, job: j.job_id })}`, logs: `/builder${q({ scene, job: j.job_id })}` }
 }
 
@@ -143,7 +143,7 @@ export function RunningBar() {
         title: ai.state === 'stopping' ? 'Stopping the AI-RAN simulation' : `AI-RAN simulation${ai.stack ? ` (${ai.stack})` : ''}`,
         scene: names[ai.scene_id] ?? null,
         message: short(last?.msg || (ai.rows ? `${ai.rows} rows recorded` : ai.state)),
-        started: ai.started || now, pct: null, go: '/ai-studio?view=sim', logs: '/ai-studio?view=sim',
+        started: ai.started || now, pct: null, go: '/ran/ai-studio?view=sim', logs: '/ran/ai-studio?view=sim',
         stop: () => postJson('/api/ai/sim/stop'),
       })
     }

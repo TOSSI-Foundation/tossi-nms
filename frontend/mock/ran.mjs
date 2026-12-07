@@ -868,6 +868,82 @@ function uesimState(t = NOW()) {
   };
 }
 
+// ---- the UE simulator, pod view (the deploy agent's ue-sim stack) ----------------------------------------------------
+
+const GNB_POD = { addr: "10.42.0.15", port: 4043, namespace: "tossi-ran", release: "rfsim-gnb", pod: "rfsim-gnb-0" };
+const UESIM = { count: 7, own: {} };
+function podUes(t = NOW()) {
+  return [...sims.values()].sort((x, y) => x.id - y.id).map((s) => {
+    const v = simView(s, t);
+    return {
+      id: s.id, name: `nrue-${s.id}`, namespace: GNB_POD.namespace, release: "ue-sim", imsi: s.imsi, dnn: s.dnn, sst: s.sst, sd: s.sd,
+      gnb: `${GNB_POD.addr}:${GNB_POD.port}`, state: v.state === "stopped" ? "exited" : v.state === "starting" && simRunning(s, t) && t < s.startedAt ? "waiting" : v.state,
+      rnti: v.rnti, ip: v.ip, restarts: v.state === "stopped" ? 3 : 0, metrics: v.metrics,
+    };
+  });
+}
+function ueSimView(t = NOW()) {
+  const imsis = [...sims.values()].sort((x, y) => x.id - y.id).map((s) => s.imsi);
+  return {
+    core: { name: "TOSSI Core", profile: "tossi", amf: "10.10.1.111" }, dnn: "internet", imsis, ping_target: "10.45.0.1",
+    servers: [{ addr: GNB_POD.addr, port: GNB_POD.port, namespace: GNB_POD.namespace, release: GNB_POD.release, pod: GNB_POD.pod, up: true, cell: { band: 78, channel_bandwidth_MHz: 40, pci: 1, dl_arfcn: 632628 } }],
+    gnbs: [{ namespace: GNB_POD.namespace, pod: GNB_POD.pod, release: GNB_POD.release, up: true }],
+    rfsim: GNB_POD.addr, ues: String(sims.size), deployed: sims.size > 0,
+    job: { id: "j-ue-1", stack: "ue-sim", action: "deploy", state: "succeeded", started: Math.floor(T0) - 600, ended: Math.floor(T0) - 540 },
+    ho: { deployed: false, releases: [], job: null },
+  };
+}
+function ueSimConfig() {
+  const f = (key, label, help, def, secret = false) => ({ key, label, help, default: def, value: UESIM.own[key] ?? def, own: key in UESIM.own, secret });
+  return {
+    groups: [
+      { title: "Subscriber", fields: [
+        f("FIRST_IMSI", "First IMSI", "The first UE's IMSI; the next UEs count up from it", "001010000000001"),
+        f("DNN", "DNN", "The data network the UEs ask for", "internet"),
+        f("SST", "SST", "The slice/service type of the UEs' slice", "1"),
+        f("SD", "SD", "The slice differentiator, in hex", "010203"),
+        f("KEY", "K", "The subscriber key the core holds for these SIMs", "profile", true),
+        f("OPC", "OPc", "The operator key the core holds for these SIMs", "profile", true),
+      ] },
+      { title: "Radio", fields: [
+        f("BAND", "Band", "The NR band of the gNB's cell", "78"),
+        f("PRB", "PRBs", "Resource blocks of the cell: 106 for 40 MHz at 30 kHz", "106"),
+        f("SSB", "SSB start", "Where the SSB sits, in resource blocks", "42"),
+        f("FREQ", "Centre frequency", "The cell's downlink frequency, in Hz", "3489420000"),
+        f("NUMEROLOGY", "Numerology", "Subcarrier spacing: 1 is 30 kHz", "1"),
+      ] },
+      { title: "Tests", fields: [f("PING_TARGET", "Test target", "The address the ping and speed tests reach through each UE's tunnel", "10.45.0.1")] },
+    ],
+    choices: { DNN: ["internet", "ims"], NUMEROLOGY: ["0", "1"] },
+    imsis: [...sims.values()].map((s) => s.imsi), core: "TOSSI Core",
+  };
+}
+function ueSimDiagnose(t = NOW()) {
+  const out = [];
+  for (const u of podUes(t)) {
+    if (u.state === "rejected")
+      out.push({ ue: u.name, namespace: u.namespace, imsi: u.imsi, phase: "registration", problem: `The core rejected IMSI ${u.imsi}: it has no subscriber with this IMSI`,
+        evidence: ["[NAS] Received Registration reject cause: 5GMM #3 Illegal UE", `amf: SUPI imsi-${u.imsi} not found in UDM`], hint: `Add a subscriber for IMSI ${u.imsi} on TOSSI Core, with the UE simulator's K and OPc`,
+        fix: { id: "add-subscribers", label: "Add the missing subscribers" } });
+    else if (u.state === "exited")
+      out.push({ ue: u.name, namespace: u.namespace, imsi: u.imsi, phase: "radio", problem: "The UE exited after its rfsimulator connection to the gNB dropped",
+        evidence: ["[HW] rfsimulator: connection to 10.42.0.15:4043 reset by peer", "Back-off restarting failed container nr-ue"], hint: "Restart it; it attaches again while the gNB runs", fix: null });
+    else if (u.state !== "attached") out.push({ ue: u.name, namespace: u.namespace, imsi: u.imsi, phase: u.state, problem: null, evidence: [], hint: null, fix: null });
+  }
+  const bad = out.filter((x) => x.problem).length;
+  return { core: "TOSSI Core", ues: out, summary: bad ? `${bad} of ${sims.size} UEs not attached` : "every UE is attaching or attached" };
+}
+function gnbPodLog(lines) {
+  const t = Math.floor(NOW());
+  const out = ["[GNB_APP] Initialized RAN context: RC.nb_nr_inst = 1", "[NR_PHY] Initializing gNB RAN context", "[HW] rfsimulator: server listening on port 4043",
+    "[NGAP] Registered new gNB[0] and macro gNB id 3584", "[NGAP] NGSetupResponse received from AMF 10.10.1.111"];
+  for (let i = 40; i > 0; i--) {
+    const ts = new Date((t - i * 5) * 1000).toISOString().slice(11, 19);
+    out.push(`[NR_MAC] ${ts} Frame.Slot ${(t - i * 5) % 1024}.0`, `[NR_MAC] UE ${(0x4601 + (i % 5)).toString(16)}: dlsch_rounds ${200 + i}/2/0/0, dlsch_errors 0, pucch0_DTX 0, BLER ${(0.01 * (i % 7)).toFixed(5)} MCS (1) ${20 + (i % 7)}`);
+  }
+  return out.slice(-lines).join("\n");
+}
+
 // ---- servers --------------------------------------------------------------------------------------------------------
 
 const servers = [
@@ -902,10 +978,35 @@ const serversView = (t = NOW()) =>
 // ---- deployments ----------------------------------------------------------------------------------------------------
 
 const GROUPS = ["AI-RAN", "Simulation", "FAPI split", "Acceleration", "Radio & RAN"];
+/** a RAN server's RAN, as its RAN backend reports it: a CU and its DUs, their radio, cells and UEs; traffic that moves */
+function otherRanState(r, t) {
+  const proc = (id, bin, cfg, ep, peers) => ({ id, binary: bin, config: cfg, pid: 4000 + Number(id), state: "running", exit_code: null, started: t - 7200, endpoint: ep, link_up: true,
+    console: "", app_log: "", tmux: "", attach: "", sudo: true, peers: { amf: "10.10.1.111:38412", rus: [], sdr: null, cells: [], ...peers } });
+  const fh = r.stack.startsWith("split72");
+  const dus = fh ? [["2", "127.0.0.1:8002", { rus: ["70:b3:d5:e1:5b:91"] }], ["3", "127.0.0.1:8003", { rus: ["70:b3:d5:e1:5b:92"] }]] : [["2", "127.0.0.1:8002", { sdr: "rfsimulator" }]];
+  const procs = [proc("1", "build/apps/cu/ocu", fh ? "configs/cu_split72.yaml" : "configs/cu.yaml", null, {}),
+    ...dus.map(([id, ep, peers]) => proc(id, "build/apps/du/odu", fh ? `configs/du_split72_${id}.yaml` : "configs/du_rfsim.yaml", ep, peers))];
+  const wave = (k) => 0.75 + 0.25 * Math.sin(t / 9 + k);
+  const cells = dus.map(([id, ep], i) => {
+    const pci = (fh ? 10 : 20) + i + 1, n = fh ? 4 - i : 2;
+    const ues = Array.from({ length: n }, (_, u) => ({ rnti: 0x4601 + u + i * 16, pci, dl_brate: 6e6 * wave(u + i), ul_brate: 1.5e6 * wave(u + i + 1) }));
+    return { endpoint: ep, pci, ts: t, stale: false, dl_bps: ues.reduce((a, u) => a + u.dl_brate, 0), ul_bps: ues.reduce((a, u) => a + u.ul_brate, 0), ues, metrics: {}, history: [],
+      config: fh ? { band: 78, bw_mhz: 100 } : { band: 41, bw_mhz: 20 } };
+  });
+  return { ts: t, procs, links: dus.map(([, ep]) => ({ endpoint: ep, up: true })), cells, alarms: [] };
+}
+
+/** the sample's RAN servers: this backend's own (the stacks deployed here: their cells and UEs are the sample's), and two
+ * more the deploy agent placed, whose gNBs the core's AMF also lists */
+export const RAN_SERVERS = [
+  { server: "host", address: "10.10.1.111" },
+  { server: "ran-two", address: "10.10.1.117", stack: "split72-cu-du-dapp", group: "Radio & RAN", gnb: "gnb-00002" },
+  { server: "ran-three", address: "10.10.1.120", stack: "cu-du-split", group: "Radio & RAN", gnb: "gnb-00003" },
+];
 const STACKS = [
   { name: "ai-ran-ml-la", group: "AI-RAN", desc: "gNB with ML link adaptation in the DU scheduler (shadow first, then active)", components: ["ocudu-gnb"], start_order: ["ocudu-gnb"], needs: ["core5g"], oai_branch: "",
     ocudu: { branch: "ml_la", local: "ml_la_26_10", merged: true, build_dir: "build_ml", built: false, targets: "gnb", cmake: "-DENABLE_ML_LA=ON -DENABLE_EXPORT=ON" }, configs: [{ name: "gnb_rfsim.yaml", exists: true }] },
-  { name: "rfsim-multi-ue", group: "Simulation", desc: "OCUDU gNB with the rfsimulator and N OAI nrUEs, one network namespace each", components: ["ocudu-gnb", "oai-nrue"], start_order: ["ocudu-gnb", "oai-nrue"], needs: ["core5g"], oai_branch: "develop",
+  { name: "rfsim-multi-ue", group: "Simulation", deployed: true, placement: { gnb: "host" }, desc: "OCUDU gNB with the rfsimulator and N OAI nrUEs, one network namespace each", components: ["ocudu-gnb", "oai-nrue"], start_order: ["ocudu-gnb", "oai-nrue"], needs: ["core5g"], oai_branch: "develop",
     ocudu: { branch: "dev", local: "dev_26_10", merged: true, build_dir: "build_ntn", built: true, targets: "gnb", cmake: "-DENABLE_RFSIM=ON -DENABLE_EXPORT=ON" }, configs: [{ name: "gnb_rfsim.yaml", exists: true }] },
   { name: "xfapi-split", group: "FAPI split", desc: "L2 on OCUDU, L1 behind a split-6 FAPI interface", components: ["ocudu-du-high", "xfapi-l1"], start_order: ["xfapi-l1", "ocudu-du-high"], needs: ["core5g", "hugepages"], oai_branch: "",
     ocudu: { branch: "xfapi", local: "xfapi_26_10", merged: false, build_dir: "build_xfapi", built: false, targets: "odu_high", cmake: "-DENABLE_XFAPI=ON" }, configs: [{ name: "du_high_xfapi.yaml", exists: true }] },
@@ -921,6 +1022,8 @@ const STACKS = [
   { name: "liteon-7.2", group: "Radio & RAN", desc: "Split 7.2 gNB with a LITEON O-RU over Open Fronthaul (PTP and DPDK needed)", components: ["ocudu-gnb"], start_order: ["ocudu-gnb"], needs: ["core5g", "ptp4l", "dpdk"], oai_branch: "",
     ocudu: { branch: "dev", local: "dev_26_10", merged: true, build_dir: "build", built: true, targets: "gnb", cmake: "-DENABLE_DPDK=ON" }, configs: [{ name: "gnb_liteon_n78.yaml", exists: true }, { name: "ru_liteon.yaml", exists: false }] },
 ];
+// the two other sample RAN servers run their stacks, CU and DU together
+for (const r of RAN_SERVERS.slice(1)) Object.assign(STACKS.find((x) => x.name === r.stack), { deployed: true, placement: { cu: r.address, du: r.address } });
 const stackOf = (name) => {
   const s = STACKS.find((x) => x.name === name);
   if (!s) throw new Bad(404, `no such stack '${name}'`);
@@ -1070,8 +1173,8 @@ const ag = {
   watch: new Map(),
   trust: { "agent:mac": { verified: 6, no_effect: 2, rolled_back: 1 }, "agent:slice": { verified: 2, no_effect: 1, rolled_back: 0 }, "agent:rrc": { verified: 1, no_effect: 1, rolled_back: 0 }, "agent:phy": { verified: 0, no_effect: 1, rolled_back: 1 } },
   principals: new Map(),
-  llm: { default: "anthropic-main", agents: { rrc: { connection: "local-ollama", model: "" } },
-    connections: new Map([["anthropic-main", { provider: "anthropic", base_url: "", model: "claude-sonnet-5-5", key_set: true }], ["local-ollama", { provider: "openai", base_url: "http://127.0.0.1:11434/v1", model: "qwen3:32b", key_set: false }]]) },
+  llm: { default: "lab-llamacpp", agents: { rrc: { connection: "local-ollama", model: "" } },
+    connections: new Map([["lab-llamacpp", { provider: "openai", base_url: "http://10.10.1.50:8084/v1", model: "qwen3-coder-next", key_set: false }], ["local-ollama", { provider: "openai", base_url: "http://127.0.0.1:11434/v1", model: "qwen3:32b", key_set: false }]]) },
   episodes: [],
   cycles: new Map(),
   tokens: Object.fromEntries(SPECS.map(([n], i) => [n, [22000, 184000, 0, 0, 41000, 9000, 0, 0, 312000][i]])),
@@ -1080,7 +1183,7 @@ const ag = {
 const LLM_FILE = `${VAR}/agents/llm.json`;
 for (const pid of ["operator", "system"]) ag.principals.set(pid, { id: pid, kind: pid, grant: 2, created: T0 - 1209600 });
 for (const [n] of SPECS) ag.principals.set(`agent:${n}`, { id: `agent:${n}`, kind: "agent", agent: n, grant: 2, created: T0 - 1209600 });
-ag.principals.set("mcp:claude-code", { id: "mcp:claude-code", kind: "mcp", name: "claude-code", grant: 0, created: T0 - 86400 });
+ag.principals.set("mcp:my-mcp-client", { id: "mcp:my-mcp-client", kind: "mcp", name: "my-mcp-client", grant: 0, created: T0 - 86400 });
 const maxClass = (p) => p.max_class ?? (p.kind === "mcp" ? 2 : 4);
 
 // the audit ledger: append-only, each record carries the SHA-256 of the one before
@@ -1118,11 +1221,11 @@ const LA = { endpoint: EP, pci: 2, mode: "active", ul_mcs_max: 16, ul_mcs_backof
 const P0 = { endpoint: EP, key: "p0_nominal_with_grant", value: -84 };
 
 // what happened before the sample started, oldest first
-record({ kind: "config", principal: "operator", object: "llm", outcome: "ok", reason: "connection anthropic-main: anthropic claude-sonnet-5-5" }, T0 - 7000);
-record({ kind: "config", principal: "operator", object: "llm", outcome: "ok", reason: "default uses anthropic-main" }, T0 - 6990);
+record({ kind: "config", principal: "operator", object: "llm", outcome: "ok", reason: "connection lab-llamacpp: openai qwen3-coder-next" }, T0 - 7000);
+record({ kind: "config", principal: "operator", object: "llm", outcome: "ok", reason: "default uses lab-llamacpp" }, T0 - 6990);
 for (const i of ag.intents) record({ kind: "intent", principal: "operator", object: i.id, outcome: "added", text: i.text }, i.created);
 for (const [n] of SPECS) record({ kind: "grant", principal: "operator", object: `agent:${n}`, outcome: "act", reason: "" }, T0 - 6000);
-record({ kind: "principal", principal: "operator", object: "mcp:claude-code", outcome: "created", grant: 0 }, T0 - 86400 + 60);
+record({ kind: "principal", principal: "operator", object: "mcp:my-mcp-client", outcome: "created", grant: 0 }, T0 - 86400 + 60);
 record({ kind: "assign", principal: "agent:supervisor", object: "agent:mac", outcome: "assigned", goal: "ue=3 on PCI 2: UL BLER 12-15 % against the 10 % intent; PUSCH SNR ~11 dB. Find why and fix it." }, T0 - 5960);
 record({ kind: "action", action_id: "6c1e0a9b7f24", principal: "agent:mac", tool: "set_la_policy", object: `la:${EP}/2`, outcome: "executed", rationale: "shadow first: count how often a cap at UL MCS 18 would act", data_class: 4 }, T0 - 5900);
 record({ kind: "assurance", action_id: "6c1e0a9b7f24", principal: "assurance", object: `la:${EP}/2`, outcome: "no_effect", kpi: "ul_bler", pre: 0.141, post: 0.139, note: "shadow mode changes no grant" }, T0 - 5780);
@@ -1770,6 +1873,12 @@ const routes = [
   ...DAPP_ROUTES,
   ["GET", /^\/health$/, () => [200, { ok: true, auth: false }]],
   ["GET", /^\/inventory$/, () => [200, { ...INVENTORY, sudo: true }]],
+  // another RAN server's RAN backend, as the NMS reads it once it reads one per server (only the sample answers today)
+  ["GET", /^\/at\/([^/]+)\/state$/, (m) => {
+    const r = RAN_SERVERS.find((o) => o.address === decodeURIComponent(m[1]) && o.stack);
+    if (!r) throw new Bad(404, `no RAN backend for ${m[1]}`);
+    return [200, otherRanState(r, NOW())];
+  }],
   ["GET", /^\/state$/, () => {
     const t = NOW();
     return [200, { ts: t, procs: [...procs.values()].map((p) => procView(p, t)), links: [...linkEndpoints].map((e) => ({ endpoint: e, up: linkUp(e, t) })), cells: cellsSnapshot(t), alarms: [...alarms.active.values()] }];
@@ -1961,7 +2070,37 @@ const routes = [
     return [200, { servers: serversView(t) }];
   }],
   // rfsim UEs
-  ["GET", /^\/uesim$/, () => [200, uesimState()]],
+  // the UE simulator as the RAN backend serves it now: OAI nrUE pods (the deploy agent's ue-sim stack) on an rfsim gNB pod
+  ["GET", /^\/uesim$/, () => [200, { ues: podUes() }]],
+  ["GET", /^\/deploy\/ues$/, () => [200, ueSimView()]],
+  ["PUT", /^\/deploy\/ues\/settings$/, (m, q, b) => {
+    const st = b?.settings ?? {};
+    if (st.UES) UESIM.count = Number(st.UES);
+    return [200, { ok: true }];
+  }],
+  ["GET", /^\/deploy\/ues\/config$/, () => [200, ueSimConfig()]],
+  ["PUT", /^\/deploy\/ues\/config$/, (m, q, b) => {
+    for (const [k, v] of Object.entries(b?.settings ?? {})) if (v === "") delete UESIM.own[k]; else UESIM.own[k] = v;
+    return [200, { ok: true }];
+  }],
+  ["GET", /^\/deploy\/ues\/diagnose$/, () => [200, ueSimDiagnose()]],
+  ["POST", /^\/deploy\/ues\/fix$/, (m, q, b) => {
+    if (b?.id !== "add-subscribers") throw new Bad(404, "unknown fix");
+    for (const s of sims.values()) coreKnows.add?.(s.imsi);
+    return [200, { done: ["Added the missing subscribers to TOSSI Core", "Restarted the rejected UEs"] }];
+  }],
+  ["GET", /^\/deploy\/ues\/gnb-log$/, (m, q) => [200, { text: gnbPodLog(Math.min(num(q, "lines", 400), 2000)) }]],
+  ["POST", /^\/uesim\/ues\/(\d+)\/iperf$/, (m, q, b) => {
+    const v = simView(sim(m[1]));
+    if (!v.ip) throw new Bad(409, "the UE has no PDU session: no tunnel to test through");
+    const dl = (b?.direction ?? "down") === "down";
+    return [200, { target: b?.target === "node" ? "iperf3 pod on the UE's node" : b?.target, direction: dl ? "downlink" : "uplink", seconds: Number(b?.seconds ?? 5), mbps: r1((dl ? 38 : 9) * (0.8 + 0.2 * rnd(`ip${m[1]}`, Math.floor(NOW())))) }];
+  }],
+  ["POST", /^\/uesim\/ues\/(\d+)\/ping$/, (m, q, b) => {
+    const v = simView(sim(m[1]));
+    if (!v.ip) throw new Bad(409, "the UE has no PDU session: no tunnel to ping through");
+    return [200, { target: b?.target ?? settings.dn, sent: 5, received: 5, rtt_avg_ms: r1(9 + 4 * rnd(`pg${m[1]}`, Math.floor(NOW()))) }];
+  }],
   ["PUT", /^\/uesim\/settings$/, (m, q, b) => {
     const next = { ...settings, ...clean(b, SETTING_FIELDS) };
     if (!TREES.includes(next.oai_dir)) throw new Bad(400, `${next.oai_dir} has no tools/scripts/multi-ue.sh: not an OAI tree`);
@@ -2034,6 +2173,39 @@ const routes = [
     return [200, { ok: true, ues: sims.size, started: todo.length }];
   }],
   ["GET", /^\/uesim\/ues\/(\d+)\/log$/, (m, q) => [200, { text: simLog(sim(m[1]), Math.min(num(q, "lines", 400), 20000), (q.get("q") ?? "").trim()) }]],
+  // the RAN deploy agent's servers, what runs, a stack's server and readiness, E2, radios and its chat (sample)
+  ["GET", /^\/deploy\/targets$/, () => [200, { targets: ["host"], selected: "host" }]],
+  ["POST", /^\/deploy\/targets$/, () => [200, { ok: true, selected: "host" }]],
+  ["GET", /^\/deploy\/running$/, () => [200, { running: STACKS.filter((x) => x.deployed).map((x) => {
+    const r = RAN_SERVERS.find((o) => o.stack === x.name) ?? RAN_SERVERS[0];
+    return { stack: x.name, group: x.group, server: r.server, address: r.address, state: "running" };
+  }) }]],
+  ["GET", /^\/deploy\/stacks\/([^/]+)\/placement$/, (m) => {
+    const s = stackOf(m[1]);
+    const split = (s.components ?? []).includes("ocudu-cu");
+    return [200, { placement: split ? { cu: "host", du: "host" } : { gnb: "host" }, splittable: split, servers: ["host"], selected: "host" }];
+  }],
+  ["PUT", /^\/deploy\/stacks\/([^/]+)\/placement$/, (m) => {
+    const s = stackOf(m[1]);
+    const split = (s.components ?? []).includes("ocudu-cu");
+    return [200, { placement: split ? { cu: "host", du: "host" } : { gnb: "host" }, splittable: split, servers: ["host"], selected: "host" }];
+  }],
+  ["GET", /^\/deploy\/stacks\/([^/]+)\/report$/, (m) => {
+    const s = stackOf(m[1]);
+    const block = s.error ? [{ level: "block", text: s.error }]
+      : (s.needs ?? []).includes("ptp4l") ? [{ level: "block", text: "No PTP grandmaster seen on the fronthaul interface", fix: "start ptp4l on the fronthaul NIC" }]
+      : s.ocudu && !s.ocudu.merged ? [{ level: "block", text: `Branch ${s.ocudu.branch} is not merged into ${s.ocudu.local}`, fix: `git merge ${s.ocudu.branch}` }] : [];
+    const warn = s.ocudu && !s.ocudu.built ? [{ level: "warn", text: `${s.ocudu.build_dir} is not built yet: the first deploy builds it (about 20 minutes)` }] : [];
+    return [200, { stack: s.name, verdict: block.length ? "incompatible" : warn.length ? "prepare" : "ready", target: "host", node: "ran-113",
+      core: { name: "TOSSI Core on 10-10-1-111", profile: "tossicore", amf: "10.10.1.111:38412", down: [] }, problems: [...block, ...warn],
+      prepare: warn.length ? [`build ${s.ocudu.build_dir} (${s.ocudu.targets})`] : [], resources: { cpu: 4, host_ports: [8001], host_network: true }, status: "tested", t: NOW() }];
+  }],
+  ["GET", /^\/deploy\/e2$/, () => [200, { rics: [{ name: "ric-10-10-1-111", context: "10-10-1-111", addr: "10.10.1.111", port: 36421, reach: "ok" }],
+    stacks: STACKS.filter((x) => x.components).map((x) => ({ stack: x.name, want: "off", deployed: !!x.deployed, ric: null, connected_to: null, step: "" })) }]],
+  ["POST", /^\/deploy\/e2$/, () => [200, { ok: true }]],
+  ["GET", /^\/deploy\/radios$/, () => [200, { radios: {} }]],
+  ["GET", /^\/deploy\/agent\/llm$/, () => [200, { provider: "openai", model: "sample-model", key_set: true }]],
+  ["GET", /^\/deploy\/agent$/, () => [200, { items: [], running: false, pending: null, error: null, llm: { provider: "openai", model: "sample-model", key_set: true } }]],
   // deployments
   ["GET", /^\/deploy\/stacks$/, () => [200, { tree: REPO, groups: GROUPS, stacks: STACKS }]],
   ["POST", /^\/deploy\/stacks\/([^/]+)\/(check|build|deploy|all|stop)$/, (m) => {
@@ -2169,9 +2341,9 @@ const routes = [
   }],
   ["GET", /^\/agents-llm$/, () => [200, llmView()]],
   ["PUT", /^\/agents-llm\/([^/]+)$/, (m, q, b) => {
-    const name = decodeURIComponent(m[1]), provider = String(b.provider ?? "anthropic"), base_url = String(b.base_url ?? "").trim(), model = String(b.model ?? "").trim(), key = String(b.api_key ?? "").trim();
+    const name = decodeURIComponent(m[1]), provider = String(b.provider ?? "openai"), base_url = String(b.base_url ?? "").trim(), model = String(b.model ?? "").trim(), key = String(b.api_key ?? "").trim();
     if (!/^[A-Za-z0-9_.-]{1,40}$/.test(name)) throw new Bad(400, "name: letters, digits, _ . - (max 40)");
-    if (!["anthropic", "openai"].includes(provider)) throw new Bad(400, "provider: anthropic or openai");
+    if (provider !== "openai") throw new Bad(400, "provider: openai (an OpenAI-compatible server)");
     if (!model) throw new Bad(400, "model is required");
     if (provider === "openai" && !base_url) throw new Bad(400, "an OpenAI-compatible connection needs its base URL");
     const old = ag.llm.connections.get(name);

@@ -122,11 +122,11 @@ export function ServiceSwitch({ unit, label, what, stopDetail, busyWhy, adminWhy
   );
 }
 
-/** The TossiCore deploy agent's card (Q137): turned on and off through TOSSI Agent Control like every other agent. */
+/** The TOSSI Core deploy agent's card (Q137): turned on and off through TOSSI Agent Control like every other agent. */
 export function CoreAgentTile() {
   return (
-    <ServiceSwitch unit="tossi-deploy" label="TossiCore deploy agent" what="the TossiCore deploy agent" invalidate={["deploy"]}
-      stopDetail="Deploying TossiCore and the Deploy page's plans stop until it is on again; TossiCore keeps running." />
+    <ServiceSwitch unit="tossi-deploy" label="TOSSI Core deploy agent" what="the TOSSI Core deploy agent" invalidate={["deploy"]}
+      stopDetail="Deploying TOSSI Core and the Deploy page's plans stop until it is on again; TOSSI Core keeps running." />
   );
 }
 

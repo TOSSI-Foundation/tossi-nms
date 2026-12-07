@@ -49,7 +49,7 @@ describe("SMO pages", () => {
     expect(html).toContain('aria-label="Read from the cluster. The SMO deploy agent is not answering');
     expect(html).not.toContain("<select");
     expect(html).toContain("t-src t-src--cluster");
-    expect(t).toContain("Running");
+    expect(t).toContain("The SMO is running");
     expect(text(page(<SmoComponents />, "down"))).toContain("policymanagementservice-0");
   });
   it("keeps the cluster view while a failed agent is asked again", () => {
@@ -86,11 +86,11 @@ describe("SMO pages", () => {
     expect(t).toContain("Live from the cluster");
     expect(t).not.toContain("Flavour agent-flavour");
   });
-  it("shows no state banner when everything is up, and a slim one otherwise", () => {
+  it("shows no state section when everything is up, and one that says what is wrong otherwise", () => {
     const banner = (st: Status) => renderToString(<QueryClientProvider client={new QueryClient()}><StateBanner status={st} /></QueryClientProvider>);
     expect(banner(AGENT)).toBe("");
     const html = banner({ ...AGENT, phase: "failing", reason: "boom" });
-    expect(html).toContain("t-banner--slim");
+    expect(html).toContain("t-smo-state is-failing");
     expect(html).toContain("Failing: boom");
   });
   it("shows nothing of this cluster for a remote server while its agent loads", () => {

@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
-"use client";
+import { Moved } from "@/components/tossi/Moved";
 
-import KpiView from "../kpis/KpiView";
-
-// TOSSI Core: the core agents' live readings, the control plane and the user plane.
-export default function CoreKpisPage() {
-  return <KpiView scope="core" />;
+// moved to /core/kpis with the other TOSSI Core pages
+export default function Page() {
+  return <Moved to="/core/kpis" />;
 }

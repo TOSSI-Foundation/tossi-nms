@@ -46,7 +46,7 @@ function useHits(open: boolean): Hit[] {
   for (const a of active) add({ key: `alarm-${a.key}`, kind: "Alarm", icon: "alert", title: a.problem, detail: `${SEVERITY_LABEL[a.severity]} · ${a.object}`, href: a.href });
   for (const s of sims.data ?? []) {
     const imsi = String(s.ueId ?? "").replace(/^imsi-/, "");
-    if (imsi) add({ key: `sim-${imsi}`, kind: "SIM", icon: "subscribers", title: `IMSI ${imsi}`, detail: "SIM on TossiCore: Subscribers", href: `/subscribers?q=${imsi}` });
+    if (imsi) add({ key: `sim-${imsi}`, kind: "SIM", icon: "subscribers", title: `IMSI ${imsi}`, detail: "SIM on TOSSI Core: Subscribers", href: `/core/subscribers?q=${imsi}` });
   }
   for (const u of ues.data?.ues ?? [])
     add({
@@ -69,10 +69,10 @@ function useHits(open: boolean): Hit[] {
       href: `/ran/cells?pci=${c.pci}`,
       words: `pci${c.pci}`,
     });
-  for (const s of agents?.sites ?? []) add({ key: `site-${s.id}`, kind: "Server", icon: "servers", title: s.name, detail: [s.address, s.role].filter(Boolean).join(" · "), href: `/servers?id=${encodeURIComponent(s.id)}` });
+  for (const s of agents?.sites ?? []) add({ key: `site-${s.id}`, kind: "Server", icon: "servers", title: s.name, detail: [s.address, s.role].filter(Boolean).join(" · "), href: `/system/servers?id=${encodeURIComponent(s.id)}` });
   for (const a of agents?.agents ?? []) add({ key: `agent-${a.id}`, kind: "Agent", icon: "agents", title: a.name, detail: [a.server, a.state === "unreachable" ? "not reporting" : a.state].filter(Boolean).join(" · "), href: "/agents" });
-  for (const i of agents?.incidents ?? []) add({ key: `inc-${i.id}`, kind: "Incident", icon: "incidents", title: i.title, detail: `${i.target} · ${incidentWord(i).toLowerCase()}`, href: `/incidents?id=${encodeURIComponent(i.id)}` });
-  for (const c of agents?.changes ?? []) add({ key: `chg-${c.id}`, kind: "Change", icon: "changes", title: c.title, detail: `${c.target} · ${changeWord(c.status).toLowerCase()}`, href: `/changes?id=${encodeURIComponent(c.id)}` });
+  for (const i of agents?.incidents ?? []) add({ key: `inc-${i.id}`, kind: "Incident", icon: "incidents", title: i.title, detail: `${i.target} · ${incidentWord(i).toLowerCase()}`, href: `/agents/incidents?id=${encodeURIComponent(i.id)}` });
+  for (const c of agents?.changes ?? []) add({ key: `chg-${c.id}`, kind: "Change", icon: "changes", title: c.title, detail: `${c.target} · ${changeWord(c.status).toLowerCase()}`, href: `/agents/changes?id=${encodeURIComponent(c.id)}` });
   for (const p of PAGES) if (!p.adminOnly || user?.role === 1) add({ key: `page-${p.href}`, kind: "Page", icon: "overview", title: p.label, detail: p.section, href: p.href });
   for (const [k, g] of Object.entries(GLOSSARY))
     add({ key: `term-${k}`, kind: "Term", icon: "info", title: k, detail: g.name ?? g.text, href: `/glossary#term-${k.replace(/[^A-Za-z0-9]+/g, "-")}`, words: g.text });

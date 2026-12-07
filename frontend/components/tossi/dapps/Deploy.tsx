@@ -90,7 +90,7 @@ function DeployWindow({ w }: { w: DeployWindows }) {
             </div>
             {radioOf(stack) === "rfsim" && (
               <div className="t-ai-bar t-faint">
-                UEs: <a href="/ran/uesim">TossiRAN › UE simulator</a> (an rfsim stack starts none)
+                UEs: <a href="/ran/uesim">TOSSI RAN › UE simulator</a> (an rfsim stack starts none)
                 {!(stacks.data?.stacks ?? []).some((x) => x.name === "ue-sim" && x.deployed) && (
                   <ConfirmAction label="Start the UE simulator" disabled={!admin || !stack.deployed} title={!stack.deployed ? "Deploy this stack first" : why || undefined}
                     question="Start the UE simulator?" detail="Its OAI nrUE pods attach to this rfsim gNB, with the UE simulator's saved settings." yes="Start it" danger={false}
@@ -277,7 +277,7 @@ function Settings({ stack, others, pkgs, containers, admin, why, onJob, onSaved,
       <div className="t-ai-foot">
         <span className="t-faint">{saved ? (changed ? "Not saved yet" : "Saved") : "Reading the stack's settings…"}</span>
         <span className="t-ai-actions">
-          <button type="button" className="t-btn" disabled={!admin || busy || running || !changed || !dapps.size} title={why || (!dapps.size ? "Pick at least one dApp" : "")}
+          <button type="button" className="t-btn" disabled={!admin || busy || running || !changed || !dapps.size} title={why || (!dapps.size ? "Select at least one dApp" : "")}
             onClick={() => { setErr(""); setBusy(true); save().then(() => setNote("Saved: it applies at the next deploy.")).catch((e: Error) => setErr(`Save: ${e.message}`)).finally(() => setBusy(false)); }}>
             Save
           </button>
@@ -297,7 +297,7 @@ function Settings({ stack, others, pkgs, containers, admin, why, onJob, onSaved,
 }
 
 /** The deployed stack's pods and containers (the DU or gNB, the E3 bridge, container dApps, the catalog's copy step),
- *  each with its log: the deploy agent's components, as Deploy > TossiRAN shows them. */
+ *  each with its log: the deploy agent's components, as Deploy > TOSSI RAN shows them. */
 /** The dApp values the agent renders for this stack (its check, run now): the chart's dapp block and the DU's dapp:
  *  config overlay, read-only. They follow from the settings above. */
 function DappYaml({ name }: { name: string }) {

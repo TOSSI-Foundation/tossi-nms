@@ -1,0 +1,181 @@
+// Alarms page (redesign 2026-12-05; plan in tossi-nms-ui-research/ALARMS-DESIGN.md). The list is the page: a status
+// band with the severity tallies that filter it, facets on the left, and a table whose last column is a shared
+// 24-hour axis. Colour only for severity and handling. The severity colours are the app's (top bar, RAN pages).
+
+.t-alm-status, .t-alm-list {
+  --sev-critical: #b3202a; --sev-major: #e0525b; --sev-minor: #c47c00; --sev-warning: #427495;
+}
+
+/* ---- the status band: the sentence, the sources, the tallies */
+.t-alm-status {
+  --worst: var(--idle-solid);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: inset 0 3px 0 var(--worst);
+  &.is-critical { --worst: var(--sev-critical); }
+  &.is-major { --worst: var(--sev-major); }
+  &.is-minor { --worst: var(--sev-minor); }
+  &.is-warning { --worst: var(--sev-warning); }
+  &.is-clear { --worst: var(--ok-solid); }
+  // the Core pages and Subscribers: the Overview banner's steel blue, a fixed colour that signals nothing
+  &.is-steel { box-shadow: none; background: linear-gradient(90deg, #3c6d8d 0%, #5486ad 100%) top / 100% 3px no-repeat, var(--surface); }
+}
+.t-alm-status__top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 16px 40px; padding: 20px 24px 18px; }
+// the steel card's answer on a light teal wash, left to right (operator 2026-12-05)
+.t-alm-status.is-steel .t-alm-status__top { background: linear-gradient(90deg, #3c6d8d 0%, #5486ad 100%) top / 100% 3px no-repeat, linear-gradient(90deg, #dcefed 0%, #eef7f6 55%, #f7fbfb 100%); }
+.t-skin .t-alm-status__say h2, .t-alm-status__say h2 { margin: 0; padding: 0; font-size: 20px; line-height: 28px; font-weight: 600; color: var(--heading); }
+.t-skin .t-alm-status__say p, .t-alm-status__say p { max-width: 72ch; margin: 4px 0 0; padding: 0; font-size: 13.5px; line-height: 20px; color: var(--text-muted);
+  > span { display: block; } }
+.t-alm-sources { display: grid; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none;
+  li { display: grid; grid-template-columns: 8px minmax(0, 1fr); column-gap: 10px; margin: 0; padding: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  i { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--idle-solid); }
+  b { font-weight: 600; color: var(--ink); }
+  small { grid-column: 2; margin: 0; padding: 0; font-size: 12px; line-height: 16px; color: var(--text-faint); }
+  .is-ok i { background: var(--ok-solid); }
+  .is-danger i { background: var(--danger-solid); }
+  .is-danger span { color: var(--danger-fg); } }
+
+/* the tallies: one per severity, the filter of the list below; the meaning under each is the legend */
+.t-alm-tallies { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--divider); }
+.t-alm-tally {
+  --n: var(--ink);
+  // the framework centres a button's content: the tally's one column is the full width, its text from the left
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; align-content: start; gap: 2px; min-width: 0; margin: 0; padding: 12px 20px 14px; border: 0; border-left: 1px solid var(--divider); border-radius: 0;
+  background-color: transparent !important; box-shadow: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  &:first-child { border-left: 0; }
+  &:hover { background-color: var(--surface-hover) !important; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  &.is-on { background-color: var(--selected-tint) !important; box-shadow: inset 0 -3px 0 var(--selected); }
+  &.is-critical { --n: var(--sev-critical); }
+  &.is-major { --n: #c43a43; }
+  &.is-minor { --n: var(--warn-fg); }
+  &.is-warning { --n: var(--info-fg); }
+  &.is-zero { --n: var(--text-faint); }
+  b { font-size: 28px; line-height: 34px; font-weight: 600; color: var(--n); font-variant-numeric: tabular-nums; }
+}
+.t-alm-tally__k { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink); }
+.t-alm-tally__m { font-size: 12px; line-height: 16px; color: var(--text-muted); }
+
+/* ---- facets on the left, the list on the right */
+.t-alm { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
+.t-alm-facets { display: grid; gap: 18px; position: sticky; top: 16px; }
+.t-alm-facet {
+  h3 { margin: 0 0 4px; padding: 0 10px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--heading); }
+  ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+  li { margin: 0; padding: 0; }
+  button { display: flex; justify-content: space-between; gap: 12px; width: 100%; margin: 0; padding: 5px 10px; border: 0; border-radius: var(--radius-sm);
+    background-color: transparent !important; box-shadow: none; font: inherit; font-size: 13.5px; line-height: 20px; text-align: left; color: var(--ink); cursor: pointer;
+    &:hover { background-color: var(--surface-hover) !important; }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+    &.is-on { background-color: var(--selected-tint) !important; box-shadow: inset 3px 0 0 var(--selected); color: var(--selected); font-weight: 600; }
+    &.is-zero { color: var(--text-faint); } }
+}
+.t-skin .t-alm-facet h3, .t-alm-facet h3 { margin: 0 0 4px; padding: 0 10px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.t-alm-facet__n { font-variant-numeric: tabular-nums; color: var(--text-muted); font-weight: 400; }
+.t-alm-facets__clear { justify-self: start; margin: 0 0 0 10px; padding: 0; border: 0; background: none !important; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--text-link); cursor: pointer; &:hover { text-decoration: underline; } &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } }
+
+.t-alm-list { min-width: 0; background: var(--surface); border: 1px solid var(--border); }
+.t-alm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 16px; border-bottom: 1px solid var(--divider); }
+.t-skin .t-alm-bar__search, .t-alm-bar__search { flex: 1 1 260px; max-width: 420px; margin: 0; }
+.t-alm-bar__sort, .t-alm-bar__group { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 0; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.t-skin .t-alm-bar__sort select, .t-alm-bar__sort select { width: auto; min-width: 0; margin: 0; }
+.t-skin .t-alm-bar__group input, .t-alm-bar__group input { margin: 0; }
+.t-alm-bar__n { margin-left: auto; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* ---- the table */
+.t-alm-scroll { overflow-x: auto; }
+// the framework's tables are fixed-layout with clipped cells: this one sizes its columns to their content and wraps
+// :not(.t-table) outranks the skin's rule for every table (a border, rounded corners, a 16px margin under it)
+.t-skin table.t-alm-table:not(.t-table), table.t-alm-table { width: 100%; margin: 0; border: 0; border-radius: 0; overflow: visible; table-layout: auto; border-collapse: collapse; background: none; font-size: 13.5px; line-height: 20px; }
+.t-skin .t-alm-table th, .t-alm-table th { overflow: visible; text-overflow: clip; padding: 10px 12px 8px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: 12.5px; line-height: 16px; font-weight: 600;
+  text-align: left; vertical-align: bottom; color: var(--text-muted); white-space: nowrap; }
+.t-skin .t-alm-table td, .t-alm-table td { padding: 10px 12px; border-bottom: 1px solid var(--divider); vertical-align: top; color: var(--ink); overflow: visible; text-overflow: clip; white-space: normal; }
+.t-alm-table th:first-child, .t-alm-table td:first-child { padding-left: 16px; }
+.t-alm-table th:last-child, .t-alm-table td:last-child { padding-right: 16px; }
+.t-skin .t-alm-table td.t-num, .t-alm-table td.t-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.t-alm-row { cursor: pointer;
+  &:hover > td { background: var(--surface-hover); }
+  &.is-open > td { background: var(--surface-muted); border-bottom-color: transparent; }
+  &.is-cleared .t-alm-what__btn { color: var(--text-muted); font-weight: 400; } }
+
+.t-alm-what { min-width: 260px; }
+.t-alm-what__btn { display: inline-flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0; border: 0; background: none !important; box-shadow: none;
+  font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; text-align: left; color: var(--ink); cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  &:hover span { text-decoration: underline; text-underline-offset: 3px; } }
+.t-alm-what__chev { flex: none; margin-top: 3px; color: var(--text-faint); transform: rotate(-90deg); transition: transform .15s ease; }
+.t-alm-row.is-open .t-alm-what__chev { transform: none; }
+.t-alm-what__sub { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 3px 0 0 20px; font-size: 12.5px; line-height: 17px; color: var(--text-muted);
+  .t-mono { font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; } }
+.t-alm-cleared { color: var(--text-muted); }
+// raised over status: two lines, as the alarm cell beside it
+.t-skin .t-alm-table td.t-alm-when, .t-alm-when { white-space: nowrap; font-variant-numeric: tabular-nums;
+  > span { display: block; } }
+.t-alm-when__state { margin-top: 3px; font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+
+/* handling: a dot and a word */
+.t-alm-h { --hc: var(--idle-solid); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--text-muted);
+  i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hc); }
+  &.is-unassigned { --hc: var(--ink); color: var(--ink); font-weight: 600; }
+  &.is-fixing { --hc: var(--info-solid); color: var(--info-fg); }
+  &.is-awaiting { --hc: #c2417f; color: #9b2c62; font-weight: 600; }
+  &.is-failed { --hc: var(--danger-solid); color: var(--danger-fg); font-weight: 600; }
+  &.is-cleared { --hc: var(--ok-solid); color: var(--ok-fg); } }
+
+/* ---- the timeline column: one 24-hour axis for the head and every row */
+.t-skin .t-alm-table .t-alm-tl, .t-alm-table .t-alm-tl { width: 200px; min-width: 160px; }
+.t-alm-table td.t-alm-tl { vertical-align: middle; }
+.t-alm-tlh { display: grid; gap: 3px; font-weight: 400;
+  svg { display: block; width: 100%; height: 34px; }
+  rect.is-up { fill: var(--selected); }
+  rect.is-down { fill: #5fb592; }
+  line { stroke: var(--border-strong); stroke-width: 1; } }
+.t-alm-tlh__t { font-weight: 600; }
+.t-alm-tlh__k { display: flex; gap: 12px; font-size: 11.5px; line-height: 14px; color: var(--text-muted);
+  span { display: inline-flex; align-items: center; gap: 5px; }
+  i { width: 7px; height: 7px; border-radius: 1px; }
+  .is-up { background: var(--selected); } .is-down { background: #5fb592; } }
+.t-alm-track { position: relative; display: block; height: 14px;
+  // the axis at 6-hour marks, now at the right edge
+  background: linear-gradient(to right, var(--divider) 1px, transparent 1px) 0 0 / 25% 100% repeat-x; box-shadow: inset -1px 0 0 var(--border-strong);
+  &.is-na { height: auto; background: none; box-shadow: none; font-size: 12px; line-height: 16px; color: var(--text-faint); } }
+.t-alm-track__span { --sc: var(--idle-solid); position: absolute; top: 3px; height: 8px; min-width: 3px; border-radius: 2px; background: var(--sc); opacity: .45;
+  &.is-critical { --sc: var(--sev-critical); }
+  &.is-major { --sc: var(--sev-major); }
+  &.is-minor { --sc: var(--sev-minor); }
+  &.is-warning { --sc: var(--sev-warning); }
+  // still open: solid, and square at "now"
+  &.is-open { opacity: 1; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  // raised before the window: square on the left, it runs on off the axis
+  &.is-early { border-top-left-radius: 0; border-bottom-left-radius: 0; } }
+
+/* ---- grouped by managed object */
+.t-skin .t-alm-table .t-alm-group td, .t-alm-group td { padding: 0; background: var(--surface-muted); border-bottom: 1px solid var(--divider); }
+.t-alm-group button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; margin: 0; padding: 9px 16px; border: 0; background: none !important; box-shadow: none;
+  font: inherit; font-size: 13px; line-height: 18px; text-align: left; color: var(--ink); cursor: pointer;
+  &:hover { background-color: var(--surface-hover) !important; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .t-mono { font-weight: 600; } }
+.t-alm-group__chev { flex: none; color: var(--text-faint); transition: transform .15s ease; }
+.t-alm-group button[aria-expanded="false"] .t-alm-group__chev { transform: rotate(-90deg); }
+.t-alm-group__n { color: var(--text-muted); }
+
+/* ---- a row opened in place */
+.t-skin .t-alm-table .t-alm-more > td, .t-alm-more > td { padding: 4px 16px 16px 48px; background: var(--surface-muted); box-shadow: inset 3px 0 0 var(--selected); cursor: default; }
+.t-alm-more {
+  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 28px; margin: 0; padding: 0; }
+  dl > div { margin: 0; min-width: 0; }
+  dt { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-muted); }
+  dd { margin: 2px 0 0; font-size: 13.5px; line-height: 19px; color: var(--ink); overflow-wrap: anywhere; } }
+.t-alm-more__act { margin-top: 14px; }
+
+.t-skin .t-alm-note, .t-alm-note { display: flex; align-items: center; gap: 6px; max-width: none; margin: 0; padding: 12px 16px; border-top: 1px solid var(--divider);
+  font-size: 13px; line-height: 18px; color: var(--text-muted); }
+
+@media (prefers-reduced-motion: reduce) { .t-alm-what__chev, .t-alm-group__chev { transition: none; } }
+/* a narrow window: the facets go above the list, in a row */
+@media (max-width: 1180px) {
+  .t-alm { grid-template-columns: minmax(0, 1fr); }
+  .t-alm-facets { position: static; display: flex; flex-wrap: wrap; gap: 12px 28px; }
+  .t-alm-facet { min-width: 180px; }
+  .t-alm-status__top { grid-template-columns: minmax(0, 1fr); }
+}

@@ -45,7 +45,7 @@ export function RanProblem({ error, what }: { error: Error | null; what: string 
   return (
     <Card>
       <CardHead title="TOSSI RAN not answering" />
-      <Empty icon="radio" title={`No ${what}`}>
+      <Empty icon="radio" title={`Cannot read ${what}`}>
         {`The RAN backend did not answer${error?.message ? ` (${error.message})` : ""}. Check it runs on the RAN server.`}
       </Empty>
     </Card>

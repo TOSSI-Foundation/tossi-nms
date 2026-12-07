@@ -157,7 +157,7 @@ export function ScreenScenes() {
                 background: on ? '#0D7A8C' : '#fff',
                 color: on ? '#fff' : '#3B4C54',
                 border: on ? 'none' : '1px solid #E2E9EA',
-                borderRadius: 999,
+                borderRadius: 2,
                 padding: '8px 16px',
                 fontSize: 13,
                 fontWeight: 700,
@@ -199,7 +199,7 @@ export function ScreenScenes() {
             textAlign: 'center',
             background: '#fff',
             border: '1px solid #E2E9EA',
-            borderRadius: 16,
+            borderRadius: 3,
           }}
         >
           <div style={{ fontSize: 20, fontWeight: 800 }}>No scenes yet</div>
@@ -217,12 +217,12 @@ export function ScreenScenes() {
                 setConfirmDel(null); setRenaming(null); setMenuErr(null)
                 setSceneMenu((cur) => (cur === sc.id ? null : sc.id))
               }}
-              title="What would you like to do with this scene?"
-              style={{ background: '#fff', border: '1px solid ' + (sceneMenu === sc.id ? T.bdBrand : '#E2E9EA'), borderRadius: 16, display: 'flex', flexDirection: 'column', cursor: 'pointer', position: 'relative' }}>
+              title="Select an action for this scene"
+              style={{ background: '#fff', border: '1px solid ' + (sceneMenu === sc.id ? T.bdBrand : '#E2E9EA'), borderRadius: 3, display: 'flex', flexDirection: 'column', cursor: 'pointer', position: 'relative' }}>
               <div style={{ height: 190, position: 'relative', background: '#DDE7EA',
                             borderRadius: '16px 16px 0 0', overflow: 'hidden' }}>
                 <SceneThumb id={sc.id} built={!!sc.built} />
-                <span style={{ position: 'absolute', top: 12, right: 12, borderRadius: 999, padding: '5px 12px', fontSize: 11.5, fontWeight: 800, background: sc.badgeBg, color: sc.badgeFg }}>
+                <span style={{ position: 'absolute', top: 12, right: 12, borderRadius: 2, padding: '5px 12px', fontSize: 11.5, fontWeight: 800, background: sc.badgeBg, color: sc.badgeFg }}>
                   {sc.badge}
                 </span>
               </div>
@@ -257,7 +257,7 @@ export function ScreenScenes() {
                      and the menu ~177px, so it stays inside the card's own footprint. */
                   style={{ position: 'absolute', top: '50%', left: 14, right: 14, zIndex: 30,
                            transform: 'translateY(-50%)',
-                           background: '#fff', border: '1px solid ' + T.bd, borderRadius: 12,
+                           background: '#fff', border: '1px solid ' + T.bd, borderRadius: 3,
                            boxShadow: '0 16px 40px rgba(14,26,32,.22)', padding: 5 }}>
 
                   {renaming === sc.id ? (

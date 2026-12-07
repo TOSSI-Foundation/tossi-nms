@@ -5,40 +5,39 @@
 // RT simulation. They keep skyline's own look (inline styles, its panelKit tokens); here only the classes and keyframes
 // they use from its global.css, under .t-skyline so nothing of skyline restyles the rest of the NMS.
 .t-skyline {
-  font-family: "Plus Jakarta Sans", var(--font-sans);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   color: #0e1a20;
 
-  .sk-mono { font-family: "IBM Plex Mono", var(--font-mono); }
+  .sk-mono { font-family: var(--font-mono); }
 
   .sk-btn-primary,
   .sk-btn-ghost {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-    border-radius: 11px;
+    gap: 8px;
+    border-radius: var(--radius-md);
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 400;
     font-family: inherit;
     cursor: pointer;
     margin: 0;
   }
   .sk-btn-primary {
-    background: #0d7a8c;
+    background: var(--primary);
     color: #fff;
-    border: none;
-    padding: 11px 20px;
-    box-shadow: 0 6px 18px rgba(11, 124, 99, 0.24);
+    border: 1px solid var(--primary);
+    padding: 6px 14px;
     transition: background 0.15s ease;
-    &:hover { background: #0b6879; }
+    &:hover { background: var(--primary-hover); }
   }
   .sk-btn-ghost {
     background: #fff;
-    color: #3b4c54;
-    border: 1px solid #dce7e7;
-    padding: 11px 18px;
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    padding: 6px 14px;
     transition: border-color 0.15s ease, background 0.15s ease;
-    &:hover { border-color: #c2d3d3; background: #f9fbfb; }
+    &:hover { background: var(--surface-hover); }
   }
   .sk-group-body > div:last-child { border-bottom: none !important; }
 
@@ -51,15 +50,3 @@
   50% { opacity: 0.45; transform: scale(0.82); }
 }
 
-// Dark theme: skyline's screens are light-only (inline colours from its own app), so in the dark theme they sit on a
-// light panel of their own instead of drawing dark text on the dark page. The full-height pages (--fill) keep their size.
-@mixin skyline-light-panel {
-  background: #f4f7f8;
-  border-radius: 12px;
-  color-scheme: light;
-  &:not(.t-skyline--fill) { padding: 16px 18px; }
-}
-:root[data-theme="dark"] .t-skyline { @include skyline-light-panel; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .t-skyline { @include skyline-light-panel; }
-}

@@ -1,0 +1,122 @@
+// Topology (/topology; plan in tossi-nms-ui-research/TOPOLOGY-DESIGN.md): the network drawn as a reference
+// architecture on engineering paper: cards that glow softly in their server's colour, joined by smooth links.
+
+$steel: #3c6d8d;
+$link: #5b8fbf; // a link that is up: a lighter steel, so the cards stay in front
+$frame: #f3f7fa;
+$frame-line: #cfdbe4;
+$idle-line: #a9b8c4;
+
+.t-nmap .t-core-sec__head p { max-width: none; }
+.t-nmap__body { position: relative; }
+.t-nmap__canvas { min-width: 0; padding: 8px; overflow: auto;
+  /* zoomed in: the drawing scrolls inside its own box, which stays within the screen */
+  &.is-zoomed { max-height: calc(100vh - 140px); } }
+.t-nmap-svg { display: block; width: calc(var(--zoom, 1) * 100%); max-width: none; height: auto; font-family: var(--font-sans); user-select: none; }
+
+/* zoom and full screen, at the right of the section's heading */
+.t-core-sec__head .t-nmap-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; align-self: center;
+  .t-btn { min-height: 28px; margin: 0; padding: 0 10px; font-size: 12.5px; }
+  .t-btn[aria-label] { width: 28px; padding: 0; font-size: 15px; }
+  .t-btn + .t-btn:not([aria-label]) { margin-left: 4px; } }
+.t-nmap-tools__zoom { min-width: 40px; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+
+/* full screen: the heading, then the drawing filling what is left, then the key */
+.t-nmap.is-full { display: flex; flex-direction: column; margin: 0; overflow: hidden; background: var(--surface);
+  .t-nmap__body { flex: 1; min-height: 0; }
+  .t-nmap__canvas { height: 100%; max-height: none; }
+  /* fitted: the whole drawing, as large as the screen allows */
+  .t-nmap__canvas:not(.is-zoomed) .t-nmap-svg { height: 100%; } }
+/* engineering paper: a fine grid, a firmer line every fifth */
+.t-nmap-gridline { fill: none; stroke: #edf1f5; stroke-width: 0.6; &.is-major { stroke: #e1e8ef; stroke-width: 0.8; } }
+
+/* a server's area: TOSSI RAN, TOSSI Core, the data network */
+.t-nmap-frame {
+  rect { fill: var(--fill, #{$frame}); stroke: var(--line, #{$frame-line}); stroke-width: 0.8; }
+  &.is-absent rect, &.is-unknown rect { fill: transparent; stroke-dasharray: 5 4; }
+}
+.t-nmap-frame__name { font-size: 9.5px; font-weight: 600; fill: var(--text-muted); }
+.t-nmap-frame__where { font-family: var(--font-mono); font-size: 8.5px; fill: var(--text-muted); }
+.t-nmap-frame__note { font-size: 8.5px; fill: var(--text-faint); }
+
+/* the core's service-based bus */
+.t-nmap-bus line { stroke: $link; stroke-width: 2; stroke-linecap: round; }
+.t-nmap-bus.is-dim { opacity: 0.3; }
+.t-nmap-iface { font-family: var(--font-mono); font-size: 7.5px; fill: $steel; font-weight: 600; }
+
+/* links: smooth curves; up solid, down dashed red, not connected dashed grey; a port where each meets a part */
+.t-nmap-link { fill: none; stroke-width: 1.2; stroke-linecap: round; transition: opacity 160ms ease;
+  &.is-up { stroke: $link; }
+  &.is-down { stroke: var(--danger-solid); stroke-dasharray: 4 3; }
+  &.is-none { stroke: #b3c1cd; stroke-width: 0.9; stroke-dasharray: 2.5 3; }
+  &.is-bus { stroke-width: 0.9; }
+  &.is-dim { opacity: 0.15; } }
+.t-nmap-port { transition: opacity 160ms ease;
+  circle { fill: #fff; stroke: $link; stroke-width: 1; }
+  &.is-down circle { stroke: var(--danger-solid); }
+  &.is-none circle { stroke: #b3c1cd; }
+  &.is-dim { opacity: 0.15; } }
+.t-nmap-tag { transition: opacity 160ms ease;
+  rect { fill: #fff; stroke: #c3d3e2; stroke-width: 0.8; }
+  text { font-family: var(--font-mono); font-size: 7.5px; font-weight: 600; fill: $steel; }
+  &.is-down rect { stroke: var(--danger-solid); } &.is-down text { fill: var(--danger-fg); }
+  &.is-none rect { stroke: #d3dce4; } &.is-none text { fill: var(--text-faint); }
+  &.is-dim { opacity: 0.2; } }
+
+/* parts: a card in its server's colour, a soft glow of it while running; brighter on hover, brightest selected */
+.t-nmap-part { cursor: pointer; outline: none; transition: opacity 160ms ease;
+  > rect { fill: var(--fill, #fff); stroke: var(--edge, #b7c6d2); stroke-width: 1; filter: drop-shadow(0 0 2.5px var(--glow, transparent));
+    transition: filter 160ms ease, stroke-width 160ms ease; }
+  &:hover > rect { filter: drop-shadow(0 0 6px var(--glow, rgba(60, 109, 141, 0.35))); }
+  &:focus-visible > rect { stroke: var(--focus); stroke-width: 2; }
+  &.is-on > rect { stroke-width: 1.8; filter: drop-shadow(0 0 2px var(--glow, rgba(60, 109, 141, 0.4))) drop-shadow(0 0 9px var(--glow, rgba(60, 109, 141, 0.4))); }
+  &.is-dim { opacity: 0.28; }
+  .t-nmap-dot { fill: var(--ok-solid); }
+  &.is-down > rect { stroke: var(--danger-solid); stroke-width: 1.3; filter: drop-shadow(0 0 3px rgba(214, 69, 69, 0.45)); }
+  &.is-down .t-nmap-dot { fill: var(--danger-solid); }
+  &.is-absent > rect { fill: rgba(255, 255, 255, 0.7); stroke: $idle-line; stroke-dasharray: 3 2.5; filter: none; }
+  &.is-absent .t-nmap-dot, &.is-unknown .t-nmap-dot { fill: var(--idle-solid); }
+  &.is-absent .t-nmap-name, &.is-absent .t-nmap-title, &.is-absent .t-nmap-chip { fill: var(--text-faint); }
+  &.is-unknown > rect { stroke: $idle-line; filter: none; } }
+.t-nmap-part.is-frame > rect { fill: var(--fill, #{$frame}); stroke: var(--edge, #{$frame-line}); }
+.t-nmap-part.is-frame.is-absent > rect { fill: rgba(255, 255, 255, 0.7); stroke: $idle-line; }
+.t-nmap-part.is-ue > rect { fill: #fff; stroke: #c6d3de; }
+.t-nmap-part.is-ue.is-absent > rect { stroke-dasharray: 3 3; }
+.t-nmap-name { font-size: 10px; font-weight: 600; fill: var(--heading); }
+.t-nmap-title { font-size: 11px; font-weight: 600; fill: var(--heading); }
+.t-nmap-sub { font-size: 8.5px; fill: var(--text-muted); &.is-mono { font-family: var(--font-mono); } &.is-bad { fill: var(--danger-fg); font-weight: 600; } }
+.t-nmap-word { font-size: 8.5px; fill: var(--text-muted); &.is-bad { fill: var(--danger-fg); font-weight: 600; } }
+.t-nmap-group { font-size: 8px; font-weight: 600; fill: var(--text-muted); }
+.t-nmap-chip { font-size: 8.5px; font-weight: 600; fill: var(--ink); }
+.t-nmap-xapp { rect { fill: #fff; stroke: var(--line, #b7c6d2); stroke-width: 0.8; } text { font-size: 8px; fill: var(--ink); }
+  .t-nmap-dot { fill: var(--ok-solid); stroke: none; } &.is-down rect { stroke: var(--danger-solid); } &.is-down .t-nmap-dot { fill: var(--danger-solid); } }
+
+/* the panel beside the drawing */
+/* it floats over the drawing so the drawing keeps its size; the side is the one hiding fewer of the part's neighbours */
+.t-nmap-panel { position: absolute; top: 12px; right: 12px; width: 300px; max-height: calc(100% - 24px); overflow-y: auto;
+  display: grid; align-content: start; gap: 12px; padding: 16px; background: var(--surface);
+  border: 1px solid #b7c6d2; border-top: 3px solid $steel; border-radius: 4px; box-shadow: 0 8px 24px rgba(28, 52, 72, 0.14);
+  &.is-left { right: auto; left: 12px; }
+  h4 { margin: 4px 0 0; padding: 0; font-size: 13px; font-weight: 600; color: var(--heading); }
+  > .t-btn { justify-self: start; margin: 0; } }
+.t-nmap-panel__head { display: flex; align-items: baseline; gap: 8px;
+  h3 { margin: 0; padding: 0; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--heading); }
+  .t-btn { margin: 0 0 0 auto; } }
+.t-nmap-facts { display: grid; gap: 6px; margin: 0;
+  > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+  dt, dd { margin: 0; padding: 0; line-height: 20px; }
+  dt { font-size: 12.5px; color: var(--text-muted); }
+  dd { margin: 0; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; } }
+.t-nmap-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px;
+  li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; margin: 0; padding: 0; font-size: 13px; line-height: 20px; } }
+.t-nmap-links__if { font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: $steel; }
+.t-nmap-links__to { color: var(--ink); }
+.t-nmap-links__how { grid-column: 1 / -1; font-size: 12px; color: var(--text-muted); }
+
+/* the key */
+.t-nmap-legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--text-muted);
+  li { display: inline-flex; align-items: center; gap: 8px; } }
+.t-nmap-legbox.is-absent { fill: none; stroke: $idle-line; stroke-dasharray: 4 3; }
+.t-nmap-panel { animation: t-nmap-in 140ms ease-out; }
+@keyframes t-nmap-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .t-nmap-panel { animation: none; } }

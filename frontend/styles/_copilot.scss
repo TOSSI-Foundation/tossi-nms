@@ -1,0 +1,101 @@
+// TOSSI Copilot (components/tossi/copilot/Copilot.tsx): the "Ask TOSSI" pill at the bottom right of every page, and its
+// panel down the right side. TOSSI Agents' violet marks it (the copilot thinks and fixes in TOSSI Agents); the page stays
+// usable beside it, and a window (a drawer) still opens over it.
+
+$agents: #6543a4;
+$agents-tint: #f4f1fa;
+
+.t-cop-pill { position: fixed; right: 24px; bottom: 22px; z-index: 55; display: inline-flex; align-items: center; gap: 10px; height: 44px;
+  padding: 0 18px 0 10px; border: 1px solid #d6cdea; border-radius: 22px; background: #fff; color: var(--heading); font: inherit;
+  font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(40, 26, 80, 0.16);
+  transition: box-shadow 160ms ease, border-color 160ms ease;
+  &:hover { border-color: $agents; box-shadow: 0 6px 18px rgba(40, 26, 80, 0.22); background: #fff; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  &.is-alert { border-color: var(--warn-solid); background: var(--warn-bg); color: var(--warn-fg);
+    &:hover { background: var(--warn-bg); border-color: var(--warn-fg); } } }
+.t-cop-pill__busy { width: 8px; height: 8px; border-radius: 50%; background: $agents; animation: t-cop-pulse 1.2s ease-in-out infinite; }
+@keyframes t-cop-pulse { 50% { opacity: 0.3; } }
+
+.t-cop-panel { position: fixed; z-index: 58; top: calc(var(--sysbar-h) + var(--appbar-h) + 10px); right: 16px; bottom: 16px;
+  width: min(460px, calc(100vw - 32px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: #fff;
+  border: 1px solid var(--border); border-top: 3px solid $agents; border-radius: 8px; box-shadow: var(--shadow-overlay); }
+
+.t-cop-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--divider);
+  .t-btn { margin: 0; } }
+.t-cop-head__text { flex: 1; min-width: 0; display: grid;
+  b { font-size: 15px; font-weight: 600; color: var(--heading); }
+  span { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+
+.t-cop-body { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+.t-cop-alert { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #ecd09a; border-left: 3px solid var(--warn-solid);
+  border-radius: 6px; background: var(--warn-bg);
+  > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  b { font-size: 13.5px; color: var(--warn-fg); }
+  span { font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+  .t-btn { margin: 0; flex: 0 0 auto; } }
+
+.t-cop-empty { padding: 6px 2px;
+  b { display: block; font-size: 15px; font-weight: 600; color: var(--heading); }
+  p { margin: 4px 0 12px; max-width: none; font-size: 13.5px; line-height: 1.5; color: var(--text-muted); } }
+.t-cop-sugg { display: flex; flex-wrap: wrap; gap: 6px;
+  button { padding: 5px 10px; border: 1px solid #d6cdea; border-radius: 14px; background: $agents-tint; font: inherit; font-size: 13px;
+    color: #3f2a6e; cursor: pointer;
+    &:hover { border-color: $agents; background: #ece6f7; }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; } } }
+
+.t-cop-q { align-self: flex-end; max-width: 88%; padding: 8px 12px; border-radius: 10px 10px 2px 10px; background: var(--selected-tint);
+  font-size: 13.5px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.t-cop-q__page { display: block; margin-bottom: 2px; font-size: 11.5px; color: var(--text-muted); }
+
+.t-cop-a { display: grid; gap: 8px; max-width: 100%; }
+.t-cop-words { font-size: 13.5px; line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+// the page's body text rule (.t-skin p, 16 px) must not reach the copilot's words
+.t-skin .t-cop-words { p, li { font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+  p { margin: 0 0 6px; max-width: none; } p:last-child { margin-bottom: 0; }
+  ul { margin: 2px 0 6px; padding-left: 18px; } li { margin: 2px 0; } }
+
+.t-cop-steps { list-style: none; margin: 0; padding: 8px 10px; border: 1px solid var(--divider); border-radius: 6px; background: var(--surface-muted);
+  display: grid; gap: 4px; }
+.t-cop-step { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; margin: 0; font-size: 12.5px;
+  line-height: 18px; color: var(--text-muted);
+  &.is-ok .t-cop-step__mark { color: var(--ok-fg); }
+  &.is-failed .t-cop-step__mark { color: var(--danger-fg); }
+  &.is-running { color: var(--ink); .t-cop-step__mark svg { animation: t-cop-spin 1s linear infinite; } }
+  &.is-auto { color: #3f2a6e; b { font-weight: 600; } } }
+.t-cop-step__mark { display: inline-flex; padding-top: 2px; }
+.t-cop-step__note { display: block; color: var(--danger-fg); overflow-wrap: anywhere; }
+@keyframes t-cop-spin { to { transform: rotate(360deg); } }
+
+.t-cop-wait { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted);
+  svg { animation: t-cop-spin 1s linear infinite; } }
+.t-cop-link { all: unset; margin-left: auto; color: var(--primary); font-weight: 600; cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--focus); } }
+.t-cop-fail { padding: 8px 10px; border-left: 3px solid var(--warn-solid); background: var(--warn-bg); border-radius: 4px; font-size: 13px;
+  line-height: 1.45; color: var(--warn-fg); overflow-wrap: anywhere; }
+
+.t-cop-prop { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #d6cdea; border-left: 3px solid $agents; border-radius: 6px;
+  background: $agents-tint;
+  &.is-done { border-left-color: var(--ok-fg); background: #f2f8f5; border-color: #cfe3d8; }
+  &.is-bad { border-left-color: var(--danger-fg); }
+  &.is-dismissed { opacity: 0.65; } }
+.t-cop-prop__head { font-size: 11.5px; font-weight: 600; color: #5a4790; }
+.t-cop-prop__label { font-size: 13.5px; font-weight: 600; color: var(--heading); overflow-wrap: anywhere; }
+.t-cop-prop__why, .t-cop-prop__note { font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
+.t-cop-prop__bad { font-size: 12.5px; color: var(--danger-fg); overflow-wrap: anywhere; }
+.t-cop-prop__result { font-size: 12.5px; color: var(--ok-fg); overflow-wrap: anywhere; }
+.t-cop-prop__acts { display: flex; align-items: center; gap: 8px; margin-top: 4px; .t-btn { margin: 0; } }
+
+.t-cop-foot { display: grid; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--divider); }
+.t-cop-input { display: flex; align-items: flex-end; gap: 8px;
+  textarea { flex: 1; min-width: 0; resize: none; max-height: 140px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 6px;
+    font: inherit; font-size: 13.5px; line-height: 1.4; color: var(--ink); background: #fff;
+    &:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: transparent; } }
+  .t-btn { margin: 0; height: 36px; } }
+.t-cop-auto { display: flex; align-items: center; gap: 8px; width: auto; max-width: none; margin: 0; font-size: 12.5px; color: var(--text-muted);
+  cursor: pointer; input { margin: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .t-cop-pill__busy, .t-cop-step.is-running .t-cop-step__mark svg, .t-cop-wait svg { animation: none; }
+}
+@media print { .t-cop { display: none; } }

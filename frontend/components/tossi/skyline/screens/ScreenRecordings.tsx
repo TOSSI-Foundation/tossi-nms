@@ -168,7 +168,7 @@ export function ScreenRecordings() {
                   style={{ ...actionBtn, fontSize: 13, padding: '7px 14px', opacity: older ? 1 : 0.45, cursor: older ? 'pointer' : 'default' }}>Older ›</button>
               </div>
               {!open ? (loaded ? <Empty>This run is no longer in the list.</Empty> : <div style={{ color: T.mut, fontSize: 13, fontWeight: 650 }}>Loading…</div>) : (
-                <div style={{ background: '#fff', border: '1px solid ' + T.bd, borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 3px rgba(16,36,48,.05)' }}>
+                <div style={{ background: '#fff', border: '1px solid ' + T.bd, borderRadius: 3, overflow: 'hidden', boxShadow: '0 1px 3px rgba(16,36,48,.05)' }}>
                   {kind === 'live'
                     ? <LiveRunRecord key={open.id} r={open} onDelete={() => void remove(open.id)} />
                     : <RunRecord key={open.id} kind={kind} r={open} onDelete={() => void remove(open.id)} />}

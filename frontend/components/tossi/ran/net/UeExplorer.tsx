@@ -26,59 +26,37 @@ export const ueBad = (m: Ue) => (m.ul_bler ?? 0) > 0.1 || (m.dl_bler ?? 0) > 0.1
 /** A low CQI or PUSCH SNR (the RAN UI's marks: CQI below 7, SNR below 5 dB): worth a look, not yet an alarm. */
 export const ueWeak = (m: Ue) => cqiPoor(m.cqi) || (m.pusch_snr_db ?? 99) < 5;
 
-// a value marked in a UE box: bad (BLER over 10 %, as the backend's major alarm) or weak (an early mark)
+// a value marked in the UE's strip: bad (BLER over 10 %, as the backend's major alarm) or weak (an early mark)
 type Mark = "bad" | "weak" | undefined;
 
-function UeBox({ u, open, onClick }: { u: UeInfo; open: boolean; onClick: () => void }) {
-  const m = u.metrics;
-  const bad = ueBad(m);
-  const facts: [string, string | number, Mark][] = [
+/** the UE's latest values, each marked as the RAN UI marks them */
+function valuesOf(m: Ue): [string, string | number, Mark][] {
+  return [
     ["CQI", cqiOf(m.cqi) ?? "—", cqiPoor(m.cqi) ? "weak" : undefined],
-    ["SNR", m.pusch_snr_db != null ? `${m.pusch_snr_db.toFixed(0)} dB` : "—", (m.pusch_snr_db ?? 99) < 5 ? "weak" : undefined],
-    ["DL", mbps(m.dl_brate), undefined],
-    ["UL", mbps(m.ul_brate), undefined],
-    ["MCS DL/UL", `${m.dl_mcs ?? "—"}/${m.ul_mcs ?? "—"}`, undefined],
+    ["PUSCH SNR", m.pusch_snr_db != null ? `${m.pusch_snr_db.toFixed(0)} dB` : "—", (m.pusch_snr_db ?? 99) < 5 ? "weak" : undefined],
+    ["MCS DL / UL", `${m.dl_mcs ?? "—"} / ${m.ul_mcs ?? "—"}`, undefined],
+    ["DL", `${mbps(m.dl_brate)} Mbit/s`, undefined],
+    ["UL", `${mbps(m.ul_brate)} Mbit/s`, undefined],
     ["DL BLER", pct(m.dl_bler), (m.dl_bler ?? 0) > 0.1 ? "bad" : undefined],
     ["UL BLER", pct(m.ul_bler), (m.ul_bler ?? 0) > 0.1 ? "bad" : undefined],
     ["Slice", sliceText(m), undefined],
   ];
-  return (
-    <button
-      type="button"
-      className={`t-ran-uebox${open ? " is-open" : ""}${bad ? " is-bad" : ""}${u.live ? "" : " is-left"}`}
-      onClick={onClick}
-      aria-expanded={open}
-      aria-controls={open ? "t-ran-ue-panel" : undefined}
-    >
-      <span className="t-ran-uebox__top">
-        <span className="t-ran-uebox__rnti t-mono">{hex(u.rnti)}</span>
-        {bad && (
-          <span className="t-ran-uebox__flag">
-            <Icon.alert size={13} width={2.6} />
-            BLER over 10 %
-          </span>
-        )}
-        <Pill tone={u.live ? "ok" : "idle"}>{u.live ? "connected" : `left ${agoS(u.last)}`}</Pill>
-      </span>
-      <span className="t-ran-uebox__sub">
-        {u.imsi ? `IMSI ${u.imsi} · ` : ""}PCI {u.pci}
-        {u.config ? ` · n${u.config.band} ${u.config.bw_mhz} MHz` : ""} · first seen {agoS(u.first)}
-      </span>
-      <span className="t-ran-uebox__facts">
-        {facts.map(([k, v, mark]) => (
-          <span key={k} className={mark ? `is-${mark}` : undefined}>
-            <span className="t-ran-uebox__k">{k}</span>
-            <span className="t-ran-uebox__v">
-              {mark && <Icon.alert size={11} width={2.8} />}
-              {v}
-              {mark && <span className="u-off-screen">{mark === "bad" ? " (over the alarm level)" : " (low)"}</span>}
-            </span>
-          </span>
-        ))}
-      </span>
-    </button>
-  );
 }
+
+// the list: problems first (BLER over 10 %, then a low CQI or SNR), then the connected UEs, then those that left
+const rankOf = (u: UeInfo) => (!u.live ? 3 : ueBad(u.metrics) ? 0 : ueWeak(u.metrics) ? 1 : 2);
+/** the list's filter, picked with the counts on the UEs page's summary */
+export type UeFilter = "all" | "connected" | "bad" | "weak" | "left";
+export const UE_FILTERS: { value: UeFilter; label: string }[] = [
+  { value: "all", label: "All UEs" },
+  { value: "connected", label: "Connected" },
+  { value: "bad", label: "BLER over 10 %" },
+  { value: "weak", label: "Low CQI or SNR" },
+  { value: "left", label: "Left" },
+];
+// a UE with BLER over 10 % counts there only, not also under a low CQI or SNR
+export const inFilter = (u: UeInfo, f: UeFilter) =>
+  f === "connected" ? u.live : f === "left" ? !u.live : f === "bad" ? u.live && ueBad(u.metrics) : f === "weak" ? u.live && !ueBad(u.metrics) && ueWeak(u.metrics) : true;
 
 type Levels = "I,W,E" | "W,E" | "";
 const LEVELS: { value: Levels; label: string }[] = [
@@ -114,7 +92,7 @@ function UeLogs({ u }: { u: UeInfo }) {
           Follow
         </label>
         <span className="t-faint t-ran-uelog__count">
-          {r ? `${r.lines.length} of ${r.total} lines since its latest attach${r.ue_index != null ? ` · ue=${r.ue_index}` : ""} · times as the gNB logs them` : error ? "Not read" : "Reading…"}
+          {r ? `${r.lines.length} of ${r.total} lines since its latest attach${r.ue_index != null ? `, ue=${r.ue_index}` : ""}. Times as the gNB logs them.` : error ? "Not read" : "Reading…"}
         </span>
       </div>
       <div className="t-term">
@@ -136,96 +114,174 @@ function UeLogs({ u }: { u: UeInfo }) {
   );
 }
 
-/** UE boxes; a click opens that UE below them: its radio KPIs first, then call flow and logs side by side. The open UE is
- *  in the address (?ep=…&rnti=…), so a UE can be linked to (Cells does). Needs a Suspense boundary above it. */
-export function UeExplorer() {
+/** Every UE of the last 15 minutes as a list, the selected one beside it: its latest values, then its radio KPIs (in
+ *  groups), its call flow or its logs. The selected UE is in the address (?ep=…&rnti=…), so a UE can be linked to (Cells,
+ *  Find and the alarms do); with none chosen, the first of the list (the worst) is shown. Needs a Suspense boundary. */
+export function UeExplorer({ filter = "all", onFilter }: { filter?: UeFilter; onFilter?: (f: UeFilter) => void }) {
   const { data, error } = useRanUes();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const [q, setQ] = useState("");
   const ues = data?.ues ?? [];
+  const sorted = [...ues].sort((a, b) => rankOf(a) - rankOf(b) || a.pci - b.pci || a.rnti - b.rnti);
   // the open UE: ?rnti= (decimal), with ?ep= when the link knows the endpoint; without it (the top bar's Find), the
   // connected UE with that RNTI first, then one that left
   const wantR = params.get("rnti");
   const wantEp = params.get("ep");
-  const cur = wantR ? ues.filter((u) => String(u.rnti) === wantR && (!wantEp || u.endpoint === wantEp)).sort((a, b) => Number(b.live) - Number(a.live))[0] : undefined;
-  const want = cur ? key(cur) : wantR ? `${wantEp ?? ""}/${wantR}` : "";
-  const found = !!cur;
-  const panel = useRef<HTMLDivElement>(null);
-  const go = (q: string) => router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
-  const pick = (u: UeInfo) => go(key(u) === want ? "" : `ep=${encodeURIComponent(u.endpoint)}&rnti=${u.rnti}`);
-  useEffect(() => {
-    if (!found) return;
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    panel.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
-  }, [want, found]);
+  const asked = wantR ? ues.filter((u) => String(u.rnti) === wantR && (!wantEp || u.endpoint === wantEp)).sort((a, b) => Number(b.live) - Number(a.live))[0] : undefined;
+  const cur = asked ?? (wantR ? undefined : sorted[0]);
+  const go = (query: string) => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  const pick = (u: UeInfo) => go(`ep=${encodeURIComponent(u.endpoint)}&rnti=${u.rnti}`);
+  const text = q.trim().toLowerCase();
+  const shown = sorted.filter((u) => inFilter(u, filter) && (!text || hex(u.rnti).toLowerCase().includes(text) || String(u.rnti).includes(text) || (u.imsi ?? "").includes(text) || `pci ${u.pci}`.includes(text)));
   const live = ues.filter((u) => u.live).length;
+  const fname = UE_FILTERS.find((x) => x.value === filter)?.label ?? "";
+  if (!data)
+    return (
+      <Card>
+        <Empty icon="phone" title={error ? "Could not read the UEs" : "Reading the UEs"}>
+          {error?.message}
+        </Empty>
+      </Card>
+    );
+  if (!ues.length)
+    return (
+      <Card>
+        <Empty icon="phone" title="No UE reported yet">
+          UEs show here once the gNB reports them. Test UEs: <Link href="/ran/uesim">UE simulator</Link>.
+        </Empty>
+      </Card>
+    );
   return (
-    <section className="t-ran-ues" aria-label="UEs">
-      <div className="t-ran-ues__head">
-        <h2 className="t-ran-h2">UEs</h2>
-        <Pill tone={live ? "ok" : "idle"} dot={false}>{`${live} connected`}</Pill>
-        {ues.length > live && <Pill tone="idle" dot={false}>{`${ues.length - live} left in the last 15 min`}</Pill>}
-        <span className="t-faint t-ran-hint">Click a UE for its radio KPIs, call flow and logs. Marked: BLER &gt; 10 %, CQI &lt; 7 or SNR &lt; 5 dB.</span>
-      </div>
-      {!data ? (
-        <Card>
-          <Empty icon="phone" title={error ? "Could not read the UEs" : "Reading the UEs"}>
-            {error?.message}
-          </Empty>
-        </Card>
-      ) : !ues.length ? (
-        <Card>
-          <Empty icon="phone" title="No UE reported yet">
-            UEs show here once the gNB reports them. Test UEs: <Link href="/ran/uesim">UE simulator</Link>.
-          </Empty>
-        </Card>
-      ) : (
-        <div className="t-ran-ues__grid">
-          {ues.map((u) => (
-            <UeBox key={key(u)} u={u} open={key(u) === want} onClick={() => pick(u)} />
-          ))}
-        </div>
-      )}
-      {cur && (
-        <div ref={panel} id="t-ran-ue-panel" className="t-ran-ues__panel">
-          <Card key={key(cur)}>
-            <div className="t-card__head">
-              <div className="t-row t-ran-ues__panelhead">
-                <span className="t-card__title t-mono">{hex(cur.rnti)}</span>
-                <span className="t-card__meta">
-                  {cur.imsi ? `IMSI ${cur.imsi} · ` : ""}
-                  <Link href={`/ran/cells?ep=${encodeURIComponent(cur.endpoint)}&pci=${cur.pci}`}>PCI {cur.pci}</Link> · <span className="t-mono t-ran-wrap">ws://{cur.endpoint}</span> · first seen{" "}
-                  {agoS(cur.first)}
-                </span>
-              </div>
-              <button type="button" className="t-btn t-btn--ghost t-btn--sm" onClick={() => go("")} aria-label={`Close UE ${hex(cur.rnti)}`}>
-                <Icon.x size={16} />
+    <section className="t-ues2" aria-label="UEs">
+      <Card className="t-ues2__list">
+        <div className="t-card__head">
+          <div className="t-row" style={{ gap: 10 }}>
+            <span className="t-card__title">UEs</span>
+            <span className="t-card__meta">
+              {filter === "all" ? `${live} connected, ${ues.length - live} left in the last 15 minutes.` : `${fname}: ${shown.length} of ${ues.length}.`}
+            </span>
+            {filter !== "all" && onFilter && (
+              <button type="button" className="t-btn t-btn--sm" style={{ marginLeft: "auto" }} onClick={() => onFilter("all")}>
+                Show all
               </button>
-            </div>
-            <div className="t-card__body">
-              <div className="t-ran-ues__kpis">
-                <UeDashboard rnti={cur.rnti} title="Radio KPIs" />
-              </div>
-              <div className="t-ran-ues__split">
-                <div>
-                  <h3 className="t-ran-h3">Call flow</h3>
-                  <CallFlow rnti={cur.rnti} endpoint={cur.endpoint} />
-                </div>
-                <div>
-                  <h3 className="t-ran-h3">Logs of this UE</h3>
-                  <UeLogs u={cur} />
-                </div>
-              </div>
-            </div>
-          </Card>
+            )}
+          </div>
         </div>
-      )}
-      {want && !cur && data && (
-        <Card>
-          <Empty icon="phone" title="That UE is no longer reported" action={<button type="button" className="t-btn" onClick={() => go("")}>Close</button>} />
-        </Card>
-      )}
+        <div className="t-ues2__tools">
+          <input className="t-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="RNTI, IMSI or PCI" aria-label="Find a UE by RNTI, IMSI or PCI" />
+        </div>
+        <table className="t-table t-ues2__table">
+          <thead>
+            <tr>
+              <th scope="col">UE</th>
+              <th scope="col">PCI</th>
+              <th scope="col" className="t-num">CQI</th>
+              <th scope="col" className="t-num">DL / UL</th>
+              <th scope="col" className="t-num">BLER</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((u) => {
+              const m = u.metrics;
+              const bad = ueBad(m), weak = !bad && ueWeak(m);
+              const on = cur && key(u) === key(cur);
+              const bler = Math.max(m.dl_bler ?? 0, m.ul_bler ?? 0);
+              return (
+                <tr key={key(u)} className={`t-ues2__row${on ? " is-on" : ""}${u.live ? "" : " is-left"}${bad ? " is-bad" : weak ? " is-weak" : ""}`} onClick={() => pick(u)}>
+                  <td>
+                    <button type="button" className="t-ues2__ue" onClick={(e) => { e.stopPropagation(); pick(u); }} aria-current={on ? "true" : undefined} aria-label={`UE ${hex(u.rnti)}${u.imsi ? `, IMSI ${u.imsi}` : ""}: ${u.live ? (bad ? "BLER over 10 %" : weak ? "low CQI or SNR" : "connected") : `left ${agoS(u.last)}`}`}>
+                      <span className={`t-ues2__dot${!u.live ? " is-left" : bad ? " is-bad" : weak ? " is-weak" : ""}`} aria-hidden />
+                      <span className="t-mono t-ues2__rnti">{hex(u.rnti)}</span>
+                      <span className="t-ues2__sub">{u.live ? (u.imsi ? `IMSI …${u.imsi.slice(-6)}` : "IMSI not known") : `left ${agoS(u.last)}`}</span>
+                    </button>
+                  </td>
+                  <td>{u.pci}</td>
+                  <td className={`t-num${cqiPoor(m.cqi) ? " is-weak" : ""}`}>{cqiOf(m.cqi) ?? "—"}</td>
+                  <td className="t-num t-mono">{`${mbps(m.dl_brate)} / ${mbps(m.ul_brate)}`}</td>
+                  <td className={`t-num${bad ? " is-bad" : ""}`}>{pct(bler)}</td>
+                </tr>
+              );
+            })}
+            {!shown.length && (
+              <tr>
+                <td colSpan={5} className="t-faint">
+                  {text ? `No UE${filter === "all" ? "" : ` in ${fname}`} matches that text.` : filter === "all" ? "No UE now." : `No UE in ${fname} now.`}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <div className="t-ues2__note t-faint">Marked: BLER over 10 %, CQI below 7 or SNR below 5 dB.</div>
+      </Card>
+      <div className="t-ues2__detail">
+        {cur ? (
+          <UeDetail key={key(cur)} u={cur} pinned={!!asked} onClose={() => go("")} />
+        ) : (
+          <Card>
+            <Empty icon="phone" title="That UE is no longer reported" action={<button type="button" className="t-btn" onClick={() => go("")}>Show the first UE</button>} />
+          </Card>
+        )}
+      </div>
     </section>
+  );
+}
+
+type View = "kpis" | "flow" | "logs";
+const VIEWS: { value: View; label: string }[] = [
+  { value: "kpis", label: "Radio KPIs" },
+  { value: "flow", label: "Call flow" },
+  { value: "logs", label: "Logs" },
+];
+
+/** One UE: who it is and its latest values, then its radio KPIs, call flow or logs. */
+function UeDetail({ u, pinned, onClose }: { u: UeInfo; pinned: boolean; onClose: () => void }) {
+  const [view, setView] = useState<View>("kpis");
+  const m = u.metrics;
+  const bad = ueBad(m), weak = !bad && ueWeak(m);
+  return (
+    <Card className={`t-ues2__card${bad ? " is-bad" : weak ? " is-weak" : ""}`}>
+      <div className="t-ues2__head">
+        <div className="t-ues2__id">
+          <span className="t-mono t-ues2__big">{hex(u.rnti)}</span>
+          <Pill tone={u.live ? (bad ? "danger" : weak ? "warn" : "ok") : "idle"}>{u.live ? (bad ? "BLER over 10 %" : weak ? "Low CQI or SNR" : "Connected") : `Left ${agoS(u.last)}`}</Pill>
+        </div>
+        <div className="t-ues2__meta">
+          <span>{u.imsi ? <>IMSI <span className="t-mono">{u.imsi}</span></> : "IMSI not known"}</span>
+          <span>
+            <Link href={`/ran/cells?ep=${encodeURIComponent(u.endpoint)}&pci=${u.pci}`}>PCI {u.pci}</Link>
+            {u.config ? `, n${u.config.band}, ${u.config.bw_mhz} MHz` : ""}
+          </span>
+          <span className="t-mono t-ran-wrap">ws://{u.endpoint}</span>
+          <span>first seen {agoS(u.first)}</span>
+        </div>
+        {pinned && (
+          <button type="button" className="t-btn t-btn--ghost t-btn--sm t-ues2__close" onClick={onClose} aria-label={`Close UE ${hex(u.rnti)}`}>
+            <Icon.x size={16} />
+          </button>
+        )}
+      </div>
+      <dl className="t-ues2__vals">
+        {valuesOf(m).map(([k, v, mark]) => (
+          <div key={k} className={mark ? `is-${mark}` : undefined}>
+            <dt>{k}</dt>
+            <dd>
+              {mark && <Icon.alert size={12} width={2.8} />}
+              {v}
+              {mark && <span className="u-off-screen">{mark === "bad" ? " (over the alarm level)" : " (low)"}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="t-ues2__views">
+        <Seg label="UE view" options={VIEWS} value={view} onChange={setView} />
+      </div>
+      <div className="t-ues2__body">
+        {view === "kpis" && <UeDashboard rnti={u.rnti} title="Radio KPIs" grouped />}
+        {view === "flow" && <CallFlow rnti={u.rnti} endpoint={u.endpoint} />}
+        {view === "logs" && <UeLogs u={u} />}
+      </div>
+    </Card>
   );
 }

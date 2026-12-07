@@ -210,7 +210,7 @@ function UeCard({ u, color, target }: { u: CommUe; color: string; target: number
   const servers = Array.from(new Set(u.serving))
   const sm = u.summary
   return (
-    <div data-comm-ue={u.name} style={{ ...GLASS, borderRadius: 12, padding: '14px 16px' }}>
+    <div data-comm-ue={u.name} style={{ ...GLASS, borderRadius: 3, padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 10, marginBottom: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 9, paddingRight: 16, minWidth: 0 }}>
           <span style={{ width: 12, height: 12, borderRadius: 6, background: color, flex: 'none' }} />

@@ -41,9 +41,9 @@ export function CoreJobBar() {
   return (
     <>
       <Link href="/core/deploy" className={`t-ranjob${tone}`} title={(st.lines ?? []).slice(-6).join("\n")}>
-        <b>{WHAT[action as keyof typeof WHAT] ?? action}</b> <span className="t-mono">TossiCore</span>
+        <b>{WHAT[action as keyof typeof WHAT] ?? action}</b> <span>TOSSI Core</span>
         <span className="t-ranjob__step">
-          {" "}· {where} · {st.running ? `${step} · ${st.started_at ? mmss(now - st.started_at) : ""}` : st.last?.ok ? "done" : "stopped"}
+          {`, ${where}, `}{st.running ? `${step}${st.started_at ? `, ${mmss(now - st.started_at)}` : ""}` : st.last?.ok ? "done" : "stopped"}
         </span>
       </Link>
       <span className={`t-ranjob__bar${tone}`} aria-hidden />

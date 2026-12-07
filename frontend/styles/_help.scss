@@ -22,12 +22,12 @@ abbr.t-abbr {
   gap: 4px;
   height: 20px;
   padding: 0 7px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
   line-height: 16px;
   white-space: nowrap;
-  b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  b { font-weight: 600; font-variant-numeric: tabular-nums; }
   &.is-critical { background: var(--danger-solid); color: #fff; }
   &.is-major { background: var(--danger-bg); color: var(--danger-fg); box-shadow: inset 0 0 0 1px var(--danger-solid); }
   &.is-minor { background: var(--warn-bg); color: var(--warn-fg); }
@@ -51,7 +51,7 @@ abbr.t-abbr {
 }
 .t-sample__part {
   padding: 6px 12px;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
   b { display: block; color: var(--ink); font-weight: 600; }
@@ -74,7 +74,7 @@ abbr.t-abbr {
   white-space: nowrap;
   flex-shrink: 0;
   padding: 0 5px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -93,7 +93,7 @@ abbr.t-abbr {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
@@ -116,11 +116,11 @@ abbr.t-abbr {
   background: transparent;
   box-shadow: none;
   color: var(--ink);
-  font-size: 17.5px;
+  font-size: 16px;
   line-height: 24px;
   outline: none;
 }
-.t-find__note { margin: 0; padding: 16px; font-size: 15.5px; line-height: 20px; color: var(--text-muted); }
+.t-find__note { margin: 0; padding: 16px; font-size: 14px; line-height: 20px; color: var(--text-muted); }
 .t-find__list { margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; }
 .t-find__hit {
   display: flex;
@@ -157,7 +157,7 @@ abbr.t-abbr {
   border-radius: var(--radius-md);
   background: var(--warn-bg);
   color: var(--warn-fg);
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   svg { flex: 0 0 auto; margin-top: 1px; }
 }
@@ -172,18 +172,18 @@ abbr.t-abbr {
 .t-tzpick__opt {
   margin: 0;
   padding: 3px 10px;
-  border: 1.5px solid var(--border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: transparent;
   color: var(--ink);
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   cursor: pointer;
   &.is-on { background: var(--selected-tint); border-color: var(--selected); font-weight: 600; }
   &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 }
 
-/* every console of a sample build carries the note too: wall mode hides the top bar */
+/* the sample note's pill */
 .t-con__sample {
   display: inline-flex;
   align-items: center;
@@ -195,14 +195,6 @@ abbr.t-abbr {
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
-}
-
-/* sidebar: the Alarms badge takes the worst active severity's colour */
-.t-nav__badge {
-  &.is-critical { background: var(--danger-solid); color: #fff; }
-  &.is-major { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px var(--danger-solid); }
-  &.is-minor { background: var(--warn-solid); color: #fff; }
-  &.is-warning { background: var(--info-solid); color: #fff; }
 }
 
 /* keyboard users skip the menu: the link shows only while it has focus */
@@ -219,49 +211,6 @@ abbr.t-abbr {
   &:focus { top: 8px; }
 }
 .t-main:focus { outline: none; }
-
-/* Alarms page */
-.t-alm-src {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  font-size: 14.5px;
-  line-height: 20px;
-  li { display: inline-flex; align-items: center; gap: 8px; }
-}
-.t-alm-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 12px;
-  .t-seg { flex-wrap: wrap; }
-}
-.t-alm-search { flex: 1 1 220px; max-width: 320px; }
-.t-alm-table {
-  td { vertical-align: top; }
-  .t-num { white-space: nowrap; }
-}
-.t-alm-problem {
-  min-width: 240px;
-  a { font-weight: 600; }
-  .t-faint { display: block; font-size: 13px; line-height: 16px; }
-}
-.t-alm-object { overflow-wrap: anywhere; min-width: 140px; }
-.t-alm-legend {
-  display: grid;
-  gap: 12px;
-  font-size: 15.5px;
-  line-height: 20px;
-  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px 16px; margin: 0; }
-  dl > div { display: flex; align-items: center; gap: 10px; }
-  dt, dd { margin: 0; }
-  p { margin: 0; color: var(--text-muted); }
-  p svg { vertical-align: -2px; margin-right: 4px; }
-}
 
 /* Glossary page */
 .t-gloss-tools {
@@ -281,45 +230,7 @@ abbr.t-abbr {
   > div { scroll-margin-top: 84px; }
   dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
   dt b { font-weight: 700; color: var(--heading); }
-  dt span { font-size: 14.5px; color: var(--text-muted); }
-  dd { margin: 2px 0 0; font-size: 15.5px; line-height: 20px; color: var(--ink); }
+  dt span { font-size: 13px; color: var(--text-muted); }
+  dd { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--ink); }
 }
 
-/* Top bar (operator 2026-11-27): every control outlined with a visible border; the alarm summary a plain NOC counter —
-   a severity mark, the number in bold and the word — not pastel pills. Scoped to the top bar: the Alarms page keeps
-   its badges. */
-.t-topbar .t-topbtn {
-  /* a little bolder than the old faint edge: 1.5px, a shade darker than the card borders */
-  border: 1.5px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--ink);
-}
-.t-topbar button.t-topbtn:hover,
-.t-topbar .t-topbtn.is-open,
-.t-topbar .t-topbtn.t-almbar:hover { background: var(--surface-hover); }
-.t-topbar .t-topbtn.t-almbar {
-  gap: 0;
-  padding: 0 4px 0 10px;
-  > svg { flex: 0 0 16px; width: 16px; height: 16px; margin-right: 8px; }
-  /* with counts shown the severity marks say it all: no icon (it was squeezed into a stray tick) */
-  &:has(.t-sev) > svg { display: none; }
-  &:has(.t-sev) { padding-left: 2px; }
-  .t-sev {
-    height: 100%;
-    padding: 0 10px;
-    gap: 6px;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--text-muted);
-    font-weight: 500;
-    b { color: var(--ink); font-size: 14px; }
-    &::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--idle-solid); }
-    & + .t-sev { border-left: 1.5px solid var(--border-strong); }
-    &.is-critical::before { background: var(--danger-solid); }
-    &.is-critical b { color: var(--danger-fg); }
-    &.is-major::before { background: var(--warn-solid); }
-    &.is-minor::before { background: color-mix(in srgb, var(--warn-solid) 50%, var(--surface)); }
-    &.is-warning::before { background: var(--info-solid, var(--info-fg)); }
-  }
-}

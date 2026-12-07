@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 function ToLearned() {
   const router = useRouter();
   useEffect(() => {
-    router.replace("/changes?view=learned");
+    router.replace("/agents/changes?view=learned");
   }, [router]);
   return null;
 }

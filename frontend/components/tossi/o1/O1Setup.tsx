@@ -5,16 +5,18 @@
 
 import { failed } from "@/utils/cluster/view";
 import { useState, type ReactNode } from "react";
-import { Card, CardHead, Empty, Field, Kv, PageHead, Pill } from "@/components/tossi/ui";
+import { Empty, Field, PageHead } from "@/components/tossi/ui";
+import { State, Summary } from "@/components/tossi/Summary";
 import { Icon } from "@/components/tossi/Icon";
 import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
+import { Step } from "@/components/tossi/smo/common";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
-import { O1Problem, PhasePill } from "./common";
-import { JobView, PastJobs, StateBanner } from "./O1Parts";
+import { O1Problem } from "./common";
+import { JobView, PastJobs, stateLines } from "./O1Parts";
 import {
   EMPTY_FORM, STOP_NOTE, VERIFY_WARNING, canForget, checkRan, formOf, o1Api, ranBody, validateRan, useJobs, useO1Admin, useO1Config, useO1Refresh, useRanStatus, useRans,
-  type CheckReport, type Job, type PmResult, type RanForm,
+  PHASE_TEXT, type CheckReport, type Job, type PmResult, type RanForm,
 } from "@/utils/o1/api";
 
 const SUB = "Connect a RAN to the SMO over O1: add it, check it, deploy the O1 pod on its cluster, verify the data path, and set where its performance data goes.";
@@ -29,7 +31,7 @@ function FormFields({ f, set, adding, disabled }: { f: RanForm; set: (v: RanForm
     </Field>
   );
   return (
-    <div className="t-stack" style={{ gap: 12 }}>
+    <div className="t-o1-form">
       {input("name", "Name", adding ? "Lower-case letters, digits and dashes; it names the node in SDNC." : "A RAN's name does not change.", "ran1")}
       {input("node_ip", "Node's IP", "The address SDNC reaches the RAN by (the NETCONF NodePort is on it).", "192.168.1.117")}
       {input("ws_host", "gNB address", "Where the gNB's remote-control WebSocket answers.", "192.168.1.117")}
@@ -37,7 +39,7 @@ function FormFields({ f, set, adding, disabled }: { f: RanForm; set: (v: RanForm
       {input("pm_target", "PM consumer (optional)", cfg.data?.pm_help, cfg.data?.pm_example)}
       {adding && input("netconf_node_port", "NETCONF NodePort (optional)", "30000 to 32767; empty: the next free one.", "30830")}
       {adding ? (
-        <Field label="The RAN cluster's kubeconfig" hint="What tools/onboard-ran.sh prints on the RAN's cluster: an account that can work in one namespace only. It is sent once and never shown again.">
+        <div className="t-o1-form__wide"><Field label="The RAN cluster's kubeconfig" hint="What tools/onboard-ran.sh prints on the RAN's cluster: an account that can work in one namespace only. It is sent once and never shown again.">
           <textarea
             className="t-input t-mono"
             rows={8}
@@ -48,11 +50,11 @@ function FormFields({ f, set, adding, disabled }: { f: RanForm; set: (v: RanForm
             placeholder={"apiVersion: v1\nkind: Config\n…"}
             onChange={(e) => set({ ...f, kubeconfig: e.target.value })}
           />
-        </Field>
+        </Field></div>
       ) : (
-        <Field label="The RAN cluster's kubeconfig" hint="It cannot be read back. To use another one, remove the RAN and add it again.">
-          <Pill tone="ok">Set</Pill>
-        </Field>
+        <div className="t-o1-form__wide"><Field label="The RAN cluster's kubeconfig" hint="It cannot be read back. To use another one, remove the RAN and add it again.">
+          <State tone="ok">Set</State>
+        </Field></div>
       )}
     </div>
   );
@@ -61,22 +63,31 @@ function FormFields({ f, set, adding, disabled }: { f: RanForm; set: (v: RanForm
 function CheckView({ r }: { r: CheckReport }) {
   return (
     <>
-      <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <Pill tone={r.ok ? "ok" : "danger"}>{r.ok ? "A deploy can go ahead" : "A deploy would stop here"}</Pill>
-        {!r.ok && <span className="t-faint">{`Blocked by: ${r.blockers.join(", ")}`}</span>}
-      </div>
-      <div className="t-ran-scroll">
-        <table className="t-table">
+      <p className={`t-o1-verdict${r.ok ? "" : " is-bad"}`}>
+        <State tone={r.ok ? "ok" : "danger"}>{r.ok ? "A deploy can go ahead" : "A deploy would stop here"}</State>
+        {!r.ok && <span>{`Blocked by: ${r.blockers.join(", ")}.`}</span>}
+      </p>
+      <div className="t-alm-scroll">
+        <table className="t-alm-table t-o1-hops">
           <thead>
-            <tr>{["Requirement", "Needed", "Found", ""].map((h) => <th key={h}>{h}</th>)}</tr>
+            <tr>
+              {["Requirement", "Needed", "Found", "State"].map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
           </thead>
           <tbody>
             {r.checks.map((c) => (
               <tr key={c.id}>
-                <td>{c.title}</td>
+                <td className="t-o1-hops__link">{c.title}</td>
                 <td className="t-mono">{c.expected}</td>
-                <td className="t-mono">{c.found}{c.fix && c.state !== "ok" ? <span className="t-faint">{` — ${c.fix}`}</span> : null}</td>
-                <td>{c.state === "ok" ? <Pill tone="ok">Met</Pill> : c.state === "warn" ? <Pill tone="warn">Said, not a block</Pill> : <Pill tone="danger">Not met</Pill>}</td>
+                <td className="t-mono">
+                  {c.found}
+                  {c.fix && c.state !== "ok" ? <span className="t-o1-fix">{c.fix}</span> : null}
+                </td>
+                <td>{c.state === "ok" ? <State tone="ok">Met</State> : c.state === "warn" ? <State tone="warn">Noted, not a block</State> : <State tone="danger">Not met</State>}</td>
               </tr>
             ))}
           </tbody>
@@ -111,8 +122,8 @@ export function O1Setup() {
   const shown = picked ?? jl[0]?.id ?? null;
   const phase = status.data?.phase ?? ran?.phase ?? "idle";
   const agentCard = (
-    <div className="t-grid t-ov-metrics">
-      <ServiceSwitch unit="tossi-o1-agent" label="O1 agent" what="the O1 agent" invalidate={["o1"]} stopDetail="The O1 links to the RANs are not watched or changed until it is on again." />
+    <div className="t-o1-agent">
+      <ServiceSwitch unit="tossi-o1-agent" label="O1 agent" what="the O1 agent" invalidate={["o1"]} stopDetail="The O1 links to the RANs are not monitored or changed until it is started again." />
     </div>
   );
   // Q124/Q134: the O1 agent off never empties its setup page: its card to turn it on, then why nothing is read
@@ -140,7 +151,8 @@ export function O1Setup() {
         title="O1 setup"
         sub={SUB}
         actions={
-          <Field label="RAN">
+          <label className="t-o1-pick">
+            <span>RAN</span>
             <select
               className="t-input t-mono"
               value={current}
@@ -160,16 +172,16 @@ export function O1Setup() {
               ))}
               <option value={NEW}>Add a RAN…</option>
             </select>
-          </Field>
+          </label>
         }
       />
+      {ran ? <Summary id="o1-setup-head" title={`${ran.name}: ${PHASE_TEXT[phase]}`} lines={stateLines(status.data)} /> : <Summary id="o1-setup-head" title="Add a RAN" lines={["Its cluster's kubeconfig, the node's IP and the gNB's address. The agent then connects it to the SMO over O1."]} />}
+      <div className="t-smo-page">
       {agentCard}
       <ErrLine text={err} />
-      {ran && <StateBanner status={status.data} />}
 
-      <Card>
-        <CardHead title={adding ? "1 · Add a RAN" : `1 · ${ran?.name}`} meta={ran ? <PhasePill phase={phase} /> : undefined} />
-        <div className="t-card__body t-stack" style={{ gap: 14 }}>
+      <Step n={1} id="o1-s1" title={adding ? "Add a RAN" : ran?.name ?? ""} note={ran ? "Its details. A change is saved here and used at the next deploy." : "The RAN's details, then Add the RAN."}>
+        <div className="t-core-sec__body t-o1-stepbody">
           <FormFields f={f} set={(v) => { if (!adding) setEditing(current); setForm(v); }} adding={adding} disabled={!admin} />
           {problems.length > 0 && (adding ? form.name || form.node_ip || form.kubeconfig : editing === current) ? (
             <ul className="t-smo-list is-bad">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -209,15 +221,16 @@ export function O1Setup() {
             )}
           </div>
         </div>
-      </Card>
+      </Step>
 
       {ran && (
         <>
-          <Card>
-            <CardHead
-              title="2 · Is it ready?"
-              meta="Reads the RAN's cluster, SDNC, the VES collector and the gNB; changes nothing"
-              actions={
+          <Step
+            n={2}
+            id="o1-s2"
+            title="Is it ready?"
+            note="Reads the RAN's cluster, SDNC, the VES collector and the gNB. Changes nothing."
+            actions={
                 <button
                   type="button"
                   className="t-btn t-btn--sm"
@@ -237,16 +250,13 @@ export function O1Setup() {
                   <Icon.check size={15} /> {checking ? "Checking…" : `Check ${ran.name}`}
                 </button>
               }
-            />
-            <div className="t-card__body t-stack" style={{ gap: 12 }}>
-              {check && check.name === ran.name ? <CheckView r={check.r} /> : <span className="t-faint">Not checked yet. A deploy runs this check first anyway.</span>}
-            </div>
-          </Card>
+          >
+            {check && check.name === ran.name ? <CheckView r={check.r} /> : <p className="t-o1-quiet t-o1-pad">Not checked yet. A deploy runs this check first anyway.</p>}
+          </Step>
 
-          <Card>
-            <CardHead title="3 · Deploy and verify" />
-            <div className="t-card__body t-stack" style={{ gap: 12 }}>
-              <div className="t-row t-ran-actions" style={{ gap: 10, flexWrap: "wrap" }}>
+          <Step n={3} id="o1-s3" title="Deploy and verify" note="A deploy applies one pod on the RAN's cluster, registers the RAN in SDNC and checks every link. On the first run it repairs what it can (at most two attempts); after that it only monitors.">
+            <div className="t-core-sec__body t-o1-stepbody">
+              <div className="t-o1-actions">
                 <button
                   type="button"
                   className="t-btn t-btn--primary"
@@ -278,21 +288,20 @@ export function O1Setup() {
                 />
                 {jobWhy && !busy && <span className="t-faint">{jobWhy}</span>}
               </div>
-              {verified && <span className="t-faint">{verified}</span>}
-              <span className="t-faint">
-                A deploy applies one pod on the RAN&apos;s cluster, registers the RAN in SDNC and checks every link. The first time it heals what it can by itself (at most two attempts); after that it only watches.
-              </span>
+              {verified && <p className="t-o1-said">{verified}</p>}
             </div>
-          </Card>
+          </Step>
 
-          <Card>
-            <CardHead title="4 · Performance data (PM)" meta="Where the adapter sends the RAN's metrics, one JSON envelope per second" />
-            <div className="t-card__body t-stack" style={{ gap: 12 }}>
-              <Kv rows={[["Now", ran.pm_target ? <span key="n" className="t-mono">{ran.pm_target}</span> : <Pill key="n" tone="idle">None: PM is off</Pill>]]} />
+          <Step n={4} id="o1-s4" title="Performance data (PM)" note="Where the adapter sends the RAN's metrics, one JSON envelope a second.">
+            <div className="t-core-sec__body t-o1-stepbody">
+              <p className="t-o1-now">
+                <span>Now</span>
+                {ran.pm_target ? <span className="t-mono">{ran.pm_target}</span> : <State tone="idle">None: PM is off</State>}
+              </p>
+              <div className="t-o1-pm">
               <Field label="PM consumer" hint="An http(s) address that the RAN's cluster can reach; empty switches PM off. It is applied at once if the RAN is connected.">
                 <input className="t-input t-mono" value={pm ?? ran.pm_target ?? ""} disabled={!admin} placeholder="http://192.168.1.50:8080/pm" onChange={(e) => setPm(e.target.value)} />
               </Field>
-              <div>
                 <button
                   type="button"
                   className="t-btn"
@@ -310,23 +319,27 @@ export function O1Setup() {
                 </button>
               </div>
             </div>
-          </Card>
+          </Step>
         </>
       )}
 
-      <Card>
-        <CardHead title="Job" />
-        <div className="t-card__body t-stack" style={{ gap: 14 }}>
-          {shown ? (
-            <>
-              <JobView id={shown} />
-              <PastJobs jobs={jl} current={shown} onPick={setPicked} />
-            </>
-          ) : (
-            <Empty icon="play" title="No job yet">A deploy or a stop shows here: its steps and its log, as the agent runs them.</Empty>
-          )}
+      <section className="t-core-sec" aria-labelledby="o1-job-h">
+        <div className="t-core-sec__head">
+          <h2 id="o1-job-h">Job</h2>
+          <p>A deploy or a stop, its steps and its log as the agent runs them.</p>
         </div>
-      </Card>
+        {shown ? (
+          <div className="t-core-sec__body t-o1-stepbody">
+            <JobView id={shown} />
+            <PastJobs jobs={jl} current={shown} onPick={setPicked} />
+          </div>
+        ) : (
+          <Empty icon="play" title="No job yet">
+            A deploy or a stop shows here: its steps and its log, as the agent runs them.
+          </Empty>
+        )}
+      </section>
+      </div>
     </>
   );
 }

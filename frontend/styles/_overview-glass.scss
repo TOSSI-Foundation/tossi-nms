@@ -1,0 +1,82 @@
+// Overview on Liquid Glass (/overview?v=glass, 2026-12-04). The panes are the library's `.lg .lg--tinted` surfaces
+// (vendor/liquid-glass/liquid-glass.css), refracted by its script (app/(nms)/overview/glass.tsx), over the operator's
+// cell-tower photograph. Dark glass, white text: the operator's choice for this page only; the app stays light.
+// Plan: tossi-nms-ui-research/OVERVIEW-GLASS-DESIGN.md.
+
+/* ---- the backdrop: the photograph fills the window and stays put while the panes scroll over it */
+.t-glass-field { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: #123c4d; }
+.t-glass-field__photo { position: sticky; top: 0; height: 100vh; background: url("/overview-glass/tower.jpg") 50% 30% / cover no-repeat; }
+
+/* ---- the panes: the library's tinted glass in the banner's slate, its big corners. `.lg.` because the library's own
+   variant classes load after this file and would win at one class */
+.lg.t-glass-pane {
+  --lg-tint: rgba(16, 30, 40, .6);
+  --lg-shadow: 0 18px 40px -16px rgba(0, 0, 0, .45);
+  display: flex; flex-direction: column; min-width: 0; border-radius: 24px; overflow: hidden; color: #fff;
+  // the pane is the surface: the card inside it draws no box of its own
+  > * { flex: 1; margin: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+}
+.lg.t-glass-pane--hero { border-radius: 30px; }
+
+/* ---- inside the glass: the old dark theme's roles (git 979b84f^ styles/_tokens.scss), in TOSSI's steel and mint.
+   Measured over the brightest cloud, dimmed to 75 % under 60 % slate: white 7.6:1, muted 6.0:1, link 5.7:1, amber
+   5.4:1, red 4.8:1, mint 5.8:1 (worst pixel) */
+.t-ov3--glass {
+  color-scheme: dark;
+  --surface: rgba(255, 255, 255, .06);
+  --surface-muted: rgba(255, 255, 255, .06);
+  --surface-hover: rgba(255, 255, 255, .1);
+  --divider: rgba(255, 255, 255, .14);
+  --border: rgba(255, 255, 255, .24);
+  --border-strong: rgba(255, 255, 255, .4);
+  --card-edge: rgba(255, 255, 255, .24);
+  --ink: #fff;
+  --heading: #fff;
+  --text-muted: #dfe7ec;
+  --text-faint: #d3dde4;
+  --text-link: #c9e4f5;
+  --primary: #c9e4f5;
+  --primary-hover: #e3f1fa;
+  --on-primary: #10202b;
+  --focus: #c9e4f5;
+  --selected-tint: rgba(201, 228, 245, .18);
+  --ok-fg: #beebde;
+  --ok-bg: rgba(95, 191, 123, .2);
+  --ok-solid: #5fbf7b;
+  --warn-fg: #ffd391;
+  --warn-bg: rgba(224, 166, 58, .22);
+  --warn-solid: #e0a63a;
+  --danger-fg: #ffbdb9;
+  --danger-bg: rgba(240, 114, 111, .22);
+  --danger-solid: #f0726f;
+  --info-fg: #c9e4f5;
+  --info-bg: rgba(127, 179, 213, .2);
+  --info-solid: #7fb3d5;
+  --idle-fg: #dfe7ec;
+  --idle-bg: rgba(255, 255, 255, .1);
+  --idle-solid: #a3afba;
+  --chart-line: #7fc4e8;
+  --vf-color-background-hover: rgba(255, 255, 255, .1);
+  --vf-color-background-active: rgba(255, 255, 255, .14);
+}
+.t-ov3--glass .t-card__head { background: none !important; }
+.t-ov3--glass .t-ovb-folds > .t-ovb-fold, .t-ov3--glass .t-ovb-fold__body .t-card { background: none !important; }
+
+/* the service path's canvas is clear: the photograph shows through the hero */
+.t-ov3--glass .t-pd-bar, .t-ov3--glass .t-pd { background: none !important; }
+.t-ov3--glass .t-pd-panel { background: rgba(0, 0, 0, .12); }
+/* the nodes: smoked tiles on the glass, a light hairline, the state's colour on the top edge on a fault */
+.t-ov3--glass .t-pd__node, .t-ov3--glass .t-pd__node:hover, .t-ov3--glass .t-pd__node[aria-expanded="true"] { background-color: rgba(6, 18, 26, .38) !important; border-radius: 14px; }
+.t-ov3--glass .t-pd__node { --pd-edge: rgba(255, 255, 255, .28); &:hover { --pd-edge: rgba(255, 255, 255, .55); } }
+.t-ov3--glass .t-pd__node.is-sel { --pd-edge: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+.t-ov3--glass .t-pd__node.is-warn.is-sel, .t-ov3--glass .t-pd__node.is-danger.is-sel { box-shadow: inset 0 3px 0 var(--dot), 0 0 0 1px var(--primary); }
+.t-ov3--glass .t-pd__if.is-sel { color: var(--primary); }
+.t-ov3--glass .t-pd__line::before, .t-ov3--glass .t-pd__line::after { background: #10202b; }
+.t-ov3--glass .t-pd__link { --ln: rgba(255, 255, 255, .55); &.is-ok { --ln: #beebde; } }
+.t-ov3--glass .t-pd__link.is-ok .t-pd__line { box-shadow: 0 0 0 3px rgba(190, 235, 222, .25); }
+
+/* no glass where transparency is unwanted or contrast is raised: solid slate panes, the photograph hidden */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .t-glass-field { display: none; }
+  .t-ov3--glass .lg.t-glass-pane { --lg-tint: #12232e; --lg-shadow: 0 0 0 1px rgba(255, 255, 255, .4); &::before { content: none; } }
+}

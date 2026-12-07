@@ -60,11 +60,11 @@ func setupAuthenticationFeature(subconfig_router *gin.Engine, nfSyncMiddelware g
 	AddCoreStatus(subconfig_router, authMiddleware) // the NMS's own core + framework view, without the agents
 	AddDomainsStatus(subconfig_router, authMiddleware)
 	AddQuickIntent(subconfig_router, authMiddleware)
-	AddAssist(subconfig_router, authMiddleware)
-	AddAssistApply(subconfig_router, authMiddleware)
+	AddCopilot(subconfig_router, jwtSecret, authMiddleware)
 	AddUnmsProxy(subconfig_router, authMiddleware)
 	AddServicesProxy(subconfig_router, adminOnly, authMiddleware)
 	AddClusterProxy(subconfig_router, authMiddleware)
+	AddNmsHost(subconfig_router, authMiddleware)
 }
 
 func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
@@ -89,11 +89,11 @@ func (webui *WEBUI) Start(ctx context.Context, syncChan chan<- struct{}) {
 		AddCoreStatus(subconfig_router)
 		AddDomainsStatus(subconfig_router)
 		AddQuickIntent(subconfig_router)
-		AddAssist(subconfig_router)
-		AddAssistApply(subconfig_router)
+		AddCopilot(subconfig_router, nil)
 		AddUnmsProxy(subconfig_router)
 		AddServicesProxy(subconfig_router, nil)
 		AddClusterProxy(subconfig_router)
+		AddNmsHost(subconfig_router)
 	}
 	AddSwaggerUiService(subconfig_router)
 	AddUiService(subconfig_router)

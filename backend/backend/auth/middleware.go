@@ -156,3 +156,13 @@ func getClaimsFromJWT(bearerToken string, JwtSecret []byte) (*jwtWebconsoleClaim
 	}
 	return &claims, nil
 }
+
+// Caller is who sent a request, from its NMS sign-in: the user name and whether they are an admin. ok is false when the
+// sign-in is missing or not valid (the routes behind AdminOrUserAuthMiddleware never see that).
+func Caller(header string, jwtSecret []byte) (name string, admin bool, ok bool) {
+	claims, err := getClaimsFromAuthorizationHeader(header, jwtSecret)
+	if err != nil {
+		return "", false, false
+	}
+	return claims.Username, claims.Role == configmodels.AdminRole, true
+}
