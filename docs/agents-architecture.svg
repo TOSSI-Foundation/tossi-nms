@@ -233,7 +233,7 @@
 <text x="50" y="1502.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="start">LLM client · agents/llm.py</text>
 <text x="50" y="1520.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">connection: the agent's own → the default → (beside a TossiANAF) the master's</text>
 <text x="50" y="1533.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">/api/v1/agents/llm/v1 → else an error</text>
-<text x="50" y="1547.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">providers: anthropic (SDK, prompt caching) or OpenAI-compatible (OpenAI, llama.cpp, Ollama,</text>
+<text x="50" y="1547.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">providers: OpenAI-compatible (OpenAI, llama.cpp, Ollama,</text>
 <text x="50" y="1560.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">vLLM)</text>
 <text x="50" y="1575.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">set on the Agents page, kept in llm.json (mode 0600); no built-in provider, model or key</text>
 <rect x="660" y="835" width="580" height="498" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.4"/>
@@ -362,7 +362,7 @@
 <rect x="20" y="1850" width="330" height="205" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.4" stroke-dasharray="6 4"/>
 <text x="30" y="1872.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0f172a" text-anchor="start">LLM endpoints</text>
 <text x="30" y="1890.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#475569" text-anchor="start" font-style="italic">chosen by the operator; none built in</text>
-<text x="30" y="1905.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• Anthropic API</text>
+<text x="30" y="1905.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• a hosted model provider&apos;s API</text>
 <text x="30" y="1920.0" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• any OpenAI-compatible server (OpenAI, llama.cpp,</text>
 <text x="30" y="1933.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">Ollama, vLLM)</text>
 <text x="30" y="1948.5" font-family="Inter, 'Segoe UI', Helvetica, Arial, 'DejaVu Sans', sans-serif" font-size="10.5" font-weight="400" fill="#0f172a" text-anchor="start">• the TossiANAF master's /api/v1/agents/llm/v1</text>

@@ -125,7 +125,7 @@ const ADDED: Json = {
       responses: { ...ok("Done; `note` says what happens next"), 403: { description: "Not an admin, or an operation the NMS does not allow" } },
     },
   },
-  [`${AGENTS}/fleet`]: read("Which agent watches what", "For each server and stack, whether the agents look after it now, and why not if they do not. Needs the agents operator token on this NMS."),
+  [`${AGENTS}/fleet`]: read("Agent monitoring assignments", "For each server and stack, whether the agents look after it now, and why not if they do not. Needs the agents operator token on this NMS."),
   [`${AGENTS}/models`]: {
     ...read("The AI model", "The model the agents reason with (the main one and, if set, the root cause model): provider, model and whether its key is set; never the key."),
     ...agentsPostOp("Test or save the AI model", `op test: try the settings without saving them. op save: the agents use them from now on. ${ADMIN}`, { type: "object", properties: { op: { type: "string", enum: ["test", "save"] }, main: { type: "object" }, rca: { type: "object" } } }),
@@ -159,8 +159,8 @@ const ADDED: Json = {
     [path("id", "rca"), { ...path("op", "promote"), enum: ["promote", "keep"] }],
   ),
   [`${DEPLOY}/questions`]: deployGet("Deploy questions and defaults", "The deploy agent's questions (PLMN, TAC, user plane, data network, QoS, subscribers), their defaults and the test SIM presets. The Deploy page takes its defaults and choices from them."),
-  [`${DEPLOY}/targets`]: deployGet("Where TossiCore can go", "This server and every server TOSSI Agents reach: reachable or not, and what is deployed there (PLMN, slice, DNN, UE pool, subscribers, UPF; never a key)."),
-  [`${DEPLOY}/status`]: deployGet("Deploy progress", "Whether TossiCore is deployed on the server, the progress lines of a deploy running there, each step's state and how the last deploy ended.", [target]),
+  [`${DEPLOY}/targets`]: deployGet("Where TOSSI Core can go", "This server and every server TOSSI Agents reach: reachable or not, and what is deployed there (PLMN, slice, DNN, UE pool, subscribers, UPF; never a key)."),
+  [`${DEPLOY}/status`]: deployGet("Deploy progress", "Whether TOSSI Core is deployed on the server, the progress lines of a deploy running there, each step's state and how the last deploy ended.", [target]),
   [`${DEPLOY}/workloads`]: deployGet("The core's network functions now", "Every pod of the core on that server: ready or not, restarts, since when, version.", [target]),
   [`${DEPLOY}/check`]: deployPost(
     "Check a deploy",
@@ -168,14 +168,14 @@ const ADDED: Json = {
     { type: "object", properties: { answers, target: { type: "string", example: "10-10-1-111" } } },
   ),
   [`${DEPLOY}/apply`]: deployPost(
-    "Deploy TossiCore",
-    "Starts a deploy and answers at once; follow it with the status call. prepare: true lets the agent make the server changes the check listed. On a server where TossiCore runs, the steps that run again can restart its network functions: connected UEs may drop. Admins only.",
+    "Deploy TOSSI Core",
+    "Starts a deploy and answers at once; follow it with the status call. prepare: true lets the agent make the server changes the check listed. On a server where TOSSI Core runs, the steps that run again can restart its network functions: connected UEs may drop. Admins only.",
     { type: "object", properties: { answers, prepare: { type: "boolean" }, target: { type: "string", example: "10-10-1-111" } } },
     { 409: { description: "A deploy is already running" } },
   ),
   [`${DEPLOY}/destroy`]: deployPost(
-    "Destroy TossiCore on a server",
-    'Without confirm: what would be removed; nothing changes. With confirm: "destroy": removes TossiCore from that server, and every UE on it loses service. Admins only.',
+    "Destroy TOSSI Core on a server",
+    'Without confirm: what would be removed; nothing changes. With confirm: "destroy": removes TOSSI Core from that server, and every UE on it loses service. Admins only.',
     { type: "object", properties: { target: { type: "string", example: "10-10-1-111" }, confirm: { type: "string", enum: ["", "destroy"] } } },
   ),
 };
@@ -184,7 +184,7 @@ const TAGS = [
   { name: "Auth", description: "Sign in and check the NMS is up" },
   { name: "User Accounts", description: "NMS users and passwords" },
   { name: "Subscribers", description: "The SIMs allowed on the network" },
-  { name: "Deploy", description: "The deploy agent, through the NMS: deploy TossiCore and follow it" },
+  { name: "Deploy", description: "The deploy agent, through the NMS: deploy TOSSI Core and follow it" },
   { name: "TOSSI Agents", description: "What the agents see and do, read through the NMS (needs the NMS connected to TOSSI Agents)" },
 ];
 

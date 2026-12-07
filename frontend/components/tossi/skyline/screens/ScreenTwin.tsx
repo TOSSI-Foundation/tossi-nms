@@ -780,7 +780,7 @@ export function ScreenTwin() {
                      borderColor: sceneId && !busy ? T.badLine : undefined,
                      background: sceneId && !busy ? '#FFF4F4' : undefined }}
             disabled={busy || !sceneId}
-            title={sceneId ? 'Delete the scene you have open' : 'Disabled: no scene is open'}
+            title={sceneId ? 'Delete the open scene' : 'Disabled: no scene is open'}
             onClick={deleteOpenScene}>Delete scene</button>
           <button className="sk-btn-ghost" style={btn(busy || !sceneId)} disabled={busy || !sceneId}
             title={sceneId ? 'Save the open scene under a name' : 'Disabled: no scene is open'}
@@ -789,8 +789,8 @@ export function ScreenTwin() {
 
       {envDown && (
         <Banner>
-          The Sionna environment isn’t reachable from the backend. Set <code>SKYLINE_SIONNA_PYTHON</code> to your{' '}
-          <code>~/sionna-rt-env/bin/python3</code> and restart. You can still design scenes on the map below.
+          The Sionna environment isn’t reachable from the backend. Set <code>SKYLINE_SIONNA_PYTHON</code> to the{' '}
+          <code>~/sionna-rt-env/bin/python3</code> path and restart. Scenes can still be designed on the map below.
         </Banner>
       )}
       {error && <Banner tone="error" onClose={() => setError(null)}>{error}</Banner>}
@@ -867,7 +867,7 @@ export function ScreenTwin() {
                       bottom: PANEL_INSET,
                       display: 'flex', flexDirection: 'column',
                       width: panelW, overflowY: 'auto',
-                      color: T.ink, borderRadius: 16,
+                      color: T.ink, borderRadius: 3,
                       opacity: mapModal ? 0 : 1,
                       pointerEvents: mapModal ? 'none' : 'auto',
                       transition: 'opacity .18s ease',
@@ -923,7 +923,7 @@ export function ScreenTwin() {
               </div>
               <Hint>{design.mode === 'route'
                 ? 'Click each corner of the path the UE walks — click the last corner again, or press Esc, to finish.'
-                : 'Pick a tool, then click the map — or “+” to drop one at the centre.'}</Hint>
+                : 'Select a tool, then click the map, or use “+” to place one at the centre.'}</Hint>
 
               {/* Editable node list, driven from here as well as the canvas */}
               {design.nodeList.some((n) => (n.type as string) !== 'target') && (
@@ -1329,7 +1329,7 @@ function AskDialog({ kind, sceneName, initial, onCancel, onConfirm }: {
       justifyContent: 'center', background: 'rgba(6,12,20,.55)', backdropFilter: 'blur(3px)',
     }}>
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" style={{
-        width: 'min(430px, 92vw)', borderRadius: 16, overflow: 'hidden', color: MAPT.ink,
+        width: 'min(430px, 92vw)', borderRadius: 3, overflow: 'hidden', color: MAPT.ink,
         background: MAPT.panel,
         backdropFilter: 'blur(16px) saturate(150%)',
         WebkitBackdropFilter: 'blur(16px) saturate(150%)',
@@ -1345,7 +1345,7 @@ function AskDialog({ kind, sceneName, initial, onCancel, onConfirm }: {
               ? `Its built geometry, meshes and coverage are removed from the server. This cannot be undone.`
               : initial.trim()
                 ? 'This scene is saved under the name below. Press Save to keep it, or change it first.'
-                : 'The name is stored with the scene and is what Simulation shows when you open it.'}
+                : 'The name is stored with the scene and shown in Simulation when the scene is opened.'}
           </div>
           {danger ? (
             <div className="sk-mono" style={{ marginTop: 10, padding: '7px 9px', borderRadius: 9,
@@ -1425,7 +1425,7 @@ function ConfigEditor({ path, name, onClose }: { path: string; name: string; onC
           map, beside the RF Design panel, and the two should be the same material. */}
       <div onClick={(e) => e.stopPropagation()} style={{
         width: 'min(1000px, 94vw)', height: 'min(900px, 90vh)', display: 'flex',
-        flexDirection: 'column', borderRadius: 16, overflow: 'hidden', color: MAPT.ink,
+        flexDirection: 'column', borderRadius: 3, overflow: 'hidden', color: MAPT.ink,
         background: MAPT.panel,
         backdropFilter: 'blur(16px) saturate(150%)',
         WebkitBackdropFilter: 'blur(16px) saturate(150%)',
@@ -1446,7 +1446,7 @@ function ConfigEditor({ path, name, onClose }: { path: string; name: string; onC
           spellCheck={false} disabled={text == null}
           style={{ flex: 1, margin: S.md, marginBottom: 0, padding: S.md, borderRadius: 10,
                    border: '1px solid ' + MAPT.bd, background: MAPT.sunk, color: MAPT.ink,
-                   fontFamily: "'IBM Plex Mono', monospace", fontSize: 12.5, lineHeight: 1.6,
+                   fontFamily: "var(--font-mono)", fontSize: 12.5, lineHeight: 1.6,
                    resize: 'none', outline: 'none' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: S.sm, padding: S.md }}>
           <span style={{ flex: 1, fontSize: 11.5, fontWeight: 600,
@@ -1488,7 +1488,7 @@ function JobConsole({ job, onClose, onCancel, rightInset }: {
        disappear underneath it. */
     <div style={{
       position: 'absolute', left: PANEL_INSET, right: rightInset,
-      bottom: PANEL_INSET, maxHeight: 240, borderRadius: 16, color: MAPT.ink,
+      bottom: PANEL_INSET, maxHeight: 240, borderRadius: 3, color: MAPT.ink,
       background: MAPT.panel,
       backdropFilter: 'blur(16px) saturate(150%)',
       WebkitBackdropFilter: 'blur(16px) saturate(150%)',
@@ -1523,7 +1523,7 @@ function JobConsole({ job, onClose, onCancel, rightInset }: {
       <div ref={ref} style={{ overflowY: 'auto', margin: S.sm, padding: `${S.sm}px ${S.md}px`,
                               borderRadius: 10, background: MAPT.sunk,
                               border: '1px solid ' + MAPT.bd,
-                              fontFamily: "'IBM Plex Mono', monospace", fontSize: 11.5, lineHeight: 1.7 }}>
+                              fontFamily: "var(--font-mono)", fontSize: 11.5, lineHeight: 1.7 }}>
         {(job?.log ?? ['Nothing has run yet.']).map((l, i) => (
           <div key={i} style={{ color: /error|Error|Traceback|WARNING|warning/.test(l) ? MAPT.bad : MAPT.mut,
                                 whiteSpace: 'pre-wrap' }}>{l}</div>

@@ -11,7 +11,6 @@ import { getDeployProgress, getLinkPrepare, getLinks, getTargets, installKuberne
 import { Card, CardHead, Drawer, dur as duration, Empty, Field, PageHead, Pill, Seg, useNow, type Tone } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { useAgents } from "@/utils/agents/hooks";
-import { ConCells, ConShare, Console, type ConCounter, type ConPartTone } from "@/components/tossi/console/Console";
 import { RanProblem, RanStale } from "@/components/tossi/ran/RanGate";
 import { copyText } from "@/utils/copy";
 import { agoS, ranApi, useRanPoll, useRanRefresh, type Alarm, type Proc } from "@/utils/ran/api";
@@ -22,7 +21,8 @@ import { IsacConfig } from "@/components/tossi/isac/Isac";
 import { ConfirmAction, ConfirmBox } from "../Confirm";
 import { exitAlarmOf, lastKnown, offAir, ProcPill, replacementOf } from "../net/common";
 import { fullTime } from "../ops/shared";
-import { RunningCard, type RunRow } from "@/components/tossi/deploy/Running";
+import { type RunRow } from "@/components/tossi/deploy/Running";
+import { State, Summary, type Tally } from "@/components/tossi/Summary";
 
 // The RAN tab of Deploy: TOSSI RAN stacks built and run from the OCUDU-RAN tree on the RAN server. Pick a stack, set
 // it up (its knobs, its config files from configs/, edited in place with a dated backup, any other variable it reads),
@@ -59,7 +59,7 @@ export type Stack = {
   splittable?: boolean;
 };
 
-// a server as the deploy agent names it: "host" is the server TossiRAN runs on, the others are named by their address
+// a server as the deploy agent names it: "host" is the server TOSSI RAN runs on, the others are named by their address
 const serverName = (c: string) => (c === "host" ? "this server" : /^\d+-\d+-\d+-\d+$/.test(c) ? c.replace(/-/g, ".") : c);
 const placeText = (p?: Record<string, string>) => {
   const v = Array.from(new Set(Object.values(p ?? {})));
@@ -110,10 +110,10 @@ export type Comp = { name: string; state: "up" | "down"; pid: string | null; con
  *  without the cells' history. */
 const useHostProcs = () => useRanPoll<{ procs: Proc[]; cells?: { endpoint: string; pci: number; stale: boolean; ues: number }[] }>("/api/servers", 2000);
 
-const JOB_TONE: Record<JobState, Tone> = { running: "info", ok: "ok", failed: "danger", cancelled: "idle", orphaned: "danger", lost: "idle" };
-const JOB_WORD: Record<JobState, string> = { running: "running", ok: "ok", failed: "failed", cancelled: "cancelled", orphaned: "orphaned", lost: "lost" };
+const JOB_WORD: Record<JobState, string> = { running: "Running", ok: "Finished", failed: "Failed", cancelled: "Cancelled", orphaned: "Orphaned", lost: "Lost" };
+// a job's state as a dot and a word
+const JOB_DOT: Record<JobState, "ok" | "warn" | "danger" | "idle"> = { running: "warn", ok: "ok", failed: "danger", cancelled: "idle", orphaned: "danger", lost: "idle" };
 // a job state this page does not know yet: in its own words, neutral
-const jobTone = (s: string): Tone => JOB_TONE[s as JobState] ?? "idle";
 const jobWord = (s: string) => JOB_WORD[s as JobState] ?? s;
 type Action = { key: string; label: string; hint: string; confirm?: boolean };
 // what a confirmed action does to the network, said before it runs
@@ -126,7 +126,7 @@ const ACT_DETAIL: Record<string, string> = {
 const ACTIONS: Action[] = [
   {
     key: "all",
-    label: "Check, pull & deploy",
+    label: "Check, pull and deploy",
     hint: "one job: the check, the images into the node, then the Helm install",
     confirm: true,
   },
@@ -153,6 +153,10 @@ const ACTIONS: Action[] = [
     confirm: true,
   },
 ];
+// an action by its button's name ("all" is Check, pull and deploy), and what the page says while it runs
+const actionName = (key: string) => ACTIONS.find((a) => a.key === key)?.label ?? key;
+const DOING: Record<string, string> = { all: "Deploying", check: "Checking", build: "Pulling the images of", deploy: "Deploying", stop: "Stopping" };
+const doing = (key: string) => DOING[key] ?? `${actionName(key)}:`;
 // how long a job ran, or has run so far: "12 s", "3 min 5 s", as everywhere in the NMS
 const dur = (j: Job) => duration((j.ended ?? Date.now() / 1000) - j.started);
 // how a job log line reads: a requirement met or not, its fix, a warning, a section, a command
@@ -301,7 +305,7 @@ export function JobLog({ job, onCancel, admin, why }: { job?: Job; onCancel: (id
             {unmet.length ? <Icon.x size={15} width={2.6} /> : <Icon.check size={15} width={2.6} />}
             {unmet.length ? `${unmet.length} requirement${unmet.length > 1 ? "s" : ""} not met` : "All requirements met"}
           </b>
-          <span className="t-muted">{met} ok</span>
+          <span className="t-muted">{met} met</span>
           {unmet.map((u) => (
             <span key={u} className="t-ran-reqs__miss">
               {u}
@@ -310,17 +314,17 @@ export function JobLog({ job, onCancel, admin, why }: { job?: Job; onCancel: (id
         </div>
       )}
       <div className="t-row" style={{ flexWrap: "wrap" }}>
-        <Pill tone={jobTone(st.state)}>{jobWord(st.state)}</Pill>
-        <span className="t-mono t-muted">{st.cmd}</span>
+        <State tone={JOB_DOT[st.state] ?? "idle"}>{`${actionName(st.action)}: ${jobWord(st.state).toLowerCase()}`}</State>
         <span className="t-faint">
-          {dur(st)} · {agoS(st.started)}
+          {st.state === "running" ? `Running for ${dur(st)}, started ${agoS(st.started)}` : `Took ${dur(st)}, started ${agoS(st.started)}`}
         </span>
+        <span className="t-mono t-muted t-ran-break">{st.cmd}</span>
         {(st.state === "running" || st.state === "orphaned") && (
           <span style={{ marginLeft: "auto" }}>
             <ConfirmAction
               label="Cancel"
               yes="Yes, cancel the job"
-              question={`Cancel ${st.action} of ${st.stack}?`}
+              question={`Cancel ${actionName(st.action).toLowerCase()} of ${st.stack}?`}
               detail="A half-built or half-started stack stays as it is."
               disabled={!admin}
               title={why || undefined}
@@ -329,7 +333,7 @@ export function JobLog({ job, onCancel, admin, why }: { job?: Job; onCancel: (id
           </span>
         )}
       </div>
-      <Term key={st.id} text={text} title={`${st.action} · ${st.stack}`} state={st.state === "running" ? "running" : `finished${st.rc != null ? `, exit ${st.rc}` : ""}`} tall />
+      <Term key={st.id} text={text} title={`${actionName(st.action)} of ${st.stack}`} state={st.state === "running" ? "running" : `finished${st.rc != null ? `, exit ${st.rc}` : ""}`} tall />
     </div>
   );
 }
@@ -384,8 +388,8 @@ function Editor({ stack, path, onClose }: { stack: string; path: string | null; 
       foot={
         asking ? (
           <ConfirmBox
-            question="Discard your changes to this file?"
-            detail="What you changed since the last save is lost."
+            question="Discard unsaved changes to this file?"
+            detail="All changes since the last save are lost."
             yes="Yes, discard them"
             onCancel={() => setAsking(false)}
             onYes={() => {
@@ -703,7 +707,7 @@ function LogView({ proc }: { proc: Proc }) {
     <div className="t-ran-stack">
       <div className="t-row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <b>
-          Logs · {proc.binary.split("/").pop()} #{proc.id}
+          Logs of {proc.binary.split("/").pop()} #{proc.id}
         </b>
         <Seg options={["Console", "App log"] as const} value={which} onChange={setWhich} />
       </div>
@@ -788,7 +792,7 @@ function HostProcesses({ admin, why, alarms }: { admin: boolean; why: string; al
                   </td>
                   <td>
                     {p.external ? (
-                      <span className="t-muted">bare metal · pid {p.pid}</span>
+                      <span className="t-muted">bare metal, pid {p.pid}</span>
                     ) : (
                       <span className="t-row" style={{ gap: 6 }}>
                         <button
@@ -810,9 +814,9 @@ function HostProcesses({ admin, why, alarms }: { admin: boolean; why: string; al
                     {p.endpoint ? (
                       // a link belongs to the process only while it runs (link_up is the endpoint's, whatever the process)
                       p.state === "running" ? (
-                        <Pill tone={p.link_up ? "ok" : "idle"}>{`${p.endpoint}${p.link_up ? "" : " · down"}`}</Pill>
+                        <Pill tone={p.link_up ? "ok" : "idle"}>{`${p.endpoint}${p.link_up ? "" : ", down"}`}</Pill>
                       ) : (
-                        <span className="t-mono t-faint">{p.endpoint} · not running</span>
+                        <span className="t-mono t-faint">{p.endpoint}, not running</span>
                       )
                     ) : (
                       <span className="t-faint">disabled in config</span>
@@ -888,9 +892,9 @@ export function Components({ stack, comps, failed }: { stack: string; comps: Com
             <span className={`t-ran-mark is-${c.state === "up" ? "ok" : "idle"}`} aria-hidden>
               {c.state === "up" ? <Icon.check size={12} width={3} /> : null}
             </span>
-            <span className="t-mono">{c.name}</span> · {c.state}
-            {c.pid ? <span className="t-faint"> · pid {c.pid}</span> : null}
-            {(c.containers?.length ?? 0) > 1 ? <span className="t-faint"> · {c.containers!.length} containers</span> : null}
+            <span className="t-mono">{c.name}</span>, {c.state}
+            {c.pid ? <span className="t-faint">, pid {c.pid}</span> : null}
+            {(c.containers?.length ?? 0) > 1 ? <span className="t-faint">, {c.containers!.length} containers</span> : null}
           </button>
         ))}
         {(comps ?? [])
@@ -910,8 +914,8 @@ export function Components({ stack, comps, failed }: { stack: string; comps: Com
                   <span className={`t-ran-mark is-${k.state === "up" ? "ok" : "idle"}`} aria-hidden>
                     {k.state === "up" ? <Icon.check size={12} width={3} /> : null}
                   </span>
-                  <span className="t-faint">{c.name.split("-").slice(0, -2).join("-")} ›</span> <span className="t-mono">{k.name}</span> · {k.state}
-                  {k.restarts ? <span className="t-faint"> · {k.restarts} restarts</span> : null}
+                  <span className="t-faint">{c.name.split("-").slice(0, -2).join("-")} ›</span> <span className="t-mono">{k.name}</span>, {k.state}
+                  {k.restarts ? <span className="t-faint">, {k.restarts} restarts</span> : null}
                 </button>
               );
             }),
@@ -919,7 +923,7 @@ export function Components({ stack, comps, failed }: { stack: string; comps: Com
         {comps && !comps.length && <span className="t-faint">Not deployed.</span>}
         {!comps && <span className="t-faint">{failed ? "Could not be read." : "Reading…"}</span>}
       </div>
-      {pick && <Term key={pick} title={`${cont ? `${pod} › ${cont}` : pod} · last 400 lines`} text={log.data?.log ?? (log.isError ? "Could not read its log." : "Reading…")} />}
+      {pick && <Term key={pick} title={`${cont ? `${pod} › ${cont}` : pod}, last 400 lines`} text={log.data?.log ?? (log.isError ? "Could not read its log." : "Reading…")} />}
     </div>
   );
 }
@@ -928,164 +932,104 @@ const covered = (s: Stack) =>
   !s.error &&
   (s.ocudu?.merged ?? true) &&
   (s.configs ?? []).every((c) => c.exists);
-const JOB_PART: Record<JobState, ConPartTone> = {
-  ok: "ok",
-  failed: "danger",
-  running: "info",
-  cancelled: "idle",
-  orphaned: "danger",
-  lost: "idle",
-};
-
-function RanStacksConsole({
+// The summary every TOSSI page opens with (redesign 2026-12-05, tossi-nms-ui-research/RAN-REVIEW.md): what runs, which
+// stacks this tree can deploy, the job running, the RAN processes; the picked stack's own state is in its section.
+function RanSummary({
   data,
   jobs,
   jobsRead,
   stack,
-  comps,
-  compsFailed,
   procs,
   alarms,
   stale,
-  pick,
+  isac,
 }: {
-  pick: (name: string) => void;
   data: Stacks;
   jobs: Job[];
   jobsRead: boolean;
   stack?: Stack;
-  comps?: Comp[];
-  compsFailed: boolean;
   procs: Proc[];
   /** the backend's active alarms: which failed process is history */
   alarms?: Alarm[];
   stale: boolean;
+  isac: boolean;
 }) {
+  const what = isac ? "ISAC" : "RAN";
   const n = data.stacks.length;
-  const ok = data.stacks.filter(covered).length;
-  const running_ = data.stacks.filter((s) => s.deployed);
+  const ready = data.stacks.filter(covered);
+  const gaps = data.stacks.filter((s) => !covered(s));
+  const running = data.stacks.filter((s) => s.deployed);
   const active = jobs.find((j) => j.state === "running" || j.state === "orphaned");
   const last = jobs.find((j) => j.stack === stack?.name && j.state !== "running");
-  const up = (comps ?? []).filter((c) => c.state === "up").length;
-  const running = procs.filter((p) => p.state === "running").length;
+  const procsUp = procs.filter((p) => p.state === "running").length;
   // a failure a running process took over from is history (no alarm), as on the RAN overview
   const failedProcs = procs.filter((p) => p.state === "failed" && !replacementOf(p, procs, alarms)).length;
-  const counters: ConCounter[] = [
-    { key: "stacks", label: "stacks covered", value: n ? ok : null, of: n || null, tone: ok < n ? "warn" : "none", stale, title: "Stacks this tree can build: branch merged, configs present" },
+  const where = (s: Stack) => (placeText(s.placement) ? ` on ${placeText(s.placement)}` : "");
+  const title = active
+    ? `${doing(active.action)} ${active.stack}`
+    : stack && last?.state === "failed"
+      ? `The last ${actionName(last.action).toLowerCase()} of ${stack.name} failed`
+      : running.length === 1
+        ? `${running[0].name} is running${where(running[0])}`
+        : running.length
+          ? `${running.length} ${what} stacks are running`
+          : n
+            ? `No ${what} stack is running`
+            : `No ${what} stack found`;
+  // the recent jobs of the stacks on this view (the ISAC view counts only ISAC jobs)
+  const count = (st: JobState) => jobs.filter((j) => j.state === st && data.stacks.some((x) => x.name === j.stack)).length;
+  const jobParts = (["ok", "failed", "running", "cancelled", "orphaned", "lost"] as JobState[]).filter((st) => count(st)).map((st) => `${count(st)} ${JOB_WORD[st].toLowerCase()}`);
+  const names = (xs: Stack[]) => (xs.length === 1 ? xs[0].name : `${xs.slice(0, -1).map((x) => x.name).join(", ")} and ${xs[xs.length - 1].name}`);
+  const lines = [
+    running.length > 1 && `${running.map((s) => `${s.name}${where(s)}`).join(", ")}.`,
+    n > 0 && `${ready.length} of ${n} stacks can be deployed from this tree.${gaps.length ? ` ${names(gaps)} ${gaps.length === 1 ? "needs" : "need"} something first.` : ""}`,
+    !jobsRead ? "Reading the jobs…" : jobParts.length ? `Recent jobs: ${jobParts.join(", ")}.` : "No job has run yet.",
+  ];
+  const tallies: Tally[] = [
+    { k: "running", label: "Stacks running", n: running.length, tone: running.length ? "ok" : undefined, means: running.length ? "Listed under Running" : "Pick one below" },
+    { k: "ready", label: "Ready to deploy", n: n ? ready.length : null, means: `Out of ${n}`, title: "Stacks this tree can build: branch merged, configs present" },
     {
-      key: "job",
-      label: "job running",
-      value: null,
-      text: !jobsRead ? "—" : active ? active.action : "None",
-      tone: active?.state === "orphaned" ? "danger" : "none",
-      stale,
-      title: !jobsRead ? "Reading the jobs" : active ? `${active.action} of ${active.stack}, running ${dur(active)}` : "No job is running",
+      k: "job",
+      label: "Job running",
+      n: null,
+      text: !jobsRead ? "Reading" : active ? actionName(active.action) : "None",
+      tone: active?.state === "orphaned" ? "danger" : undefined,
+      means: active ? `${active.stack}, for ${dur(active)}` : last ? `Last for ${stack?.name}: ${JOB_WORD[last.state as JobState]?.toLowerCase() ?? last.state}` : undefined,
+      title: !jobsRead ? "Reading the jobs" : active ? `${actionName(active.action)} of ${active.stack}, running for ${dur(active)}` : "No job is running",
     },
     {
-      key: "comps",
-      label: stack ? `${stack.name} components up` : "components up",
-      value: comps?.length ? up : null,
-      of: comps?.length || null,
-      tone: comps?.length && up < comps.length ? "warn" : "none",
-      stale,
-    },
-    {
-      key: "last",
-      label: stack ? `last job of ${stack.name}` : "last job",
-      value: null,
-      text: !jobsRead ? "—" : last ? jobWord(last.state) : "None",
-      tone: last ? (last.state === "failed" || last.state === "orphaned" ? "danger" : last.state === "ok" ? "none" : "warn") : "none",
-      stale,
-      title: !jobsRead ? "Reading the jobs" : last ? `${last.action} ${agoS(last.started)}, took ${dur(last)}` : "No job for this stack yet",
-    },
-    {
-      key: "procs",
-      label: "running on the RAN host",
-      value: running,
-      stale,
-      tone: failedProcs ? "danger" : "none",
+      k: "procs",
+      label: "RAN processes",
+      n: procsUp,
+      tone: failedProcs ? "danger" : undefined,
+      means: failedProcs ? `Running on the RAN host, ${failedProcs} failed` : "Running on the RAN host",
       title: `RAN processes on the RAN backend's host${failedProcs ? `; ${failedProcs} failed, still listed` : ""}`,
     },
   ];
-  const title = active
-    ? `${active.action} of ${active.stack} running`
-    : stack && last?.state === "failed"
-      ? `The last ${last.action} of ${stack.name} failed`
-      : n
-        ? `${n} RAN ${n === 1 ? "stack" : "stacks"}, ${ok === n ? "all covered by this tree" : `${n - ok} with a gap`}`
-        : "No RAN stack found";
-  const count = (st: JobState) => jobs.filter((j) => j.state === st).length;
   return (
-    <Console
-      ran
-      label="TossiRAN at a glance"
+    <Summary
+      id="ran-deploy-head"
       title={lastKnown(title, stale)}
-      sub={<span className="t-mono t-ran-break">{data.tree}</span>}
-      side={stale ? "TOSSI RAN not answering" : undefined}
-      counters={counters}
-    >
-      <figure className="t-con__chart">
-        <figcaption className="t-con__chart-head">
-          <span className="t-con__chart-title">Running</span>
-          <span className="t-con__legend">{running_.length ? "open one" : ""}</span>
-        </figcaption>
-        {running_.length ? (
-          <ul className="t-con__cells t-ran-running">
-            {running_.map((s) => (
-              <li key={s.name} className={s.name === stack?.name ? "is-ok is-on" : "is-ok"}>
-                <button type="button" onClick={() => pick(s.name)} title={`Open ${s.name}: ${s.desc}`}>
-                  <i aria-hidden />
-                  <span>{s.name}</span>
-                  {s.placement && <span className="t-faint">{placeText(s.placement)}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="t-con__none">No stack deployed</div>
-        )}
-      </figure>
-      <ConCells
-        title="Stacks"
-        meta={`${ok} covered · ${n - ok} with a gap`}
-        cells={data.stacks.map((s) => ({
-          key: s.name,
-          label: s.name,
-          value: 1,
-          tone: s.error ? "danger" : covered(s) ? "ok" : "warn",
-          title: `${s.name}: ${s.error ? "cannot be read" : covered(s) ? "covered by this tree" : "gap in this tree"}`,
-        }))}
-      />
-      <ConShare
-        title="Recent jobs"
-        unit="jobs"
-        note={!jobsRead ? "Reading the jobs" : jobs.length ? undefined : "No job yet"}
-        parts={(["ok", "failed", "running", "cancelled", "orphaned", "lost"] as JobState[])
-          .map((st) => ({ key: st, label: JOB_WORD[st], value: count(st), tone: JOB_PART[st] }))
-          .filter((p) => p.value > 0 || p.key === "ok" || p.key === "failed")}
-      />
-      <ConCells
-        title={stack ? `${stack.name} components` : "Components"}
-        empty={comps ? "Not deployed" : compsFailed ? "Could not be read" : "Reading"}
-        cells={(comps ?? []).map((c) => ({ key: c.name, label: c.name, value: 1, tone: c.state === "up" && !stale ? "ok" : "idle", title: `${c.name}: ${c.state}` }))}
-      />
-    </Console>
+      lines={lines}
+      source={stale ? "TOSSI RAN is not answering. These are its last answers." : <>From the TOSSI RAN deploy agent. Stacks from <span className="t-mono">{data.tree}</span>.</>}
+      tallies={tallies}
+    />
   );
 }
 
 const PICK_KEY = "tossi-ran-deploy";
-// a server picked for TossiRAN that has no Kubernetes yet (the deploy installs it there first), kept in this browser
+// a server picked for TOSSI RAN that has no Kubernetes yet (the deploy installs it there first), kept in this browser
 const PENDING_KEY = "tossi-ran-pending-server";
 // "New deploy": nothing picked, the flowchart from the start (the tab opens on a running stack otherwise)
 const NEW = "__new__";
 
 type Place = { placement: Record<string, string>; splittable: boolean; servers: string[]; selected: string };
 
-/** The server TossiRAN deploys on, at the top of the tab as TossiCore has it: one tile per server the deploy agent
+/** The server TOSSI RAN deploys on, at the top of the tab as TOSSI Core has it: one tile per server the deploy agent
  *  reaches (its default for every stack), with its address and what already runs there; a CU/DU stack may put its CU
  *  and its DU on servers of their own. A running stack keeps its server until it is stopped. */
-/** Kubernetes on a server that has none, before a TossiRAN stack goes there, as a TossiCore deploy does it (operator
- *  2026-11-18: "like we have in the TossiCore section"): the deploy agent's own checks and kubeadm step, its progress
+/** Kubernetes on a server that has none, before a TOSSI RAN stack goes there, as a TOSSI Core deploy does it (operator
+ *  2026-11-18: "like we have in the TOSSI Core section"): the deploy agent's own checks and kubeadm step, its progress
  *  shown; then the server is the RAN deploy agent's and is picked. */
 async function kubeFirst(server: string, show: (lines: string[]) => void): Promise<void> {
   const r = await installKubernetes(server);
@@ -1122,12 +1066,12 @@ async function kubeFirst(server: string, show: (lines: string[]) => void): Promi
 
 type KubeRun = { server: string; lines: string[] } | null;
 
-/** The server TossiRAN deploys on, at the top of the tab as TossiCore has it: one tile per server the deploy agent
+/** The server TOSSI RAN deploys on, at the top of the tab as TOSSI Core has it: one tile per server the deploy agent
  *  reaches, with its address and what already runs there. One without Kubernetes is picked like any other: the deploy
  *  installs Kubernetes there first (kubeFirst). A CU/DU stack may put its CU and its DU on servers of their own where
  *  the RAN deploy agent keeps placements. A running stack keeps its server until it is stopped. */
 function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, setPending, kube }: { stack?: Stack; stacks: Stack[]; admin: boolean; why: string; onSaved: () => void; isac?: boolean; pending: string; setPending: (s: string) => void; kube: KubeRun }) {
-  const what = isac ? "ISAC" : "TossiRAN";
+  const what = isac ? "ISAC" : "TOSSI RAN";
   const tq = useRanPoll<{ targets: string[]; selected: string }>("/api/deploy/targets", 30000);
   const sites = useAgents().data?.sites ?? [];
   const [v, setV] = useState<Place | null>(null);
@@ -1152,7 +1096,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
   }, [name]);
   // the servers the RAN deploy agent deploys on (their Kubernetes): this server first, then the others by name
   const servers = [...(tq.data?.targets ?? v?.servers ?? [])].sort((x, y) => Number(y === "host") - Number(x === "host") || x.localeCompare(y));
-  // every other server the deploy agent reaches, as the TossiCore section lists them, with why one cannot be used
+  // every other server the deploy agent reaches, as the TOSSI Core section lists them, with why one cannot be used
   const dq = useQuery({ queryKey: ["deploy", "targets"], queryFn: getTargets, staleTime: 10000, refetchInterval: 30000 });
   const links = useQuery({ queryKey: ["deploy", "links"], queryFn: () => getLinks(), staleTime: 60000, refetchInterval: 120000 });
   const access = (n: string) => (links.data?.access ?? []).find((a) => a.server === n);
@@ -1161,7 +1105,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
   const site = (c: string) => (c === "host" ? sites.find((x) => x.host) : sites.find((x) => !x.host && (x.address === serverName(c) || x.key === c || x.id === c)));
   const label = (c: string) => (c === "host" ? "This server" : serverName(c));
   const address = (c: string) => (c === "host" ? site(c)?.address || "" : serverName(c));
-  // what already runs there: the TossiRAN stacks deployed on it, else a core or RAN TOSSI Agents find on it
+  // what already runs there: the TOSSI RAN stacks deployed on it, else a core or RAN TOSSI Agents find on it
   const runs = (c: string) => {
     const mine = stacks.filter((x) => x.deployed && Object.values(x.placement ?? {}).includes(c)).map((x) => x.name);
     if (mine.length) return `${what}: ${mine.join(", ")}`;
@@ -1197,7 +1141,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
   const put = (json: Record<string, string>) => run(async () => name && setV(await ranApi<Place>(`/api/deploy/stacks/${name}/placement`, { method: "PUT", json })));
   const where = pending
     ? label(pending)
-    : v && apart ? `CU on ${label(v.placement.cu)} · DU on ${label(v.placement.du)}` : current ? `${label(current)}${address(current) && current === "host" ? ` · ${address(current)}` : ""}` : "";
+    : v && apart ? `CU on ${label(v.placement.cu)}, DU on ${label(v.placement.du)}` : current ? `${label(current)}${address(current) && current === "host" ? ` (${address(current)})` : ""}` : "";
   const row = (part: "cu" | "du") =>
     v && (
       <div className="t-ranserver__row">
@@ -1212,9 +1156,12 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
       </div>
     );
   return (
-    <Card className="t-ranserver">
-      <CardHead title="Server" meta={where ? <>{what} deploys on <b>{where}</b></> : `Where ${what} runs`} />
-      <div className="t-card__body" style={{ display: "grid", gap: 14 }}>
+    <section className="t-core-sec t-ranserver" aria-labelledby="ran-server">
+      <div className="t-core-sec__head">
+        <h2 id="ran-server">Server</h2>
+        <p>{where ? <>{what} deploys on {where}.</> : `Where ${what} runs.`}</p>
+      </div>
+      <div className="t-core-sec__body" style={{ display: "grid", gap: 14 }}>
         <div className="t-choices">
           {servers.map((c) => (
             <button key={c} type="button" className={`t-choice${c === current ? " is-on" : ""}`} disabled={off} title={hint} onClick={() => void pick(c)}>
@@ -1268,17 +1215,17 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
             {apart && row("du")}
           </div>
         ) : isac ? null : (
-          <div className="t-faint">A CU/DU stack can also put its CU and its DU on different servers: pick one in the flowchart below.</div>
+          <div className="t-faint">A CU/DU stack can also put its CU and its DU on different servers: select one in the flowchart below.</div>
         )}
         {locked && <div className="t-faint">{`${stack?.name} runs on ${placeText(stack?.placement)} now: stop it to move it.`}</div>}
         {err && <div className="t-ran-where__err">{err}</div>}
       </div>
-    </Card>
+    </section>
   );
 }
-// TossiCore for this stack, before it is deployed (operator 2026-11-14: "when I deploy my gNB it should offer my
-// TossiCore, and the RAN deploy agent sets the gNB up for it"): every deployed TossiCore with the values the gNB gets
-// from it. One click sets the stack up through the TossiCore deploy agent (ranlink prepare: the route to the AMF, the
+// TOSSI Core for this stack, before it is deployed (operator 2026-11-14: "when I deploy my gNB it should offer my
+// TOSSI Core, and the RAN deploy agent sets the gNB up for it"): every deployed TOSSI Core with the values the gNB gets
+// from it. One click sets the stack up through the TOSSI Core deploy agent (ranlink prepare: the route to the AMF, the
 // N3 route through the core's server, SIMs for simulated UEs, its core settings saved); nothing is deployed until Deploy.
 const plmnText = (p?: string) => (p && p.length >= 5 ? `${p.slice(0, 3)}/${p.slice(3)}` : p || "-");
 const sdText = (d?: string) => (d && /^\d+$/.test(d) ? Number(d).toString(16).padStart(6, "0") : d || "-");
@@ -1316,20 +1263,20 @@ export function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin:
   };
   if (!stack || !(stack.needs ?? []).includes("core")) return null;
   // a stack that does not run is not connected to anything: its settings only say which core it will use
-  const state = inUse ? (stack.deployed === false ? "Set for TossiCore · not running" : "Connected")
-    : running ? "Connecting…" : cores.length ? "Not connected" : "No TossiCore yet";
+  const state = inUse ? (stack.deployed === false ? "Set for TOSSI Core, not running" : "Connected")
+    : running ? "Connecting…" : cores.length ? "Not connected" : "No TOSSI Core yet";
   return (
-    <section className={`t-corelink${inUse ? " is-on" : ""}`} aria-label={`Connect ${name} to TossiCore`}>
+    <section className={`t-corelink${inUse ? " is-on" : ""}`} aria-label={`Connect ${name} to TOSSI Core`}>
       <div className="t-corelink__head">
         <b className="t-corelink__title">
           <Icon.servers size={18} />
-          {name} → TossiCore
+          {name} → TOSSI Core
         </b>
         <span className={`t-corelink__state${inUse ? " is-on" : cores.length ? "" : " is-none"}`}>{state}</span>
       </div>
       {!inUse && cores.length > 0 && (
         <div className="t-corelink__what">
-          <b>Connect</b> checks the route to the AMF, routes the phones&apos; data (N3), adds SIMs for the simulated UEs and saves the core&apos;s settings for {name}. Nothing is deployed until you press Deploy.
+          <b>Connect</b> checks the route to the AMF, routes the phones&apos; data (N3), adds SIMs for the simulated UEs and saves the core&apos;s settings for {name}. Nothing is deployed until Deploy is pressed.
         </div>
       )}
       {q.isError ? (
@@ -1337,21 +1284,21 @@ export function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin:
       ) : !v ? (
         <div className="t-corelink__note">Reading the deployed cores…</div>
       ) : cores.length === 0 ? (
-        <div className="t-corelink__note">No TossiCore is deployed yet: deploy one (Deploy › TossiCore), or set the AMF and the rest in Configs for another core.</div>
+        <div className="t-corelink__note">No TOSSI Core is deployed yet: deploy one (Deploy › TOSSI Core), or set the AMF and the rest in Configs for another core.</div>
       ) : (
         cores.map((c) => (
           <div key={c.server} className="t-corelink__core">
             <div className="t-corelink__row">
               <span className="t-corelink__name">
                 <Icon.servers size={16} />
-                TossiCore on {c.where}
+                TOSSI Core on {c.where}
               </span>
               {!c.matches && (
                 <button
                   type="button"
                   className="t-btn t-btn--primary t-btn--sm"
                   disabled={!admin || running}
-                  title={!admin ? why : `Set ${name} up for TossiCore on ${c.where}`}
+                  title={!admin ? why : `Set ${name} up for TOSSI Core on ${c.where}`}
                   onClick={() => use(c.server)}
                 >
                   {running ? "Connecting…" : "Connect"}
@@ -1376,7 +1323,7 @@ export function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin:
             </dl>
             <div className="t-corelink__note">
               {c.matches
-                ? `${name} starts on this core when you deploy it.`
+                ? `${name} starts on this core when deployed.`
                 : c.same_server
                   ? "Same server: nothing to route."
                   : "Another server: the phones' data (N3) is routed through it."}
@@ -1384,7 +1331,7 @@ export function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin:
           </div>
         ))
       )}
-      {job && <Term text={job.lines.join("\n")} title={`Connecting ${name} to TossiCore`} state={job.state} />}
+      {job && <Term text={job.lines.join("\n")} title={`Connecting ${name} to TOSSI Core`} state={job.state} />}
       {(v?.errors ?? []).map((e) => (
         <div key={e} className="t-corelink__note">{e}</div>
       ))}
@@ -1394,7 +1341,7 @@ export function CoreLink({ stack, admin, why, onReady }: { stack?: Stack; admin:
 }
 
 // E2 to a Near-RT RIC for this stack (operator 2026-11-25: "when we deploy RAN we give it the E2 option, in a box like
-// TossiCore's"): off, any RIC (auto: also one deployed later, the stack then connects by itself) or one RIC the RAN
+// TOSSI Core's"): off, any RIC (auto: also one deployed later, the stack then connects by itself) or one RIC the RAN
 // deploy agent found (GET /api/deploy/e2). A running stack is redeployed when that changes what it connects to.
 type E2Ric = { name: string; context: string; addr: string; port: number; reach: string };
 type E2Stack = { stack: string; want: string; deployed: boolean; ric: { name: string; addr: string; port: number } | null; connected_to: string | null; step: string };
@@ -1444,7 +1391,7 @@ function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: str
         <div className="t-ran-where__err">{(q.error as Error).message}</div>
       ) : !on ? (
         <div className="t-corelink__note">
-          {rics.length ? `${rics.length === 1 ? "A Near-RT RIC runs" : `${rics.length} Near-RT RICs run`}: tick E2 and choose the one ${name} connects to.` : "No Near-RT RIC runs yet: deploy one (Tossi NRT RIC › Deploy), then choose it here."}
+          {rics.length ? `${rics.length === 1 ? "A Near-RT RIC runs" : `${rics.length} Near-RT RICs run`}: tick E2 and choose the one ${name} connects to.` : "No Near-RT RIC runs yet: deploy one (TOSSI NRT RIC › Deploy), then choose it here."}
         </div>
       ) : (
         <>
@@ -1462,7 +1409,7 @@ function E2Link({ stack, admin, why }: { stack?: Stack; admin: boolean; why: str
                 {st?.connected_to ? ` (it stays on ${st.connected_to} until then)` : ""}.{" "}
               </>
             )}
-            {!rics.length && "No Near-RT RIC runs yet: deploy one (Tossi NRT RIC › Deploy), then choose it here. "}
+            {!rics.length && "No Near-RT RIC runs yet: deploy one (TOSSI NRT RIC › Deploy), then choose it here. "}
             E2 agents of the CU-CP, DU and CU-UP, with measurements (KPM) and control (RC).{" "}
             {st?.deployed ? `Choosing a RIC redeploys ${name} once to connect (its gNB restarts).` : ""}
           </div>
@@ -1553,7 +1500,7 @@ const RADIOS: { key: Radio; label: string; hint: string }[] = [
     hint: "a commercial O-RU over O-RAN 7.2 fronthaul",
   },
   { key: "sdr", label: "SDR", hint: "a USRP or ZeroMQ" },
-  { key: "rfsim", label: "SIMULATION", hint: "RFSIM: simulated radio and UEs" },
+  { key: "rfsim", label: "Simulation", hint: "RFSIM: simulated radio and UEs" },
 ];
 const ARCHS: { key: Arch; label: string; hint: string }[] = [
   { key: "mono", label: "Monolithic", hint: "one gNB process" },
@@ -1584,7 +1531,7 @@ const TREE: Record<Radio, { mono: Opt[]; cudu: Opt[]; l1: L1[] }> = {
 const L1S: Record<L1, { label: string; hint: string }> = {
   tossi: { label: "TOSSI", hint: "TOSSI L1 (odu_low)" },
   oai: { label: "OAI", hint: "OAI L1" },
-  aerial: { label: "AERIAL", hint: "NVIDIA Aerial L1 on the GPU" },
+  aerial: { label: "Aerial", hint: "NVIDIA Aerial L1 on the GPU" },
 };
 const L1_ACCELS: Accel[] = ["vanilla", "acc100", "gpu-acc"];
 /** The NTN runs of this tree (all on the rfsim gNB image): their configs (configs/ntn), and whether the LEO tracker
@@ -1612,7 +1559,7 @@ const NTNS: Record<
     tracker: true,
   },
   "ho-intra": {
-    label: "LEO HO · intra-gNB",
+    label: "LEO HO (intra-gNB)",
     hint: "one gNB flying two satellites: satellite switch with re-sync (Rel-18)",
     configs: [
       LEO,
@@ -1622,7 +1569,7 @@ const NTNS: Record<
     tracker: true,
   },
   "ho-inter": {
-    label: "LEO HO · inter-gNB",
+    label: "LEO HO (inter-gNB)",
     hint: "two gNBs, one satellite each: inter-satellite handover",
     configs: [
       LEO,
@@ -1701,35 +1648,35 @@ const REFS: Record<string, [string, string][]> = {
   "commercial/mono/gpu-acc": [["gNB", "gpu_inline_acc_gnb.yml"]],
   "commercial/cudu/vanilla": [
     ["CU", "cu.yml"],
-    ["DU · LiteOn", "demo_sf10.yaml"],
+    ["DU (LiteOn)", "demo_sf10.yaml"],
   ],
   "commercial/cudu/fapi/tossi": [
     ["CU", "cu.yml"],
-    ["L1 · odu_low", "odu_low_xfapi.yaml"],
-    ["L2 · odu_high", "odu_high_xfapi.yaml"],
+    ["L1 (odu_low)", "odu_low_xfapi.yaml"],
+    ["L2 (odu_high)", "odu_high_xfapi.yaml"],
   ],
   "commercial/cudu/fapi/oai": [
     ["CU", "cu.yml"],
-    ["L2 · odu_high", "ocudu_xfapi_oai.yaml"],
+    ["L2 (odu_high)", "ocudu_xfapi_oai.yaml"],
   ],
   "commercial/cudu/fapi/aerial": [
     ["CU", "cu.yml"],
-    ["L2 · odu_high", "aerial_l1_xfapi_ocudu_l2.yaml"],
+    ["L2 (odu_high)", "aerial_l1_xfapi_ocudu_l2.yaml"],
   ],
   "sdr/mono/vanilla": [
     ["B200", "gnb_rf_b200_tdd_n78_20mhz.yml"],
     ["N310", "gnb_rf_n310_fdd_n3_20mhz.yml"],
-    ["B210 · srsUE", "gnb_rf_b210_fdd_srsUE.yml"],
+    ["B210 (srsUE)", "gnb_rf_b210_fdd_srsUE.yml"],
     ["ZMQ", "config.yaml"],
   ],
   "sdr/cudu/vanilla": [
     ["CU", "cu.yml"],
-    ["DU · B200", "du_rf_b200_tdd_n78_20mhz.yml"],
-    ["DU · ZMQ", "du_liteon_zmq.yaml"],
+    ["DU (B200)", "du_rf_b200_tdd_n78_20mhz.yml"],
+    ["DU (ZMQ)", "du_liteon_zmq.yaml"],
   ],
   "rfsim/mono/vanilla": [
     ["gNB", "gnb_rfsim.yaml"],
-    ["gNB · 100 MHz", "gnb_rfsim_100mhz.yaml"],
+    ["gNB (100 MHz)", "gnb_rfsim_100mhz.yaml"],
     ["HO gNB 1", "gnb1_rfsim_ho_tossicore.yaml"],
     ["HO gNB 2", "gnb2_rfsim_ho_tossicore.yaml"],
   ],
@@ -1748,12 +1695,12 @@ const AI_REFS: Record<Ai, [string, string][]> = {
   "ml-mcs": [["ML UL MCS", "ml_mcs_example.yaml"]],
   "ml-bsr": [
     ["ML BSR", "bsr_ml_example.yaml"],
-    ["ML BSR · DU", "du_bsr_ml_e2e.yaml"],
+    ["ML BSR (DU)", "du_bsr_ml_e2e.yaml"],
   ],
-  csi: [["Predictive CSI · DU", "csi_ml_example.yaml"]],
+  csi: [["Predictive CSI (DU)", "csi_ml_example.yaml"]],
   slice: [
     ["Slicing", "slicing.yml"],
-    ["Slice-ML · DU", "slicemanager.yaml"],
+    ["Slice-ML (DU)", "slicemanager.yaml"],
   ],
 };
 const refsOf = (p: Path) => [
@@ -1852,23 +1799,16 @@ function Choice({
   return (
     <button
       type="button"
-      className={`t-choice t-choice--rich${on ? "is-on" : ""}`}
+      className={`t-choice t-choice--rich${on ? " is-on" : ""}`}
       aria-pressed={on}
       onClick={onClick}
     >
       <span className="t-choice__mark" aria-hidden>
         <Icon.check size={13} />
       </span>
-      <b>
-        {title}
-        {note && (
-          <span
-            className="t-faint"
-            style={{ fontWeight: 500 }}
-          >{` · ${note}`}</span>
-        )}
-      </b>
+      <b>{title}</b>
       <span>{text}</span>
+      {note && <State tone={note === "ready" ? "ok" : "warn"}>{note === "ready" ? "Ready" : "Needs something first"}</State>}
     </button>
   );
 }
@@ -1918,17 +1858,17 @@ const ROWS: {
 }[] = [
   {
     key: "radio",
-    label: "RADIO",
+    label: "Radio",
     keys: RADIOS.map((r) => r.key),
     info: info(Object.fromEntries(RADIOS.map((r) => [r.key, r]))),
   },
   {
     key: "arch",
-    label: "SPLIT",
+    label: "Split",
     keys: ARCHS.map((a) => a.key),
     info: info(Object.fromEntries(ARCHS.map((a) => [a.key, a]))),
   },
-  { key: "option", label: "OPTION", keys: Object.keys(OPTS), info: info(OPTS) },
+  { key: "option", label: "Option", keys: Object.keys(OPTS), info: info(OPTS) },
   { key: "ntn", label: "NTN", keys: Object.keys(NTNS), info: info(NTNS) },
   { key: "l1", label: "L1", keys: Object.keys(L1S), info: info(L1S) },
   { key: "l1_accel", label: "TOSSI L1", keys: L1_ACCELS, info: info(OPTS) },
@@ -1951,7 +1891,7 @@ function Grafana({ stacks }: { stacks: Stack[] }) {
   const g = stacks.find((x) => x.name === GRAFANA_STACK);
   return (
     <span className="t-ran-viz">
-      <span className="t-faint">Grafana · gNB metrics</span>
+      <span className="t-faint">Grafana, gNB metrics</span>
       {g ? (
         <button
           type="button"
@@ -1992,7 +1932,7 @@ function Grafana({ stacks }: { stacks: Stack[] }) {
   );
 }
 
-/** The TossiRAN stack picker: the flowchart as a grid; once the picks leave one path, the images it runs, the stacks
+/** The TOSSI RAN stack picker: the flowchart as a grid; once the picks leave one path, the images it runs, the stacks
  *  that deploy it, whether this tree can, and the actions. `details` shows under it once a stack is picked. */
 export function StackPicker({
   stacks,
@@ -2002,15 +1942,23 @@ export function StackPicker({
   details,
   core,
   footer,
+  head,
+  title = "TOSSI RAN",
+  meta = "Pick options to narrow down the stacks",
 }: {
+  /** the card's heading and note (the RAN Deploy page names it for what it does) */
+  title?: string;
+  meta?: string;
   stacks: Stack[];
   sel?: Stack;
   pick: (name: string) => void;
   actions: ReactNode;
   details: ReactNode;
   core?: ReactNode;
-  /** drawn inside the card, under the tree (the Deploy page's TossiRAN configs, Q178) */
+  /** drawn inside the card, under the tree (the Deploy page's TOSSI RAN configs, Q178) */
   footer?: ReactNode;
+  /** the card head's right side in place of New deploy (the Deploy page: the RAN's server) */
+  head?: ReactNode;
 }) {
   const paths = new Map(stacks.map((s) => [s.name, pathOf(s)]));
   const [p, setP] = useState<Sel>({});
@@ -2098,14 +2046,15 @@ export function StackPicker({
     <>
       <Card>
         <CardHead
-          title="TossiRAN"
-          meta="Pick any choice: its branch of the flowchart lights up"
+          title={title}
+          meta={meta}
           actions={
-            sel && (
+            head ??
+            (sel && (
               <button type="button" className="t-btn t-btn--primary t-btn--sm" onClick={() => pick(NEW)}>
                 New deploy
               </button>
-            )
+            ))
           }
         />
         <div className="t-card__body" style={{ display: "grid", gap: 18 }}>
@@ -2179,7 +2128,7 @@ export function StackPicker({
                       {tracker && (
                         <span className="t-ran-viz">
                           <span className="t-faint">
-                            LEO tracker · satellites, switches, handovers, UE
+                            LEO tracker: satellites, switches, handovers, UE
                           </span>
                           <a
                             className="t-btn t-btn--sm"
@@ -2232,7 +2181,7 @@ export function StackPicker({
               {on && (
                 <>
                   {core}
-                  <b>Can this tree deploy {on.name}?</b>
+                  <b>Can {on.name} be deployed?</b>
                   <div
                     className={`t-banner ${on.error ? "t-banner--down" : gaps.length ? "t-banner--warn" : "t-banner--ok"}`}
                   >
@@ -2256,14 +2205,14 @@ export function StackPicker({
   );
 }
 
-// What runs now, at the top of the page as TossiCore has it (operator 2026-11-25: "when my stack is running in RAN, ISAC,
+// What runs now, at the top of the page as TOSSI Core has it (operator 2026-11-25: "when my stack is running in RAN, ISAC,
 // SMO or Near-RT RIC, show at the top that it runs, like in core"): one row per deployed stack; a row opens that stack
 // below (its components, logs and Stop).
 type RunningRan = { stack: string; group: string; server: string; address: string; state: string };
 
 /** Every RAN and ISAC stack that runs, on any server the RAN deploy agent reaches. Every row opens its stack (Q128,
  *  operator 2026-11-29: "click it and go to the page that deployed it, to stop it"): its server is selected in the RAN
- *  deploy agent, its tab (TossiRAN or ISAC) opened and the stack picked there, so Stop is right below. */
+ *  deploy agent, its tab (TOSSI RAN or ISAC) opened and the stack picked there, so Stop is right below. */
 function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target: string; isac: boolean; onOpen: (name: string) => void }) {
   const q = useRanPoll<{ running: RunningRan[] }>("/api/deploy/running", 15000);
   const refresh = useRanRefresh();
@@ -2288,7 +2237,7 @@ function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target:
   const rows: RunRow[] = (q.data?.running ?? []).map((r) => ({
     key: `${r.server}/${r.stack}`,
     what: r.stack,
-    kind: r.group === "ISAC" ? "ISAC" : "TossiRAN",
+    kind: r.group === "ISAC" ? "ISAC" : "TOSSI RAN",
     // the server's address (a context named 192-168-1-11 is 192.168.1.11), never "this server"
     where: r.address || (/^\d{1,3}(-\d{1,3}){3}$/.test(r.server) ? r.server.replace(/-/g, ".") : r.server),
     state: r.state,
@@ -2296,9 +2245,61 @@ function RanRunning({ stacks, target, isac, onOpen }: { stacks: Stack[]; target:
   }));
   return (
     <>
-      <RunningCard rows={rows} loading={!q.data && !q.isError} empty="No RAN or ISAC stack runs on any server. Pick one below and deploy it." />
+      <RunTable rows={rows} loading={!q.data && !q.isError} note="Every RAN and ISAC stack the RAN deploy agent runs, on any server." empty="No RAN or ISAC stack runs on any server. Choose one below and deploy it." />
       {err && <ErrLine text={err} />}
     </>
+  );
+}
+
+// a running stack's state as a dot and a word
+const RUN_DOT: Record<string, "ok" | "warn" | "danger"> = { running: "ok", healthy: "ok", deployed: "ok", partial: "warn", degraded: "warn", deploying: "warn", starting: "warn", failing: "danger", failed: "danger" };
+const cap1 = (t: string) => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+
+/** What runs, as the Core pages list it: one row per stack, Open shows it below (its components, logs and Stop). */
+function RunTable({ rows, loading, note, empty }: { rows: RunRow[]; loading?: boolean; note: string; empty: ReactNode }) {
+  return (
+    <section className="t-alm-list t-core-sec" aria-labelledby="ran-running">
+      <div className="t-core-sec__head">
+        <h2 id="ran-running">Running</h2>
+        <p>{note}</p>
+      </div>
+      {loading ? (
+        <p className="t-core-sec__foot">Reading what runs…</p>
+      ) : !rows.length ? (
+        <p className="t-core-sec__foot">{empty}</p>
+      ) : (
+        <div className="t-alm-scroll">
+          <table className="t-alm-table">
+            <thead>
+              <tr>
+                <th scope="col">Stack</th>
+                <th scope="col">Part of</th>
+                <th scope="col">Server</th>
+                <th scope="col">State</th>
+                <th scope="col"><span className="u-off-screen">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.key}>
+                  <td><b>{r.what}</b></td>
+                  <td>{r.kind}</td>
+                  <td className="t-mono">{r.where}</td>
+                  <td><State tone={RUN_DOT[r.state] ?? "idle"}>{cap1(r.state)}</State></td>
+                  <td className="t-cd-acts">
+                    {r.onOpen && (
+                      <button type="button" className="t-btn t-btn--sm" onClick={r.onOpen} title={`Show ${r.what} below: its components, logs and Stop`}>
+                        Open
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -2312,23 +2313,23 @@ function RanSeen() {
       .filter((k) => (k.id === "tossiran" || k.id === "ocudu") && (k.count ?? 0) > 0)
       .map((k) => ({
         key: `${x.address}/${k.id}`,
-        what: `${k.name} · ${k.running}/${k.count} pods`,
-        kind: "seen by TOSSI Agents",
+        what: `${k.name}, ${k.running} of ${k.count} pods`,
+        kind: "Seen by TOSSI Agents",
         where: x.address,
         state: k.running === k.count ? "running" : "partial",
       })));
-  return <RunningCard rows={rows} empty="TOSSI Agents see no RAN stack running on the servers they watch." />;
+  return <RunTable rows={rows} note="The RAN stacks TOSSI Agents find on the servers they watch." empty="TOSSI Agents see no RAN stack running on the servers they watch." />;
 }
 
 /** The ISAC deploy page's picker: its stacks as a list (the radio/split flowchart does not describe them), and the
  *  picked stack's gaps and actions. */
-function IsacPicker({ stacks, sel, pick, actions, details, core }: { stacks: Stack[]; sel?: Stack; pick: (name: string) => void; actions: ReactNode; details: ReactNode; core?: ReactNode }) {
+function IsacPicker({ stacks, sel, pick, actions, details, core, title = "ISAC stacks", meta }: { stacks: Stack[]; sel?: Stack; pick: (name: string) => void; actions: ReactNode; details: ReactNode; core?: ReactNode; title?: string; meta?: string }) {
   const on = sel && stacks.some((s) => s.name === sel.name) ? sel : undefined;
   const gaps = on ? gapsOf(on) : [];
   return (
     <>
       <Card>
-        <CardHead title="ISAC stacks" />
+        <CardHead title={title} meta={meta} />
         <div className="t-card__body t-ran-stack">
           {stacks.length ? (
             <div className="t-choices">
@@ -2358,6 +2359,15 @@ function IsacPicker({ stacks, sel, pick, actions, details, core }: { stacks: Sta
 }
 
 /** The RAN tab of the Deploy page. */
+/** the stack section's note: its components and its last job */
+function stackNote(comps: Comp[] | undefined, last?: Job) {
+  const up = comps?.filter((c) => c.state === "up").length ?? 0;
+  return [
+    comps ? (comps.length ? `${up} of ${comps.length} components up.` : "Not deployed.") : "",
+    last ? `Last job: ${actionName(last.action).toLowerCase()}, ${jobWord(last.state).toLowerCase()} ${agoS(last.started)}.` : "No job yet.",
+  ].filter(Boolean).join(" ");
+}
+
 function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean }) {
   useNow(1000);
   const { admin, why } = useRanAdmin();
@@ -2402,8 +2412,8 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
   const data = stacksQ.data;
   const jobs = jobsQ.data ?? [];
   const jobsRead = !!jobsQ.data;
-  // ISAC › ISAC deploy has the ISAC stacks, Deploy › TossiRAN the rest
-  // (the UE simulator's own stack is deployed from TossiRAN, UE simulator)
+  // ISAC › ISAC deploy has the ISAC stacks, Deploy › TOSSI RAN the rest
+  // (the UE simulator's own stack is deployed from TOSSI RAN, UE simulator)
   const stacks = (data?.stacks ?? []).filter((s) => (s.group === "ISAC") === isac && s.group !== "UE simulator");
   const stack = sel === NEW ? undefined : (stacks.find((s) => s.name === sel) ?? stacks.find((s) => s.deployed) ?? stacks[0]);
   type NtnPass = { phase: "in view" | "over" | "waiting" | "unknown"; words: string; elevation?: number | null; ue?: string | null };
@@ -2418,10 +2428,10 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
   const start = async (a: Action) => {
     if (!stack) return;
     setErr("");
-    // a server picked that has no Kubernetes yet: deploying installs it there first, as a TossiCore deploy does; a check
+    // a server picked that has no Kubernetes yet: deploying installs it there first, as a TOSSI Core deploy does; a check
     // alone changes nothing on it
     if (pending && a.key === "check") {
-      setErr(`${serverName(pending)} has no Kubernetes yet: use Check, pull & deploy.`);
+      setErr(`${serverName(pending)} has no Kubernetes yet: use Check, pull and deploy.`);
       return;
     }
     setStarting(a.key);
@@ -2446,7 +2456,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
       .then(refresh)
       .catch((e: Error) => setErr(e.message));
 
-  const head = <><PageHead title="Deploy" /><PlanBanner parts={["TOSSI RAN", "CORE-RAN LINK", "E2 RAN-RIC"]} name="TossiRAN" /></>;
+  const head = <><PageHead title="Deploy" sub={isac ? "Choose an ISAC stack, check that it can run, and deploy it to a server." : "Choose a RAN stack, check that it can run, and deploy it to a server."} /><PlanBanner parts={["TOSSI RAN", "CORE-RAN LINK", "E2 RAN-RIC"]} name="TOSSI RAN" /></>;
   const PickerOf = isac ? IsacPicker : StackPicker;
   if (!data)
     return (
@@ -2454,10 +2464,10 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
         {head}
         {tabs}
         {/* Q124: with the RAN deploy agent off the page stays: its switch to turn it on, and where what runs is seen */}
-        <div className="t-grid t-ov-metrics">
+        <div className="t-core-agent">
         <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
           stopDetail="Deploying and stopping RAN stacks, their checks and the agent chat stop until it is started again; running stacks keep running." />
-      </div>
+        </div>
         {stacksQ.isError ? (
           <>
             <RanProblem error={stacksQ.error} what="RAN stacks" />
@@ -2478,32 +2488,28 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
     <>
       {head}
       {tabs}
-      <div className="t-grid t-ov-metrics">
+      <RanSummary
+        data={{ ...data, stacks }}
+        jobs={jobs}
+        jobsRead={jobsRead}
+        stack={stack}
+        procs={procsQ.data?.procs ?? []}
+        alarms={alarmsQ.data?.active}
+        stale={stacksQ.isError || jobsQ.isError}
+        isac={isac}
+      />
+      <div className="t-core-agent">
         <ServiceSwitch unit="tossi-ran-deploy" label="RAN deploy agent" what="the TOSSI RAN deploy agent" invalidate={["ran"]}
           stopDetail="Deploying and stopping RAN stacks, their checks and the agent chat stop until it is started again; running stacks keep running." />
       </div>
       <RanRunning stacks={stacks} target={(data?.tree ?? "").split(" · ").pop() ?? ""} isac={isac} onOpen={pick} />
-      <div style={{ marginBottom: 16 }}>
-        <RanServer stack={stack} stacks={stacks} admin={admin} why={why} onSaved={refresh} isac={isac} pending={pending} setPending={setPending} kube={kube} />
-      </div>
-      <RanStacksConsole
-        data={data && { ...data, stacks }}
-        jobs={jobs}
-        jobsRead={jobsRead}
-        stack={stack}
-        comps={comps}
-        compsFailed={compsQ.isError}
-        procs={procsQ.data?.procs ?? []}
-        alarms={alarmsQ.data?.active}
-        stale={stacksQ.isError || jobsQ.isError}
-        pick={pick}
-      />
+      <RanServer stack={stack} stacks={stacks} admin={admin} why={why} onSaved={refresh} isac={isac} pending={pending} setPending={setPending} kube={kube} />
       <RanStale show={stacksQ.isError || jobsQ.isError} at={(jobsQ.isError ? jobsQ : stacksQ).dataUpdatedAt} error={jobsQ.error ?? stacksQ.error} />
-      {/* no live region: its clock ticks every second; the console title says a job runs */}
+      {/* no live region: its clock ticks every second; the summary's title says a job runs */}
       {active && (
         <div className="t-ran-banner is-info">
-          <Pill tone="info">{`${active.action} · ${active.stack}`}</Pill>
-          <span className="t-muted">running {dur(active)}</span>
+          <State tone={JOB_DOT[active.state as JobState] ?? "warn"}>{`${actionName(active.action)} of ${active.stack}`}</State>
+          <span className="t-muted">{`running for ${dur(active)}`}</span>
           <span className="t-row" style={{ marginLeft: "auto" }}>
             {active.stack !== stack?.name && (
               <button
@@ -2520,7 +2526,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
             <ConfirmAction
               label="Cancel"
               yes="Yes, cancel the job"
-              question={`Cancel ${active.action} of ${active.stack}?`}
+              question={`Cancel ${actionName(active.action).toLowerCase()} of ${active.stack}?`}
               detail="A half-built or half-started stack stays as it is."
               disabled={!admin}
               title={why || undefined}
@@ -2530,11 +2536,12 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
         </div>
       )}
       {!stack && <ErrLine text={err} />}
-      {!admin && <div className="t-faint">{`${why} You can read the stacks, their jobs, logs and processes here; check, build, deploy, stop, cancel and config changes are for admins.`}</div>}
+      {!admin && <div className="t-faint">{`${why} Stacks, jobs, logs and processes are read-only here; check, build, deploy, stop, cancel and config changes require admin rights.`}</div>}
 
       <div className="t-ran-col">
-        <DeployAgentCard stack={sel || undefined} admin={admin} why={why} />
         <PickerOf
+          title={isac ? "Choose an ISAC stack" : "Choose a stack"}
+          meta="Pick options to narrow down the stacks."
           stacks={stacks}
           sel={stack}
           pick={pick}
@@ -2579,8 +2586,12 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
           }
           details={
             stack && (
-              <Card>
-                <div className="t-card__body t-ran-stack">
+              <section className="t-core-sec" aria-labelledby="ran-stack-sec">
+                <div className="t-core-sec__head">
+                  <h2 id="ran-stack-sec">{stack.name}</h2>
+                  <p>{stackNote(comps, stackJobs[0])}</p>
+                </div>
+                <div className="t-core-sec__body t-ran-stack">
                   <Seg options={isac ? ISAC_TABS : TABS} value={tab} onChange={setTab} />
                   {pass && (
                     <div className={`t-banner ${pass.phase === "over" ? "t-banner--warn" : pass.phase === "in view" ? "t-banner--ok" : ""}`} role="status" style={{ marginTop: 10 }}>
@@ -2644,15 +2655,13 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
                     ) : !stackJobs.length ? (
                       <Empty icon="clock" title="No jobs yet for this stack" />
                     ) : (
-                      <div className="t-ran-scroll">
-                        <table className="t-table">
+                      <div className="t-alm-scroll">
+                        <table className="t-alm-table">
                           <thead>
                             <tr>
-                              {["Action", "State", "Duration", "When", ""].map(
-                                (h) => (
-                                  <th key={h}>{h}</th>
-                                ),
-                              )}
+                              {["Action", "State", "Took", "Started", ""].map((h) => (
+                                <th key={h} scope="col">{h || <span className="u-off-screen">Run again</span>}</th>
+                              ))}
                             </tr>
                           </thead>
                           <tbody>
@@ -2660,17 +2669,15 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
                               const a = ACTIONS.find((y) => y.key === j.action);
                               return (
                                 <tr key={j.id}>
-                                  <td>{j.action}</td>
+                                  <td>{actionName(j.action)}</td>
                                   <td>
-                                    <Pill tone={jobTone(j.state)}>
-                                      {jobWord(j.state)}
-                                    </Pill>
+                                    <State tone={JOB_DOT[j.state as JobState] ?? "idle"}>{jobWord(j.state)}</State>
                                   </td>
                                   <td>{dur(j)}</td>
                                   <td title={fullTime(j.started)}>
                                     {agoS(j.started)}
                                   </td>
-                                  <td style={{ textAlign: "right" }}>
+                                  <td className="t-cd-acts">
                                     {a && (
                                       <RunButton
                                         a={a}
@@ -2693,18 +2700,19 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
                       </div>
                     ))}
                 </div>
-              </Card>
+              </section>
             )
           }
         />
       </div>
+      <DeployAgentCard stack={sel || undefined} admin={admin} why={why} />
     </>
   );
 }
 
 export function RanStacks({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean }) {
   return (
-    <div className="t-ran-tabs">
+    <div className="t-ran-tabs t-ran-deploy">
       <RanStacksView tabs={tabs} isac={isac} />
     </div>
   );

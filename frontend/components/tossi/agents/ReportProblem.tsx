@@ -33,7 +33,7 @@ export function ReportProblem({ agent, admin }: { agent: string; admin: boolean 
   return (
     <div>
       <div className="t-section-title">Report a problem to this agent</div>
-      <textarea className="t-input" rows={2} style={{ width: "100%" }} placeholder="What is happening, in your words (e.g. phones on the ISAC stack get no internet)"
+      <textarea className="t-input" rows={2} style={{ width: "100%" }} placeholder="Describe the problem (e.g. UEs on the ISAC stack have no data connectivity)"
         value={text} onChange={(e) => setText(e.target.value)} disabled={!admin} />
       <div className="t-row" style={{ gap: 8, marginTop: 6 }}>
         <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || !text.trim()} onClick={send}>Send to this agent</button>

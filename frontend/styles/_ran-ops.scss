@@ -14,8 +14,8 @@
     display: grid; gap: 16px; align-items: start;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   }
-  .t-ran-hint { margin: 0; font-size: 14.5px; line-height: 18px; color: var(--text-muted); }
-  .t-ran-summary { margin: 0; font-size: 14.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .t-ran-hint { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+  .t-ran-summary { margin: 0; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
   .t-ran-path { font-size: 13.5px; word-break: break-all; }
   .t-ran-using { font-size: 13px; color: var(--text-faint); word-break: break-all; }
   .t-ran-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
@@ -23,7 +23,7 @@
   /* checkbox with its words */
   .t-ran-check {
     display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer;
-    font-size: 15.5px; color: var(--ink);
+    font-size: 14px; color: var(--ink);
     input { width: 16px; height: 16px; margin: 0; }
   }
 
@@ -38,10 +38,6 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
     > .t-field { margin: 0; min-width: 0; }
   }
-  .t-ran-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .t-ran-chips__label { font-size: 13px; font-weight: 700; color: var(--text-muted); margin-right: 4px; }
-  // a layer with no data yet: dashed and quieter, and its title says so
-  .t-ran-chip--quiet { border-style: dashed; color: var(--text-muted); }
   .t-ran-toolbar { padding: 12px 16px; border-bottom: 1px solid var(--divider); }
 
   /* forms */
@@ -73,20 +69,6 @@
     max-height: 640px; overflow: auto;
     th { position: sticky; top: 0; z-index: 1; }
   }
-  .t-ran-telemetry {
-    tbody tr:not(.t-ran-telemetry__json) { cursor: pointer; }
-  }
-  .t-ran-telemetry__time { font-size: 13px; white-space: nowrap; }
-  .t-ran-telemetry__scope { font-size: 14.5px; color: var(--text-muted); white-space: nowrap; }
-  .t-ran-telemetry__summary { font-size: 14.5px; white-space: normal; min-width: 240px; }
-  .t-ran-telemetry__json > td { padding: 0 !important; height: auto; }
-  .t-ran-telemetry__json .t-term { border: 0; border-radius: 0; }
-  .t-ran-telemetry__json .t-term .t-term__body { max-height: 360px; font-size: 13.5px; }
-  .t-ran-layer {
-    display: inline-block; padding: 1px 7px; border-radius: var(--radius-sm);
-    border: 1.5px solid var(--border); background: var(--surface-muted); color: var(--heading);
-    font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; letter-spacing: 0.02em;
-  }
   .t-ran-readout {
     display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 10px;
     > div { display: flex; gap: 6px; align-items: baseline; }
@@ -94,25 +76,26 @@
     dd { margin: 0; font-weight: 700; color: var(--heading); font-variant-numeric: tabular-nums; }
   }
 
-  /* alarms */
-  .t-ran-alarms__status { color: var(--text-muted); white-space: nowrap; }
-  .t-ran-alarms__text { white-space: normal; min-width: 260px; font-weight: 600; }
-  .t-ran-alarms__count { margin-left: 8px; color: var(--text-faint); font-weight: 700; }
-  .t-ran-alarms__when { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-  .t-ran-alarms__cause { white-space: normal; min-width: 150px; color: var(--text-muted); }
+  /* Alarms & events: the list's actions at the right of its heading; why Clear history is off, under it */
+  .t-ran-alm .t-core-sec__head .t-ran-alm__act { display: flex; align-items: center; gap: 8px; margin-left: auto; align-self: center;
+    .t-btn { margin: 0; } }
+  .t-ran-alm__note { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--divider); font-size: 13px; color: var(--text-muted); }
+  /* one line a row, as a NOC's alarm list: the problem, its object, state, times and count in columns */
+  .t-ran-alm__table {
+    th { white-space: nowrap; }
+    > tbody > .t-ran-alm__row > td { padding-top: 8px; padding-bottom: 8px; vertical-align: middle; white-space: nowrap; }
+    .t-ran-alm__what { width: 100%; min-width: 240px; white-space: normal !important; }
+    .t-ran-alm__obj { font-size: 12.5px; }
+    .t-ran-alm__n { text-align: right; }
+  }
+  .t-ran-alm__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; border-top: 1px solid var(--divider); }
+  .t-ran-alm__keep { margin: 0; font-size: 13px; color: var(--text-muted); }
+  .t-ran-alm__pager { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; color: var(--text-muted);
+    .t-btn { margin: 0; } }
 
   /* log consoles: dark in both themes, the level as text and colour */
   .t-ran-log .t-term__body { height: 380px; max-height: none; }
-  .t-ran-log--tall .t-term__body { height: min(600px, 70vh); font-size: 13.5px; line-height: 1.55; }
   .t-ran-log .t-term__body:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .t-ran-log__line { white-space: pre-wrap; word-break: break-all; color: var(--term-fg); }
-  .t-ran-log__line.is-e { color: var(--term-bad); }
-  .t-ran-log__line.is-w { color: var(--term-warn, var(--term-fg)); }
-  .t-ran-log__line.is-d { color: var(--term-dim); }
-  .t-ran-log__time { color: var(--term-dim); }
-  .t-ran-log__layer { color: var(--term-run); font-weight: 700; }
-  .t-ran-log__level { font-weight: 700; }
-  .t-ran-log__dim { color: var(--term-dim); }
   .t-ran-ok { color: var(--term-ok); font-weight: 600; }
   .t-ran-bad { color: var(--term-bad); font-weight: 600; }
 
@@ -149,7 +132,7 @@
   }
   .t-ran-diag__node rect { fill: var(--surface-muted); stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .t-ran-diag__node.is-up rect { fill: var(--selected-tint); stroke: var(--selected); stroke-dasharray: none; }
-  .t-ran-diag__label { fill: var(--heading); font-size: 14.5px; font-weight: 800; }
+  .t-ran-diag__label { fill: var(--heading); font-size: 13px; font-weight: 800; }
   .t-ran-diag__sub { fill: var(--text-muted); font-size: 13px; font-family: var(--font-mono); }
   .t-ran-diag__name { fill: var(--heading); font-size: 13px; font-weight: 800; }
   .t-ran-diag__n2 { stroke: var(--border-strong); stroke-width: 2; stroke-dasharray: 5 4; }
@@ -173,3 +156,192 @@
   .t-ran-diag__ue.is-stopped .t-ran-diag__mark { fill: none; stroke: var(--idle-solid); stroke-width: 1.5; }
   .t-ran-diag__glyph { fill: none; stroke: var(--surface); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 }
+
+/* Logs (redesign 2026-12-06): a file list beside a light log viewer, and the layer telemetry table. One toolbar
+   pattern for both: the controls on one line, their names before them; the actions at its right. */
+.t-ran-ops {
+  .t-logs-tabs { margin: 16px 0 0; }
+  .t-logs-tabs + .t-core-sec, .t-logs-tabs + .t-core-sec + .t-core-sec { margin-top: 0; }
+  .t-logs-tabs + .t-core-sec { border-top: 0; }
+  .t-logs-sec__end { margin-left: auto; align-self: center; }
+
+  /* the toolbar */
+  .t-logs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; border-bottom: 1px solid var(--divider);
+    &.is-second { padding-top: 8px; padding-bottom: 8px; background: var(--surface-muted); }
+    .t-input { min-height: 32px; height: 32px; margin: 0; font-size: 13px; }
+    .t-btn { margin: 0; }
+    .t-ran-check { min-height: 32px; font-size: 13px; } }
+  .t-logs-bar__search { flex: 1 1 220px; max-width: 320px; }
+  .t-logs-bar__end { display: flex; align-items: center; gap: 8px 16px; margin-left: auto;
+    > select.t-input { width: auto; } }
+  .t-logs-bar__note { font-size: 13px; color: var(--text-muted); }
+  .t-logs-ctl { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-muted); white-space: nowrap;
+    select { width: auto; min-width: 0; max-width: 210px; } }
+  /* a site-wide rule keeps paragraphs to 80 characters: these are bars across their panel */
+  .t-logs-hint, .t-logs-foot, .t-logs-view__say, .t-logs-files__none, .t-logs-bar__note { max-width: none; }
+
+  /* the levels: one segmented control, each level's colour on its own button */
+  .t-logs-seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 4px; overflow: hidden;
+    button { min-height: 30px; margin: 0; padding: 0 12px; border: 0; border-left: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 13px; color: var(--text-muted); cursor: pointer;
+      &:first-child { border-left: 0; }
+      &:hover { background: var(--surface-hover); }
+      &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+      &.is-on { background: var(--selected-tint); color: var(--ink); font-weight: 600; }
+      &.is-on::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--text-faint); vertical-align: 1px; }
+      &.is-e.is-on::before { background: var(--danger-solid); }
+      &.is-w.is-on::before { background: var(--warn-solid); }
+      &.is-i.is-on::before { background: var(--info-solid); } } }
+
+  /* the layer chips */
+  .t-logs-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .t-logs-chips__k { margin-right: 4px; font-size: 13px; color: var(--text-muted); }
+  .t-logs-chips__all { margin: 0 0 0 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text-link); cursor: pointer; text-decoration: underline; }
+  .t-logs-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; margin: 0; padding: 0 9px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface);
+    font: inherit; font-size: 12.5px; color: var(--text-muted); cursor: pointer;
+    b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+    &:hover { border-color: var(--border-strong); color: var(--ink); }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    &.is-on { border-color: var(--selected); background: var(--selected-tint); color: var(--ink); b { color: var(--primary); } }
+    &.is-quiet { border-style: dashed; } }
+  .t-logs-hint { margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--divider); font-size: 13px; color: var(--warn-fg); background: var(--warn-bg); }
+
+  /* Log files: the list and the viewer side by side */
+  .t-logs__split { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 520px; }
+  .t-logs-files { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--divider); background: var(--surface-muted);
+    ul { margin: 0; padding: 4px 0; list-style: none; } li { margin: 0; padding: 0; } }
+  .t-logs-files__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 16px 10px; border-bottom: 1px solid var(--divider);
+    b { font-size: 13.5px; font-weight: 600; color: var(--heading); } span { font-size: 12.5px; color: var(--text-muted); } }
+  .t-logs-files__none { margin: 0; padding: 12px 16px; font-size: 13px; color: var(--text-muted); }
+  .t-logs-files__more { margin: 4px 16px 12px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--text-link); text-align: left; cursor: pointer; text-decoration: underline; }
+  .t-logs-file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; width: 100%; margin: 0; padding: 9px 16px 9px 13px; border: 0; border-left: 3px solid transparent;
+    background: none; font: inherit; text-align: left; cursor: pointer;
+    &:hover { background: var(--surface-hover); }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+    &.is-on { border-left-color: var(--selected); background: var(--surface); box-shadow: inset 0 1px 0 var(--divider), inset 0 -1px 0 var(--divider); } }
+  .t-logs-file__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .t-logs-file__size { font-size: 12.5px; color: var(--text-muted); text-align: right; }
+  .t-logs-file__kind { grid-column: 1 / -1; font-size: 12.5px; color: var(--text-muted); }
+  .t-logs-file__bar { grid-column: 1 / -1; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--divider);
+    i { display: block; height: 100%; border-radius: 2px; background: #8fa9bd; } }
+  .t-logs-file.is-on .t-logs-file__bar i { background: var(--primary); }
+
+  .t-logs-view { display: flex; flex-direction: column; min-width: 0; }
+  .t-logs-view__problem { padding: 16px; }
+  .t-logs-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; padding: 6px 16px; border-bottom: 1px solid var(--divider); font-size: 12.5px; color: var(--text-muted);
+    .t-btn { margin: 0; } .t-ran-check { min-height: 30px; font-size: 13px; } }
+  .t-logs-status__path { color: var(--ink); font-size: 12.5px; }
+
+  /* the lines: a light, ruled grid in Plex Mono; errors and warnings tinted, debug quieter */
+  .t-logs-lines { flex: none; height: clamp(420px, calc(100vh - 340px), 760px); overflow: auto; background: var(--surface); font-family: var(--font-mono); font-size: 12.5px; line-height: 20px;
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+  .t-logs-view__say { margin: 0; padding: 16px; font-family: var(--font-sans); font-size: 13px; color: var(--text-muted); }
+  .t-logs-line { display: grid; grid-template-columns: 96px 64px 72px minmax(0, 1fr); column-gap: 12px; padding: 1px 16px; border-bottom: 1px solid #f2f4f6; color: var(--ink);
+    > span { min-width: 0; }
+    &:hover { background: var(--surface-hover); }
+    &.is-head { position: sticky; top: 0; z-index: 1; padding-top: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border); background: var(--surface);
+      font-family: var(--font-sans); font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    &.is-plain { grid-template-columns: minmax(0, 1fr); }
+    &.is-e { background: #fdf2f2; box-shadow: inset 3px 0 0 var(--danger-solid); .t-logs-line__lv { color: var(--danger-fg); font-weight: 600; } }
+    &.is-w { background: #fdf8ec; box-shadow: inset 3px 0 0 var(--warn-solid); .t-logs-line__lv { color: var(--warn-fg); font-weight: 600; } }
+    &.is-d { color: var(--text-muted); }
+    mark { padding: 0 1px; border-radius: 2px; background: #fde68a; color: inherit; } }
+  .t-logs-line__t { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .t-logs-line__lv { color: var(--text-muted); }
+  .t-logs-line__layer { color: var(--primary); }
+  .t-logs-line__msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Layer telemetry: the table scrolls in its box, its head stays */
+  .t-logs-scroll { max-height: clamp(420px, calc(100vh - 300px), 760px); overflow: auto;
+    thead th { position: sticky; top: 0; z-index: 1; } }
+  .t-logs-tel {
+    > tbody > tr > td { padding-top: 7px; padding-bottom: 7px; vertical-align: middle; }
+    .t-logs-tel__t { width: 1%; white-space: nowrap; }
+    .t-logs-tel__layer { width: 1%; font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: var(--primary); white-space: nowrap; }
+    .t-logs-tel__scope { width: 1%; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+    .t-logs-tel__rec { font-size: 13px;
+      span { display: inline-block; margin-right: 18px; white-space: nowrap; }
+      span:first-child { font-weight: 600; } } }
+  .t-logs-json { max-height: 320px; margin: 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--divider); border-radius: 4px; background: var(--surface);
+    font-family: var(--font-mono); font-size: 12px; line-height: 18px; color: var(--ink); white-space: pre; }
+  .t-logs-foot { margin: 0; padding: 10px 16px; border-top: 1px solid var(--divider); font-size: 13px; color: var(--text-muted); }
+}
+
+/* UE simulator (redesign 2026-12-06): sections one under the other, 16 px apart; forms with their labels above; the
+   consoles on a light sheet, side by side. */
+.t-ran-ops {
+  .t-uesim { display: grid; gap: 16px; margin-top: 16px;
+    > .t-core-sec, > .t-uesim-cons > .t-core-sec, > .t-card { margin: 0; } }
+  .t-logs-tabs + .t-uesim, .t-logs-tabs + .t-uesim-err { margin-top: 16px; }
+  .t-uesim-err { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; .t-btn { margin: 0 0 0 auto; } }
+  .t-uesim__act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; align-self: center; .t-btn { margin: 0; } }
+  .t-uesim-pad { margin: 12px 16px; }
+  .t-uesim-quiet { margin: 0; font-size: 13px; color: var(--text-muted); max-width: none; }
+  .t-uesim-pad.t-uesim-quiet { margin: 14px 16px; }
+  .t-uesim-foot { margin: 0; padding: 10px 16px; border-top: 1px solid var(--divider); font-size: 13px; color: var(--text-muted); max-width: none; }
+  .t-uesim-aside { margin: 0; font-size: 13px; color: var(--text-muted); max-width: none; }
+
+  /* a field: its name above, its note under */
+  .t-uesim-f { display: grid; gap: 5px; align-content: start; width: 100%; max-width: none; min-width: 0; margin: 0;
+    > span { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 600; color: var(--heading); }
+    > small { font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+    .t-input { width: 100%; margin: 0; }
+    &.is-changed > span::after { content: "Changed"; margin-left: auto; font-size: 12px; font-weight: 400; color: var(--primary); } }
+  .t-uesim-f__reset { margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 400; color: var(--text-link); text-decoration: underline; cursor: pointer;
+    &:disabled { color: var(--text-disabled); cursor: default; } }
+
+  /* Run UEs: the three choices and Deploy on one line; Add and Remove under */
+  .t-uesim-run { display: grid; gap: 14px; }
+  .t-uesim-run__form { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(150px, 1fr) minmax(90px, 0.6fr) auto; gap: 12px 16px; align-items: end; }
+  .t-uesim-run__go { margin: 0; white-space: nowrap; }
+  .t-uesim-run__more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 14px; border-top: 1px solid var(--divider);
+    > .t-btn, > .t-uesim-confirm { margin-left: auto; } .t-btn { margin-top: 0; margin-bottom: 0; } }
+  .t-uesim-run__add { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted);
+    .t-input { width: 72px; margin: 0; } .t-btn { margin: 0; } }
+  .t-uesim-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--danger-fg); .t-btn { margin: 0; } }
+
+  /* why UEs are not attached: a checklist */
+  .t-uesim-why { margin: 0; padding: 0; list-style: none;
+    > li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--divider); }
+    > li:last-child { border-bottom: 0; }
+    b { display: block; font-size: 14px; font-weight: 600; color: var(--heading); }
+    p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink); max-width: 90ch; }
+    details { margin: 6px 0 0; padding: 0; font-size: 13px; }
+    li > div > :last-child { margin-bottom: 0; }
+    summary { color: var(--text-link); cursor: pointer; }
+    pre { margin: 6px 0 0; padding: 8px 10px; overflow-x: auto; border: 1px solid var(--divider); border-radius: 4px; background: var(--surface-muted); font-family: var(--font-mono); font-size: 12px; line-height: 18px; } }
+  .t-uesim-why__mark { width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: var(--danger-solid); }
+  .t-uesim-why__who { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 12.5px; color: var(--text-muted); }
+
+  .t-uesim-ho { display: grid; gap: 10px; }
+  .t-uesim-ho__row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: 14px; .t-btn { margin: 0; } }
+
+  /* the UEs: the test controls, then the table */
+  .t-uesim-tests { gap: 8px 14px; .t-input { height: 32px; min-height: 32px; padding-top: 5px !important; padding-bottom: 5px !important; font-size: 13px !important; }
+    > select.t-input { width: auto !important; } }
+  .t-uesim-tests__k { font-size: 13px; font-weight: 600; color: var(--heading); }
+  .t-uesim-tests input.t-mono { width: 150px; }
+  .t-uesim-tests__s { width: 64px; }
+  .t-uesim-table {
+    > tbody > tr > td { padding-top: 8px; padding-bottom: 8px; vertical-align: middle; white-space: nowrap; }
+    th.is-num, td.is-num { text-align: right; }
+    .t-uesim-table__name { font-weight: 600; }
+    .t-uesim-table__test { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--text-muted); &.is-bad { color: var(--danger-fg); } }
+    .t-uesim-table__act { width: 1%; text-align: right; .t-btn { margin: 0 0 0 6px; } } }
+
+  /* the consoles */
+  .t-uesim-cons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
+  .t-uesim-con .t-core-sec__head { min-height: 52px; }
+  .t-uesim-term { height: 360px; margin: 0; padding: 10px 16px; overflow: auto; background: var(--surface); border: 0; font-family: var(--font-mono); font-size: 12.5px; line-height: 20px; color: var(--ink);
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+
+  /* Config: fieldsets in a grid; the actions on a bar at the foot */
+  .t-uesim-cfg { display: grid; gap: 18px;
+    fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+    legend { margin: 0 0 10px; padding: 0; font-size: 14px; font-weight: 600; color: var(--heading); } }
+  .t-uesim-cfg__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px 20px; }
+  .t-uesim-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--divider); background: var(--surface-muted);
+    .t-btn { margin: 0; } }
+  .t-uesim-bar__end { margin-left: auto; }
+}
+

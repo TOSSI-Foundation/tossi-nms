@@ -4,13 +4,17 @@
 "use client";
 
 // TOSSI CORE › MCX (operator 2026-11-28: "run MCX only when someone explicitly does, give the path to access it and the
-// usernames and passwords"): TossiCore MCX started or stopped here (the core deploy agent runs its step alone), where a
+// usernames and passwords"): TOSSI Core MCX started or stopped here (the core deploy agent runs its step alone), where a
 // phone's TOSSI MCX app reaches it, and its users — one per SIM, a password made by the deploy agent and shown once
-// (never kept by the NMS). No TOSSI Agents needed.
-import { useEffect, useState } from "react";
+// (never kept by the NMS). No TOSSI Agents needed. Redesign 2026-12-05 (tossi-nms-ui-research/CORE-DESIGN.md): the
+// summary card, setting up a phone as three numbered steps, the users as a table.
+import { Fragment, useEffect, useState } from "react";
+import Link from "next/link";
 import QRCode from "qrcode";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardHead, Empty, PageHead, Pill } from "@/components/tossi/ui";
+import { Empty, PageHead } from "@/components/tossi/ui";
+import { Summary, type Tally } from "@/components/tossi/Summary";
+import { ConfirmBox } from "@/components/tossi/ran/Confirm";
 import { useAuth } from "@/utils/auth";
 import { apiGetAllSubscribersIds } from "@/utils/subscriberOperations";
 
@@ -40,9 +44,8 @@ async function post(path: string, body: unknown) {
 // the TOSSI MCX Android app, put next to the page by the NMS build (public/mcx/, Q100 operator 2026-11-28): app.json says
 // which file, its version, size and sha256. A phone opens the link (or scans the QR) without an NMS sign-in.
 type App = { file: string; version: string; size: number; sha256: string };
-
-function GetApp({ server }: { server?: string }) {
-  const q = useQuery<App | null>({
+const useApp = () =>
+  useQuery<App | null>({
     queryKey: ["mcx", "app"],
     queryFn: async () => {
       const r = await fetch("/mcx/app.json", { cache: "no-store" });
@@ -51,81 +54,87 @@ function GetApp({ server }: { server?: string }) {
     retry: false,
     staleTime: Infinity,
   });
-  const app = q.data;
-  const url = app && typeof window !== "undefined" ? `${window.location.origin}/mcx/${app.file}` : "";
+
+/** a QR code, dark on white in both themes (a phone camera reads that best) */
+function useQr(text: string, width: number, level: "L" | "M") {
   const [qr, setQr] = useState("");
   useEffect(() => {
-    if (!url) return;
-    // dark on white in both themes: a phone camera reads that best
-    QRCode.toDataURL(url, { margin: 1, width: 168, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }).then(setQr, () => setQr(""));
-  }, [url]);
+    if (!text) return;
+    QRCode.toDataURL(text, { margin: 1, width, errorCorrectionLevel: level, color: { dark: "#000000", light: "#ffffff" } }).then(setQr, () => setQr(""));
+  }, [text, width, level]);
+  return qr;
+}
+
+/** copies a text: the clipboard API where the page is a secure context, else the older copy of a selected field (the NMS
+ * on plain http has no clipboard API) */
+async function copyText(text: string) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const t = document.createElement("textarea");
+  t.value = text; t.style.position = "fixed"; t.style.opacity = "0";
+  document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t);
+}
+
+function InstallStep({ app, pending }: { app: App | null | undefined; pending: boolean }) {
+  const url = app && typeof window !== "undefined" ? `${window.location.origin}/mcx/${app.file}` : "";
+  const qr = useQr(url, 144, "M");
   return (
-    <Card>
-      <CardHead title="Get the app" meta={app ? `TOSSI MCX for Android · ${app.version}` : undefined} />
-      <div className="t-card__body">
-        {q.isPending ? (
-          <span className="t-faint">Reading…</span>
-        ) : !app ? (
-          <span className="t-faint">This NMS was built without the TOSSI MCX app.</span>
-        ) : (
-          <div className="t-row" style={{ gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
-            {qr && <img src={qr} width={168} height={168} alt="QR code of the app's download link" style={{ borderRadius: 6 }} />}
-            <div className="t-stack" style={{ gap: 8, minWidth: 0, flex: "1 1 260px" }}>
-              <span>On the phone, scan the code with the camera or open the link, then install the app (Android asks once to allow installs from the browser).</span>
-              <a className="t-mono" href={`/mcx/${app.file}`} style={{ wordBreak: "break-all" }}>{url}</a>
-              <span className="t-faint">{`${(app.size / 1e6).toFixed(1)} MB · sha256 ${app.sha256.slice(0, 16)}…`}</span>
-              {server && <span>Then connect the app to this site with its setup code (Connect a phone, below) and sign in with a user from the list.</span>}
-              <span className="t-faint">The phone must reach this NMS&apos;s address for the download.</span>
-            </div>
-          </div>
-        )}
-      </div>
-    </Card>
+    <li className="t-mcx-step">
+      <h3>Install the app</h3>
+      {pending ? (
+        <p>Checking for the app…</p>
+      ) : !app ? (
+        <p>This NMS was built without the TOSSI MCX app. Install it on the phone another way, then go to step 2.</p>
+      ) : (
+        <>
+          {qr && <img src={qr} width={144} height={144} alt="QR code of the app's download link" />}
+          <p>Scan the code with the phone&apos;s camera, or open the link on the phone. Android asks once to allow installs from the browser.</p>
+          <a className="t-mono t-mcx-link" href={`/mcx/${app.file}`}>{url}</a>
+          <p className="t-mcx-fine">
+            TOSSI MCX for Android {app.version}, {(app.size / 1e6).toFixed(1)} MB. SHA-256 {app.sha256.slice(0, 16)}…
+          </p>
+          <p className="t-mcx-fine">The phone must reach this NMS&apos;s address to download it.</p>
+        </>
+      )}
+    </li>
   );
 }
 
-/** The TOSSI MCX app's setup code for this site (1.0.0: one app for every site): a QR code the phone's camera opens in the
- * app, and the same code to paste. Nothing secret: the server's address and its public CA. The app asks the user to
- * confirm the server before it keeps it. */
-function ConnectPhone({ setup }: { setup: { code: string; link: string; server: string } }) {
-  const [qr, setQr] = useState("");
+function ConnectStep({ setup, running }: { setup?: View["setup"]; running: boolean }) {
+  const qr = useQr(setup?.link ?? "", 168, "L");   // level L: the CA makes the code long, a lower level keeps it readable
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    // dark on white in both themes; level L: the CA makes the code long, a lower level keeps the QR readable
-    QRCode.toDataURL(setup.link, { margin: 1, width: 240, errorCorrectionLevel: "L", color: { dark: "#000000", light: "#ffffff" } }).then(setQr, () => setQr(""));
-  }, [setup.link]);
   const copy = async () => {
+    if (!setup) return;
     try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(setup.code);
-      else {
-        // the NMS on plain http: no clipboard API there, the older copy of a selected text field
-        const t = document.createElement("textarea");
-        t.value = setup.code; t.style.position = "fixed"; t.style.opacity = "0";
-        document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t);
-      }
-      setCopied(true); setTimeout(() => setCopied(false), 2000);
-    } catch { setCopied(false); }
+      await copyText(setup.code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
   };
   return (
-    <Card>
-      <CardHead title="Connect a phone" meta={`setup code for ${setup.server}`} />
-      <div className="t-card__body">
-        <div className="t-row" style={{ gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
-          {qr && <img src={qr} width={240} height={240} alt="QR code of this site's setup code for the TOSSI MCX app" style={{ borderRadius: 6 }} />}
-          <div className="t-stack" style={{ gap: 8, minWidth: 0, flex: "1 1 260px" }}>
-            <span>With the app installed, scan this code with the phone&apos;s camera: the app opens and asks to connect to <span className="t-mono">{setup.server}</span>.</span>
-            <span className="t-faint">Or copy the setup code and paste it in the app (its first screen, or Change server on the sign-in screen).</span>
-            <textarea className="t-mono" readOnly value={setup.code} rows={3} style={{ width: "100%", fontSize: 11, resize: "vertical" }} onFocus={(e) => e.currentTarget.select()} />
-            <div><button type="button" className="t-btn t-btn--sm" onClick={copy}>{copied ? "Copied" : "Copy setup code"}</button></div>
-          </div>
-        </div>
-      </div>
-    </Card>
+    <li className="t-mcx-step">
+      <h3>Connect it to this site</h3>
+      {!running || !setup ? (
+        <p>{running ? "The setup code is not available yet." : "Available while MCX is running."}</p>
+      ) : (
+        <>
+          {qr && <img src={qr} width={168} height={168} alt="QR code of this site's setup code for the TOSSI MCX app" />}
+          <p>
+            With the app installed, scan this code with the phone&apos;s camera. The app opens and asks to connect to <span className="t-mono">{setup.server}</span>.
+          </p>
+          <p>Or copy the setup code and paste it in the app, on its first screen or under Change server.</p>
+          <button type="button" className="t-btn t-btn--sm" onClick={copy}>{copied ? "Copied" : "Copy setup code"}</button>
+        </>
+      )}
+    </li>
   );
 }
 
 /** "imsi-001010100007488" or "001010100007488" -> the 15 digits */
 export const imsiOf = (ueId: string) => ueId.replace(/^imsi-/, "");
+const simOf = (mcpttId: string) => mcpttId.replace(/^sip:/, "").split("@")[0];
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export function Mcx() {
   const auth = useAuth();
@@ -134,21 +143,24 @@ export function Mcx() {
     queryKey: ["deploy", "mcx"],
     queryFn: async () => {
       const r = await fetch("/api/deploy/mcx", { headers: { Authorization: "Bearer " + token() } });
-      if (!r.ok) throw new Error(`the core deploy agent answered ${r.status}`);
+      if (!r.ok) throw new Error(`The core deploy agent answered ${r.status}.`);
       return r.json();
     },
     refetchInterval: (qq) => (qq.state.data?.job?.state === "running" ? 3000 : 20_000),
     retry: false,
   });
   const subs = useQuery({ queryKey: ["mcx", "sims", auth.user?.authToken], queryFn: () => apiGetAllSubscribersIds(auth.user?.authToken ?? ""), enabled: !!auth.user?.authToken });
+  const app = useApp();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState<{ username: string; password: string } | null>(null);
   const [name, setName] = useState("");
   const [imsi, setImsi] = useState("");
   const [sure, setSure] = useState("");
+  const [stopping, setStopping] = useState(false);
   const v = q.data;
   const job = v?.job?.state === "running";
+  const running = !!v?.running;
 
   const act = async (f: () => Promise<unknown>) => {
     setErr("");
@@ -169,104 +181,183 @@ export function Mcx() {
       setSure("");
       if (action === "add") { setName(""); setImsi(""); }
     });
-  const used = new Set((v?.users ?? []).map((u) => u.mcpttId.replace(/^sip:/, "").split("@")[0]));
+  const users = v?.users ?? [];
+  const used = new Set(users.map((u) => simOf(u.mcpttId)));
   const sims = (subs.data ?? []).map((s) => imsiOf(s.ueId)).filter((x) => !used.has(x));
+
+  const title = q.isPending
+    ? "Reading MCX…"
+    : !v?.ok
+      ? "MCX state unknown"
+      : job
+        ? v.job?.want === "on" ? `MCX is starting on ${v.server}` : "MCX is stopping"
+        : running
+          ? `MCX is running on ${v.server}`
+          : "MCX is off";
+  const lines = [
+    q.isError && `The core deploy agent is not responding. ${(q.error as Error).message}`,
+    v && !v.ok && (v.why || "The core deploy agent did not say why."),
+    err && `The last action failed: ${err}`,
+    v?.job?.state === "failed" && `The last ${v.job.want === "on" ? "start" : "stop"} did not finish: ${v.job.why}`,
+    job && "This takes about a minute.",
+    running && v?.access && <>Phones sign in at <span className="t-mono">{v.access.sign_in}</span>.</>,
+    v?.ok && !running && !job && "Start MCX to give phones push-to-talk, messages and video over this core. It runs on the core's server. Its users and data are kept while it is off.",
+  ];
+  const tallies: Tally[] = v?.ok
+    ? [
+        { k: "users", label: "Users", n: users.length, means: "One per SIM" },
+        { k: "sims", label: "SIMs without a user", n: subs.data ? sims.length : null, means: "Can be given a user" },
+        { k: "app", label: "App for Android", n: null, text: app.data ? app.data.version : app.isPending ? "…" : "Not included", means: app.data ? "Download it below" : "In this NMS build" },
+      ]
+    : [];
+
+  const toggle = !v?.ok ? undefined : running || (job && v.job?.want === "on") ? (
+    <button type="button" className="t-btn" disabled={!admin || busy || job} aria-expanded={stopping} title={admin ? undefined : "Only an admin can start or stop MCX"} onClick={() => setStopping(!stopping)}>
+      Stop MCX
+    </button>
+  ) : (
+    <button type="button" className="t-btn t-btn--primary" disabled={!admin || busy || job} title={admin ? "Start MCX on this core. This takes about a minute." : "Only an admin can start or stop MCX"}
+      onClick={() => act(() => post("/mcx", { enabled: true }))}>
+      Start MCX
+    </button>
+  );
 
   return (
     <>
-      <PageHead title="MCX" sub="TossiCore MCX: mission-critical push-to-talk, messages, files and video for phones on this core. It runs only when it is turned on here." />
-      {q.isError && <div className="t-banner t-banner--warn">{(q.error as Error).message}</div>}
-      {v && !v.ok && <div className="t-banner t-banner--warn">{v.why}</div>}
-      {err && <div className="t-banner t-banner--warn">{err}</div>}
-      <Card>
-        <CardHead
-          title="Server"
-          meta={v?.ok ? <Pill tone={job ? "info" : v.running ? "ok" : "idle"} dot={false}>{job ? (v.job?.want === "on" ? "starting…" : "stopping…") : v.running ? "running" : "off"}</Pill> : undefined}
-          actions={v?.ok ? (
-            v.running || (job && v.job?.want === "on") ? (
-              <button type="button" className="t-btn t-btn--sm" disabled={!admin || busy || job} title={admin ? "Stop MCX; its users and data stay for the next start" : "Only an admin starts or stops MCX"}
-                onClick={() => act(() => post("/mcx", { enabled: false }))}>Stop MCX</button>
-            ) : (
-              <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || busy || job} title={admin ? "Start MCX on this core (about a minute)" : "Only an admin starts or stops MCX"}
-                onClick={() => act(() => post("/mcx", { enabled: true }))}>Start MCX</button>
-            )
-          ) : undefined}
+      <PageHead
+        title="MCX"
+        sub="Push-to-talk, messages, files and video for phones on TOSSI Core. MCX runs only while it is turned on here."
+        actions={
+          <>
+            <button type="button" className="t-btn" onClick={() => q.refetch()}>Refresh</button>
+            {toggle}
+          </>
+        }
+      />
+      {stopping && (
+        <ConfirmBox
+          question="Stop MCX?"
+          detail="Phones lose push-to-talk, messages and video until it is started again. Its users and data are kept."
+          yes="Yes, stop MCX"
+          onYes={() => { setStopping(false); act(() => post("/mcx", { enabled: false })); }}
+          onCancel={() => setStopping(false)}
         />
-        <div className="t-card__body t-stack" style={{ gap: 8 }}>
-          {v?.job?.state === "failed" && <div className="t-banner t-banner--warn">The last {v.job.want === "on" ? "start" : "stop"} did not complete: {v.job.why}</div>}
-          {v?.running && v.access ? (
-            <table className="t-table">
-              <tbody>
-                <tr><td>Sign-in (IdMS)</td><td className="t-mono">{v.access.sign_in}</td></tr>
-                <tr><td>SIP over TLS</td><td className="t-mono">{v.access.sip_tls}</td></tr>
-                <tr><td>SIP over UDP (the IMS path)</td><td className="t-mono">{v.access.sip_udp}</td></tr>
-                <tr><td>Domain</td><td className="t-mono">{v.access.domain}</td></tr>
-              </tbody>
-            </table>
-          ) : (
-            <div className="t-faint">{v?.ok ? "MCX is off. Start it to give phones push-to-talk, messages and video over this core; it runs on this core's server." : "Reading…"}</div>
-          )}
-          {v?.running && (
-            <div className="t-faint">
-              In the TOSSI MCX app on the phone: connect to <span className="t-mono">{v.access?.server}</span> with the setup code (Connect a phone,
-              below), then sign in with a user below. The phone must be on this core (its SIM in Subscribers) and reach the server&apos;s address.
+      )}
+      <Summary id="mcx-head" title={title} lines={lines} source="From the core deploy agent, every 20 seconds." tallies={tallies} />
+
+      <section className="t-core-sec" aria-labelledby="mcx-phone">
+        <div className="t-core-sec__head">
+          <h2 id="mcx-phone">Set up a phone</h2>
+          <p>Three steps on the phone. Its SIM must be in <Link href="/core/subscribers">Subscribers</Link>.</p>
+        </div>
+        <ol className="t-mcx-steps">
+          <InstallStep app={app.data} pending={app.isPending} />
+          <ConnectStep setup={v?.setup} running={running} />
+          <li className="t-mcx-step">
+            <h3>Sign in</h3>
+            {running ? (
+              <p>
+                Sign in with a user from the list below. The phone must reach <span className="t-mono">{v?.access?.server}</span>.
+              </p>
+            ) : (
+              <p>Available while MCX is running.</p>
+            )}
+          </li>
+        </ol>
+      </section>
+
+      {running && (
+        <section className="t-alm-list t-core-sec" aria-labelledby="mcx-users">
+          <div className="t-core-sec__head">
+            <h2 id="mcx-users">Users</h2>
+            <p>One user per SIM. The user&apos;s MCPTT ID comes from the SIM&apos;s IMSI.</p>
+          </div>
+          {made && (
+            <div className="t-banner" role="status">
+              Password for <b>{made.username}</b>: <span className="t-mono t-mcx-pw">{made.password}</span>. It is shown only this once, so give it to the user now.
             </div>
           )}
-        </div>
-      </Card>
-
-      <GetApp server={v?.running ? v.access?.server : undefined} />
-
-      {v?.running && v.setup && <ConnectPhone setup={v.setup} />}
-
-      {v?.running && (
-        <Card>
-          <CardHead title="Users" meta={`${v.users.length} user${v.users.length === 1 ? "" : "s"} · one per SIM`} />
-          <div className="t-card__body t-stack" style={{ gap: 10 }}>
-            {made && (
-              <div className="t-banner">
-                <b>{made.username}</b>: password <span className="t-mono" style={{ userSelect: "all" }}>{made.password}</span>. It is shown only this once: give it to the user now.
-              </div>
-            )}
-            {v.users.length === 0 ? (
-              <Empty icon="users" title="No user yet">Add one for a SIM below: its MCPTT ID comes from the SIM&apos;s IMSI.</Empty>
-            ) : (
-              <table className="t-table">
-                <thead><tr><th>User</th><th>MCPTT ID</th><th /></tr></thead>
+          {users.length === 0 ? (
+            <Empty icon="users" title="No users yet">Add a user for a SIM below.</Empty>
+          ) : (
+            <div className="t-alm-scroll">
+              <table className="t-alm-table">
+                <thead>
+                  <tr>
+                    <th scope="col">User</th>
+                    <th scope="col">SIM (IMSI)</th>
+                    <th scope="col">MCPTT ID</th>
+                    <th scope="col"><span className="u-off-screen">Actions</span></th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {v.users.map((u) => (
-                    <tr key={u.username}>
-                      <td className="t-mono">{u.username}</td>
-                      <td className="t-mono" style={{ fontSize: 12.5 }}>{u.mcpttId}</td>
-                      <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                        <button type="button" className="t-btn t-btn--sm" disabled={!admin || busy} onClick={() => user("passwd", u.username)}>New password</button>{" "}
-                        {sure === u.username ? (
-                          <>
-                            <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={busy} onClick={() => user("remove", u.username)}>Remove it</button>{" "}
-                            <button type="button" className="t-btn t-btn--sm" onClick={() => setSure("")}>Keep</button>
-                          </>
-                        ) : (
-                          <button type="button" className="t-btn t-btn--sm" disabled={!admin || busy} onClick={() => setSure(u.username)}>Remove</button>
-                        )}
-                      </td>
-                    </tr>
+                  {users.map((u) => (
+                    <Fragment key={u.username}>
+                      <tr>
+                        <td className="t-mono">{u.username}</td>
+                        <td className="t-mono">{simOf(u.mcpttId)}</td>
+                        <td className="t-mono">{u.mcpttId}</td>
+                        <td className="t-mcx-acts">
+                          <button type="button" className="t-btn t-btn--sm" disabled={!admin || busy} onClick={() => user("passwd", u.username)} title="Make a new password. The old one stops working.">
+                            New password
+                          </button>
+                          <button type="button" className="t-btn t-btn--sm t-btn--danger" disabled={!admin || busy} aria-expanded={sure === u.username} onClick={() => setSure(sure === u.username ? "" : u.username)}>
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                      {sure === u.username && (
+                        <tr className="t-mcx-confirm">
+                          <td colSpan={4}>
+                            <ConfirmBox
+                              question={`Remove ${u.username}?`}
+                              detail="The user can no longer sign in to MCX. The SIM stays in Subscribers and can be given a new user."
+                              yes="Yes, remove user"
+                              onYes={() => user("remove", u.username)}
+                              onCancel={() => setSure("")}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
-            )}
-            {admin && (
-              <div className="t-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <input className="t-input" style={{ width: 160 }} placeholder="username, e.g. alice" value={name} onChange={(e) => setName(e.target.value)} aria-label="Username" />
-                <select className="t-input" style={{ width: 220 }} value={imsi} onChange={(e) => setImsi(e.target.value)} aria-label="SIM">
-                  <option value="">its SIM (IMSI)…</option>
+            </div>
+          )}
+          {admin && (
+            <form className="t-core-sec__foot t-mcx-add" onSubmit={(e) => { e.preventDefault(); if (name.trim() && imsi) user("add", name.trim(), imsi); }}>
+              <label>
+                Username
+                <input className="t-input" placeholder="For example, alice" value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label>
+                SIM
+                <select className="t-input" value={imsi} onChange={(e) => setImsi(e.target.value)}>
+                  <option value="">Choose a SIM</option>
                   {sims.map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
-                <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={busy || !name.trim() || !imsi} onClick={() => user("add", name.trim(), imsi)}>Add user</button>
-                {subs.data && !sims.length && <span className="t-faint">Every SIM has a user: add a SIM in Subscribers first.</span>}
-              </div>
-            )}
+              </label>
+              <button type="submit" className="t-btn t-btn--primary" disabled={busy || !name.trim() || !imsi}>Add user</button>
+              {subs.data && !sims.length && <span>Every SIM has a user. Add a SIM in <Link href="/core/subscribers">Subscribers</Link> first.</span>}
+            </form>
+          )}
+        </section>
+      )}
+
+      {running && v?.access && (
+        <section className="t-core-sec" aria-labelledby="mcx-addr">
+          <div className="t-core-sec__head">
+            <h2 id="mcx-addr">Addresses</h2>
+            <p>Where phones reach MCX on this core.</p>
           </div>
-        </Card>
+          <dl className="t-core-sec__body t-mcx-addr">
+            <div><dt>Sign-in (IdMS)</dt><dd className="t-mono">{v.access.sign_in}</dd></div>
+            <div><dt>SIP over TLS</dt><dd className="t-mono">{v.access.sip_tls}</dd></div>
+            <div><dt>SIP over UDP (the IMS path)</dt><dd className="t-mono">{v.access.sip_udp}</dd></div>
+            <div><dt>Domain</dt><dd className="t-mono">{v.access.domain}</dd></div>
+          </dl>
+        </section>
       )}
     </>
   );

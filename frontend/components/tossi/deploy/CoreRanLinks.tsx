@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 "use client";
-// TossiCore and TossiRAN, connected or not: for every RAN stack running on a server and every TossiCore, the deploy
+// TOSSI Core and TOSSI RAN, connected or not: for every RAN stack running on a server and every TOSSI Core, the deploy
 // agent (ranlink.py) says whether they work together and, when they do not, what connecting them changes, on which
 // server, what the operator will notice (a gNB restart) and how the result is checked. Only an admin connects them.
-// Shown on both Deploy tabs (TossiCore and TossiRAN), so it is found whichever was deployed first.
+// Shown on both Deploy tabs (TOSSI Core and TOSSI RAN), so it is found whichever was deployed first.
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead } from "@/components/tossi/ui";
@@ -20,7 +20,7 @@ function ChangeTable({ o }: { o: LinkOffer }) {
   const groups: { where: string; rows: LinkRow[] }[] = [
     { where: `On ${o.ran.where}: ${o.ran.ue_only ? "the simulated UEs' settings" : "the gNB's settings"}`, rows: o.changes.ran.filter((r) => !r.same) },
     { where: `On ${o.ran.where}: its network`, rows: o.changes.network },
-    { where: `On ${o.core.where}: TossiCore`, rows: o.changes.core },
+    { where: `On ${o.core.where}: TOSSI Core`, rows: o.changes.core },
   ].filter((g) => g.rows.length);
   return (
     <div style={{ overflowX: "auto" }}>
@@ -60,13 +60,13 @@ function ChangeTable({ o }: { o: LinkOffer }) {
   );
 }
 
-// one that cannot be connected from here (deployed outside TossiRAN, or its stack not known): one line, what it uses,
+// one that cannot be connected from here (deployed outside TOSSI RAN, or its stack not known): one line, what it uses,
 // what it would need, and why it is not done here; nothing promised
 function Cannot({ o }: { o: LinkOffer }) {
   const need = [...o.changes.ran.filter((r) => !r.same), ...o.changes.network].map((r) => `${r.what} ${r.new}`);
   return (
     <div className="t-banner t-banner--warn" style={{ marginBottom: 16, display: "block" }}>
-      <strong>{o.why}</strong> {need.length > 0 && <>To use TossiCore it needs: {need.join(", ")}. </>}
+      <strong>{o.why}</strong> {need.length > 0 && <>To use TOSSI Core it needs: {need.join(", ")}. </>}
       {o.cannot.charAt(0).toUpperCase() + o.cannot.slice(1)}.
     </div>
   );
@@ -101,7 +101,7 @@ function Offer({ o, isAdmin, busy, onConnect, onHide }: { o: LinkOffer; isAdmin:
     <div className="t-banner" role="status" style={{ marginBottom: 16, display: "block" }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
         <span style={{ flex: "1 1 320px" }}>
-          <b>{name}</b> on {o.ran.where} uses another core. Connect it to TossiCore on {o.core.where}?
+          <b>{name}</b> on {o.ran.where} uses another core. Connect it to TOSSI Core on {o.core.where}?
         </span>
         {isAdmin && !asking && (
           <button type="button" className="t-btn t-btn--primary" disabled={busy} onClick={() => setAsking(true)}>
@@ -118,7 +118,7 @@ function Offer({ o, isAdmin, busy, onConnect, onHide }: { o: LinkOffer; isAdmin:
       {asking && (
         <div style={{ marginTop: 12 }}>
           <ConfirmBox
-            question={`Connect ${name} on ${o.ran.where} to TossiCore on ${o.core.where} now?`}
+            question={`Connect ${name} on ${o.ran.where} to TOSSI Core on ${o.core.where} now?`}
             detail={o.impact}
             yes={`Yes, connect ${name}`}
             danger={false}
@@ -138,13 +138,13 @@ function Offer({ o, isAdmin, busy, onConnect, onHide }: { o: LinkOffer; isAdmin:
         <ChangeTable o={o} />
         {same.length > 0 && (
           <div className="t-muted">
-            Already the same, not changed: {same.map((r) => `${r.what} ${r.now}`).join(" · ")}
+            Already the same, not changed: {same.map((r) => `${r.what} ${r.now}`).join(", ")}
           </div>
         )}
         {o.impact && (
           <div>
             <div className="t-section-title" style={{ margin: "0 0 4px" }}>
-              What you will notice
+              Expected impact
             </div>
             {o.impact}
           </div>
@@ -209,13 +209,13 @@ export function CoreRanLinks() {
   if (q.isError) {
     return (
       <div className="t-muted" style={{ marginBottom: 16 }}>
-        TossiCore and TossiRAN: not read ({q.error.message})
+        TOSSI Core and TOSSI RAN: not read ({q.error.message})
       </div>
     );
   }
   if (!q.data) return null;
   const v = q.data;
-  // only RAN stacks deployed by TossiRAN: a RAN the agents merely found (one deployed some other way) is not shown
+  // only RAN stacks deployed by TOSSI RAN: a RAN the agents merely found (one deployed some other way) is not shown
   // an answer without the lists (an older deploy agent) shows nothing here: never a page that stops working
   const mine = (v.offers ?? []).filter((o) => !o.ran?.foreign);
   const errors = v.errors ?? [];
@@ -237,7 +237,7 @@ export function CoreRanLinks() {
       {job && (
         <Card bar={job.state === "failed" ? "rose" : "navy"} style={{ marginBottom: 16 }}>
           <CardHead
-            title={running ? "Connecting a RAN to TossiCore" : job.state === "ok" ? "Connected" : "Connecting stopped"}
+            title={running ? "Connecting a RAN to TOSSI Core" : job.state === "ok" ? "Connected" : "Connecting stopped"}
             meta={job.id.split("|").filter(Boolean).reverse().join(" on ")}
           />
           <div className="t-card__body">
@@ -253,7 +253,7 @@ export function CoreRanLinks() {
       ))}
       {open.some((o) => hidden.includes(o.id)) && (
         <div className="t-faint" style={{ fontSize: 13, marginBottom: 8 }}>
-          {open.filter((o) => hidden.includes(o.id)).length} RAN not connected to TossiCore (hidden) ·{" "}
+          {open.filter((o) => hidden.includes(o.id)).length} RAN not connected to TOSSI Core (hidden) ·{" "}
           <button type="button" className="t-linkbtn" onClick={() => hide(hidden.filter((id) => !open.some((o) => o.id === id)))}>
             show
           </button>
@@ -262,15 +262,15 @@ export function CoreRanLinks() {
       {linked.length > 0 && (
         // one stack per line (operator 2026-11-29: not every stack in one run-on sentence)
         <div className="t-banner t-banner--ok t-links" style={{ marginBottom: errors.length ? 8 : 0 }}>
-          <div className="t-links__head">Connected to TossiCore</div>
+          <div className="t-links__head">Connected to TOSSI Core</div>
           <ul className="t-links__list">
             {linked.map((o) => (
               <li key={o.id}>
                 <b>{STACK(o)}</b>
                 <span className="t-faint"> on {o.ran.where}</span>
                 <span className="t-links__arrow" aria-hidden> → </span>
-                <span>TossiCore on {o.core.where}</span>
-                <span className="t-links__facts t-mono">AMF {o.core.amf} · PLMN {o.core.plmn} · TAC {o.core.tac}</span>
+                <span>TOSSI Core on {o.core.where}</span>
+                <span className="t-links__facts t-mono">AMF {o.core.amf}, PLMN {o.core.plmn}, TAC {o.core.tac}</span>
               </li>
             ))}
           </ul>
@@ -278,7 +278,7 @@ export function CoreRanLinks() {
       )}
       {errors.length > 0 && (
         <div className="t-faint" style={{ fontSize: 13, marginTop: 8 }}>
-          Not read: {errors.join(" · ")}
+          Not read: {errors.join(", ")}
         </div>
       )}
     </div>

@@ -33,7 +33,7 @@ export function GiveTask({ onStarted }: { onStarted: (id: string) => void }) {
   };
   return (
     <Card bar="teal">
-      <CardHead title="Give UNMS a task" meta="it picks the agent" />
+      <CardHead title="Give UNMS a task" meta="the agent is selected automatically" />
       <div className="t-card__body t-stack" style={{ gap: 10 }}>
         <textarea className="t-input" rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-label="Task for UNMS" placeholder="For example: why is the A1 policy service restarting?" />
         <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
@@ -76,7 +76,7 @@ export function RunList({ runs, selected, onSelect, at }: { runs?: AgentRun[]; s
   const waiting = waitingCount(runs ?? []);
   return (
     <Card bar="sky">
-      <CardHead title="Runs" meta={waiting > 0 ? <Pill tone="warn">{`${waiting} waiting for you`}</Pill> : runs ? `${runs.length} recent` : undefined} actions={<Updated at={at} />} />
+      <CardHead title="Runs" meta={waiting > 0 ? <Pill tone="warn">{`${waiting} awaiting operator`}</Pill> : runs ? `${runs.length} recent` : undefined} actions={<Updated at={at} />} />
       {!runs ? (
         <p className="t-card__body t-muted">Reading the runs...</p>
       ) : runs.length === 0 ? (

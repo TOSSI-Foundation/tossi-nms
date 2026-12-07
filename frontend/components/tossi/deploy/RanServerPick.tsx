@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 "use client";
-// Where the TossiRAN tab deploys: the TOSSI RAN deploy agent deploys every stack on the server selected here (one of the
+// Where the TOSSI RAN tab deploys: the TOSSI RAN deploy agent deploys every stack on the server selected here (one of the
 // servers it reaches: "host" is this server; the others are added from the Servers page). Its own API keeps the choice
 // (/api/deploy/targets); the RAN team's tab shows and deploys on it. Only an admin changes it.
 import { useState } from "react";
@@ -20,7 +20,7 @@ export function RanServerPick() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const q = useQuery<Targets, Error>({ queryKey: ["ran", "targets"], queryFn: () => ranApi<Targets>("/api/deploy/targets"), retry: false, refetchInterval: 30000 });
-  if (q.isError) return <div className="t-banner t-banner--warn" style={{ marginBottom: 16 }}>Where TossiRAN deploys could not be read ({q.error.message}).</div>;
+  if (q.isError) return <div className="t-banner t-banner--warn" style={{ marginBottom: 16 }}>Where TOSSI RAN deploys could not be read ({q.error.message}).</div>;
   if (!q.data) return null;
   const { targets, selected } = q.data;
   const pick = async (name: string) => {
@@ -38,9 +38,9 @@ export function RanServerPick() {
   return (
     <div className="t-card" style={{ marginBottom: 16 }}>
       <div className="t-card__body t-row" style={{ gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <b>TossiRAN deploys on</b>
+        <b>TOSSI RAN deploys on</b>
         {isAdmin ? (
-          <select className="t-input" style={{ width: 260, maxWidth: "100%", flex: "0 0 auto" }} value={selected} disabled={busy} onChange={(e) => pick(e.target.value)} aria-label="The server TossiRAN deploys on">
+          <select className="t-input" style={{ width: 260, maxWidth: "100%", flex: "0 0 auto" }} value={selected} disabled={busy} onChange={(e) => pick(e.target.value)} aria-label="The server TOSSI RAN deploys on">
             {targets.map((t) => (
               <option key={t} value={t}>
                 {label(t)}

@@ -13,7 +13,7 @@ function ToHistory() {
   useEffect(() => {
     const q = new URLSearchParams(params.toString());
     q.set("view", "history");
-    router.replace(`/changes?${q.toString()}`);
+    router.replace(`/agents/changes?${q.toString()}`);
   }, [params, router]);
   return null;
 }

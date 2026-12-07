@@ -73,7 +73,7 @@ export function OutsideUnms({ outside }: { outside: Outside }) {
   const text = units.map((u) => `${u.name} (${u.active ? "running" : "stopped"}${u.enabled ? ", starts at boot" : ""})`).join(", ");
   return (
     <div className="t-unms-note" role="note">
-      UNMS is also installed outside the NMS: {text}. It holds ports 3000 and 8181, so UNMS from the NMS cannot run while it is running. It is not touched until you choose to fix it.
+      UNMS is also installed outside the NMS: {text}. It holds ports 3000 and 8181, so UNMS from the NMS cannot run while it is running. It is left unchanged until an operator chooses to fix it.
     </div>
   );
 }

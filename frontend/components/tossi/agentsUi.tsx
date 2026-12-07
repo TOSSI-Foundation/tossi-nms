@@ -7,6 +7,10 @@ import type { Agent, AgentState, ChangeStatus, Domain, Incident, IncidentStatus,
 import { SevBadge } from "./Severity";
 import { Icon } from "./Icon";
 import { Card, Pill, ago, stampZ, type Bar, type Tone } from "./ui";
+import { State } from "./Summary";
+
+// a pill's tone as a state's dot: green, amber, red, or grey for what is on its way or done with
+const dotOf = (t: Tone): "ok" | "warn" | "danger" | "idle" => (t === "ok" ? "ok" : t === "danger" ? "danger" : t === "warn" || t === "rose" ? "warn" : "idle");
 
 export const DOMAIN_LABEL: Record<Domain, string> = {
   master: "Coordination",
@@ -47,7 +51,7 @@ export function AgentChip({ name, domain, showDomain = false }: { name: string; 
     <span className={`t-agentchip t-dom--${domain}`}>
       <AgentGlyph domain={domain} size={22} />
       {name}
-      {showDomain && <span className="t-agentchip__dom">· {DOMAIN_LABEL[domain]}</span>}
+      {showDomain && <span className="t-agentchip__dom">{`in ${DOMAIN_LABEL[domain]}`}</span>}
     </span>
   );
 }
@@ -55,7 +59,7 @@ export function AgentChip({ name, domain, showDomain = false }: { name: string; 
 
 const INCIDENT: Record<IncidentStatus, { label: string; tone: Tone }> = {
   fixing: { label: "Fixing", tone: "info" },
-  "needs-you": { label: "Needs you", tone: "rose" },
+  "needs-you": { label: "Awaiting operator", tone: "rose" },
   fixed: { label: "Fixed", tone: "ok" },
   failed: { label: "Not fixed", tone: "danger" },
 };
@@ -67,11 +71,7 @@ const incidentLook = (status: IncidentStatus, cleared?: boolean, parked?: boolea
 export const incidentWord = (i: Pick<Incident, "status" | "cleared" | "parked">) => incidentLook(i.status, i.cleared, i.parked).label;
 export function IncidentPill({ status, cleared, parked }: { status: IncidentStatus; cleared?: boolean; parked?: boolean }) {
   const s = incidentLook(status, cleared, parked);
-  return (
-    <Pill tone={s.tone}>
-      {s.label}
-    </Pill>
-  );
+  return <State tone={dotOf(s.tone)}>{s.label}</State>;
 }
 
 // X.733 severities, in the NMS's one severity style (SevBadge: the same colours as Alarms and TOSSI RAN); the title
@@ -118,9 +118,7 @@ export function ChangePill({ status }: { status: ChangeStatus }) {
   const s = CHANGE[status];
   return (
     <span className="t-sevtag" title={CHANGE_MEANS[status]}>
-      <Pill tone={s.tone} icon={s.icon}>
-        {s.label}
-      </Pill>
+      <State tone={dotOf(s.tone)}>{s.label}</State>
     </span>
   );
 }
@@ -228,7 +226,7 @@ export function HealthMark({ state, site }: { state: HealthMarkState; site?: Sit
   const text =
     state === "ok"
       ? site?.rttMs
-        ? `Up · SSH ${site.rttMs} ms`
+        ? `Up, SSH ${site.rttMs} ms`
         : "Up"
       : state === "warn"
         ? site?.causes?.[0]?.what ?? "Needs attention"
@@ -249,11 +247,11 @@ export function AgentStatePill({ state, lastSeen }: { state: AgentState; lastSee
         ? `Not reporting for ${forHowLong(lastSeen)}`
         : "Not reporting"
       : state === "needs-you"
-        ? "Waiting for your approval"
+        ? "Pending approval"
         : state === "working"
-          ? `Working${lastSeen ? ` · reported ${ago(lastSeen)}` : ""}`
+          ? `Working${lastSeen ? `, reported ${ago(lastSeen)}` : ""}`
           : lastSeen
-            ? `Reporting · ${ago(lastSeen)}`
+            ? `Reporting, ${ago(lastSeen)}`
             : "Reporting";
   return <span className={`t-fact t-fact--agent-${state}`}>{text}</span>;
 }

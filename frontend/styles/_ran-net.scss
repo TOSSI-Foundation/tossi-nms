@@ -8,8 +8,8 @@
 .t-ran-net {
   /* headings inside a page */
   .t-ran-h2 { margin: 0; padding: 0; font-size: 18px; line-height: 24px; font-weight: 700; color: var(--heading); }
-  .t-ran-h3 { margin: 0 0 8px; padding: 0; font-size: 15.5px; line-height: 20px; font-weight: 700; color: var(--heading); }
-  .t-ran-hint { font-size: 14.5px; }
+  .t-ran-h3 { margin: 0 0 8px; padding: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--heading); }
+  .t-ran-hint { font-size: 13px; }
   .t-ran-stale { margin-bottom: 16px; }
   // an endpoint or a path has no spaces: it breaks where it must rather than past the card's edge
   .t-ran-wrap { overflow-wrap: anywhere; }
@@ -17,8 +17,8 @@
   .t-ran-chartsnote { margin: 0; color: var(--text-muted); }
   // what a form's commands do, before its fields
   .t-ran-formlead { margin: 0 0 12px; max-width: 76ch; color: var(--text-muted); }
-  .t-ran-h3__link { margin-left: 10px; font-size: 14.5px; font-weight: 500; }
-  .t-ran-flow__lead { margin: 0 0 8px; font-size: 14.5px; line-height: 18px; color: var(--text-muted); }
+  .t-ran-h3__link { margin-left: 10px; font-size: 13px; font-weight: 500; }
+  .t-ran-flow__lead { margin: 0 0 8px; font-size: 13px; line-height: 18px; color: var(--text-muted); }
 
   /* a value that needs a look: danger text with an alert mark */
   .t-ran-bad {
@@ -35,14 +35,14 @@
   @media (min-width: 1900px) { .t-ran-charts--wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .t-ran-chart {
     margin: 0; min-width: 0; padding: 10px 12px 8px;
-    background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg);
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   }
   .t-ran-chart__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; }
-  .t-ran-chart__title { flex: 1 1 auto; font-size: 14.5px; line-height: 20px; font-weight: 700; color: var(--heading); }
+  .t-ran-chart__title { flex: 1 1 auto; font-size: 13.5px; line-height: 20px; font-weight: 500; font-style: normal; color: var(--heading); }
   .t-ran-chart__unit { font-weight: 500; color: var(--text-faint); }
   .t-ran-chart__note { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
   .t-ran-chart__warnkey { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--warn-solid); }
-  .t-ran-chart__none { padding: 26px 8px; text-align: center; font-size: 14.5px; color: var(--text-faint); }
+  .t-ran-chart__none { padding: 26px 8px; text-align: center; font-size: 13px; color: var(--text-faint); }
 
   /* bars of one report */
   .t-ran-bars { display: flex; align-items: flex-end; gap: 3px; height: 130px; }
@@ -60,25 +60,25 @@
     display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none;
     > li {
       margin: 0; padding: 8px 12px 9px; min-width: 0;
-      background: var(--surface); border: 1.5px solid var(--border); border-top: 3px solid var(--border-strong); border-radius: var(--radius-md);
+      background: var(--surface); border: 1px solid var(--card-edge); border-radius: var(--radius-md);
     }
-    > li.is-bad { border-top-color: var(--danger-solid); }
+    > li.is-bad { border-color: var(--danger-solid); box-shadow: inset 0 3px 0 var(--danger-solid); }
   }
-  .t-ran-tiles__label { display: block; font-size: 13.5px; line-height: 16px; font-weight: 600; color: var(--text-muted); }
-  .t-ran-tiles__value { display: block; margin-top: 2px; font-size: 22px; line-height: 28px; font-weight: 700; color: var(--heading); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .t-ran-tiles__label { display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--text-muted); }
+  .t-ran-tiles__value { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 22px; line-height: 28px; font-weight: 300; letter-spacing: -0.02em; color: var(--heading); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .t-ran-tiles__unit { font-size: 13px; font-weight: 500; color: var(--text-muted); }
 
   /* label / value facts (a gNB, the scheduler counters) */
   .t-ran-facts {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 8px; margin: 0 0 14px;
-    > div { min-width: 0; padding: 8px 12px; background: var(--surface-muted); border-radius: var(--radius-md); }
-    dt { font-size: 13.5px; line-height: 16px; font-weight: 600; color: var(--text-muted); }
-    dd { margin: 2px 0 0; font-size: 13.5px; line-height: 18px; font-weight: 600; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    > div { min-width: 0; padding: 6px 0 8px; background: none; border-bottom: 1px solid var(--divider); border-radius: 0; }
+    dt { font-size: 12.5px; line-height: 16px; font-weight: 400; color: var(--text-muted); }
+    dd { margin: 2px 0 0; font-size: 14px; line-height: 18px; font-weight: 500; color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
   .t-ran-facts--counters {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); margin: 0;
-    dd { font-size: 16.5px; line-height: 20px; font-weight: 700; white-space: normal; font-variant-numeric: tabular-nums; }
-    > div.is-bad { background: var(--danger-bg); }
+    dd { font-family: var(--font-mono); font-size: 16px; line-height: 20px; font-weight: 400; white-space: normal; font-variant-numeric: tabular-nums; }
+    > div.is-bad { background: var(--danger-bg); padding-left: 8px; padding-right: 8px; }
   }
   .t-ran-gnbcell { margin-top: 14px; }
   .t-ran-gnbcell .t-ran-h3 .t-muted { font-weight: 500; }
@@ -94,7 +94,7 @@
     > li:last-child { border-bottom: 0; padding-bottom: 0; }
   }
   .t-ran-list__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-  .t-ran-list__title { font-size: 14.5px; line-height: 20px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .t-ran-list__title { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
   .t-ran-list__sub { font-size: 13px; line-height: 18px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-ran-list__end { flex: 0 0 auto; font-size: 13px; }
 
@@ -126,7 +126,7 @@
   .t-ran-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
   .t-ran-form--narrow { grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); }
   .t-ran-form .t-field { margin: 0; }
-  .t-ran-formnote { margin: 10px 0 0; padding: 0; font-size: 14.5px; color: var(--warn-fg); }
+  .t-ran-formnote { margin: 10px 0 0; padding: 0; font-size: 13px; color: var(--warn-fg); }
   .t-ran-formnote.is-quiet { color: var(--text-muted); }
   .t-ran-actions { flex-wrap: wrap; margin-top: 14px; }
   .t-ran-reply { margin-top: 14px; .t-mono { font-size: 13.5px; overflow-wrap: anywhere; } }
@@ -134,11 +134,11 @@
   /* UE boxes */
   .t-ran-ues { display: grid; gap: 12px; }
   .t-ran-ues__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-  .t-ran-ues__head .t-ran-h2 { margin-right: 4px; font-size: 17.5px; }
+  .t-ran-ues__head .t-ran-h2 { margin-right: 4px; font-size: 16px; }
   .t-ran-ues__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
   .t-ran-uebox {
     all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-width: 0;
-    padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg);
+    padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
     transition: border-color 0.12s ease, background-color 0.12s ease;
     &:hover { border-color: var(--border-strong); }
     &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -163,7 +163,7 @@
 
   /* the open UE: call flow and logs side by side, then its KPIs */
   .t-ran-ues__panel { scroll-margin-top: 16px; }
-  .t-ran-ues__panelhead { flex-wrap: wrap; min-width: 0; .t-card__title { font-size: 17.5px; } }
+  .t-ran-ues__panelhead { flex-wrap: wrap; min-width: 0; .t-card__title { font-size: 16px; } }
   .t-ran-ues__split {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 18px; align-items: start;
     > div { min-width: 0; }
@@ -175,9 +175,9 @@
   .t-ran-flow__key { display: inline-block; width: 14px; border-top: 3px solid; &.is-dashed { border-top-style: dashed; } }
   .t-chipbtn:not(.is-on) .t-ran-flow__key { opacity: 0.35; }
   .t-ran-flow__count { flex: 1 1 auto; font-size: 13.5px; color: var(--text-faint); }
-  .t-ran-flow__none { padding: 20px 8px; text-align: center; font-size: 14.5px; color: var(--text-muted); }
+  .t-ran-flow__none { padding: 20px 8px; text-align: center; font-size: 13px; color: var(--text-muted); }
   .t-ran-flow__frame {
-    max-height: 560px; overflow: auto; border: 1.5px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
+    max-height: 560px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface);
     svg { display: block; width: 100%; }
     &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   }
@@ -209,12 +209,12 @@
   .t-ran-uelog__line.is-d { color: var(--term-dim); }
   .t-ran-uelog__layer { color: var(--term-run); white-space: pre; }
   .t-ran-uelog__src { margin-top: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
-  .t-ran-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14.5px; font-weight: 600; color: var(--text-muted); input { margin: 0; } }
+  .t-ran-check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; color: var(--text-muted); input { margin: 0; } }
 
   /* one UE's radio KPIs */
   .t-ran-uekpi { display: grid; gap: 14px; }
   .t-ran-uekpi__head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-  .t-ran-uekpi__title { flex: 1 1 180px; font-size: 16.5px; font-weight: 700; color: var(--heading); .t-mono { font-size: 14.5px; font-weight: 500; } }
+  .t-ran-uekpi__title { flex: 1 1 180px; font-size: 16.5px; font-weight: 700; color: var(--heading); .t-mono { font-size: 13px; font-weight: 500; } }
   .t-ran-uekpi__stats {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 178px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none;
     > li { margin: 0; padding: 8px 12px; min-width: 0; background: var(--surface-muted); border-top: 3px solid var(--border-strong); border-radius: var(--radius-md); }
@@ -225,4 +225,174 @@
   @media (prefers-reduced-motion: reduce) {
     .t-ran-uebox { transition: none; }
   }
+}
+
+/* ---- H2 (operator 2026-12-03: "very cluttered, not enterprise grade"): RAN overview and UEs */
+.t-ran-net {
+  /* the status strip (the Overview's, styles/_overview.scss): the state line, its mark, the shares under the numbers */
+  .t-ran-glance__verdict { flex: 1 1 420px; min-width: 0; display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; }
+  .t-ran-glance__mark { margin-top: 5px; color: var(--text-muted); }
+  .t-ov2-glance--danger .t-ran-glance__mark { color: var(--danger-fg); }
+  .t-ov2-glance--warn .t-ran-glance__mark { color: var(--warn-fg); }
+  .t-ov2-glance--ok .t-ran-glance__mark { color: var(--ok-fg); }
+  .t-ran-glance__title { margin: 0; padding: 0; font-size: 26px; line-height: 32px; font-weight: 600; color: var(--heading); }
+  .t-ran-glance__sub { margin-top: 4px; font-size: 14px; line-height: 20px; color: var(--text-muted); overflow-wrap: anywhere; }
+  .t-ran-glance__sample { color: var(--warn-fg); font-weight: 600; }
+  .t-ran-glance .t-ov2-glance__head { padding-bottom: 14px; }
+  .t-ran-glance__charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 32px; padding: 12px 20px 14px; border-top: 1px solid var(--divider); }
+  .t-ran-glance__charts .t-con__chart { margin: 0; }
+
+  /* the layout: the main column and the right-hand pane (the Overview's .t-ov2) */
+  .t-ranov { margin-top: 4px; }
+  .t-ranov__h { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 10px;
+    h2 { margin: 0; padding: 0; font-size: 17px; line-height: 22px; font-weight: 600; color: var(--heading); } }
+  .t-ranov .t-card .t-card__head .t-card__title { font-size: 16px; font-weight: 600; }
+
+  /* radio quality: the nine figures in one strip, each a cell; a value past its mark gets a red top edge */
+  .t-ranov__quality .t-ran-tiles { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 0; border-top: 1px solid var(--divider);
+    > li { padding: 10px 14px 11px; border: 0; border-right: 1px solid var(--divider); border-top: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none; }
+    > li:last-child { border-right: 0; }
+    > li.is-bad { border-top-color: var(--danger-solid); background: #fff7f7; box-shadow: none; } }
+  .t-ranov__quality .t-ran-tiles__value { font-size: 20px; line-height: 26px; }
+  .t-ranov__quality .t-ran-tiles__label { font-size: 12.5px; }
+
+  /* one card per cell */
+  .t-ranov__cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px; }
+  .t-rancell { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--rc-edge, var(--border-strong)); }
+  .t-rancell--ok { --rc-edge: var(--ok-solid); }
+  .t-rancell--warn { --rc-edge: var(--warn-solid); }
+  .t-rancell--danger { --rc-edge: var(--danger-solid); }
+  .t-rancell--idle { --rc-edge: var(--idle-solid); }
+  .t-rancell__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 16px 10px; }
+  .t-rancell__title { margin: 0; padding: 0; font-size: 18px; line-height: 24px; font-weight: 600; color: var(--heading); }
+  .t-rancell__band { font-size: 13px; color: var(--text-muted); }
+  .t-rancell__state { margin-left: auto; display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .t-rancell__nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider);
+    > div { padding: 10px 16px; border-left: 1px solid var(--divider); display: grid; }
+    > div:first-child { border-left: 0; }
+    b { font-family: var(--font-mono); font-size: 26px; line-height: 32px; font-weight: 300; letter-spacing: -0.02em; color: var(--heading); font-variant-numeric: tabular-nums; }
+    span { font-size: 12.5px; color: var(--text-muted); } }
+  .t-rancell__meters { display: grid; gap: 6px; padding: 12px 16px 4px; }
+  .t-rancell__meter { display: grid; grid-template-columns: 56px minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 12.5px; }
+  .t-rancell__mlabel { color: var(--text-muted); }
+  .t-rancell__mval { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+  .t-rancell__bar { height: 6px; background: var(--divider); overflow: hidden;
+    i { display: block; height: 100%; background: var(--primary); }
+    i.is-warn { background: var(--warn-solid); }
+    i.is-bad { background: var(--danger-solid); } }
+  .t-rancell__q { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; margin: 0; padding: 8px 16px 10px;
+    > div { min-width: 0; }
+    dt { font-size: 12px; color: var(--text-muted); }
+    dd { margin: 0; font-size: 14px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 3px; }
+    .is-bad dd { color: var(--danger-fg); font-weight: 600; } }
+  .t-rancell__ues { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px 12px; border-top: 1px solid var(--divider); font-size: 13px; }
+  .t-skin & a.t-rancell__ue, a.t-rancell__ue { padding: 1px 8px; border: 1px solid var(--border); border-left: 3px solid var(--ok-solid); font-family: var(--font-mono); font-size: 12.5px; line-height: 20px; color: var(--ink); text-decoration: none; background: var(--surface);
+    &:hover { border-color: var(--primary); color: var(--text-link); }
+    &.is-weak { border-left-color: var(--warn-solid); }
+    &.is-bad { border-left-color: var(--danger-solid); color: var(--danger-fg); } }
+  .t-rancell__alarms { list-style: none; margin: 0; padding: 8px 16px 10px; border-top: 1px solid var(--divider); display: grid; gap: 4px; font-size: 13px;
+    li { display: flex; align-items: center; gap: 8px; } }
+  .t-rancell__foot { margin-top: auto; display: flex; align-items: flex-start; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--divider); background: var(--surface-muted); font-size: 13px; }
+  .t-rancell__cfg { flex: 1; min-width: 0;
+    summary { cursor: pointer; color: var(--text-link); font-weight: 500; }
+    .t-rancfg { margin-top: 8px; } }
+  .t-skin & a.t-rancell__open, a.t-rancell__open { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: 600; color: var(--text-link); text-decoration: none; }
+
+  /* trends: the four charts in a card */
+  .t-ranov__trends .t-ran-charts { padding: 12px 16px 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .t-ranov__trends .t-ran-chart { border-color: var(--divider); }
+  @container (max-width: 760px) { .t-ranov__trends .t-ran-charts { grid-template-columns: minmax(0, 1fr); } }
+
+  /* the right-hand pane: the gNB's facts one per row, the lists as they were */
+  .t-ranov__rail .t-ran-facts { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0;
+    > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
+    dd { margin: 0; text-align: right; max-width: 60%; } }
+  .t-ranov__rail .t-card__head { flex-wrap: wrap; row-gap: 8px; }
+
+  /* ---- UEs: the list and the selected UE beside it */
+  .t-ues2 { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
+  @media (max-width: 1100px) { .t-ues2 { grid-template-columns: minmax(0, 1fr); } }
+  .t-ues2__list.t-card { margin: 0; }
+  .t-ues2__tools { display: grid; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--divider);
+    .t-input { width: 100%; } }
+  .t-ues2__table { width: 100%; margin: 0; border-collapse: collapse;
+    th { padding: 7px 10px; font-size: 12px; font-weight: 500; color: var(--text-muted); text-align: left; border-bottom: 1px solid var(--border); }
+    th.t-num, td.t-num { text-align: right; }
+    td { padding: 8px 10px; font-size: 13.5px; border-bottom: 1px solid var(--divider); vertical-align: middle; font-variant-numeric: tabular-nums; }
+    td.is-bad { color: var(--danger-fg); font-weight: 600; }
+    td.is-weak { color: var(--warn-fg); font-weight: 600; } }
+  .t-ues2__row { cursor: pointer;
+    &:hover td { background: var(--surface-hover); }
+    &.is-on td { background: var(--selected-tint); }
+    &.is-on td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+    &.is-left td { color: var(--text-faint); } }
+  .t-ues2__ue { all: unset; cursor: pointer; display: grid; grid-template-columns: 10px auto; column-gap: 8px; align-items: center;
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } }
+  .t-ues2__dot { grid-row: 1 / span 2; width: 8px; height: 8px; border-radius: 50%; background: var(--ok-solid);
+    &.is-weak { background: var(--warn-solid); }
+    &.is-bad { background: var(--danger-solid); }
+    &.is-left { background: transparent; border: 1.5px solid var(--idle-solid); } }
+  .t-ues2__rnti { font-size: 13.5px; font-weight: 500; color: var(--heading); }
+  .t-ues2__row.is-left .t-ues2__rnti { color: var(--text-muted); }
+  .t-ues2__sub { grid-column: 2; font-size: 12px; color: var(--text-faint); }
+  .t-ues2__note { padding: 8px 14px; font-size: 12px; }
+
+  .t-ues2__card.t-card { margin: 0; border-top: 3px solid var(--ok-solid); }
+  .t-ues2__card.is-weak { border-top-color: var(--warn-solid); }
+  .t-ues2__card.is-bad { border-top-color: var(--danger-solid); }
+  .t-ues2__head { position: relative; padding: 16px 20px 12px; }
+  .t-ues2__id { display: flex; align-items: center; gap: 12px; }
+  .t-ues2__big { font-size: 24px; line-height: 30px; font-weight: 500; color: var(--heading); }
+  .t-ues2__meta { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+  .t-ues2__close { position: absolute; top: 12px; right: 12px; }
+  .t-ues2__vals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--divider);
+    > div { padding: 10px 20px; border-right: 1px solid var(--divider); border-bottom: 1px solid var(--divider); min-width: 0; }
+    > div:nth-child(4n) { border-right: 0; }
+    dt { font-size: 12px; color: var(--text-muted); }
+    dd { margin: 2px 0 0; display: flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 17px; line-height: 22px; color: var(--heading); font-variant-numeric: tabular-nums; }
+    .is-bad { background: #fff7f7; dd { color: var(--danger-fg); } }
+    .is-weak dd { color: var(--warn-fg); } }
+  .t-ues2__views { padding: 12px 20px 0; }
+  .t-ues2__body { padding: 14px 20px 20px; min-width: 0; }
+
+  /* a UE's radio KPIs by group: two charts a row, each with its latest values and min / max / avg in its head */
+  .t-ran-uekpi--grouped .t-ran-uekpi__head { justify-content: space-between; }
+  .t-ran-uekpi__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @container (max-width: 640px) { .t-ran-uekpi__grid { grid-template-columns: minmax(0, 1fr); } }
+  .t-ran-uekpi__chart { margin: 0; padding: 10px 12px 6px; border: 1px solid var(--divider); background: var(--surface); min-width: 0; }
+  .t-ran-uekpi__cap { display: grid; gap: 4px; margin-bottom: 4px; }
+  .t-ran-uekpi__name { font-size: 13.5px; font-weight: 600; color: var(--heading); }
+  .t-ran-uekpi__vals { display: grid; gap: 2px; }
+  .t-ran-uekpi__val { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0;
+    i { flex: none; width: 10px; height: 3px; align-self: center; }
+    b { font-family: var(--font-mono); font-size: 18px; line-height: 22px; font-weight: 400; color: var(--heading); font-variant-numeric: tabular-nums; }
+    .t-ran-uekpi__range { display: inline; font-size: 12px; color: var(--text-faint); } }
+  .t-ran-uekpi__series { font-size: 12px; color: var(--text-muted); }
+  .t-ues2__detail { container-type: inline-size; min-width: 0; }
+  .t-ov2__main { container-type: inline-size; }
+}
+.t-ran-net {
+  /* the nine radio figures stay on one row down to ~870 px */
+  .t-ranov__quality .t-ran-tiles { grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); }
+  .t-ranov__quality .t-ran-tiles > li { padding: 10px 12px 11px; }
+  .t-ranov__quality .t-ran-tiles__value { font-size: 18px; line-height: 24px; }
+  /* a cell's foot: one line, the configuration opening under it */
+  .t-rancell__foot { align-items: center; flex-wrap: wrap; }
+  .t-rancell__cfg { margin: 0; padding: 0; border: 0;
+    summary { margin: 0; padding: 0; line-height: 20px; }
+    &[open] { flex-basis: 100%; order: 2; } }
+  /* chart heads upright (a figcaption elsewhere is italic) */
+  .t-ran-uekpi__cap, .t-ran-uekpi__cap * { font-style: normal; }
+}
+.t-ran-net {
+  /* the radio figures: nine a row when there is room, else five and four (never eight and one) */
+  .t-ranov__quality .t-ran-tiles { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  @container (max-width: 880px) {
+    .t-ranov__quality .t-ran-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .t-ranov__quality .t-ran-tiles > li:nth-child(5) { border-right: 0; }
+    .t-ranov__quality .t-ran-tiles > li:nth-child(-n + 5) { border-bottom: 1px solid var(--divider); } }
+  /* in the narrow pane a list row wraps: its pill on the first line, what it is under it, never one letter a line */
+  .t-ranov__rail .t-ran-list > li { flex-wrap: wrap; row-gap: 4px; }
+  .t-ranov__rail .t-ran-list__main { flex: 1 1 160px; }
+  .t-ranov__rail .t-ran-list__end { flex-basis: 100%; }
 }

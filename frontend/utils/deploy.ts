@@ -8,7 +8,7 @@
 //   POST /api/deploy/apply       {answers, prepare} -> starts the deploy (admins)
 //   GET  /api/deploy/status      deployed or not, progress lines, the last run (?target=)
 //   GET  /api/deploy/workloads   the core's network functions on that server now (?target=)
-//   GET  /api/deploy/targets     where TossiCore can go: this server and every server Tossi ANAF reaches
+//   GET  /api/deploy/targets     where TOSSI Core can go: this server and every server TOSSI ANAF reaches
 //   POST /api/deploy/destroy     {target} -> what would be removed; {target, confirm: "destroy"} -> removes it
 // Every call names its server ("target"); check / apply / destroy in the body.
 // The wizard keeps its own form (DeployRequest); toAnswers() turns it into the
@@ -65,13 +65,13 @@ export interface DeployRequest {
   core_gateway: string;
   /** our IMS (Kamailio + SETU) deployed with the core, with the ims data network (Q177) */
   ims_stack?: boolean;
-  /** TossiCore MCX turned on with the core (Q241) */
+  /** TOSSI Core MCX turned on with the core (Q241) */
   mcx?: boolean;
 }
 
 export interface DeployOptions {
   defaults: DeployRequest;
-  /** tbd: shown so operators see what is planned, never picked (TossiCore does not serve it yet) */
+  /** tbd: shown so operators see what is planned, never picked (TOSSI Core does not serve it yet) */
   dnns: { name: string; label: string; ue_pool: string; qos: DeployQos; tbd?: boolean; why?: string }[];
   upf_modes: { mode: UpfMode; label: string; needs: string }[];
   five_qi: { v: number; t: string }[];
@@ -125,7 +125,7 @@ export interface DeployTarget {
   user: string;
   /** the server the deploy agent and the NMS run on */
   host: boolean;
-  /** Tossi ANAF has reached it over SSH (added on the Servers page) */
+  /** TOSSI ANAF has reached it over SSH (added on the Servers page) */
   connected: boolean;
   reachable: boolean | null;
   deployed: boolean;
@@ -169,8 +169,8 @@ async function call<T>(path: string, body?: Json, answer = false, timeoutMs = 15
 // test SIM sets the wizard offers (operator 2026-11-14: "you removed my test sims option"); set 1 starts at the
 // operator's own test SIMs, IMSI 001010100007487 with the core's sample K and OPc (as his core had them, 2026-11-14)
 const PRESETS = [
-  { id: "set1", label: "Test SIMs · set 1", imsi: "001010100007487", key: "5122250214c33e723a5dd523fc145fc0", opc: "981d464c7c52eb6e5036234984ad0bcf" },
-  { id: "set2", label: "Test SIMs · set 2", imsi: "001010000000001", key: "0f0e0d0c0b0a09080706050403020100", opc: "000102030405060708090a0b0c0d0e0f" },
+  { id: "set1", label: "Test SIMs, set 1", imsi: "001010100007487", key: "5122250214c33e723a5dd523fc145fc0", opc: "981d464c7c52eb6e5036234984ad0bcf" },
+  { id: "set2", label: "Test SIMs, set 2", imsi: "001010000000001", key: "0f0e0d0c0b0a09080706050403020100", opc: "000102030405060708090a0b0c0d0e0f" },
 ];
 /** the two test SIM sets, for the Deploy page too (Q165: Test SIM 1 = set 1, Test SIM 2 = set 2, K and OPc shown) */
 export const TEST_SIMS = PRESETS;
@@ -182,10 +182,10 @@ const DNNS = [
   { name: "internet", label: "Internet", ue_pool: "10.45.0.0/16", qos: { five_qi: 9, arp: 6, uplink_mbps: 200, downlink_mbps: 1000 } },
   { name: "ims", label: "IMS (voice over NR)", ue_pool: "10.46.0.0/16", qos: { five_qi: 5, arp: 1, uplink_mbps: 50, downlink_mbps: 50 } },
   // emergency calls: real (an emergency DNN set in the AMF and SMF; the phone names none, TS 23.502), but it needs IMS
-  // emergency calling (emergency registration, an E-CSCF and a PSAP) that TossiCore does not have yet
+  // emergency calling (emergency registration, an E-CSCF and a PSAP) that TOSSI Core does not have yet
   { name: "sos", label: "Emergency calls (SOS)", ue_pool: "10.47.0.0/16", qos: { five_qi: 5, arp: 1, uplink_mbps: 10, downlink_mbps: 10 }, tbd: true,
-    why: "Needs IMS emergency calling (emergency registration, E-CSCF, a PSAP), not in TossiCore yet." },
-  // (no "mcx" network: TossiCore MCX runs on ims or internet, as 3GPP allows (TS 23.280 5.2.7) and FirstNet does; its
+    why: "Needs IMS emergency calling (emergency registration, E-CSCF, a PSAP), not in TOSSI Core yet." },
+  // (no "mcx" network: TOSSI Core MCX runs on ims or internet, as 3GPP allows (TS 23.280 5.2.7) and FirstNet does; its
   // QoS comes per call over N5 (signalling 69, voice 65, video 67), not from a data network)
   // IoT: real (operators give IoT devices a private APN of their own: isolation, own pool, own QoS); here it waits for
   // the UPF to give each data network its own address pool, without which it would isolate nothing
@@ -293,7 +293,7 @@ export const getQuestions = () => call<Json>("/questions");
 export const getDeployOptions = async () => optionsFrom(await getQuestions());
 export const getTargets = async () => (await call<{ targets: DeployTarget[] }>("/targets")).targets ?? [];
 export const getDeployStatus = (target: string) => call<DeployStatus>(`/status?target=${encodeURIComponent(target)}`);
-// Kubernetes only, on a server TossiRAN cannot use yet: the TossiCore deploy's own checks and kubeadm step (the user's yes
+// Kubernetes only, on a server TOSSI RAN cannot use yet: the TOSSI Core deploy's own checks and kubeadm step (the user's yes
 // = prepare: swap off, kernel modules and settings); its progress is that server's getDeployStatus
 // only what runs on that server and how its last run ended (no plan: nothing read over SSH), polled while a step runs
 export const getDeployProgress = (target: string) =>
@@ -322,10 +322,10 @@ export interface Workloads {
 }
 export const getWorkloads = (target: string) => call<Workloads>(`/workloads?target=${encodeURIComponent(target)}`);
 export const checkDeploy = (answers: Json, target: string) => call<DeployCheck>("/check", { answers, target }, true);
-/** Stop the running TossiCore deploy (Q260): as Ctrl+C, the running step ends, no further one starts, what is done stays */
+/** Stop the running TOSSI Core deploy (Q260): as Ctrl+C, the running step ends, no further one starts, what is done stays */
 export const stopDeploy = () => call<{ ok: boolean; said?: string }>("/cancel", { confirm: "stop" });
 export const startDeploy = (answers: Json, prepare: boolean, target: string) => call<{ ok: boolean; started?: boolean; subscribers?: number }>("/apply", { answers, prepare, target });
-/** without `confirm`: what would be removed (nothing changes); with it: removes TossiCore from that server */
+/** without `confirm`: what would be removed (nothing changes); with it: removes TOSSI Core from that server */
 export const removeDeploy = (target: string, confirm: boolean) => call<{ ok: boolean; would_remove?: string[]; why?: string }>("/destroy", { target, confirm: confirm ? "destroy" : "" });
 
 // The deploy agent's own defaults (deploy_agent/questions.py), used to fill the
@@ -348,11 +348,11 @@ export const FALLBACK: DeployOptions = {
     { mode: "cndp", label: "CNDP", needs: UPF_NEEDS.cndp },
   ],
   five_qi: [
-    { v: 9, t: "9 · default internet (best effort)" },
-    { v: 8, t: "8 · video, TCP (premium)" },
-    { v: 7, t: "7 · voice, video (live), gaming" },
-    { v: 6, t: "6 · video, TCP (buffered)" },
-    { v: 5, t: "5 · IMS signalling" },
+    { v: 9, t: "9: default internet (best effort)" },
+    { v: 8, t: "8: video, TCP (premium)" },
+    { v: 7, t: "7: voice, video (live), gaming" },
+    { v: 6, t: "6: video, TCP (buffered)" },
+    { v: 5, t: "5: IMS signalling" },
   ],
   presets: PRESETS,
   max_subscribers: 5000,
@@ -374,10 +374,10 @@ export function imsiPlus(imsi: string, n: number): string {
   return v.length > imsi.length ? "" : v.padStart(imsi.length, "0");
 }
 
-// ---- TossiCore and TossiRAN connected (the deploy agent's ranlink.py) ----
+// ---- TOSSI Core and TOSSI RAN connected (the deploy agent's ranlink.py) ----
 /** one thing connecting changes: the setting, what it is in plain words, its value now and after */
 export interface LinkRow { what: string; about: string; now: string; new: string; same: boolean }
-/** one RAN stack (on a server) and one TossiCore: connected or not, and what connecting them does */
+/** one RAN stack (on a server) and one TOSSI Core: connected or not, and what connecting them does */
 export interface LinkOffer {
   id: string;
   /** linked: already uses this core | differs: this core's AMF, other settings | other-core: no core or another one | unknown: its gNB config not readable */
@@ -411,7 +411,7 @@ export interface LinksView {
 // the read asks every server's Helm: up to 90 s the first time (the deploy agent keeps it 20 s)
 export const getLinks = (fresh = false) => call<LinksView>(`/links${fresh ? "?fresh=1" : ""}`, undefined, false, 90000);
 
-// TossiKB on this server (the deploy agent's kb_local): the packs it needs follow the stacks it runs
+// TOSSI KB on this server (the deploy agent's kb_local): the packs it needs follow the stacks it runs
 export type KbPack = { name: string; about: string; bytes: number | null; pieces: number | null; wanted: boolean; loaded: boolean };
 export type KbJob = { state: "running" | "ok" | "failed"; lines: string[]; started: number; ended?: number };
 export type KbLocalView = {
@@ -426,7 +426,7 @@ export type KbLocalView = {
   job: KbJob | null;
 };
 export const connectLink = (id: string) => call<{ ok: boolean; job: LinkJob }>("/links/connect", { id });
-// a RAN stack set up for a deployed TossiCore before its deploy (ranlink prepare): the cores it can use, the values each
+// a RAN stack set up for a deployed TOSSI Core before its deploy (ranlink prepare): the cores it can use, the values each
 // gives it (never a key), and whether its saved settings already reach one
 export type PrepareCore = { server: string; where: string; settings: Record<string, string>; same_server: boolean; matches: boolean };
 export type PrepareView = { stack: string; server: string; cores: PrepareCore[]; saved: Record<string, string>; errors: string[]; job: LinkJob | null };

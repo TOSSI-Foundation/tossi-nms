@@ -129,8 +129,8 @@ export function AntennaCompass({ az }: { az: number }) {
   return (
     <svg width={72} height={72} viewBox="0 0 72 72" role="img" aria-label={`Antenna faces ${compass(az)}`} style={{ flex: '0 0 auto' }}>
       <circle cx={c} cy={c} r={R} fill="#F3F7F8" stroke="#C9D6DA" />
-      <path d={`M${c},${c} L${x1},${y1} A${R},${R} 0 0,1 ${x2},${y2} Z`} fill="rgba(14,124,134,.28)" stroke="#0E7C86" strokeWidth={1} />
-      <line x1={c} y1={c} x2={ax} y2={ay} stroke="#0E7C86" strokeWidth={2.5} strokeLinecap="round" />
+      <path d={`M${c},${c} L${x1},${y1} A${R},${R} 0 0,1 ${x2},${y2} Z`} fill="rgba(14,124,134,.28)" stroke="#3B6B8C" strokeWidth={1} />
+      <line x1={c} y1={c} x2={ax} y2={ay} stroke="#3B6B8C" strokeWidth={2.5} strokeLinecap="round" />
       <circle cx={c} cy={c} r={3.5} fill="#D9343A" />
       {(['N', 'E', 'S', 'W'] as const).map((l, i) => {
         const [tx, ty] = pt(i * 90, R + 0.5)
@@ -641,7 +641,7 @@ export function SensingSetupSections({ sceneId, built, mapReady, nodeList, mode,
           style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(14,26,32,.25)', backdropFilter: 'blur(10px)',
                    WebkitBackdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
           <div onClick={(e) => e.stopPropagation()}
-            style={{ background: 'rgba(255,255,255,.95)', borderRadius: 14, padding: 16, maxWidth: 760, width: '100%',
+            style={{ background: 'rgba(255,255,255,.95)', borderRadius: 3, padding: 16, maxWidth: 760, width: '100%',
                      boxShadow: '0 20px 50px rgba(14,26,32,.25)' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: 15, fontWeight: 800, flex: 1 }}>Radar cross-section · {CLASS_LABEL[rcsView.cls as TargetClass] ?? rcsView.cls}</span>

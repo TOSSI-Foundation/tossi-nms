@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
-"use client";
+import { Moved } from "@/components/tossi/Moved";
 
-import { Mcx } from "@/components/tossi/core/Mcx";
-
-// TOSSI CORE: MCX (started or stopped here by the core deploy agent; its access and users)
-export default function McxPage() {
-  return <Mcx />;
+// moved to /core/mcx with the other TOSSI Core pages
+export default function Page() {
+  return <Moved to="/core/mcx" />;
 }

@@ -50,7 +50,7 @@ function LoginForm() {
         <Form onSubmit={submit} {...capsKeys}>
             {ended && !errorText && (
                 <Notification severity="information" title="Signed out">
-                    Your session ended. Sign in again to go on.
+                    Session expired. Sign in again to continue.
                 </Notification>
             )}
             <Input

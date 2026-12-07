@@ -32,7 +32,7 @@ const rapps = [
 describe("UNMS console", () => {
   it("renders the head and no sign-in before the session is read", () => {
     const h = render(<UnmsConsole />);
-    expect(h).toContain("UNMS console");
+    expect(h).toContain("Monitor UNMS, the SMO operations portal");
     expect(h).not.toContain("Sign in to UNMS");
   });
   it("renders the sign-in card with the defaults", () => {

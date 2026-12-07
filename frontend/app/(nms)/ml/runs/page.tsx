@@ -70,7 +70,7 @@ function ModelCell({ r, models, folded }: { r: MlRun; models: MlEvalModel[] | nu
       {ACTIVE(r) ? (
         <span className="t-cell-sub">when it finishes</span>
       ) : vs?.pending ? (
-        <Pill tone="rose">Needs you</Pill>
+        <Pill tone="rose">Awaiting operator</Pill>
       ) : vs?.version.state === "deployed" ? (
         <span className="t-tag t-ml-deployed">In use</span>
       ) : vs?.version.state === "retired" ? (
@@ -197,7 +197,7 @@ function RunsConsole({ data, models, stale, now, isAdmin }: { data: MlRuns; mode
       title: finished.length ? `${ok} of ${finished.length} finished runs${cancelled ? ` · ${cancelled} cancelled, not counted` : ""}` : "No finished runs",
     },
     { key: "gpu", label: "GPU hours this week", value: Math.round(gpu * 10) / 10, decimals: 1, unit: "h", stale, title: "GPU hours of the runs started in the last 7 days" },
-    { key: "wait", label: isAdmin ? "waiting for your approval" : "waiting for an admin", value: waiting, tone: waiting ? "attn" : "none", stale, href: "/ml/evaluations", title: "Model versions that wait for an admin to promote or decline them" },
+    { key: "wait", label: isAdmin ? "awaiting approval" : "waiting for an admin", value: waiting, tone: waiting ? "attn" : "none", stale, href: "/ml/evaluations", title: "Model versions that wait for an admin to promote or decline them" },
   ];
   return (
     <Console
@@ -342,7 +342,7 @@ function RunDrawer({ r, runs, models, datasetName, now, onClose }: { r: MlRun | 
           )}
           {vs?.pending && (
             <div className="t-ml-needs">
-              <Pill tone="rose">Needs you</Pill>
+              <Pill tone="rose">Awaiting operator</Pill>
               <span>
                 <span className="t-mono">
                   {vs.model.id} {vs.version.version}

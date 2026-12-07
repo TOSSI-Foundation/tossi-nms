@@ -4,7 +4,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Card, CardHead, Empty, Term } from "@/components/tossi/ui";
+import { Card, CardHead, Empty, Seg, Term } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { DL, Legend, LineChart, ONE, S3, UL, type Series } from "@/components/tossi/ran/charts";
 import { hex, mbps, pct, type Cell, type Sample, type Ue } from "@/utils/ran/api";
@@ -203,7 +203,11 @@ const bytes = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ?
 const whole = (v: number) => v.toFixed(0);
 
 /** Every time series a cell reports, one card each, then the bars of its latest report. */
+const CELL_GROUPS = ["Throughput", "Link quality", "Load", "Scheduling"] as const;
+type CellGroup = (typeof CELL_GROUPS)[number];
+
 export function CellCharts({ history, cell }: { history: Sample[]; cell?: Cell }) {
+  const [group, setGroup] = useState<CellGroup | "All">("Throughput");
   const h = toPct(history);
   const m = cell?.metrics;
   const pattern = cell?.config?.tdd?.pattern;
@@ -211,16 +215,23 @@ export function CellCharts({ history, cell }: { history: Sample[]; cell?: Cell }
   const pdsch = m?.pdsch_prbs_used_per_tdd_slot_idx as number[] | undefined;
   const pusch = m?.pusch_prbs_used_per_tdd_slot_idx as number[] | undefined;
   const hist = m?.latency_histogram as number[] | undefined;
-  return (
-    <div className="t-ran-charts">
-      <ChartCard title="Throughput" unit="Mbit/s" data={h} min={0} series={[{ key: "dl", label: "DL", color: DL }, { key: "ul", label: "UL", color: UL }]} />
-      <ChartCard title="PRB usage" unit="%" data={h} min={0} series={[{ key: "dl_prb", label: "DL", color: DL }, { key: "ul_prb", label: "UL", color: UL }]} />
-      <ChartCard title="BLER" unit="%" data={h} min={0} series={[{ key: "dl_bler", label: "DL", color: DL }, { key: "ul_bler", label: "UL", color: UL }]} />
-      <ChartCard title="Connected UEs" data={h} min={0} fmt={whole} series={[{ key: "ues", label: "UEs", color: ONE }]} />
-      <ChartCard title="Average CQI" data={h} min={0} series={[{ key: "cqi", label: "CQI", color: ONE }]} />
-      <ChartCard title="Average MCS" data={h} min={0} series={[{ key: "dl_mcs", label: "DL", color: DL }, { key: "ul_mcs", label: "UL", color: UL }]} />
-      <ChartCard title="Average PUSCH SNR" unit="dB" data={h} series={[{ key: "snr", label: "SNR", color: ONE }]} />
+  // the cell's charts in groups, as a UE's radio KPIs are (one group at a time, or all)
+  const charts: [CellGroup, ReactNode][] = [
+    ["Throughput", <ChartCard key="Throughput" title="Throughput" unit="Mbit/s" data={h} min={0} series={[{ key: "dl", label: "DL", color: DL }, { key: "ul", label: "UL", color: UL }]} />],
+    ["Throughput", <ChartCard key="Connected UEs" title="Connected UEs" data={h} min={0} fmt={whole} series={[{ key: "ues", label: "UEs", color: ONE }]} />],
+    ["Throughput", <ChartCard key="Buffers" title="Buffers" unit="bytes" data={h} min={0} fmt={bytes} series={[{ key: "dl_bs", label: "DL buffer", color: DL }, { key: "bsr", label: "UL BSR", color: UL }]} />],
+    ["Link quality", <ChartCard key="BLER" title="BLER" unit="%" data={h} min={0} series={[{ key: "dl_bler", label: "DL", color: DL }, { key: "ul_bler", label: "UL", color: UL }]} />],
+    ["Link quality", <ChartCard key="Average CQI" title="Average CQI" data={h} min={0} series={[{ key: "cqi", label: "CQI", color: ONE }]} />],
+    ["Link quality", <ChartCard key="Average MCS" title="Average MCS" data={h} min={0} series={[{ key: "dl_mcs", label: "DL", color: DL }, { key: "ul_mcs", label: "UL", color: UL }]} />],
+    ["Link quality", <ChartCard key="Average PUSCH SNR" title="Average PUSCH SNR" unit="dB" data={h} series={[{ key: "snr", label: "SNR", color: ONE }]} />],
+    ["Load", <ChartCard key="PRB usage" title="PRB usage" unit="%" data={h} min={0} series={[{ key: "dl_prb", label: "DL", color: DL }, { key: "ul_prb", label: "UL", color: UL }]} />],
+    ["Load", <ChartCard key="PUCCH RB usage" title="PUCCH RB usage" unit="avg" data={h} min={0} series={[{ key: "pucch_rb", label: "PUCCH RBs", color: ONE }]} />],
+    ["Load", <BarChart key="DL PRBs per TDD slot" title="DL PRBs per TDD slot" unit="latest report" values={pdsch} labels={slotLabels(pdsch)} color={DL} />],
+    ["Load", <BarChart key="UL PRBs per TDD slot" title="UL PRBs per TDD slot" unit="latest report" values={pusch} labels={slotLabels(pusch)} color={UL} />],
+    [
+      "Scheduling",
       <ChartCard
+        key="Scheduler latency"
         title="Scheduler latency"
         unit="µs"
         data={h}
@@ -230,48 +241,12 @@ export function CellCharts({ history, cell }: { history: Sample[]; cell?: Cell }
           { key: "lat_avg", label: "Average", color: DL },
           { key: "lat_max", label: "Max", color: S3 },
         ]}
-      />
-      <ChartCard
-        title="Random access"
-        unit="per report"
-        data={h}
-        min={0}
-        fmt={whole}
-        series={[
-          { key: "prach", label: "PRACH preambles", color: DL },
-          { key: "msg3_ok", label: "Msg3 ok", color: UL },
-          { key: "msg3_nok", label: "Msg3 failed", color: S3 },
-        ]}
-      />
-      {/* five failure counters are two charts, so no chart needs more than three series colours */}
-      <ChartCard
-        title="Late HARQs"
-        unit="per report"
-        data={h}
-        min={0}
-        fmt={whole}
-        series={[
-          { key: "late_dl", label: "DL", color: DL },
-          { key: "late_ul", label: "UL", color: UL },
-        ]}
-      />
-      <ChartCard
-        title="Allocation failures"
-        unit="per report"
-        data={h}
-        min={0}
-        fmt={whole}
-        series={[
-          { key: "pdcch_fail", label: "PDCCH", color: DL },
-          { key: "uci_fail", label: "UCI", color: UL },
-          { key: "err_ind", label: "Error indications", color: S3 },
-        ]}
-      />
-      <ChartCard title="Buffers" unit="bytes" data={h} min={0} fmt={bytes} series={[{ key: "dl_bs", label: "DL buffer", color: DL }, { key: "bsr", label: "UL BSR", color: UL }]} />
-      <ChartCard title="PUCCH RB usage" unit="avg" data={h} min={0} series={[{ key: "pucch_rb", label: "PUCCH RBs", color: ONE }]} />
-      <BarChart title="DL PRBs per TDD slot" unit="latest report" values={pdsch} labels={slotLabels(pdsch)} color={DL} />
-      <BarChart title="UL PRBs per TDD slot" unit="latest report" values={pusch} labels={slotLabels(pusch)} color={UL} />
+      />,
+    ],
+    [
+      "Scheduling",
       <BarChart
+        key="Scheduler latency histogram"
         title="Scheduler latency histogram"
         unit="slots per 50 µs bin"
         values={hist}
@@ -282,7 +257,70 @@ export function CellCharts({ history, cell }: { history: Sample[]; cell?: Cell }
             <i className="t-ran-chart__warnkey" /> 400 µs and over
           </>
         }
+      />,
+    ],
+    // five failure counters are two charts, so no chart needs more than three series colours
+    [
+      "Scheduling",
+      <ChartCard
+        key="Late HARQs"
+        title="Late HARQs"
+        unit="per report"
+        data={h}
+        min={0}
+        fmt={whole}
+        series={[
+          { key: "late_dl", label: "DL", color: DL },
+          { key: "late_ul", label: "UL", color: UL },
+        ]}
+      />,
+    ],
+    [
+      "Scheduling",
+      <ChartCard
+        key="Allocation failures"
+        title="Allocation failures"
+        unit="per report"
+        data={h}
+        min={0}
+        fmt={whole}
+        series={[
+          { key: "pdcch_fail", label: "PDCCH", color: DL },
+          { key: "uci_fail", label: "UCI", color: UL },
+          { key: "err_ind", label: "Error indications", color: S3 },
+        ]}
+      />,
+    ],
+    [
+      "Scheduling",
+      <ChartCard
+        key="Random access"
+        title="Random access"
+        unit="per report"
+        data={h}
+        min={0}
+        fmt={whole}
+        series={[
+          { key: "prach", label: "PRACH preambles", color: DL },
+          { key: "msg3_ok", label: "Msg3 ok", color: UL },
+          { key: "msg3_nok", label: "Msg3 failed", color: S3 },
+        ]}
+      />,
+    ],
+  ];
+  const shown = group === "All" ? charts : charts.filter(([g]) => g === group);
+  return (
+    <div className="t-ran-cellcharts">
+      <Seg
+        label="Chart group"
+        options={[...CELL_GROUPS, "All"] as (CellGroup | "All")[]}
+        value={group}
+        onChange={setGroup}
+        counts={Object.fromEntries([...CELL_GROUPS.map((g) => [g, charts.filter(([x]) => x === g).length]), ["All", charts.length]])}
       />
+      <div className="t-ran-charts">
+        {shown.map(([, el]) => el)}
+      </div>
     </div>
   );
 }

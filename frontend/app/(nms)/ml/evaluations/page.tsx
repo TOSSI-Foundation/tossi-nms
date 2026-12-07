@@ -44,7 +44,7 @@ function VersionHead({ v, m, run }: { v: MlVersion; m: MlEvalModel; run?: MlRun 
       <div className="t-ml-vhead__top">
         <span className={v.state === "baseline" ? "t-ml-vhead__name" : "t-ml-vhead__name t-mono"}>{vName(v)}</span>
         {v.state === "deployed" && <span className="t-tag t-ml-deployed">In use</span>}
-        {v.state === "candidate" && (pending ? <Pill tone="rose">Needs you</Pill> : <span className="t-tag">Candidate</span>)}
+        {v.state === "candidate" && (pending ? <Pill tone="rose">Awaiting operator</Pill> : <span className="t-tag">Candidate</span>)}
         {v.state === "retired" && <span className="t-ml-vhead__state">Retired</span>}
       </div>
       <div className="t-ml-vhead__sub">
@@ -215,7 +215,7 @@ function Decision({ m, isAdmin, onToast }: { m: MlEvalModel; isAdmin: boolean; o
           </>
         }
         meta={d.since ? `Waiting for ${ago(d.since).replace(/ ago$/, "")}` : undefined}
-        actions={<Pill tone="rose">Needs you</Pill>}
+        actions={<Pill tone="rose">Awaiting operator</Pill>}
       />
       <div className="t-card__body t-ml-decision__body">
         <div className="t-ml-decision__text">
@@ -282,7 +282,7 @@ function Decision({ m, isAdmin, onToast }: { m: MlEvalModel; isAdmin: boolean; o
               className="t-btn"
               label={busy === "keep" ? "Sending…" : `Decline ${cand.version}`}
               disabled={!isAdmin || !!busy}
-              title={isAdmin ? `Keeps ${keepWhat} in use and tells the agents you declined ${cand.version}` : why}
+              title={isAdmin ? `Keeps ${keepWhat} in use and notifies the agents that ${cand.version} was declined` : why}
               question={
                 <>
                   Decline{" "}
@@ -294,8 +294,8 @@ function Decision({ m, isAdmin, onToast }: { m: MlEvalModel; isAdmin: boolean; o
               }
               detail={
                 <>
-                  {cur ? <span className="t-mono">{cur.version}</span> : "The version in use"} stays in use, and TOSSI Agents are told you declined{" "}
-                  <span className="t-mono">{cand.version}</span>: the agents do not use it, and this page stops asking about it.
+                  {cur ? <span className="t-mono">{cur.version}</span> : "The version in use"} stays in use, and TOSSI Agents are notified that{" "}
+                  <span className="t-mono">{cand.version}</span> was declined: the agents do not use it, and this page stops asking about it.
                 </>
               }
               yes={`Yes, decline ${cand.version}`}
@@ -572,7 +572,7 @@ function EvalConsole({ models, m, runs, stale, isAdmin }: { models: MlEvalModel[
   const val = cand && g ? cand.results[g.key] : null;
   const was = inUse && g && cand !== inUse ? inUse.results[g.key] : null;
   const w = waiting[0];
-  const who = isAdmin ? "your approval" : "an admin's approval";
+  const who = isAdmin ? "approval" : "admin approval";   // "… and is awaiting approval"
   const wv = w?.versions.find((v) => v.version === w.decision!.version);
   const wCheck = w && wv ? gateCheck(w, wv) : null;
   const wFails = wCheck?.failed.length ?? 0;
@@ -589,14 +589,14 @@ function EvalConsole({ models, m, runs, stale, isAdmin }: { models: MlEvalModel[
     waiting.length > 1
       ? `${waiting.length} model versions wait for ${who}`
       : w
-        ? `${w.id} ${w.decision!.version} ${wFails ? `fails ${gates(wFails)}` : wNone ? `has no result for ${gates(wNone)}` : "passed evaluation"} and waits for ${who}`
+        ? `${w.id} ${w.decision!.version} ${wFails ? `fails ${gates(wFails)}` : wNone ? `has no result for ${gates(wNone)}` : "passed evaluation"} and is awaiting ${who}`
         : f
           ? `${f.x.id} ${f.v.version}, in use, fails ${gates(f.n)}${failing.length > 1 ? `, and ${failing.length - 1} more ${failing.length === 2 ? "model" : "models"}` : ""}`
-          : `${models.filter((x) => x.versions.some((v) => v.state === "deployed")).length} of ${models.length} models in use, nothing waits for you`;
+          : `${models.filter((x) => x.versions.some((v) => v.state === "deployed")).length} of ${models.length} models in use, no pending actions`;
 
   const counters: ConCounter[] = [
     { key: "models", label: "models evaluated", value: models.length, stale },
-    { key: "wait", label: isAdmin ? "waiting for your approval" : "waiting for an admin", value: waiting.length, tone: waiting.length ? "attn" : "none", stale },
+    { key: "wait", label: isAdmin ? "awaiting approval" : "waiting for an admin", value: waiting.length, tone: waiting.length ? "attn" : "none", stale },
   ];
   if (cand) counters.push({ key: "gates", label: `gates ${cand.version} passes`, value: passed, of: m.gates.length, tone: failed ? "danger" : passed === m.gates.length ? "ok" : "none", stale });
   if (cand && g && val !== null && val !== undefined)

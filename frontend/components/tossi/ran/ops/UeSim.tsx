@@ -185,7 +185,6 @@ function SimConsole({ s, failing, at }: { s: SimState; failing: boolean; at: num
       : `${attached} of ${s.ues.length} UEs attached`;
   return (
     <Console
-      ran
       label="Simulated UEs at a glance"
       title={lastKnown(title, failing)}
       sub={s.amf ? `Core (AMF) ${s.amf}` : "AMF not known yet"}
@@ -505,7 +504,7 @@ function RfsimGnb({ st, now, onToast, admin, why }: { st: SimState; now: number;
         {!g.binaries.length ? (
           <div className="t-banner t-banner--warn">
             <span>
-              No gNB build with rfsim here. Build one with <span className="t-mono">-DENABLE_RFSIM=ON</span> (<Link href="/ran/deploy">Deploy → TossiRAN</Link> → rfsim-multi-ue → Build).
+              No gNB build with rfsim here. Build one with <span className="t-mono">-DENABLE_RFSIM=ON</span> (<Link href="/ran/deploy">Deploy → TOSSI RAN</Link> → rfsim-multi-ue → Build).
             </span>
           </div>
         ) : (
@@ -926,7 +925,7 @@ export function RanUeSim() {
       <SimConsole s={s} failing={q.isError} at={q.dataUpdatedAt} />
       <RanStale show={q.isError} at={q.dataUpdatedAt} error={q.error} />
       <div className="t-stack">
-        {!admin && <p className="t-ran-hint">{`${why} You can watch the UEs and read their logs here.`}</p>}
+        {!admin && <p className="t-ran-hint">{`${why} UEs and their logs can be monitored here.`}</p>}
         {!s.rfsim_listening && (
           <div className="t-banner t-banner--warn">
             <span>Nothing listens on rfsim :{s.settings.port}: start an rfsim gNB below before the UEs.</span>
@@ -957,7 +956,7 @@ export function RanUeSim() {
               <ul className="t-ran-reject__ways">
                 {missing.length > 0 && (
                   <li>
-                    If this NMS manages that core, add {missing.length === 1 ? "this IMSI" : "these IMSIs"} on <Link href="/subscribers">Subscribers</Link>
+                    If this NMS manages that core, add {missing.length === 1 ? "this IMSI" : "these IMSIs"} on <Link href="/core/subscribers">Subscribers</Link>
                     {known ? ` (${missing.length === 1 ? "it is" : "they are"} not there)` : ""}:{" "}
                     <span className="t-mono">{missing.join(", ")}</span>{" "}
                     <button type="button" className="t-btn t-btn--sm" onClick={() => setToast(copyText(missing.join("\n")) ? `${missing.length === 1 ? "IMSI" : "IMSIs"} copied` : "Could not copy: select them by hand")}>
@@ -970,7 +969,7 @@ export function RanUeSim() {
                   <li>
                     <span className="t-mono">{noGroup.join(", ")}</span>
                     {` ${noGroup.length === 1 ? "is" : "are"} on `}
-                    <Link href={noGroup.length === 1 ? `/subscribers?q=${noGroup[0]}` : "/subscribers"}>Subscribers</Link>
+                    <Link href={noGroup.length === 1 ? `/core/subscribers?q=${noGroup[0]}` : "/core/subscribers"}>Subscribers</Link>
                     {` in no device group, so the core gives ${itThem(noGroup)} no session: put ${itThem(noGroup)} in a device group there (Move), then restart the ${noGroup.length === 1 ? "UE" : "UEs"}. Adding ${itThem(noGroup)} again is refused, as ${noGroup.length === 1 ? "it exists" : "they exist"}.`}
                   </li>
                 )}

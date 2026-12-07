@@ -51,7 +51,7 @@ export function NmsServers({ isAdmin, why }: { isAdmin: boolean; why: string }) 
               <tbody>
                 {list.map((s) => (
                   <tr key={s.name}>
-                    <td><b className="t-mono">{s.address}</b>{s.site ? <span className="t-faint"> · {s.site}</span> : null}</td>
+                    <td><b className="t-mono">{s.address}</b>{s.site ? <span className="t-faint">, {s.site}</span> : null}</td>
                     <td className="t-mono">{s.user}@{s.address}:{s.port}</td>
                     <td>{s.connected ? "yes" : <span title={s.problem || ""}>{s.problem ? `no: ${s.problem}` : "not yet"}</span>}</td>
                     <td style={{ whiteSpace: "nowrap" }}>

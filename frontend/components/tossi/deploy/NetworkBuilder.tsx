@@ -3,11 +3,11 @@
 
 "use client";
 
-// Deploy (Q104, operator 2026-11-29): THE integrated deploy. TossiCore + TossiRAN always; TOSSI SMO, the Near-RT RIC and
+// Deploy (Q104, operator 2026-11-29): THE integrated deploy. TOSSI Core + TOSSI RAN always; TOSSI SMO, the Near-RT RIC and
 // xApps when picked. Every stack is chosen on a grid like the RAN flowchart (the RAN's own flowchart here); one box runs
 // the deploy agents these choices need; one Deploy. The core deploy agent runs the plan (deploy_agent/plan.py): each part
 // by its own deploy agent, the links (core<->RAN, E2, A1) made because both ends are picked.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, PageHead, Pill } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
@@ -28,6 +28,9 @@ import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, ty
 
 const TONE: Record<string, "ok" | "warn" | "info" | "idle" | "danger"> = {
   ok: "ok", running: "info", waiting: "idle", skipped: "idle", failed: "danger", interrupted: "warn", cancelled: "warn",
+};
+const STATE_WORD: Record<string, string> = {
+  ok: "Done", running: "Running", waiting: "Waiting", skipped: "Skipped", failed: "Failed", interrupted: "Interrupted", cancelled: "Cancelled",
 };
 
 // ---- a choice grid, the RAN flowchart's look: a row per choice, a cell per option -----------------------------------------
@@ -59,13 +62,13 @@ function Grid({ rows }: { rows: Row[] }) {
 
 function ServerPick({ value, onChange, servers }: { value: string; onChange: (v: string) => void; servers: DeployTarget[] }) {
   return (
-    <label className="t-field" style={{ maxWidth: 420 }}>
-      <span className="t-field__label">Server</span>
+    <label className="t-nb-server">
+      <span>Server</span>
       <select className="t-input" value={value} onChange={(e) => onChange(e.target.value)} disabled={servers.length < 2}>
-        {!servers.length && <option value="host">this server</option>}
+        {!servers.length && <option value="host">This server</option>}
         {servers.map((s) => (
           <option key={s.name} value={s.name} disabled={!s.host && !s.connected}>
-            {s.host ? `this server (${s.address || s.name})` : `${s.name} (${s.address})${s.connected ? "" : " · not connected"}`}
+            {s.host ? `This server (${s.address || s.name})` : `${s.name} (${s.address})${s.connected ? "" : ", not connected"}`}
           </option>
         ))}
       </select>
@@ -73,19 +76,31 @@ function ServerPick({ value, onChange, servers }: { value: string; onChange: (v:
   );
 }
 
-function Section({ title, meta, children }: { title: string; meta?: ReactNode; children: ReactNode }) {
+function Section({ title, meta, actions, id, children }: { title: string; meta?: ReactNode; actions?: ReactNode; id?: string; children: ReactNode }) {
   return (
     <Card className="t-builder__sec">
-      <CardHead title={title} meta={meta} />
-      <div className="t-card__body" style={{ display: "grid", gap: 14 }}>{children}</div>
+      <CardHead title={title} meta={meta} actions={actions} />
+      <div id={id} className="t-card__body" style={{ display: "grid", gap: 14 }}>{children}</div>
     </Card>
+  );
+}
+
+/** an optional part's switch, in its section's head: off, the section is one line */
+function Include({ on, set, name }: { on: boolean; set: (v: boolean) => void; name: string }) {
+  return (
+    <span className="t-nb-include">
+      <span aria-hidden>{on ? "Included" : "Not included"}</span>
+      <button type="button" role="switch" aria-checked={on} aria-label={`Include ${name}`} className={`t-switch${on ? " is-on" : ""}`} onClick={() => set(!on)}>
+        <span />
+      </button>
+    </span>
   );
 }
 
 // ---- the deploy agents these choices need: one box, a toggle each, Turn all on -----------------------------------------------
 const AGENTS: { unit: string; name: string; need: (p: Picks) => boolean }[] = [
-  { unit: "tossi-deploy", name: "TossiCore", need: () => true },
-  { unit: "tossi-ran-deploy", name: "TossiRAN", need: () => true },
+  { unit: "tossi-deploy", name: "TOSSI Core", need: () => true },
+  { unit: "tossi-ran-deploy", name: "TOSSI RAN", need: () => true },
   { unit: "tossi-smo-deploy", name: "TOSSI SMO", need: (p) => p.smo },
   { unit: "tossi-ric-deploy", name: "TOSSI NRT RIC", need: (p) => p.ric },
   { unit: "tossi-xapp-deploy", name: "xApps", need: (p) => p.ric && p.xapps.length > 0 },
@@ -114,15 +129,17 @@ function AgentsBox({ picks }: { picks: Picks }) {
     qc.invalidateQueries({ queryKey: ["services"] });
   };
   return (
-    <Card>
-      <CardHead title="Deploy agents" meta={`the ${need.length} this deploy needs`}
-        actions={off.length > 0 && (
-          <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || down || !!busy} onClick={() => act(off.map((a) => a.unit), "start")}>
+    <section className="t-nb-agents" aria-labelledby="nb-agents">
+      <div className="t-nb-rail__head">
+        <h3 id="nb-agents">Deploy agents</h3>
+        {off.length > 0 && (
+          <button type="button" className="t-btn t-btn--sm" disabled={!admin || down || !!busy} onClick={() => act(off.map((a) => a.unit), "start")}>
             Turn all on
           </button>
-        )} />
-      <div className="t-card__body">
-        {down && <div className="t-banner t-banner--down"><span>TOSSI Agent Control does not answer: on the server run <span className="t-mono">sudo systemctl restart tossi-agent-control.socket</span>.</span></div>}
+        )}
+      </div>
+      <div>
+        {down && <div className="t-banner t-banner--down"><span>TOSSI Agent Control is not responding. On the server, run <span className="t-mono">sudo systemctl restart tossi-agent-control.socket</span></span></div>}
         <div className="t-agentlist">
           {need.map((a) => {
             const st = stateOf(a.unit);
@@ -134,7 +151,7 @@ function AgentsBox({ picks }: { picks: Picks }) {
                 <span className="t-agentlist__state">{busy.includes(a.unit) ? (on ? "Stopping…" : "Starting…") : word}</span>
                 <button type="button" role="switch" aria-checked={on} aria-label={`${a.name} deploy agent`}
                   className={`t-switch${on ? " is-on" : ""}`} disabled={!admin || down || !st || !!busy}
-                  title={!admin ? "Only an admin turns agents on and off" : on ? "Turn off" : "Turn on"}
+                  title={!admin ? "Only admins can turn agents on or off" : on ? "Turn off" : "Turn on"}
                   onClick={() => act([a.unit], on ? "stop" : "start")}>
                   <span />
                 </button>
@@ -143,9 +160,9 @@ function AgentsBox({ picks }: { picks: Picks }) {
           })}
         </div>
         {err && <div className="t-banner t-banner--warn" style={{ marginTop: 10 }}><span>{err}</span></div>}
-        <div className="t-faint" style={{ marginTop: 10 }}>Deploy turns on any of them that is off.</div>
+        <p className="t-nb-rail__note">Stopped agents start on their own when you deploy.</p>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -172,7 +189,7 @@ function Fold({ title, summary, changed = 0, onReset, children, tone }: {
     <div className={`t-cfgbox${open ? " is-open" : ""}${tone ? ` t-cfgbox--${tone}` : ""}`}>
       <div className="t-cfgbox__head">
         <b>{title}</b>
-        <span className="t-cfgbox__sum">{changed ? `${changed} changed · ` : ""}{summary}</span>
+        <span className="t-cfgbox__sum">{changed ? `${changed} changed, ` : ""}{summary}</span>
         <span className="t-row" style={{ gap: 6, marginLeft: "auto" }}>
           {changed > 0 && onReset && <button type="button" className="t-btn t-btn--sm" onClick={onReset}>Reset</button>}
           <button type="button" className="t-btn t-btn--sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}</button>
@@ -189,9 +206,9 @@ function Configs({ title, rows, edits, onEdit, note, extra, extraChanged = 0, to
 }) {
   const changed = Object.keys(edits).length + extraChanged;
   const summary = rows.length
-    ? rows.slice(0, 4).map((r) => { const v = edits[r.key] ?? r.value; return `${r.short ?? r.label} ${(r.options?.find((o) => o.value === v)?.label ?? v) || "—"}`; }).join(" · ") +
-      (rows.length > 4 ? ` · +${rows.length - 4} more` : "")
-    : note ?? "Reading…";
+    ? rows.slice(0, 4).map((r) => { const v = edits[r.key] ?? r.value; return `${r.short ?? r.label} ${(r.options?.find((o) => o.value === v)?.label ?? v) || "—"}`; }).join(", ") +
+      (rows.length > 4 ? ` and ${rows.length - 4} more` : "")
+    : note ?? "Loading…";
   return (
     <Fold title={title} summary={summary} changed={changed} onReset={() => onEdit({})} tone={tone}>
       {(sections ?? [{ title: "", keys: rows.map((r) => r.key) }]).map((sec) => {
@@ -257,8 +274,8 @@ function Pick<T extends string | boolean>({ label, value, set, opts, help }: {
 }
 
 function K8sChoice({ on, set }: { on: boolean; set: (v: boolean) => void }) {
-  return <Pick label="A server without Kubernetes" value={on} set={set} opts={[{ v: true, label: "Install Kubernetes there" }, { v: false, label: "Never install it" }]}
-    help={on ? "the agent installs Kubernetes first, then the part" : "a server without Kubernetes is refused"} />;
+  return <Pick label="If the server has no Kubernetes" value={on} set={set} opts={[{ v: true, label: "Install it" }, { v: false, label: "Don't install it" }]}
+    help={on ? "Kubernetes is installed first, then the part." : "The deploy fails on a server without Kubernetes."} />;
 }
 
 /** what a deploy agent installs and does not take per deploy: shown as facts (read from the agent), not as fields */
@@ -277,15 +294,15 @@ type AgentStatus = { phase?: string; deployed?: boolean; release?: string; sha?:
   registration?: { name?: string } | null; links?: { links?: { label: string; url: string }[] } };
 const runsKept = (st: AgentStatus | undefined, what: string, page: string) =>
   st && (st.phase === "healthy" || st.phase === "degraded") && st.deployed !== false ? (
-    <div className="t-banner t-banner--ok"><span><b>{what} runs on that server already ({st.phase}).</b> This deploy keeps it as it is: what is below applies when it is deployed new. Changing a running one is Reinstall on {page}.</span></div>
+    <div className="t-banner t-banner--ok"><span><b>{what} is already running on that server ({st.phase}).</b> This deploy leaves it as it is; the settings below only apply to a new install. To change it, use Reinstall on {page}.</span></div>
   ) : null;
 
 // ---- fit, steps ------------------------------------------------------------------------------------------------------------
 const FIT_BANNER = { ok: "t-banner--ok", low: "t-banner--warn", no: "t-banner--down", unknown: "" } as const;
-const PART: Record<string, string> = { core: "TossiCore", ran: "TossiRAN", ric: "Near-RT RIC", smo: "SMO", xapp: "xApp" };
+const PART: Record<string, string> = { core: "TOSSI Core", ran: "TOSSI RAN", ric: "Near-RT RIC", smo: "SMO", xapp: "xApp" };
 
 function FitRows({ fit, servers }: { fit: Fit[]; servers: DeployTarget[] }) {
-  const name = (s: string) => { const t = servers.find((x) => x.name === s); return t?.host ? `this server (${t.address || s})` : t ? `${s} (${t.address})` : s; };
+  const name = (s: string) => { const t = servers.find((x) => x.name === s); return t?.host ? `This server (${t.address || s})` : t ? `${s} (${t.address})` : s; };
   const parts = (p: string[]) => Object.entries(p.reduce<Record<string, number>>((a, x) => ({ ...a, [x]: (a[x] ?? 0) + 1 }), {}))
     .map(([k, n]) => (n > 1 ? `${n} ${PART[k]}s` : PART[k])).join(", ");
   return (
@@ -293,8 +310,8 @@ function FitRows({ fit, servers }: { fit: Fit[]; servers: DeployTarget[] }) {
       {fit.map((f) => (
         <div key={f.server} className={`t-banner ${FIT_BANNER[f.level]}`}>
           <span>
-            <b>{name(f.server)}</b>{` · ${parts(f.parts)}: ${f.says}`}
-            {f.facts && <span className="t-faint">{` (has ${f.facts.cpus} cores, ${f.facts.mem_gb} GB RAM, ${f.facts.disk_free_gb} GB free; recommended ${f.rec[0]} cores, ${f.rec[1]} GB RAM, ${f.rec[2]} GB disk${f.estimate ? ", the RAN's share estimated" : ""})`}</span>}
+            <b>{name(f.server)}</b>{`, ${parts(f.parts)}: ${f.says}`}
+            {f.facts && <span className="t-faint">{` (has ${f.facts.cpus} cores, ${f.facts.mem_gb} GB RAM and ${f.facts.disk_free_gb} GB free disk; recommended: ${f.rec[0]} cores, ${f.rec[1]} GB RAM, ${f.rec[2]} GB disk${f.estimate ? ". The RAN's share is an estimate" : ""})`}</span>}
           </span>
         </div>
       ))}
@@ -315,7 +332,7 @@ function Steps({ steps }: { steps: PlanStep[] }) {
             <span className="t-steps__n">{i + 1}</span>
             <span className={`t-steps__part ${partTone(s.part || "")}`}>{s.part || ""}</span>
             <span className="t-steps__title">{s.title}</span>
-            <span className="t-steps__state">{s.state && <Pill tone={TONE[s.state] ?? "idle"} dot={false}>{s.state}</Pill>}</span>
+            <span className="t-steps__state">{s.state && <Pill tone={TONE[s.state] ?? "idle"} dot={false}>{STATE_WORD[s.state] ?? s.state}</Pill>}</span>
             <span className="t-steps__time">{t && s.started ? took(t - s.started) : ""}</span>
             {s.said && <span className="t-steps__said">{s.said}</span>}
           </div>
@@ -326,7 +343,7 @@ function Steps({ steps }: { steps: PlanStep[] }) {
 }
 
 // ---- the deploy's log (Q174, operator 2026-11-30: "make the part starts a little bigger, with colour") -------------------------
-/** the colour of a part: TossiCore, TossiRAN, the RIC, the SMO, xApps, the links between them, the rest */
+/** the colour of a part: TOSSI Core, TOSSI RAN, the RIC, the SMO, xApps, the links between them, the rest */
 function partTone(part: string): string {
   const p = part.toUpperCase();
   if (/CORE-RAN|^E2|^A1/.test(p)) return "is-link";
@@ -379,7 +396,7 @@ function PlanTerm({ lines, title, running, started, ended }: { lines: string[]; 
     <div className="t-term">
       <div className="t-term__head">
         <span className="t-ran-term__title">{title}</span>
-        {started ? <span className="t-term__state">{running ? `running · ${took(now - started)}` : ended ? `took ${took(ended - started)}` : ""}</span> : running && <span className="t-term__state">running</span>}
+        {started ? <span className="t-term__state">{running ? `Running for ${took(now - started)}` : ended ? `Took ${took(ended - started)}` : ""}</span> : running && <span className="t-term__state">Running</span>}
       </div>
       <div ref={ref} className="t-term__body t-planterm" tabIndex={0} aria-label={title}
         onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>
@@ -410,13 +427,13 @@ function JobBanner({ j }: { j: { kind?: string; state: string; steps: PlanStep[]
   const name = (s: PlanStep) => s.part || s.title;
   const real = (s: PlanStep) => s.id !== "agents" && s.id !== "check";
   const parts = (st: string) => Array.from(new Set(j.steps.filter((s) => s.state === st && real(s)).map(name)));
-  const what = j.kind === "destroy" ? "Destroy" : "Deploy";
+  const what = j.kind === "destroy" ? "Removal" : "Deploy";
   if (j.state === "running") {
     const s = j.steps[at];
     return (
       <div className="t-banner t-jobline is-run">
-        <span><b>{what} running · step {at + 1} of {n}: {s ? name(s) : "starting"}</b>{s ? ` · ${s.title}` : ""}</span>
-        <span className="t-jobline__time">{s?.started ? `this step ${took(now - s.started)} · ` : ""}{j.started ? `in all ${took(now - j.started)}` : ""}</span>
+        <span><b>{j.kind === "destroy" ? "Removing" : "Deploying"}: step {at + 1} of {n}, {s ? name(s) : "starting"}</b>{s ? `. ${s.title}` : ""}</span>
+        <span className="t-jobline__time">{s?.started ? `This step ${took(now - s.started)}, ` : ""}{j.started ? `total ${took(now - j.started)}` : ""}</span>
       </div>
     );
   }
@@ -424,17 +441,17 @@ function JobBanner({ j }: { j: { kind?: string; state: string; steps: PlanStep[]
   if (bad.length) {
     return (
       <div className="t-banner t-banner--down t-jobline"><span>
-        <b>{what} failed in {bad.map(name).join(", ")}.</b> {bad.map((s) => `${name(s)}: ${s.said || s.title}`).join(" · ")}
-        {parts("ok").length > 0 && <> · done: {parts("ok").join(", ")}</>}
-        {parts("skipped").length > 0 && <> · skipped: {parts("skipped").join(", ")}</>}
+        <b>The {what.toLowerCase()} failed at {bad.map(name).join(", ")}.</b> {bad.map((s) => `${name(s)}: ${s.said || s.title}.`).join(" ")}
+        {parts("ok").length > 0 && <> Completed: {parts("ok").join(", ")}.</>}
+        {parts("skipped").length > 0 && <> Skipped: {parts("skipped").join(", ")}.</>}
       </span></div>
     );
   }
   if (j.state === "cancelled") {
-    return <div className="t-banner t-banner--warn t-jobline"><span><b>Deploy cancelled.</b> {parts("ok").length ? `What it had made is taken down: ${parts("ok").join(", ")}` : "It had made nothing yet."}</span></div>;
+    return <div className="t-banner t-banner--warn t-jobline"><span><b>Deploy cancelled.</b> {parts("ok").length ? `What it had set up was removed: ${parts("ok").join(", ")}.` : "Nothing had been set up yet."}</span></div>;
   }
   if (j.state === "ok") {
-    return <div className="t-banner t-banner--ok t-jobline"><span><b>{j.kind === "destroy" ? "Destroyed:" : "Everything is deployed:"}</b> {parts("ok").join(", ")}</span></div>;
+    return <div className="t-banner t-banner--ok t-jobline"><span><b>{j.kind === "destroy" ? "Removed:" : "Deployed:"}</b> {parts("ok").join(", ")}</span></div>;
   }
   return null;
 }
@@ -460,14 +477,14 @@ function CancelBox({ admin, onDone }: { admin: boolean; onDone: () => void }) {
     <div className="t-stack" style={{ gap: 8 }}>
       {!ask ? (
         <div>
-          <button type="button" className="t-btn t-btn--danger" disabled={!admin} title={admin ? undefined : "Only an admin cancels"} onClick={() => setAsk(true)}>
+          <button type="button" className="t-btn t-btn--danger" disabled={!admin} title={admin ? undefined : "Only admins can cancel a deploy"} onClick={() => setAsk(true)}>
             Cancel this deploy
           </button>
         </div>
       ) : (
         <div className="t-banner t-banner--warn t-stack" style={{ gap: 8, display: "grid" }}>
-          <b>Stop this deploy?</b>
-          <span>The step that runs now ends first (TossiCore cannot stop half-way; a deploy agent&apos;s job is cancelled). Then what this deploy made is taken down, each part by its own agent.</span>
+          <b>Cancel this deploy?</b>
+          <span>The current step finishes first (TOSSI Core can&apos;t stop half-way). Then everything this deploy set up is removed.</span>
           <span className="t-row" style={{ gap: 6 }}>
             <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={working} onClick={go}>{working ? "Stopping…" : "Yes, cancel it"}</button>
             <button type="button" className="t-btn t-btn--sm" onClick={() => setAsk(false)}>Keep it running</button>
@@ -501,18 +518,18 @@ function DestroyBox({ undo, admin, busy, onDone }: { undo: PlanStep[]; admin: bo
     <div className="t-stack" style={{ gap: 8 }}>
       {!ask ? (
         <div>
-          <button type="button" className="t-btn t-btn--danger" disabled={!admin || busy} title={admin ? undefined : "Only an admin destroys"} onClick={() => setAsk(true)}>
-            Destroy what this deploy made
+          <button type="button" className="t-btn t-btn--danger" disabled={!admin || busy} title={admin ? undefined : "Only admins can remove a deploy"} onClick={() => setAsk(true)}>
+            Remove what this deploy set up
           </button>
         </div>
       ) : (
         <div className="t-banner t-banner--warn t-stack" style={{ gap: 8, display: "grid" }}>
-          <b>These are taken down, in this order, each by its own agent:</b>
+          <b>This removes the following, in this order:</b>
           <ol style={{ margin: 0, paddingLeft: 20 }}>{undo.map((u) => <li key={u.id}>{u.title}</li>)}</ol>
-          <span>What this deploy only kept (it ran already) stays as it is.</span>
+          <span>Parts that were already running before this deploy are not touched.</span>
           <span className="t-row" style={{ gap: 6 }}>
-            <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={working} onClick={go}>{working ? "Starting…" : "Yes, destroy"}</button>
-            <button type="button" className="t-btn t-btn--sm" onClick={() => setAsk(false)}>Keep</button>
+            <button type="button" className="t-btn t-btn--danger t-btn--sm" disabled={working} onClick={go}>{working ? "Starting…" : "Yes, remove them"}</button>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => setAsk(false)}>Keep them</button>
           </span>
         </div>
       )}
@@ -529,12 +546,12 @@ const imsiOf = (r: SimRow, plmn: string) => (r.msin && /^\d{5,6}$/.test(plmn) ? 
 function rowProblems(r: SimRow, plmn: string): string[] {
   const out: string[] = [];
   const imsi = imsiOf(r, plmn);
-  if (!/^\d{15}$/.test(imsi)) out.push("the IMSI is 15 digits");
+  if (!/^\d{15}$/.test(imsi)) out.push("the IMSI must be 15 digits");
   else if (plmn && !imsi.startsWith(plmn)) out.push(`the IMSI must start with the network code ${plmn}`);
-  if (!HEX32.test(r.key)) out.push("K is 32 hex characters");
-  if (!HEX32.test(r.opc)) out.push("OPc is 32 hex characters");
+  if (!HEX32.test(r.key)) out.push("K must be 32 hex characters");
+  if (!HEX32.test(r.opc)) out.push("OPc must be 32 hex characters");
   const n = Number(r.count);
-  if (!Number.isInteger(n) || n < 1 || n > 1000) out.push("how many: 1 to 1000");
+  if (!Number.isInteger(n) || n < 1 || n > 1000) out.push("the count must be 1 to 1000");
   return out;
 }
 let simId = 1;
@@ -559,13 +576,13 @@ function SimEditor({ sims, setSims, rows, setRows, plmn, showKeys, setShowKeys }
   };
   return (
     <div className="t-cfgbox__sims">
-      <Pick label="SIMs allowed on this network" value={sims} set={setSims}
-        opts={[{ v: "list", label: "These SIMs" }, { v: "none", label: "No SIMs (add them later in the NMS)" }]} />
+      <Pick label="SIMs on this network" value={sims} set={setSims}
+        opts={[{ v: "list", label: "Add SIMs now" }, { v: "none", label: "No SIMs (add them later)" }]} />
       {sims === "list" && (
         <>
           <div className="t-simtable" role="table" aria-label="SIMs">
             <div className="t-simtable__head" role="row">
-              <span>IMSI</span><span>K (key)</span><span>OPc</span><span>How many</span><span />
+              <span>IMSI</span><span>K (key)</span><span>OPc</span><span>Count</span><span />
             </div>
             {rows.map((r, i) => {
               const bad = rowProblems(r, plmn);
@@ -578,17 +595,17 @@ function SimEditor({ sims, setSims, rows, setRows, plmn, showKeys, setShowKeys }
                     value={r.key} onChange={(e) => set(r.id, { key: e.target.value.trim() })} />
                   <input className="t-input t-mono" aria-label={`SIM ${i + 1} OPc`} type={showKeys ? "text" : "password"} autoComplete="off" maxLength={32} placeholder="32 hex characters"
                     value={r.opc} onChange={(e) => set(r.id, { opc: e.target.value.trim() })} />
-                  <input className="t-input t-mono" aria-label={`SIM ${i + 1} how many`} inputMode="numeric" value={r.count} onChange={(e) => set(r.id, { count: e.target.value.replace(/\D/g, "") })} />
+                  <input className="t-input t-mono" aria-label={`SIM ${i + 1} count`} inputMode="numeric" value={r.count} onChange={(e) => set(r.id, { count: e.target.value.replace(/\D/g, "") })} />
                   <button type="button" className="t-btn t-btn--sm" aria-label={`Remove SIM row ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}><Icon.x size={13} /></button>
-                  {bad.length > 0 && <span className="t-simtable__why">{`${r.label ? `${r.label}: ` : ""}${bad.join(" · ")}`}</span>}
-                  {!bad.length && <span className="t-simtable__note">{`${r.label ? `${r.label} · ` : ""}${Number(r.count) > 1 ? `IMSIs ${imsi} to ${String(Number(imsi) + Number(r.count) - 1).padStart(15, "0")}, all on the same K and OPc` : `IMSI ${imsi}`}`}</span>}
+                  {bad.length > 0 && <span className="t-simtable__why">{`${r.label ? `${r.label}: ` : ""}${bad.join("; ")}`}</span>}
+                  {!bad.length && <span className="t-simtable__note">{`${r.label ? `${r.label}: ` : ""}${Number(r.count) > 1 ? `IMSIs ${imsi} to ${String(Number(imsi) + Number(r.count) - 1).padStart(15, "0")}, sharing one K and OPc` : `IMSI ${imsi}`}`}</span>}
                 </div>
               );
             })}
-            {!rows.length && <span className="t-faint">No SIMs yet: add your own, or a test SIM.</span>}
+            {!rows.length && <span className="t-faint">No SIMs added. Add an operator SIM or a test SIM.</span>}
           </div>
           <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="t-btn t-btn--sm" onClick={() => add({ id: simId++, imsi: next(), key: "", opc: "", count: "1" })}><Icon.plus size={13} /> Add a SIM (your IMSI, K, OPc)</button>
+            <button type="button" className="t-btn t-btn--sm" onClick={() => add({ id: simId++, imsi: next(), key: "", opc: "", count: "1" })}><Icon.plus size={13} /> Add a SIM</button>
             {([0, 1] as const).map((i) => (
               <button key={i} type="button" className="t-btn t-btn--sm" onClick={() => add(testSim(i, "1"))}>
                 <Icon.plus size={13} /> {`Test SIM ${i + 1} (…${TEST_SIMS[i].imsi.slice(-4)})`}
@@ -596,7 +613,7 @@ function SimEditor({ sims, setSims, rows, setRows, plmn, showKeys, setShowKeys }
             ))}
             {rows.length > 0 && <button type="button" className="t-btn t-btn--sm" onClick={() => setShowKeys(!showKeys)}>{showKeys ? "Hide K and OPc" : "Show K and OPc"}</button>}
           </div>
-          <span className="t-faint">{`IMSIs start with the network code (${plmn || "PLMN"}). K and OPc are used for this deploy only.`}</span>
+          <span className="t-faint">{`Each IMSI must start with the network code (${plmn || "PLMN"}). K and OPc are used for this deploy only and are not saved.`}</span>
         </>
       )}
     </div>
@@ -613,13 +630,13 @@ function dnnProblems(rows: DnnRow[]): string[] {
   const seen = new Set<string>();
   rows.forEach((r, i) => {
     const n = r.dnn || `row ${i + 1}`;
-    if (!/^[a-z0-9][a-z0-9.-]{0,62}$/.test(r.dnn)) out.push(`${n}: the name is lowercase letters, digits, dots and dashes (like internet, ims, oai)`);
+    if (!/^[a-z0-9][a-z0-9.-]{0,62}$/.test(r.dnn)) out.push(`${n}: the name can only use lowercase letters, digits, dots and dashes (for example internet, ims, oai)`);
     if (seen.has(r.dnn)) out.push(`${n}: listed twice`);
     seen.add(r.dnn);
-    if (!CIDR.test(r.ue_pool)) out.push(`${n}: the address pool is like 172.252.0.0/16`);
+    if (!CIDR.test(r.ue_pool)) out.push(`${n}: the address pool must look like 172.252.0.0/16`);
     for (const [k, lo, hi] of [["five_qi", 1, 255], ["arp", 1, 15], ["ambr_dl_mbps", 1, 100000], ["ambr_ul_mbps", 1, 100000]] as const) {
       const v = Number(r[k]);
-      if (!Number.isInteger(v) || v < lo || v > hi) out.push(`${n}: ${k === "five_qi" ? "5QI" : k === "arp" ? "ARP" : k === "ambr_dl_mbps" ? "download" : "upload"} is ${lo} to ${hi}`);
+      if (!Number.isInteger(v) || v < lo || v > hi) out.push(`${n}: ${k === "five_qi" ? "5QI" : k === "arp" ? "ARP" : k === "ambr_dl_mbps" ? "download" : "upload"} must be ${lo} to ${hi}`);
     }
   });
   if (rows.length > 5) out.push("at most 5 data networks");
@@ -649,18 +666,18 @@ function DnnEditor({ rows, setRows, fiveQi }: { rows: DnnRow[]; setRows: (r: Dnn
             <input className="t-input t-mono" aria-label={`DNN ${i + 1} ARP`} value={r.arp} onChange={(e) => set(i, { arp: e.target.value.replace(/\D/g, "") })} />
             <input className="t-input t-mono" aria-label={`DNN ${i + 1} download`} value={r.ambr_dl_mbps} onChange={(e) => set(i, { ambr_dl_mbps: e.target.value.replace(/\D/g, "") })} />
             <input className="t-input t-mono" aria-label={`DNN ${i + 1} upload`} value={r.ambr_ul_mbps} onChange={(e) => set(i, { ambr_ul_mbps: e.target.value.replace(/\D/g, "") })} />
-            <button type="button" className="t-btn t-btn--sm" aria-label={`Remove DNN ${i + 1}`} disabled={rows.length < 2} title={rows.length < 2 ? "A core needs one data network at least" : undefined}
+            <button type="button" className="t-btn t-btn--sm" aria-label={`Remove DNN ${i + 1}`} disabled={rows.length < 2} title={rows.length < 2 ? "The core needs at least one data network" : undefined}
               onClick={() => setRows(rows.filter((_, j) => j !== i))}><Icon.x size={13} /></button>
           </div>
         ))}
       </div>
-      {bad.length > 0 && <span className="t-simtable__why">{bad.join(" · ")}</span>}
+      {bad.length > 0 && <span className="t-simtable__why">{bad.join("; ")}</span>}
       <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="t-btn t-btn--sm" disabled={rows.length >= 5} onClick={() => setRows([...rows, { ...INTERNET_ROW, dnn: "", ue_pool: freePool() }])}>
-          <Icon.plus size={13} /> Add a data network (e.g. oai, test)
+          <Icon.plus size={13} /> Add a data network
         </button>
       </div>
-      <span className="t-faint">Pools must not overlap. internet and IMS are also on the grid above.</span>
+      <span className="t-faint">Address pools must not overlap. You can also turn internet and IMS on or off in the grid above.</span>
     </div>
   );
 }
@@ -676,7 +693,7 @@ function genPassword(): string {
 // short names in the grid cells, the full name on hover (the SMO agent's component list)
 const SHORT: Record<string, string> = {
   pms: "PMS", ics: "ICS", gateway: "Gateway", kong: "Kong", a1sim: "A1 sim", a1controller: "A1 control", topology: "Topology",
-  dmaap: "DMaaP adapter", dme: "DME", rappmanager: "rApp manager", capif: "CAPIF", servicemanager: "Service mgr", ranpm: "RANPM",
+  dmaap: "DMaaP Adapter", dme: "DME", rappmanager: "rApp Manager", capif: "CAPIF", servicemanager: "Service Manager", ranpm: "RANPM",
   teiv: "TEIV", common: "Common services", onap: "ONAP",
 };
 const NONRT = ["pms", "ics", "gateway", "kong", "a1sim", "a1controller", "topology", "dmaap", "dme", "rappmanager", "capif", "servicemanager", "ranpm"];
@@ -808,7 +825,7 @@ function Builder({ w }: { w: DeployWindows }) {
     .map((k) => ({ key: k.key, label: k.label || k.key, help: k.help, value: k.value, ...(k.choices?.length ? { options: k.choices.map((c) => ({ value: c, label: c })) } : {}) }));
   const typed = (k: string, v: string) => (["tac", "five_qi", "arp", "ambr_dl_mbps", "ambr_ul_mbps"].includes(k) && /^\d+$/.test(v) ? Number(v) : v);
   const plmnNow = coreEdits.plmn ?? coreRows.find((r) => r.key === "plmn")?.value ?? "";
-  const simBad = sims === "list" ? (!simRows.length ? ["add at least one SIM, or pick No SIMs"] : simRows.flatMap((r, i) => rowProblems(r, plmnNow).map((p) => `SIM row ${i + 1}: ${p}`))) : [];
+  const simBad = sims === "list" ? (!simRows.length ? ["add at least one SIM, or select No SIMs"] : simRows.flatMap((r, i) => rowProblems(r, plmnNow).map((p) => `SIM row ${i + 1}: ${p}`))) : [];
   const dnnBad = dnnProblems(dnnRows);
   const subscribers = {
     blocks: sims === "list" ? simRows.filter((r) => (Number(r.count) || 1) > 1).map((r) => ({ first_imsi: imsiOf(r, plmnNow), key: r.key, opc: r.opc, count: Number(r.count) || 1 })) : [],
@@ -844,8 +861,8 @@ function Builder({ w }: { w: DeployWindows }) {
   }, [plan]);
 
   const running = job.data?.job?.state === "running";
-  const block = !admin ? "Only an admin deploys a network" : running ? "A deploy is running" : !plan.ran.stack ? "Pick a RAN stack on its flowchart" :
-    problems.length ? "The choices have problems (see above)" : simBad.length ? `Subscribers: ${simBad[0]}` : dnnBad.length ? `Data networks: ${dnnBad[0]}` : fit.some((f) => f.level === "no") ? "A server cannot run what is placed on it (see above)" : busy ? "Starting…" : "";
+  const block = !admin ? "Only admins can deploy" : running ? "A deploy is already running" : !plan.ran.stack ? "Choose a TOSSI RAN stack first" :
+    problems.length ? "Fix the problems listed under Before you deploy" : simBad.length ? `SIMs: ${simBad[0]}` : dnnBad.length ? `Data networks: ${dnnBad[0]}` : fit.some((f) => f.level === "no") ? "A server does not have enough resources for its parts" : busy ? "Starting…" : "";
   const deploy = async () => {
     setErr("");
     setBusy(true);
@@ -870,220 +887,287 @@ function Builder({ w }: { w: DeployWindows }) {
   };
   const otherComps = choices.map((c) => c.key).filter((k) => !NONRT.includes(k));
 
-  // the TossiRAN configs, drawn inside the RAN's own box (Q178)
+  // the TOSSI RAN configs, drawn inside the RAN's own box (Q178)
   const ranFold = (
-    <Fold title="TossiRAN configs" tone="ran" summary={sel ? `${sel.name}: ${ranSaved ? "settings saved: Deploy deploys it again with them" : "its settings, as on TOSSI RAN › Deploy"}` : "pick a stack on the flowchart above"}>
+    <Fold title="RAN settings" tone="ran" summary={sel ? `${sel.name}: ${ranSaved ? "saved, applied on the next deploy" : "same settings as on TOSSI RAN › Deploy"}` : "Choose a stack above to see its settings"}>
         {sel ? <RanConfigs stack={sel.name} onSaved={() => setRanSaved(true)} admin={ranAdmin.admin} why={ranAdmin.why} />
-          : <span className="t-faint">Its settings show here once a stack is picked.</span>}
+          : <span className="t-faint">Choose a stack above to see its settings.</span>}
     </Fold>
   );
+
+  // the RIC's A1 side as the plan sends it: its own pick, or this deploy's SMO when that SMO's A1 list has this RIC
+  const a1From = !ricA1 && smo && ric && a1Pick.includes("here") ? "here" : ricA1;
+  // the plan's spine (the rail): each part, where it runs, what it is, and the interface to the next one
+  const where = (name: string) => {
+    const t = (tq.data ?? []).find((x) => x.name === name) ?? (name === "host" ? (tq.data ?? []).find((x) => x.host) : undefined);
+    return t?.host ? `This server, ${t.address || t.name}` : t ? t.address || t.name : name === "host" ? "This server" : name;
+  };
+  const MODE: Record<string, string> = upf === "eupf" ? { af_packet: "Generic XDP", af_xdp: "Native XDP" } : { af_packet: "AF_PACKET", af_xdp: "AF_XDP", dpdk: "DPDK", cndp: "CNDP" };
+  const addOns = [mcx && "MCX", senf !== false && "Sensing", imsStack && "IMS"].filter(Boolean).join(", ");
+  const nComps = Object.values(chosenComps).filter(Boolean).length;
+  const spine: SpinePart[] = [
+    { key: "core", name: "TOSSI Core", on: true, where: where(coreAt),
+      what: `${upf === "eupf" ? "eUPF" : "BESS UPF"}, ${MODE[mode] ?? mode}. Data networks: ${dnnRows.map((r) => r.dnn || "unnamed").join(", ")}.${addOns ? ` Add-ons: ${addOns}.` : ""}`,
+      state: coreHere?.deployed ? (same ? "Already running there with these choices; kept as it is." : "Already running there; it will be deployed again.") : undefined },
+    { key: "ran", name: "TOSSI RAN", on: true, where: where(ranAt), what: sel ? sel.name : "No stack chosen yet", missing: !sel,
+      state: ranSaved ? "Saved settings are applied on deploy." : undefined, link: "N2, N3" },
+    { key: "ric", name: "Near-RT RIC", on: ric, where: ric ? where(ricAt) : "", what: ric ? `M release${xapps.length ? `, ${xapps.length} xApp${xapps.length === 1 ? "" : "s"}` : ""}` : "Not included",
+      link: ric && e2Pick.includes("here") ? "E2" : undefined },
+    { key: "smo", name: "TOSSI SMO", on: smo, where: smo ? where(smoAt) : "", what: smo ? `${nComps} component${nComps === 1 ? "" : "s"}${unms ? `, UNMS${unmsAif ? " with AI Factory" : ""}` : ""}` : "Not included",
+      link: smo && ric && a1From === "here" ? "A1" : undefined },
+  ];
+  const goWhy = block || (preview.length ? `${preview.length} steps, listed under Before you deploy.` : "");
+  const go = (
+    <button type="button" className="t-btn t-btn--primary" disabled={!!block} title={block || undefined} onClick={deploy}>
+      {busy ? "Starting…" : "Deploy"}
+    </button>
+  );
+
   return (
-    <div className="t-ran-tabs t-stack t-builder" style={{ gap: 16 }}>
-      <PageHead title="Deploy a network" sub="TossiCore and TossiRAN, with TOSSI SMO, the Near-RT RIC and xApps when you pick them. Each part is deployed by its own agent and they are connected for you."
+    <div className="t-ran-tabs t-stack t-builder t-nb" style={{ gap: 16 }}>
+      <PageHead title="Deploy a network" sub="Choose what to deploy and which server each part runs on, then deploy."
         actions={<NewDeployButton w={w} />} />
       <DeployTabs w={w} stateOf={(id, first) => (id && id === latest?.id ? latest.state : id ? "ran" : first && latest ? latest.state : "new")} />
 
-      <AgentsBox picks={{ smo, ric, xapps }} />
+      <div className="t-nb__grid">
+        <div className="t-nb__main">
+          {/* a deploy that runs or ran is the first thing in its window */}
+          {j && (
+            <Section title={j.kind === "destroy" ? "Last removal" : j.state === "running" ? "Deploying now" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{STATE_WORD[j.state] ?? j.state}</Pill>}>
+              <JobBanner j={j} />
+              <Steps steps={j.steps} />
+              {j.state === "running" && j.kind !== "destroy" && isLatest && <CancelBox admin={admin} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />}
+              {isLatest ? <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
+                : <span className="t-faint">This is an earlier deploy. Only the newest deploy can be removed from here.</span>}
+              <PlanTerm title={`${j.kind === "destroy" ? "Removal" : "Deploy"} log, ${j.id}`} running={j.state === "running"} lines={j.lines} started={j.started} ended={j.ended} />
+            </Section>
+          )}
 
-      <Section title="TossiCore" meta="always · pick any choice">
-        <Grid rows={[
-          { key: "upf", label: "USER PLANE", picked: [upf], onPick: (k) => { setUpf(k); if (k === "eupf" && !["af_packet", "af_xdp"].includes(mode)) setMode("af_packet"); },
-            opts: [{ k: "bess", label: "BESS UPF", hint: "four packet-I/O modes" }, { k: "eupf", label: "eUPF", hint: "eBPF/XDP user plane in the kernel" }] },
-          // each user plane with its own modes, as TOSSI CORE › Deploy names them
-          { key: "mode", label: "UPF MODE", picked: [mode], onPick: setMode,
-            opts: upf === "eupf"
-              ? [{ k: "af_packet", label: "Generic XDP · any NIC", hint: "works on any server" },
-                 { k: "af_xdp", label: "Native XDP · in the NIC driver", hint: "a NIC whose driver runs XDP: faster" }]
-              : [{ k: "af_packet", label: "AF_PACKET", hint: "works on any server (recommended)" }, { k: "af_xdp", label: "AF_XDP", hint: "two spare NICs with native XDP" },
-                 { k: "dpdk", label: "DPDK", hint: "a spare NIC, IOMMU, vfio-pci, hugepages" }, { k: "cndp", label: "CNDP", hint: "two XDP-capable NICs, hugepages" }] },
-          // internet, IMS or both; the last one picked cannot be unpicked
-          { key: "dnn", label: "DATA NETWORK", picked: dnnPick,
-            onPick: (k) => { setDnnTouched(true); setDnnPick(dnnPick.includes(k) ? (dnnRows.length > 1 ? dnnPick.filter((x) => x !== k) : dnnPick) : [...dnnPick, k]); },
-            opts: [{ k: "internet", label: "internet" }, { k: "ims", label: "IMS", hint: "voice over 5G: needs an IMS core" }] },
-          { key: "addons", label: "ADD-ONS", picked: [...(mcx ? ["mcx"] : []), ...(senf !== false ? ["senf"] : []), ...(imsStack ? ["ims"] : [])],
-            onPick: (k) => {
-              if (k === "mcx") setMcx(!mcx);
-              else if (k === "senf") setSenf(senf === false);
-              else { setImsStack(!imsStack); setDnnTouched(true); if (!imsStack && !dnnPick.includes("ims")) setDnnPick([...dnnPick, "ims"]); }
-            },
-            opts: [{ k: "mcx", label: "MCX", hint: "mission-critical push-to-talk, messages and video" },
-              { k: "senf", label: "Sensing (SenF)", hint: "the core's sensing function: on by default, untick to deploy without it (or take it away)" },
-              { k: "ims", label: "IMS (Kamailio + SETU)", hint: "our IMS for voice and SMS, on the core's server: adds the ims data network" }] },
-        ]} />
-        <ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />
-        <Configs title="TossiCore configs" tone="core" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
-          sections={[{ title: "Network", keys: ["plmn", "tac"] },
-            ...(imsStack ? [] : [{ title: "IMS", hint: "another IMS that already runs · optional · empty = this server", keys: IMS_CFG }])]}
-          note={qq.isError ? "Its configs show when the TossiCore deploy agent answers." : undefined} extraChanged={(simsTouched ? 1 : 0) + (dnnTouched ? 1 : 0)}
-          extra={<>
-            {imsStack && dnnPick.includes("ims") && (
-              <CfgSec title="IMS"><span className="t-faint">Our IMS (Kamailio + SETU) is deployed on this server: phones and the core are pointed at it for you.</span></CfgSec>
-            )}
-            <CfgSec title="Data networks" hint="every SIM gets every one"><DnnEditor rows={dnnRows} setRows={setDnnRows} fiveQi={fiveQi} /></CfgSec>
-            <CfgSec title="SIMs"><SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} plmn={plmnNow}
-              showKeys={showKeys} setShowKeys={setShowKeys} /></CfgSec>
-          </>} />
-        <span className="t-faint">
-          {coreHere?.deployed ? (same ? "TossiCore runs there with these choices: it is kept as it is." : "TossiCore runs there: it is deployed again with these choices.") :
-            "Network code, data networks and SIMs: as in TossiCore configs (Edit)."}
-        </span>
-      </Section>
-
-      {stacksQ.isError && !stacksQ.data ? (
-        <Section title="TossiRAN" meta="always"><span className="t-faint">Its flowchart shows when the TossiRAN deploy agent runs: turn it on in Deploy agents above.</span></Section>
-      ) : (
-        <StackPicker stacks={ranStacks} sel={sel} pick={(n) => setStack(n === "__new__" ? "" : n)} details={null}
-          actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />}
-          footer={ranFold} />
-      )}
-
-      <Section title="TOSSI SMO" meta="optional">
-        <Grid rows={[
-          { key: "smo", label: "SMO", picked: [smo ? "on" : "off"], onPick: (k) => setSmo(k === "on"),
-            opts: [{ k: "off", label: "Off" }, { k: "on", label: "Deploy the SMO" }] },
-          ...(smo ? [smoRows(NONRT.slice(0, 7), "POLICY & DATA"), smoRows(NONRT.slice(7), "RAPPS & PM"), smoRows(otherComps, "PLATFORM")].filter((r): r is Row => !!r) : []),
-          ...(smo ? [{ key: "unms", label: "UNMS", picked: [unms ? "on" : "off"], onPick: (k: string) => setUnms(k === "on"),
-            opts: [{ k: "off", label: "Off" }, { k: "on", label: "UNMS + AIF" }] }] : []),
-          // A1: which of OUR Near-RT RICs this SMO controls (one RIC, one SMO)
-          ...(smo && (ric || (a1Q.data?.rics ?? []).length) ? [{ key: "a1", label: "A1 TO", picked: a1Pick.filter((k) => k !== "here" || ric),
-            onPick: (k: string) => {
-              setA1Pick(flip(a1Pick, k));
-              if (k === "here") setRicA1(a1Pick.includes("here") ? (ricA1 === "here" ? "" : ricA1) : "here");
-            },
-            opts: [...(ric ? [{ k: "here", label: "the RIC of this deploy" }] : []),
-              ...(a1Q.data?.rics ?? []).filter((r) => r.server !== ricAt || !ric).map((r) => ({
-                k: r.name, label: `${r.name} · ${r.address || r.server}`,
-                off: r.held_by.length ? `controlled by the SMO on ${r.held_by.join(", ")}` : !r.available ? "not available" : undefined }))] }] : []),
-        ]} />
-        {smo && unms && unmsPw.length < 8 && <span className="t-faint">UNMS needs its admin password: set it in SMO configs below.</span>}
-        {smo && (
-          <Fold title="SMO configs" tone="smo" summary={`${unms ? `UNMS ${unmsAif ? "+ AIF" : "without AIF"} · ${unmsPw.length >= 8 ? "login set" : "login needed"}` : "no UNMS"} · ${Object.values(chosenComps).filter(Boolean).length} components · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
-          {runsKept(smoSt, "The SMO", "TOSSI SMO › Deploy")}
-          {unms && <>
-            <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-              <div className="t-field" style={{ flex: "0 1 160px" }}>
-                <label className="t-field__label" htmlFor="nb-unms-user">UNMS user</label>
-                <div className="t-inputrow">
-                  <input id="nb-unms-user" className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
-                </div>
-              </div>
-              <div className="t-field" style={{ flex: "1 1 360px", maxWidth: 560 }}>
-                <label className="t-field__label" htmlFor="nb-unms-pw">UNMS admin password (8 characters or more)</label>
-                {/* the buttons sit in the input's own row: level with it (Q157) */}
-                <div className="t-inputrow">
-                  <input id="nb-unms-pw" className={`t-input t-mono${unmsPw && unmsPw.length < 8 ? " is-bad" : ""}`} type={showPw ? "text" : "password"} value={unmsPw}
-                    autoComplete="new-password" onChange={(e) => setUnmsPw(e.target.value)} placeholder="type one, or press Generate" />
-                  <button type="button" className="t-btn" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
-                  <button type="button" className="t-btn" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
-                </div>
-              </div>
-            </div>
-            <Pick label="UNMS AI Factory (AIF)" value={unmsAif} set={setUnmsAif} opts={[{ v: true, label: "With AIF" }, { v: false, label: "UNMS only" }]}
-              help={unmsAif ? "UNMS and its AI Factory containers" : "UNMS without the AI Factory: fewer containers"} />
-          </>}
-          <K8sChoice on={k8s} set={setK8s} />
-          <Facts title="Fixed by the SMO deploy agent" rows={[
-            ["Release", "O-RAN SC it/dep, the agent's pinned release"],
-            ...(smoSt?.flavour ? [["Flavour", smoSt.flavour] as [string, ReactNode]] : []),
-            ...(smoSt?.image_hub ? [["Images", `docker.io/${smoSt.image_hub}`] as [string, ReactNode]] : []),
-            ["Components", "picked on the grid above"],
-            ...(smoSt?.namespaces?.length ? [["Namespaces", smoSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
-            ...(smoSt?.links?.links?.length ? [["Opens at", <span key="l" className="t-links">{smoSt.links.links.slice(0, 4).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</span>] as [string, ReactNode]] : []),
-          ]} />
-          </Fold>
-        )}
-        {smo && !choices.length && <span className="t-faint">Its components show when the TOSSI SMO deploy agent runs: turn it on in Deploy agents above.</span>}
-        {smo && <ServerPick value={smoAt} onChange={setSmoAt} servers={servers} />}
-      </Section>
-
-      <Section title="TOSSI NRT RIC and xApps" meta="optional · the RAN connects over E2, the SMO over A1">
-        <Grid rows={[
-          { key: "ric", label: "NRT RIC", picked: [ric ? "m" : "off"], onPick: (k) => setRic(k === "m"),
-            opts: [{ k: "off", label: "Off" }, { k: "m", label: "M release" }] },
-          // E2: which of OUR RAN stacks connect to this RIC (this deploy's by default)
-          ...(ric ? [{ key: "e2", label: "E2 FROM", picked: e2Pick, onPick: (k: string) => setE2Pick(flip(e2Pick, k)),
-            opts: [{ k: "here", label: sel ? `${sel.name} (this deploy)` : "this deploy's RAN" },
-              ...(runningQ.data?.running ?? []).filter((x) => !(sel && x.stack === sel.name && x.server === ranAt)).map((x) => ({
-                k: `${x.server}|${x.stack}`, label: `${x.stack} · ${x.address || x.server}`, hint: "a RAN stack TOSSI deployed, running now" }))] }] : []),
-          ...(ric && (smo || smosUp.length) ? [{ key: "a1from", label: "A1 FROM", picked: ricA1 === "here" && !smo ? [] : [ricA1],
-            onPick: (k: string) => {
-              const next = k === ricA1 ? "" : k;                // the same again: no SMO (the operator may leave it)
-              setRicA1(next);
-              if (next === "here" && !a1Pick.includes("here")) setA1Pick([...a1Pick, "here"]);
-              if (next !== "here" && a1Pick.includes("here")) setA1Pick(a1Pick.filter((x) => x !== "here"));
-            },
-            opts: [...(smo ? [{ k: "here", label: "the SMO of this deploy" }] : []),
-              ...smosUp.filter((x) => !(smo && x.name === smoAt)).map((x) => ({ k: x.name, label: `SMO · ${x.address || x.name}`, hint: "an SMO TOSSI deployed, running now" }))] }] : []),
-          ...(ric && knownX.length ? [{ key: "xapps", label: "XAPPS", picked: xapps,
-            onPick: (k: string) => setXapps(xapps.includes(k) ? xapps.filter((x) => x !== k) : [...xapps, k]),
-            opts: knownX.map((x) => ({ k: x.name, label: x.title, hint: x.what })) }] : []),
-        ]} />
-        {ric && (smo || smosUp.length > 0) && (
-          <span className="t-faint">{ricA1 === "here" && smo ? "One A1 link: the SMO of this deploy controls this RIC. It is the same choice as A1 TO in the TOSSI SMO section, so it shows in both."
-            : ricA1 && ricA1 !== "here" ? `The SMO on ${smosUp.find((x) => x.name === ricA1)?.address || ricA1} controls this RIC. A Near-RT RIC answers to one SMO, so the SMO of this deploy leaves it out of its A1 TO.`
-            : "No SMO controls this RIC over A1. Pick one above, or leave it: an SMO can take it later (TOSSI SMO › Deploy › A1)."}</span>
-        )}
-        {ric && !knownX.length && <span className="t-faint">The xApps show when the xApp deploy agent runs: turn it on in Deploy agents above.</span>}
-        {ric && knownX.some((x) => x.onboarded && !x.installed) && (
-          <OwnXapps rows={knownX.filter((x) => x.onboarded && !x.installed)} admin={admin}
-            onGone={(n) => { setXapps(xapps.filter((x) => x !== n)); qc.invalidateQueries({ queryKey: ["xapp"] }); }} />
-        )}
-        {ric && knownX.length > 0 && (
-          <ByoXapp admin={admin} agentOn compact inPlan />
-        )}
-        {ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}
-        {ric && (
-          <Fold title="NRT RIC configs" tone="ric" summary={`${ricSt?.release ?? "M release"} · E2 port ${ricSt?.ports?.e2term_sctp ?? "…"} · ${xapps.length} xApps · Kubernetes ${k8s ? "installed when missing" : "never installed"}`}>
-            {runsKept(ricSt, "The Near-RT RIC", "TOSSI NRT RIC › Deploy")}
-            <span className="t-cfgfacts__lead">E2 and xApps are picked on the grid above.</span>
-            <K8sChoice on={k8s} set={setK8s} />
-            <Facts title="Fixed by the RIC deploy agent" rows={[
-              ["Release", ricSt?.release ? `${ricSt.release} (O-RAN SC ric-dep${ricSt.sha ? ` ${ricSt.sha.slice(0, 7)}` : ""})` : "M release (O-RAN SC ric-dep)"],
-              ...(ricSt?.ports ? [
-                ["E2 (RAN → RIC)", `SCTP port ${ricSt.ports.e2term_sctp}`] as [string, ReactNode],
-                ["RIC API (Kong)", `HTTP ${ricSt.ports.kong_http} · HTTPS ${ricSt.ports.kong_tls}`] as [string, ReactNode],
-                ["O1 (NETCONF)", `port ${ricSt.ports.o1_netconf}`] as [string, ReactNode],
-              ] : []),
-              ...(ricSt?.registration?.name ? [["Name to the SMO (A1)", ricSt.registration.name] as [string, ReactNode]] : []),
-              ...(ricSt?.namespaces?.length ? [["Namespaces", ricSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
-              // one short line per picked xApp: its name and where it comes from (Q169)
-              ...knownX.filter((x) => xapps.includes(x.name)).map((x) => ["xApp", x.source
-                ? <a key={x.name} href={x.source} target="_blank" rel="noreferrer">{`${x.title} · ${x.source.replace(/^https?:\/\/(www\.)?github\.com\//, "")}`}</a>
-                : x.title] as [string, ReactNode]),
-              ...(ricSt?.components?.length ? [["Platform parts", String(ricSt.components.length)] as [string, ReactNode]] : []),
+          <Section title="TOSSI Core" meta="Required" actions={<ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />}>
+            <Grid rows={[
+              { key: "upf", label: "User plane", picked: [upf], onPick: (k) => { setUpf(k); if (k === "eupf" && !["af_packet", "af_xdp"].includes(mode)) setMode("af_packet"); },
+                opts: [{ k: "bess", label: "BESS UPF", hint: "Four packet I/O modes" }, { k: "eupf", label: "eUPF", hint: "eBPF/XDP user plane in the kernel" }] },
+              // each user plane with its own modes, as TOSSI CORE › Deploy names them
+              { key: "mode", label: "UPF mode", picked: [mode], onPick: setMode,
+                opts: upf === "eupf"
+                  ? [{ k: "af_packet", label: "Generic XDP (any NIC)", hint: "Works on any server" },
+                     { k: "af_xdp", label: "Native XDP (in the NIC driver)", hint: "Faster; needs a NIC whose driver runs XDP" }]
+                  : [{ k: "af_packet", label: "AF_PACKET", hint: "Works on any server (recommended)" }, { k: "af_xdp", label: "AF_XDP", hint: "Needs two spare NICs with native XDP" },
+                     { k: "dpdk", label: "DPDK", hint: "Needs a spare NIC, IOMMU, vfio-pci and hugepages" }, { k: "cndp", label: "CNDP", hint: "Needs two XDP-capable NICs and hugepages" }] },
+              // internet, IMS or both; the last one picked cannot be unpicked
+              { key: "dnn", label: "Data network", picked: dnnPick,
+                onPick: (k) => { setDnnTouched(true); setDnnPick(dnnPick.includes(k) ? (dnnRows.length > 1 ? dnnPick.filter((x) => x !== k) : dnnPick) : [...dnnPick, k]); },
+                opts: [{ k: "internet", label: "internet" }, { k: "ims", label: "IMS", hint: "Voice over 5G. Needs an IMS core." }] },
+              { key: "addons", label: "Add-ons", picked: [...(mcx ? ["mcx"] : []), ...(senf !== false ? ["senf"] : []), ...(imsStack ? ["ims"] : [])],
+                onPick: (k) => {
+                  if (k === "mcx") setMcx(!mcx);
+                  else if (k === "senf") setSenf(senf === false);
+                  else { setImsStack(!imsStack); setDnnTouched(true); if (!imsStack && !dnnPick.includes("ims")) setDnnPick([...dnnPick, "ims"]); }
+                },
+                opts: [{ k: "mcx", label: "MCX", hint: "Mission-critical push-to-talk, messaging and video" },
+                  { k: "senf", label: "Sensing (SenF)", hint: "The core's sensing function. On by default; turn it off to deploy without it, or to remove it." },
+                  { k: "ims", label: "IMS (Kamailio + SETU)", hint: "Bundled IMS for voice and SMS on the core's server. Adds the ims data network." }] },
             ]} />
-          </Fold>
-        )}
-      </Section>
+            <Configs title="Core settings" tone="core" rows={coreRows} edits={coreEdits} onEdit={setCoreEdits}
+              sections={[{ title: "Network", keys: ["plmn", "tac"] },
+                ...(imsStack ? [] : [{ title: "IMS", hint: "Optional. Fill in only to use an IMS that runs elsewhere; leave empty for this server.", keys: IMS_CFG }])]}
+              note={qq.isError ? "Turn on the TOSSI Core deploy agent to see its settings." : undefined} extraChanged={(simsTouched ? 1 : 0) + (dnnTouched ? 1 : 0)}
+              extra={<>
+                {imsStack && dnnPick.includes("ims") && (
+                  <CfgSec title="IMS"><span className="t-faint">The bundled IMS (Kamailio + SETU) is installed on the core&apos;s server, and phones and the core are set up to use it.</span></CfgSec>
+                )}
+                <CfgSec title="Data networks" hint="Every SIM can use every data network."><DnnEditor rows={dnnRows} setRows={setDnnRows} fiveQi={fiveQi} /></CfgSec>
+                <CfgSec title="SIMs"><SimEditor sims={sims} setSims={setSims} rows={simRows} setRows={setSimRows} plmn={plmnNow}
+                  showKeys={showKeys} setShowKeys={setShowKeys} /></CfgSec>
+              </>} />
+          </Section>
 
-      <Section title="Deploy" meta={preview.length ? `${preview.length} steps` : undefined}>
-        {problems.map((p) => <div key={p} className="t-banner t-banner--warn"><span>{p}</span></div>)}
-        {fit.length > 0 && <FitRows fit={fit} servers={tq.data ?? []} />}
-        {!problems.length && preview.length > 0 && <Steps steps={preview} />}
-        {err && <div className="t-banner t-banner--warn"><span>{err}</span></div>}
-        <div>
-          <button type="button" className="t-btn t-btn--primary" disabled={!!block} title={block || undefined} onClick={deploy}>
-            {busy ? "Starting…" : "Deploy"}
-          </button>
+          {stacksQ.isError && !stacksQ.data ? (
+            <Section title="TOSSI RAN" meta="Required" actions={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />}>
+              <span className="t-faint">Turn on the TOSSI RAN deploy agent to choose a stack.</span>
+            </Section>
+          ) : (
+            <StackPicker stacks={ranStacks} sel={sel} pick={(n) => setStack(n === "__new__" ? "" : n)} details={null} actions={null}
+              head={<ServerPick value={ranAt} onChange={setRanAt} servers={servers} />}
+              footer={ranFold} />
+          )}
+
+          <Section title="Near-RT RIC and xApps" meta={ric ? "M release" : "Optional. Runs xApps that tune the RAN."}
+            actions={<>{ric && <ServerPick value={ricAt} onChange={setRicAt} servers={servers} />}<Include on={ric} set={setRic} name="the Near-RT RIC" /></>}>
+            {!ric ? (
+              <span className="t-faint">Not included in this deploy.</span>
+            ) : (
+              <>
+                <Grid rows={[
+                  // E2: which of OUR RAN stacks connect to this RIC (this deploy's by default)
+                  { key: "e2", label: "RAN stacks (E2)", picked: e2Pick, onPick: (k: string) => setE2Pick(flip(e2Pick, k)),
+                    opts: [{ k: "here", label: sel ? `${sel.name} (this deploy)` : "This deploy's RAN" },
+                      ...(runningQ.data?.running ?? []).filter((x) => !(sel && x.stack === sel.name && x.server === ranAt)).map((x) => ({
+                        k: `${x.server}|${x.stack}`, label: `${x.stack} (${x.address || x.server})`, hint: "Running now, deployed by TOSSI" }))] },
+                  ...(smo || smosUp.length ? [{ key: "a1from", label: "Controlled by (A1)", picked: a1From === "here" && !smo ? [] : [a1From],
+                    onPick: (k: string) => {
+                      const next = k === a1From ? "" : k;                // the same again: no SMO (the operator may leave it)
+                      setRicA1(next);
+                      if (next === "here" && !a1Pick.includes("here")) setA1Pick([...a1Pick, "here"]);
+                      if (next !== "here" && a1Pick.includes("here")) setA1Pick(a1Pick.filter((x) => x !== "here"));
+                    },
+                    opts: [...(smo ? [{ k: "here", label: "This deploy's SMO" }] : []),
+                      ...smosUp.filter((x) => !(smo && x.name === smoAt)).map((x) => ({ k: x.name, label: `SMO (${x.address || x.name})`, hint: "Running now, deployed by TOSSI" }))] }] : []),
+                  ...(knownX.length ? [{ key: "xapps", label: "xApps", picked: xapps,
+                    onPick: (k: string) => setXapps(xapps.includes(k) ? xapps.filter((x) => x !== k) : [...xapps, k]),
+                    opts: knownX.map((x) => ({ k: x.name, label: x.title, hint: x.what })) }] : []),
+                ]} />
+                {(smo || smosUp.length > 0) && (
+                  <span className="t-faint">{a1From === "here" && smo ? "This deploy's SMO will control this RIC over A1. It is the same setting as in the TOSSI SMO section."
+                    : a1From && a1From !== "here" ? `The SMO on ${smosUp.find((x) => x.name === a1From)?.address || a1From} will control this RIC. A RIC can only have one SMO, so this deploy's SMO won't connect to it.`
+                    : "No SMO will control this RIC. Pick one above, or connect one later from TOSSI SMO › Deploy."}</span>
+                )}
+                {!knownX.length && <span className="t-faint">Turn on the xApps deploy agent to see the available xApps.</span>}
+                {knownX.some((x) => x.onboarded && !x.installed) && (
+                  <OwnXapps rows={knownX.filter((x) => x.onboarded && !x.installed)} admin={admin}
+                    onGone={(n) => { setXapps(xapps.filter((x) => x !== n)); qc.invalidateQueries({ queryKey: ["xapp"] }); }} />
+                )}
+                {knownX.length > 0 && <ByoXapp admin={admin} agentOn compact inPlan />}
+                <Fold title="RIC settings" tone="ric" summary={`${ricSt?.release ?? "M release"}, E2 port ${ricSt?.ports?.e2term_sctp ?? "unknown"}, ${xapps.length} xApp${xapps.length === 1 ? "" : "s"}, ${k8s ? "installs Kubernetes if missing" : "never installs Kubernetes"}`}>
+                  {runsKept(ricSt, "The Near-RT RIC", "TOSSI NRT RIC › Deploy")}
+                  <span className="t-cfgfacts__lead">RAN stacks and xApps are chosen above.</span>
+                  <K8sChoice on={k8s} set={setK8s} />
+                  <Facts title="Set by the RIC deploy agent" rows={[
+                    ["Release", ricSt?.release ? `${ricSt.release} (O-RAN SC ric-dep${ricSt.sha ? ` ${ricSt.sha.slice(0, 7)}` : ""})` : "M release (O-RAN SC ric-dep)"],
+                    ...(ricSt?.ports ? [
+                      ["E2 (RAN to RIC)", `SCTP port ${ricSt.ports.e2term_sctp}`] as [string, ReactNode],
+                      ["RIC API (Kong)", `HTTP ${ricSt.ports.kong_http}, HTTPS ${ricSt.ports.kong_tls}`] as [string, ReactNode],
+                      ["O1 (NETCONF)", `port ${ricSt.ports.o1_netconf}`] as [string, ReactNode],
+                    ] : []),
+                    ...(ricSt?.registration?.name ? [["Name shown to the SMO (A1)", ricSt.registration.name] as [string, ReactNode]] : []),
+                    ...(ricSt?.namespaces?.length ? [["Namespaces", ricSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
+                    // one short line per picked xApp: its name and where it comes from (Q169)
+                    ...knownX.filter((x) => xapps.includes(x.name)).map((x) => ["xApp", x.source
+                      ? <a key={x.name} href={x.source} target="_blank" rel="noreferrer">{`${x.title} (${x.source.replace(/^https?:\/\/(www\.)?github\.com\//, "")})`}</a>
+                      : x.title] as [string, ReactNode]),
+                    ...(ricSt?.components?.length ? [["Platform parts", String(ricSt.components.length)] as [string, ReactNode]] : []),
+                  ]} />
+                </Fold>
+              </>
+            )}
+          </Section>
+
+          <Section title="TOSSI SMO" meta={smo ? undefined : "Optional. Policy, rApps and data management for the RAN."}
+            actions={<>{smo && <ServerPick value={smoAt} onChange={setSmoAt} servers={servers} />}<Include on={smo} set={setSmo} name="TOSSI SMO" /></>}>
+            {!smo ? (
+              <span className="t-faint">Not included in this deploy.</span>
+            ) : (
+              <>
+                <Grid rows={[
+                  ...[smoRows(NONRT.slice(0, 7), "Policy and data"), smoRows(NONRT.slice(7), "rApps and PM"), smoRows(otherComps, "Platform")].filter((r): r is Row => !!r),
+                  { key: "unms", label: "UNMS", picked: [unms ? "on" : "off"], onPick: (k: string) => setUnms(k === "on"),
+                    opts: [{ k: "off", label: "Off" }, { k: "on", label: "On" }] },
+                  // A1: which of OUR Near-RT RICs this SMO controls (one RIC, one SMO)
+                  ...(ric || (a1Q.data?.rics ?? []).length ? [{ key: "a1", label: "Controls (A1)", picked: a1Pick.filter((k) => k !== "here" || ric),
+                    onPick: (k: string) => {
+                      setA1Pick(flip(a1Pick, k));
+                      if (k === "here") setRicA1(a1Pick.includes("here") ? (ricA1 === "here" ? "" : ricA1) : "here");
+                    },
+                    opts: [...(ric ? [{ k: "here", label: "This deploy's RIC" }] : []),
+                      ...(a1Q.data?.rics ?? []).filter((r) => r.server !== ricAt || !ric).map((r) => ({
+                        k: r.name, label: `${r.name} (${r.address || r.server})`,
+                        off: r.held_by.length ? `Already controlled by the SMO on ${r.held_by.join(", ")}` : !r.available ? "Not available" : undefined }))] }] : []),
+                ]} />
+                {!choices.length && <span className="t-faint">Turn on the TOSSI SMO deploy agent to see its components.</span>}
+                {unms && unmsPw.length < 8 && <span className="t-faint">UNMS needs an admin password. Set it in SMO settings below.</span>}
+                <Fold title="SMO settings" tone="smo" summary={`${unms ? `UNMS ${unmsAif ? "with AI Factory" : "without AI Factory"}, ${unmsPw.length >= 8 ? "password set" : "password needed"}` : "No UNMS"}, ${nComps} component${nComps === 1 ? "" : "s"}, ${k8s ? "installs Kubernetes if missing" : "never installs Kubernetes"}`}>
+                  {runsKept(smoSt, "The SMO", "TOSSI SMO › Deploy")}
+                  {unms && <>
+                    <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+                      <div className="t-field" style={{ flex: "0 1 160px" }}>
+                        <label className="t-field__label" htmlFor="nb-unms-user">UNMS user</label>
+                        <div className="t-inputrow">
+                          <input id="nb-unms-user" className="t-input t-mono" value="admin" readOnly aria-readonly title="UNMS has one admin user" />
+                        </div>
+                      </div>
+                      <div className="t-field" style={{ flex: "1 1 360px", maxWidth: 560 }}>
+                        <label className="t-field__label" htmlFor="nb-unms-pw">UNMS admin password (at least 8 characters)</label>
+                        {/* the buttons sit in the input's own row: level with it (Q157) */}
+                        <div className="t-inputrow">
+                          <input id="nb-unms-pw" className={`t-input t-mono${unmsPw && unmsPw.length < 8 ? " is-bad" : ""}`} type={showPw ? "text" : "password"} value={unmsPw}
+                            autoComplete="new-password" onChange={(e) => setUnmsPw(e.target.value)} placeholder="Type a password or generate one" />
+                          <button type="button" className="t-btn" onClick={() => { setUnmsPw(genPassword()); setShowPw(true); }}>Generate</button>
+                          <button type="button" className="t-btn" onClick={() => setShowPw(!showPw)}>{showPw ? "Hide" : "Show"}</button>
+                        </div>
+                      </div>
+                    </div>
+                    <Pick label="UNMS AI Factory" value={unmsAif} set={setUnmsAif} opts={[{ v: true, label: "With AI Factory" }, { v: false, label: "UNMS only" }]}
+                      help={unmsAif ? "Installs UNMS with its AI Factory." : "Installs UNMS only, with fewer containers."} />
+                  </>}
+                  <K8sChoice on={k8s} set={setK8s} />
+                  <Facts title="Set by the SMO deploy agent" rows={[
+                    ["Release", "O-RAN SC it/dep, the release the agent is pinned to"],
+                    ...(smoSt?.flavour ? [["Flavour", smoSt.flavour] as [string, ReactNode]] : []),
+                    ...(smoSt?.image_hub ? [["Images", `docker.io/${smoSt.image_hub}`] as [string, ReactNode]] : []),
+                    ["Components", "Chosen above"],
+                    ...(smoSt?.namespaces?.length ? [["Namespaces", smoSt.namespaces.map((n) => n.name).join(", ")] as [string, ReactNode]] : []),
+                    ...(smoSt?.links?.links?.length ? [["Opens at", <span key="l" className="t-links">{smoSt.links.links.slice(0, 4).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}</span>] as [string, ReactNode]] : []),
+                  ]} />
+                </Fold>
+              </>
+            )}
+          </Section>
+
+          <Section title="Before you deploy" id="nb-review" meta={preview.length ? `${preview.length} steps` : undefined}>
+            {problems.map((p) => <div key={p} className="t-banner t-banner--warn"><span>{p}</span></div>)}
+            {fit.length > 0 && <FitRows fit={fit} servers={tq.data ?? []} />}
+            {!problems.length && preview.length > 0 && <Steps steps={preview} />}
+            {!plan.ran.stack && <span className="t-faint">The steps show here once a TOSSI RAN stack is chosen.</span>}
+            {err && <div className="t-banner t-banner--warn"><span>{err}</span></div>}
+            <ul className="t-nb-notes">
+              <li>Deploying again only changes what you changed. TOSSI Core is deployed again if its choices or settings changed, and a TOSSI RAN stack if you saved its settings here.</li>
+              <li>A running SMO or Near-RT RIC is left as it is. To change one, use Reinstall on its own deploy page; this deletes its data.</li>
+              <li>If one part fails, TOSSI Core and TOSSI RAN are not rolled back.</li>
+            </ul>
+          </Section>
         </div>
-        <span className="t-faint">
-          Deploying again changes only what you changed: TossiCore is deployed again when its choices or configs change, a TossiRAN
-          stack when its configs were saved here; an SMO or NRT RIC that runs is kept as it is (changing it means Reinstall on its
-          own deploy page, which wipes its data). A part that fails does not undo TossiCore and TossiRAN.
-        </span>
-      </Section>
 
-      {j && (
-        <Section title={j.kind === "destroy" ? "Last destroy" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{j.state}</Pill>}>
-          <JobBanner j={j} />
-          <Steps steps={j.steps} />
-          {j.state === "running" && j.kind !== "destroy" && isLatest && <CancelBox admin={admin} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />}
-          {isLatest ? <DestroyBox undo={job.data?.destroy ?? []} admin={admin} busy={j.state === "running"} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />
-            : <span className="t-faint">An earlier deploy: Destroy takes down only what the newest deploy made.</span>}
-          <PlanTerm title={`${j.kind === "destroy" ? "destroy" : "deploy"} ${j.id}`} running={j.state === "running"} lines={j.lines} started={j.started} ended={j.ended} />
-        </Section>
-      )}
+        <aside className="t-nb__rail" aria-label="Your network">
+          <section className="t-nb-plan" aria-labelledby="nb-plan">
+            <h3 id="nb-plan">Your network</h3>
+            <Spine parts={spine} />
+          </section>
+          <AgentsBox picks={{ smo, ric, xapps }} />
+          <div className="t-nb-go">
+            {go}
+            {goWhy && <p className={`t-nb-go__why${block ? " is-blocked" : ""}`}>{goWhy}</p>}
+          </div>
+        </aside>
+      </div>
+
+      {/* a narrow window: the rail is under the form, so Deploy stays pinned under the page */}
+      <div className="t-builder__go t-nb__bar">
+        {go}
+        {block && <span className="t-builder__why">{block}</span>}
+        {preview.length > 0 && <span className="t-builder__steps">{preview.length} steps</span>}
+      </div>
     </div>
+  );
+}
+
+type SpinePart = { key: string; name: string; on: boolean; where: string; what: string; state?: string; missing?: boolean; link?: string };
+/** the network being built, top to bottom: a node per part on one line, the interface written where two parts meet */
+function Spine({ parts }: { parts: SpinePart[] }) {
+  return (
+    <ol className="t-nb-spine">
+      {parts.map((p, i) => (
+        <Fragment key={p.key}>
+          {i > 0 && <li className={`t-nb-spine__gap${p.link ? " has-link" : ""}`}>{p.link && <span title="The interface these two parts connect on">{p.link}</span>}</li>}
+          <li className={`t-nb-spine__part is-${p.key}${p.on ? " is-on" : ""}${p.missing ? " is-missing" : ""}`}>
+          <span className="t-nb-spine__dot" aria-hidden />
+          <span className="t-nb-spine__name">{p.name}</span>
+          {p.where && <span className="t-nb-spine__where">{p.where}</span>}
+          <span className="t-nb-spine__what">{p.what}</span>
+          {p.state && <span className="t-nb-spine__state">{p.state}</span>}
+          </li>
+        </Fragment>
+      ))}
+    </ol>
   );
 }
 
@@ -1099,7 +1183,7 @@ function OwnXapps({ rows, admin, onGone }: { rows: { name: string; title: string
       .finally(() => setSure(""));
   return (
     <div className="t-stack" style={{ gap: 6 }}>
-      <span className="t-faint">Your own xApps:</span>
+      <span className="t-faint">Your own xApps that are not running:</span>
       {rows.map((x) => (
         <div key={x.name} className="t-row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span className="t-mono">{x.title}</span>
@@ -1109,7 +1193,7 @@ function OwnXapps({ rows, admin, onGone }: { rows: { name: string; title: string
               <button type="button" className="t-btn t-btn--sm" onClick={() => setSure("")}>Keep</button>
             </>
           ) : (
-            <button type="button" className="t-btn t-btn--sm" disabled={!admin} title={admin ? "Take it out of the list" : "Only admins"} onClick={() => setSure(x.name)}>Remove from list</button>
+            <button type="button" className="t-btn t-btn--sm" disabled={!admin} title={admin ? "Take it out of the list" : "Only admins can remove xApps"} onClick={() => setSure(x.name)}>Remove from list</button>
           )}
         </div>
       ))}

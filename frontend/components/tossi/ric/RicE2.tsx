@@ -4,7 +4,8 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
+import { Empty } from "@/components/tossi/ui";
+import { State } from "@/components/tossi/Summary";
 import { ranApi, useRanPoll } from "@/utils/ran/api";
 import { ErrLine, useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { xappApi } from "@/utils/xapp/api";
@@ -20,11 +21,11 @@ import { XappSettings } from "./RicA1";
 type E2Ric = { name: string; context: string; addr: string; port: number; reach: string };
 type E2Stack = { stack: string; want: string; deployed: boolean; ric: { name: string; addr: string; port: number } | null; connected_to: string | null; step: string };
 
-function stateOf(s: E2Stack): [string, "ok" | "info" | "warn" | "idle"] {
-  if (s.connected_to) return [`connected to ${s.connected_to}`, "ok"];
-  if (s.want === "off") return [s.deployed ? "running without E2" : "E2 off", "idle"];
+function stateOf(s: E2Stack): [string, "ok" | "warn" | "idle"] {
+  if (s.connected_to) return [`Connected to ${s.connected_to}`, "ok"];
+  if (s.want === "off") return [s.deployed ? "Running without E2" : "E2 off", "idle"];
   if (!s.ric) return ["E2 on, waiting for a Near-RT RIC", "warn"];
-  return [s.deployed ? "connecting (one redeploy)" : "connects on deploy", "info"];
+  return [s.deployed ? "Connecting, with one redeploy" : "Connects when deployed", "idle"];
 }
 
 export function RicRans({ ricAddr }: { ricAddr?: string }) {
@@ -46,22 +47,34 @@ export function RicRans({ ricAddr }: { ricAddr?: string }) {
   // this page's RIC among those the RAN deploy agent can reach (by its server's address)
   const mine = ricAddr ? rics.find((r) => r.addr === ricAddr) : undefined;
   return (
-    <Card className="t-boxcard">
-      <CardHead title="RAN over E2" meta={rics.length ? `${rics.length} Near-RT RIC${rics.length > 1 ? "s" : ""} found` : "No Near-RT RIC found yet"} />
-      <div className="t-card__body t-stack" style={{ gap: 10 }}>
-        <ErrLine text={q.isError ? (q.error as Error).message : err} />
-        {!q.data ? (
-          <div className="t-faint">Asking the RAN deploy agent…</div>
-        ) : stacks.length === 0 ? (
-          <Empty icon="servers" title="No RAN stack runs">Deploy one (Deploy › TossiRAN), then connect it here, or tick E2 on its Deploy page and choose this RIC.</Empty>
-        ) : (
-          stacks.map((s) => {
-            const [text, tone] = stateOf(s);
-            return (
-              <div key={s.stack} className="t-row" style={{ justifyContent: "space-between", gap: 12 }}>
-                <span>
-                  <b>{s.stack}</b> <Pill tone={tone} dot={false}>{text}</Pill>
-                </span>
+    <section className="t-core-sec" aria-labelledby="ric-e2ran-h">
+      <div className="t-core-sec__head">
+        <h2 id="ric-e2ran-h">RANs over E2</h2>
+        <p>{rics.length ? `The RAN deploy agent finds ${rics.length} Near-RT RIC${rics.length > 1 ? "s" : ""}. A RAN that runs without E2 can be connected to this RIC.` : "The RAN deploy agent finds no Near-RT RIC yet."}</p>
+      </div>
+      {(q.isError || err) && (
+        <div className="t-smo-pad">
+          <ErrLine text={q.isError ? (q.error as Error).message : err} />
+        </div>
+      )}
+      {!q.data ? (
+        <p className="t-smo-quiet t-smo-pad">Asking the RAN deploy agent.</p>
+      ) : stacks.length === 0 ? (
+        <Empty icon="servers" title="No RAN stack runs">
+          Deploy one on Deploy, TOSSI RAN, then connect it here, or turn E2 on on its Deploy page and choose this RIC.
+        </Empty>
+      ) : (
+        <table className="t-alm-table t-ric-e2">
+          <tbody>
+            {stacks.map((s) => {
+              const [text, tone] = stateOf(s);
+              return (
+                <tr key={s.stack}>
+                  <td className="t-mono t-ric-e2__name">{s.stack}</td>
+                  <td>
+                    <State tone={tone}>{text}</State>
+                  </td>
+                  <td className="t-ric-e2__act">
                 {s.deployed && s.want === "off" && !!mine && (
                   <button
                     type="button"
@@ -73,12 +86,14 @@ export function RicRans({ ricAddr }: { ricAddr?: string }) {
                     {busy === s.stack ? "Connecting…" : "Connect to this RIC"}
                   </button>
                 )}
-              </div>
-            );
-          })
-        )}
-      </div>
-    </Card>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 
@@ -95,26 +110,43 @@ export function RicE2Nodes() {
   const gnbs = Array.from(new Set(nodes.map((n) => n.gnb)));
   const down = nodes.filter((n) => n.status !== "CONNECTED").length;
   return (
-    <Card className="t-boxcard">
-      <CardHead title="E2 nodes" meta={ok ? `${nodes.length - down} of ${nodes.length} connected` : undefined} />
-      <div className="t-card__body t-stack" style={{ gap: 10 }}>
-        <ErrLine text={problem} />
-        {ok && nodes.length === 0 ? (
-          <Empty icon="servers" title="No gNB has set up E2">A RAN deployed with E2 on (Deploy › TossiRAN) appears here after its E2 Setup.</Empty>
-        ) : (
-          gnbs.map((g) => (
-            <div key={g} className="t-row" style={{ gap: 12, flexWrap: "wrap" }}>
-              <b className="t-mono">gNB {g}</b>
-              {nodes.filter((n) => n.gnb === g).map((n) => (
-                <Pill key={n.name} tone={n.status === "CONNECTED" ? "ok" : "danger"} dot={false}>
-                  {n.part}: {n.status.toLowerCase()}
-                </Pill>
-              ))}
-            </div>
-          ))
-        )}
+    <section className="t-core-sec" aria-labelledby="ric-e2n-h">
+      <div className="t-core-sec__head">
+        <h2 id="ric-e2n-h">E2 nodes</h2>
+        <p>{ok ? `${nodes.length - down} of ${nodes.length} connected, as the RIC's E2 Manager says.` : "As the RIC's E2 Manager says."}</p>
       </div>
-    </Card>
+      {problem && (
+        <div className="t-smo-pad">
+          <ErrLine text={problem} />
+        </div>
+      )}
+      {ok && nodes.length === 0 ? (
+        <Empty icon="servers" title="No gNB has set up E2">
+          A RAN deployed with E2 on (Deploy, TOSSI RAN) appears here after its E2 Setup.
+        </Empty>
+      ) : (
+        <table className="t-alm-table t-ric-e2">
+          <tbody>
+            {gnbs.map((g) => (
+              <tr key={g}>
+                <td className="t-mono t-ric-e2__name">{`gNB ${g}`}</td>
+                <td>
+                  <span className="t-ric-e2__parts">
+                    {nodes
+                      .filter((n) => n.gnb === g)
+                      .map((n) => (
+                        <State key={n.name} tone={n.status === "CONNECTED" ? "ok" : "danger"}>
+                          {`${n.part.toLowerCase() === "gnb" ? "gNB" : n.part.toUpperCase()}: ${n.status.toLowerCase()}`}
+                        </State>
+                      ))}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 
@@ -147,19 +179,22 @@ export function RicXapps() {
   };
   const list = q.data?.xapps ?? [];
   return (
-    <Card className="t-boxcard">
-      <CardHead title="xApps" meta={q.data?.ok ? `${list.filter((x) => x.installed).length} of ${list.length} installed` : undefined} />
-      <div className="t-card__body t-stack" style={{ gap: 12 }}>
+    <section className="t-core-sec" aria-labelledby="ric-xapps-h">
+      <div className="t-core-sec__head">
+        <h2 id="ric-xapps-h">xApps</h2>
+        <p>{q.data?.ok ? `${list.filter((x) => x.installed).length} of ${list.length} installed. Each is installed from its image, with its A1 policy types created.` : "The RIC agent's catalogue."}</p>
+      </div>
+      <div className="t-core-sec__body t-ric-xapps">
         <ErrLine text={q.isError ? (q.error as Error).message : err || (q.data && !q.data.ok ? q.data.why ?? "" : "")} />
         {list.map((x) => (
-          <div key={x.name} className="t-stack" style={{ gap: 4 }}>
-            <div className="t-row" style={{ justifyContent: "space-between", gap: 12 }}>
-              <span>
-                <b>{x.title}</b>{" "}
-                {x.installed && (
-                  <Pill tone={x.pods > 0 && x.ready === x.pods ? "ok" : "warn"} dot={false}>
-                    {x.pods > 0 && x.ready === x.pods ? "running" : `${x.ready} of ${x.pods} ready`}
-                  </Pill>
+          <div key={x.name} className="t-ric-xapp">
+            <div className="t-ric-xapp__head">
+              <span className="t-ric-xapp__name">
+                <b>{x.title}</b>
+                {x.installed ? (
+                  <State tone={x.pods > 0 && x.ready === x.pods ? "ok" : "warn"}>{x.pods > 0 && x.ready === x.pods ? "Running" : `${x.ready} of ${x.pods} ready`}</State>
+                ) : (
+                  <State tone="idle">Not installed</State>
                 )}
               </span>
               {q.data?.ok && (
@@ -174,7 +209,7 @@ export function RicXapps() {
                   ) : !x.installed ? (
                     <>
                       {(x as { onboarded?: boolean }).onboarded && (
-                        <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : "Your own xApp: take it out of this list"}
+                        <button type="button" className="t-btn t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : "Custom xApp: remove it from this list"}
                           onClick={() => setForget(x.name)}>Remove from list</button>
                       )}
                       <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={!admin || !!busy} title={!admin ? why : `Install ${x.title}`} onClick={() => act(x.name, "install")}>
@@ -201,12 +236,15 @@ export function RicXapps() {
                 </span>
               )}
             </div>
-            <div className="t-faint">{x.what}</div>
-            <div className="t-faint t-mono">{x.image}{x.a1_types.length ? ` · A1 policy type ${x.a1_types.join(", ")}` : ""}</div>
+            <p className="t-ric-xapp__what">{x.what}</p>
+            <p className="t-ric-xapp__img">
+              <span className="t-mono">{x.image}</span>
+              {x.a1_types.length > 0 && <span>{`A1 policy type ${x.a1_types.join(", ")}`}</span>}
+            </p>
             {x.installed && open === x.name && <XappSettings name={x.name} />}
           </div>
         ))}
       </div>
-    </Card>
+    </section>
   );
 }

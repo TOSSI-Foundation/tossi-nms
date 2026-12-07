@@ -1,0 +1,38 @@
+// Subscribers (redesign 2026-12-05). Built on the Alarms page's parts (.t-alm-status, -tallies, -facets, -list,
+// -table, -more in _alarms.scss); here only what is the SIM list's own.
+
+/* the connection counts: four, coloured by what they count */
+.t-alm-tallies.t-sub-tallies { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.t-sub-tallies .t-alm-tally {
+  &.is-conn-on { --n: var(--ok-fg); }
+  &.is-conn-nogroup { --n: var(--warn-fg); }
+  &.is-zero { --n: var(--text-faint); }
+  &:disabled { cursor: default; opacity: 1; background-color: transparent !important; }
+}
+.t-skin .t-sub-source, .t-sub-source { margin: 2px 0 0; padding: 0; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+
+/* an IMSI: the network code faint, the SIM's own number in ink */
+.t-imsi { font-size: 14px; letter-spacing: .01em; color: var(--ink); white-space: nowrap; }
+.t-imsi__plmn { margin-right: .4ch; color: var(--text-faint); }
+.t-sub-table .t-alm-what { min-width: 0; }
+
+/* connection: a dot and a word */
+.t-sub-conn { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--text-muted);
+  i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+  &.is-on { color: var(--ok-fg); font-weight: 600; i { background: var(--ok-solid); } } }
+.t-sub-warn { color: var(--warn-fg); font-weight: 600; }
+
+/* a SIM opened in place: its network beside its keys, then Move and Delete */
+.t-skin .t-alm-table .t-sub-more > td, .t-sub-more > td { padding: 12px 16px 16px 40px; }
+.t-sub-more__cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; }
+.t-skin .t-sub-more h3, .t-sub-more h3 { margin: 0 0 8px; padding: 0; font-size: 13.5px; line-height: 20px; font-weight: 600; color: var(--heading); }
+.t-sub-more dl { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.t-sub-more__act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--divider);
+  .t-btn { margin: 0; } }
+.t-sub-more .t-confirm, .t-sub-more__act + * { margin-top: 12px; }
+.t-subkeys { display: grid; gap: 8px; min-width: 0; }
+.t-skin .t-subkeys__note, .t-subkeys__note { margin: 0; padding: 0; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+.t-subkeys__title { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--heading); }
+.t-subform .t-input.t-subform__count { max-width: 120px; }
+
+@media (max-width: 1180px) { .t-sub-more__cols { grid-template-columns: minmax(0, 1fr); } }

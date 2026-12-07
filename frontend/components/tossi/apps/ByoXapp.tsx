@@ -126,21 +126,21 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
   if (!open)
     return (
       <Card>
-        <CardHead title="Bring your own xApp" meta="optional" />
+        <CardHead title="Custom xApps" meta="optional" />
         <div className="t-card__body t-row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <span className="t-faint" style={{ flex: "1 1 260px" }}>Your own xApp image, from any registry, public or private.</span>
-          <button type="button" className="t-btn t-btn--sm" onClick={() => setOpen(true)}>Add your own xApp</button>
+          <span className="t-faint" style={{ flex: "1 1 260px" }}>A custom xApp image, from any public or private registry.</span>
+          <button type="button" className="t-btn t-btn--sm" onClick={() => setOpen(true)}>Add custom xApp</button>
         </div>
       </Card>
     );
   return (
     <Card>
-      <CardHead title="Bring your own xApp" meta="optional"
+      <CardHead title="Custom xApps" meta="optional"
         actions={<button type="button" className="t-btn t-btn--sm" onClick={() => setOpen(false)}>Close</button>} />
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         {!compact && (
           <span className="t-faint">
-            Add your xApp, then deploy it from the xApp list. It is connected like any other xApp: RMR routes, App Manager, A1 policy types.
+            Add the xApp, then deploy it from the xApp list. It is connected like any other xApp: RMR routes, App Manager, A1 policy types.
             It must be built on an O-RAN SC xApp framework (Go, Python or C++).
           </span>
         )}
@@ -150,7 +150,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
           <>
             <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
               <Field label="Image *" grow={2}>
-                <input className="t-input t-mono" value={image} placeholder="e.g. ghcr.io/you/my-xapp:1.0.0"
+                <input className="t-input t-mono" value={image} placeholder="e.g. ghcr.io/example/my-xapp:1.0.0"
                   onChange={(e) => { setImage(e.target.value); fromImage(e.target.value); }} />
               </Field>
               <Field label="Name *">
@@ -221,7 +221,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
 
         {msg && <div className={`t-banner ${msg.ok ? "t-banner--ok" : "t-banner--warn"}`}><span>{msg.text}</span></div>}
         {added && (inPlan ? (
-          <span className="t-faint">{`Pick ${added} in XAPPS above: this deploy installs it on the Near-RT RIC.`}</span>
+          <span className="t-faint">{`Select ${added} in XAPPS above: this deploy installs it on the Near-RT RIC.`}</span>
         ) : ricUp ? (
           <div className="t-row" style={{ gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <button type="button" className="t-btn t-btn--primary t-btn--sm" disabled={deploying || !!block} onClick={deployNow}>

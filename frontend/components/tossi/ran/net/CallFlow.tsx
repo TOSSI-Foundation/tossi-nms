@@ -123,7 +123,7 @@ export function CallFlow({ rnti, endpoint }: { rnti: number; endpoint?: string }
         <label className="t-field t-ran-flow__pick">
           <span className="t-field__label">Log line of an event</span>
           <select className="t-input" value={picked ? open ?? "" : ""} onChange={(e) => setOpen(e.target.value === "" ? null : e.target.value)}>
-            <option value="">Click an arrow, or pick one here</option>
+            <option value="">Click an arrow, or select one here</option>
             {evs.map((e, i) => (
               <option key={i} value={id(e)}>
                 {e.t.slice(11, 23)} · {e.proto ?? "outcome"} · {e.msg}

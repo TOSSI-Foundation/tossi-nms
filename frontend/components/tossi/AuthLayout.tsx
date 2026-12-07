@@ -6,7 +6,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { RAN_SAMPLE, SAMPLE } from "@/utils/sample";
 import { Icon } from "./Icon";
-import { ThemeToggle } from "./TopBar";
 import TossiLogo from "./Logo";
 
 /** Caps Lock on or off, read from the keys pressed in the form the handlers are spread on (the browser cannot tell
@@ -30,9 +29,6 @@ export function CapsLockNote({ on }: { on: boolean }) {
 export default function AuthLayout({ title, sub, children }: { title: string; sub?: ReactNode; children: ReactNode }) {
   return (
     <div className="t-auth">
-      <div className="t-auth__theme">
-        <ThemeToggle />
-      </div>
       <div className="t-auth__brand">
         <TossiLogo className="t-auth__logo" big />
         <div className="t-auth__name">TOSSI NMS</div>

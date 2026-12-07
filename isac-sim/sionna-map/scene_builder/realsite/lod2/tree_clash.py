@@ -83,4 +83,4 @@ if __name__ == "__main__":
         g = G[W[i]]
         if g[0] == "detailed": near_det[g[2]] = near_det.get(g[2], 0) + 1
     print("by measured building:", dict(sorted(near_det.items(), key=lambda kv: -kv[1])))
-    np.savez_compressed("/tmp/claude_vt/clash.npz", D=D, W=W, r=r, h=h, x=x, y=y)
+    np.savez_compressed("/tmp/tossi_vt/clash.npz", D=D, W=W, r=r, h=h, x=x, y=y)

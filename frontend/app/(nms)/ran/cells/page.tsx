@@ -8,11 +8,12 @@ import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/tossi/Icon";
 import { Card, Drawer, Empty, Field, PageHead, Seg, Term, zoneOf } from "@/components/tossi/ui";
-import { Console, ConLine, ConMeters, ConShare, type ConCounter } from "@/components/tossi/console/Console";
+import { ConShare } from "@/components/tossi/console/Console";
+import { Summary, type Tally } from "@/components/tossi/Summary";
 import { CellConfig } from "@/components/tossi/ran/charts";
 import { RanProblem, RanStale } from "@/components/tossi/ran/RanGate";
 import { Bad, CellCharts, cellTiles, latest, lateNeedsLook, reportSlots, Section, Tiles, UeList } from "@/components/tossi/ran/net/RanCharts";
-import { alarmsOn, alarmWords, axisOf, cqiOf, cqiParts, cqiPoor, freshness, lastKnown, nciOf, ReplyLine, sdOf, series, useCommand, useField, useSaved, valid, withUnit } from "@/components/tossi/ran/net/common";
+import { alarmsOn, alarmWords, cqiOf, cqiParts, cqiPoor, lastKnown, nciOf, ReplyLine, sdOf, useCommand, useField, useSaved, valid, withUnit } from "@/components/tossi/ran/net/common";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { useRanAdmin } from "@/components/tossi/ran/tabs/RanTab";
 import { agoS, hex, nciHex, plmnText, useRanState, type Alarm, type Cell, type Ue } from "@/utils/ran/api";
@@ -24,74 +25,53 @@ const span = (c: Cell) => {
   const h = c.history;
   if (h.length < 2) return "";
   const s = h[h.length - 1].t - h[0].t;
-  return s >= 90 ? ` · ${Math.round(s / 60)} min` : ` · ${Math.round(s)} s`;
+  return s >= 90 ? `, ${Math.round(s / 60)} min` : `, ${Math.round(s)} s`;
 };
-// the tiles the console already shows (its counters and its PRB meters)
-const ON_CONSOLE = new Set(["UEs", "DL", "UL", "DL BLER", "UL BLER", "Average CQI", "DL PRB usage", "UL PRB usage"]);
+// the tiles the summary already shows (its counts)
+const ON_CONSOLE = new Set(["UEs", "DL", "UL", "DL BLER", "UL BLER", "Average CQI"]);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const prbsOf = (c: Cell) => (typeof c.metrics.nof_prbs === "number" ? c.metrics.nof_prbs : undefined);
 
-/** The selected cell at a glance: its UEs, rates and quality from the latest report. */
-function CellConsole({ cell, failing, alarms }: { cell: Cell; failing: boolean; alarms: Alarm[] }) {
+/** The selected cell at a glance: its state, its UEs, rates and quality from the latest report. */
+function CellSummary({ cell, failing, alarms }: { cell: Cell; failing: boolean; alarms: Alarm[] }) {
   // the active alarms on the cell or on one of its UEs (a UE's BLER alarm can stand while the cell's BLER is under 10 %)
   const on = alarmsOn(cell.pci, alarms);
-  const h = cell.history;
   // the latest report's (a cell with no UE has no BLER or CQI now, whatever its UEs had before)
-  const last = (k: string) => latest(h, k);
+  const last = (k: string) => latest(cell.history, k);
   const stale = cell.stale || failing;
   const dlb = last("dl_bler"), ulb = last("ul_bler"), cqi = last("cqi");
-  const blerTone = (b?: number) => (b === undefined ? "none" : b > 0.1 ? "danger" : "ok");
-  const counters: ConCounter[] = [
-    { key: "ues", label: "UEs connected", value: cell.ues.length, stale },
-    { key: "dl", label: "downlink", value: cell.dl_bps / 1e6, decimals: 1, unit: " Mbit/s", stale },
-    { key: "ul", label: "uplink", value: cell.ul_bps / 1e6, decimals: 1, unit: " Mbit/s", stale },
-    { key: "dlb", label: "DL BLER", value: dlb === undefined ? null : dlb * 100, decimals: 1, unit: " %", tone: blerTone(dlb), stale, title: "Over the cell's UEs. Marked above 10 %, the level of the backend's alarm on one UE" },
-    { key: "ulb", label: "UL BLER", value: ulb === undefined ? null : ulb * 100, decimals: 1, unit: " %", tone: blerTone(ulb), stale, title: "Over the cell's UEs. Marked above 10 %, the level of the backend's alarm on one UE" },
-    { key: "cqi", label: "average CQI", value: cqiOf(cqi) ?? null, decimals: 1, tone: cqiOf(cqi) === undefined ? "none" : cqiPoor(cqi) ? "warn" : "ok", stale, title: "Marked below 7 (the backend's Low CQI alarm is below 5)" },
+  const blerTip = "Over the cell's UEs. Marked above 10 %, the level of the backend's alarm on one UE";
+  const pct1 = (b?: number) => (b === undefined ? undefined : (b * 100).toFixed(1));
+  const old = stale ? "Last known" : undefined;
+  const tallies: Tally[] = [
+    { k: "ues", label: "UEs connected", n: cell.ues.length, means: old ?? "Listed below", href: "#cell-ues" },
+    { k: "dl", label: "Downlink", n: cell.dl_bps, fig: (cell.dl_bps / 1e6).toFixed(1), unit: "Mbit/s", means: `Uplink ${(cell.ul_bps / 1e6).toFixed(1)} Mbit/s` },
+    { k: "dlb", label: "DL BLER", n: dlb ?? null, fig: pct1(dlb), unit: "%", tone: dlb !== undefined && dlb > 0.1 ? "danger" : undefined, means: old ?? "Marked above 10 %", title: blerTip },
+    { k: "ulb", label: "UL BLER", n: ulb ?? null, fig: pct1(ulb), unit: "%", tone: ulb !== undefined && ulb > 0.1 ? "danger" : undefined, means: old ?? "Marked above 10 %", title: blerTip },
+    { k: "cqi", label: "Average CQI", n: cqiOf(cqi) ?? null, fig: cqiOf(cqi)?.toFixed(1), tone: cqiOf(cqi) !== undefined && cqiPoor(cqi) ? "warn" : undefined, means: old ?? "Marked below 7", title: "Marked below 7 (the backend's Low CQI alarm is below 5)" },
   ];
-  const dl = series(h, "dl", 1e-6), ul = series(h, "ul", 1e-6);
-  const bd = series(h, "dl_bler", 100), bu = series(h, "ul_bler", 100);
-  const prb = (["dl_prb", "ul_prb"] as const)
-    .filter((k) => last(k) !== undefined)
-    .map((k) => {
-      const v = last(k) as number;
-      return { key: k, label: k === "dl_prb" ? "Downlink" : "Uplink", value: v, unit: " %", tone: v >= 95 ? ("danger" as const) : v >= 80 ? ("warn" as const) : ("teal" as const) };
-    });
   const cfg = cell.config;
   const prbs = prbsOf(cell);
+  // a cell that sends scheduler reports is on air; one that stopped may be locked, down or just unread
+  const title = `PCI ${cell.pci} ${cell.stale ? "is not reporting" : "is on air"}${on.length ? `, ${alarmWords(on)}` : ""}`;
   return (
-    <Console
-      ran
-      label={`Cell PCI ${cell.pci} at a glance`}
-      // a cell that sends scheduler reports is on air; one that stopped may be locked, down or just unread
-      title={lastKnown(`PCI ${cell.pci} · ${cell.stale ? "not reporting" : "on air"}${on.length ? ` · ${alarmWords(on)}` : ""}`, failing)}
-      sub={
-        <>
-          {cfg ? `PLMN ${plmnText(cfg.plmn)} · TAC ${cfg.tac ?? "—"} · n${cfg.band} · ${cfg.bw_mhz} MHz${prbs ? ` (${prbs} PRBs)` : ""} · ${cfg.duplex} · ` : ""}
-          <span className="t-mono t-ran-wrap">ws://{cell.endpoint}</span>
-          {cell.stale ? ` · last report ${agoS(cell.ts)}` : ""}
-        </>
+    <Summary
+      id="cell-head"
+      title={lastKnown(title, failing)}
+      lines={[cfg ? `PLMN ${plmnText(cfg.plmn)}, TAC ${cfg.tac ?? "not set"}, band n${cfg.band}, ${cfg.bw_mhz} MHz${prbs ? ` (${prbs} PRBs)` : ""}, ${cfg.duplex}.` : ""]}
+      source={
+        failing ? (
+          "TOSSI RAN is not answering. These are its last answers."
+        ) : (
+          <>
+            From the cell&apos;s scheduler reports at <span className="t-mono t-ran-wrap">ws://{cell.endpoint}</span>. Last report {agoS(cell.ts)}.
+          </>
+        )
       }
-      // the cell's own latest report: one that stopped reporting shows when it last did
-      side={freshness(failing, cell.ts)}
-      counters={counters}
+      tallies={tallies}
     >
-      {dl.values.length > 0 && (
-        <ConLine title="Throughput" series={[{ name: "DL", values: dl.values }, { name: "UL", values: ul.values }]} unit=" Mbit/s" decimals={1} axis={axisOf(dl.times)} />
-      )}
-      {bd.values.length > 0 && (dlb !== undefined || ulb !== undefined) && (
-        <ConLine
-          title="BLER"
-          series={[{ name: "DL", values: bd.values }, { name: "UL", values: bu.values }]}
-          unit=" %"
-          decimals={1}
-          axis={axisOf(bd.times)}
-          mark={{ value: 10, label: "marked above" }}
-        />
-      )}
-      {prb.length > 0 && <ConMeters title="PRB usage, latest report" rows={prb} />}
       {cell.ues.length > 0 && <ConShare title="UEs by CQI" parts={cqiParts(cell.ues)} unit="UEs" />}
-    </Console>
+    </Summary>
   );
 }
 
@@ -198,7 +178,7 @@ function CellControl({ cell, endpoints, admin, why }: { cell: Cell; endpoints: s
   // why a change is off, on its button
   const offWhy = !admin ? why : other ? `This NCI is PCI ${told}, not this cell` : ok && !checked ? `Press Status first: it checks that NCI ${nciHex(nciN)} is PCI ${cell.pci}` : undefined;
   const opts = endpoints.includes(ep) ? endpoints : [ep, ...endpoints];
-  const nciHint = nci && !valid.nci(nci) ? "Decimal digits, or 0x and hex digits: at most 36 bits" : valid.nci(nci) ? `= ${nciHex(nciN)} · ${nciN}` : "Decimal or 0x hex";
+  const nciHint = nci && !valid.nci(nci) ? "Decimal digits, or 0x and hex digits: at most 36 bits" : valid.nci(nci) ? `= ${nciHex(nciN)}, ${nciN}` : "Decimal or 0x hex";
   return (
     <Section title="Cell administration" meta={<>Sent to the <Term t="CU-CP" /> by the cell&apos;s <Term t="CGI" /></>}>
       <p className="t-ran-hint t-ran-formlead">
@@ -225,7 +205,7 @@ function CellControl({ cell, endpoints, admin, why }: { cell: Cell; endpoints: s
         </div>
       )}
       {told === cell.pci && <p className="t-ran-formnote is-quiet">{`Checked: NCI ${nciHex(nciN)} is this cell, PCI ${cell.pci}.`}</p>}
-      {seen && seen.pci === null && <p className="t-ran-formnote">{`Status did not say which cell NCI ${nciHex(nciN)} is: make sure it is PCI ${cell.pci} before you change it.`}</p>}
+      {seen && seen.pci === null && <p className="t-ran-formnote">{`Status did not say which cell NCI ${nciHex(nciN)} is: verify that it is PCI ${cell.pci} before changing it.`}</p>}
       {ok && !seen && (
         <p className="t-ran-formnote is-quiet">{`Press Status first: lock, unlock, bar and unbar act on whichever cell NCI ${nciHex(nciN)} is, so they wait until Status says it is PCI ${cell.pci}.`}</p>
       )}
@@ -428,7 +408,7 @@ function HandoverDrawer({ cell, cells, ue, endpoints, onClose }: { cell: Cell; c
           <input className="t-input t-mono" value={target} onChange={(e) => setTarget(e.target.value.trim())} inputMode="numeric" list="t-ran-ho-pcis" />
           <datalist id="t-ran-ho-pcis">
             {others.map((c) => (
-              <option key={idOf(c)} value={c.pci}>{`PCI ${c.pci} · ${c.endpoint}`}</option>
+              <option key={idOf(c)} value={c.pci}>{`PCI ${c.pci}, ${c.endpoint}`}</option>
             ))}
           </datalist>
         </Field>
@@ -478,7 +458,7 @@ function CellsView() {
   const missing = !!wantPci && !asked && cells.length > 0;
   // the endpoint only when the cells are on more than one
   const oneEp = new Set(cells.map((c) => c.endpoint)).size <= 1;
-  const name = (c: Cell) => (oneEp ? `PCI ${c.pci}` : `PCI ${c.pci} · ${c.endpoint}`);
+  const name = (c: Cell) => (oneEp ? `PCI ${c.pci}` : `PCI ${c.pci}, ${c.endpoint}`);
   const choose = (id: string) => {
     const c = cells.find((x) => idOf(x) === id);
     if (!c) return;
@@ -536,7 +516,7 @@ function CellsView() {
         </Card>
       ) : (
         <>
-          <CellConsole cell={cell} failing={q.isError} alarms={s.alarms} />
+          <CellSummary cell={cell} failing={q.isError} alarms={s.alarms} />
           <RanStale show={q.isError} at={q.dataUpdatedAt} error={q.error} />
           {missing && (
             <div className="t-banner t-banner--warn t-ran-stale" role="status">
@@ -551,20 +531,23 @@ function CellsView() {
             </div>
           )}
           <div className="t-stack">
-            {/* the console has the cell's state, UEs, rates, BLER and CQI; these are the rest of its latest report */}
-            <Tiles items={cellTiles(cell.history, false, reportSlots([cell])).filter((t) => !ON_CONSOLE.has(t.label))} />
+            {/* the summary has the cell's state, UEs, rates, BLER and CQI; these are the rest of its latest report */}
+            <Section title="Latest report" meta="Load, signal and scheduler health.">
+              <Tiles items={cellTiles(cell.history, false, reportSlots([cell])).filter((t) => !ON_CONSOLE.has(t.label))} />
+            </Section>
 
             <Section title="Cell configuration">
               <CellConfig cfg={cell.config} prbs={prbsOf(cell)} />
             </Section>
-            <Section title="Cell KPIs" meta={`last ${cell.history.length} scheduler reports${span(cell)} · times ${zoneOf()}`}>
+            <Section title="Cell KPIs" meta={`The last ${cell.history.length} scheduler reports${span(cell)}. Times in ${zoneOf()}.`}>
               <CellCharts history={cell.history} cell={cell} />
             </Section>
-            <Section title="Scheduler counters" meta="latest report · a marked counter needs a look">
+            <Section title="Scheduler counters" meta="From the latest report. A marked counter needs a look.">
               <CellFacts cell={cell} />
             </Section>
 
-            <Section title={`UEs (${cell.ues.length})`} meta={admin ? "Click a UE to open it on UEs" : "Click a UE to open it on UEs · only admins can hand a UE over"}>
+            <div id="cell-ues" />
+            <Section title={`UEs (${cell.ues.length})`} meta={admin ? "Select a UE to open it on UEs." : "Select a UE to open it on UEs. Only admins can hand a UE over."}>
               <UeList
                 cells={[cell]}
                 onSel={(u) => router.push(`/ran/ues?ep=${encodeURIComponent(cell.endpoint)}&rnti=${u.rnti}`)}

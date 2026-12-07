@@ -412,7 +412,7 @@ export interface AgentsSnapshot {
   ran: { cells: { name: string; du: string; state: "up" | "down"; ues: number; band: string }[] };
 }
 
-/** TossiKB for this site, as the agents' master answers it (an address and counts, never the key) */
+/** TOSSI KB for this site, as the agents' master answers it (an address and counts, never the key) */
 export type KbMode = "off" | "local" | "online";
 export interface KbNow {
   ok?: boolean;
@@ -422,7 +422,7 @@ export interface KbNow {
   calls: number;
   errors: number;
   last_error: string;
-  /** when TossiKB last answered an agent, in seconds since 1970 (0: not yet) */
+  /** when TOSSI KB last answered an agent, in seconds since 1970 (0: not yet) */
   last_ok: number;
   /** the agents stopped asking after failures: seconds until they ask again */
   paused_s: number;

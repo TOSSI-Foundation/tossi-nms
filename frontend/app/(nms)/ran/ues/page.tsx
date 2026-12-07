@@ -3,14 +3,15 @@
 
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { RanNetTabs } from "@/components/tossi/ran/tabs/RanTab";
 import { Card, Empty, PageHead } from "@/components/tossi/ui";
-import { Console, ConCells, ConShare, type ConCounter, type ConPart, type ConPartTone } from "@/components/tossi/console/Console";
+import { ConShare, type ConPart, type ConPartTone } from "@/components/tossi/console/Console";
+import { Summary, type Tally } from "@/components/tossi/Summary";
 import { RanProblem, RanStale } from "@/components/tossi/ran/RanGate";
-import { cqiOf, cqiParts, cqiPoor, lastKnown, sliceText } from "@/components/tossi/ran/net/common";
-import { ueBad, UeExplorer, useRanUes, ueWeak, type UeInfo } from "@/components/tossi/ran/net/UeExplorer";
-import { agoS, clockS, hex, mbps, pct } from "@/utils/ran/api";
+import { cqiParts, lastKnown, sliceText } from "@/components/tossi/ran/net/common";
+import { inFilter, ueBad, UeExplorer, useRanUes, ueWeak, type UeFilter, type UeInfo } from "@/components/tossi/ran/net/UeExplorer";
+import { agoS } from "@/utils/ran/api";
 
 // two named slices get the two identity colours (no status colour), the rest fold into "other slices"
 const SLICE_TONES: ConPartTone[] = ["teal", "info"];
@@ -34,70 +35,65 @@ function sliceShare(ues: UeInfo[]) {
   return { parts, note: none ? <span>{`${none} without a slice`}</span> : undefined };
 }
 
-function UesConsole({ ues, failing }: { ues: UeInfo[]; failing: boolean }) {
+/** The UEs' status strip (H2): how many are connected and whether any needs a look, the rates, and the shares by CQI and by
+ *  slice. Every UE is in the list below it. */
+function UesSummary({ ues, failing, filter, onFilter }: { ues: UeInfo[]; failing: boolean; filter: UeFilter; onFilter: (f: UeFilter) => void }) {
   const live = ues.filter((u) => u.live);
   const left = ues.length - live.length;
   const bad = live.filter((u) => ueBad(u.metrics));
-  const lowCqi = live.filter((u) => cqiPoor(u.metrics.cqi));
+  const weak = live.filter((u) => !ueBad(u.metrics) && ueWeak(u.metrics));
   // the backend's latest report of any UE, connected or gone (what the page shows), not when this browser last asked
   const latest = ues.reduce((t, u) => Math.max(t, u.last), 0);
   const sum = (f: (u: UeInfo) => number | undefined) => live.reduce((t, u) => t + (f(u) ?? 0), 0);
-  const counters: ConCounter[] = [
-    { key: "live", label: "UEs connected", value: live.length, stale: failing },
-    { key: "left", label: "left in the last 15 min", value: left, stale: failing, title: "Reported in the last 15 minutes, not in the latest report" },
-    { key: "dl", label: "downlink, connected UEs", value: sum((u) => u.metrics.dl_brate) / 1e6, decimals: 1, unit: " Mbit/s", stale: failing, title: "Summed over the connected UEs, latest report" },
-    { key: "ul", label: "uplink, connected UEs", value: sum((u) => u.metrics.ul_brate) / 1e6, decimals: 1, unit: " Mbit/s", stale: failing, title: "Summed over the connected UEs, latest report" },
-    { key: "bler", label: "BLER over 10 %", value: bad.length, tone: bad.length ? "danger" : live.length ? "ok" : "none", stale: failing, title: "Connected UEs with DL or UL BLER over 10 %" },
-    { key: "cqi", label: "CQI below 7", value: lowCqi.length, tone: lowCqi.length ? "warn" : live.length ? "ok" : "none", stale: failing, title: "Connected UEs with a CQI from 1 to 6 (the backend's Low CQI alarm is below 5)" },
+  const old = failing ? "Last known" : undefined;
+  const n = (f: UeFilter) => ues.filter((u) => inFilter(u, f)).length;
+  const tallies: Tally[] = [
+    { k: "all", label: "All UEs", n: ues.length, means: "In the last 15 minutes" },
+    { k: "connected", label: "Connected", n: live.length, means: old ?? "In the latest report" },
+    { k: "bad", label: "BLER over 10 %", n: n("bad"), tone: n("bad") ? "danger" : undefined, means: old ?? "DL or UL", title: "Connected UEs with DL or UL BLER over 10 %" },
+    { k: "weak", label: "Low CQI or SNR", n: n("weak"), tone: n("weak") ? "warn" : undefined, means: old ?? "CQI below 7 or SNR below 5 dB", title: "Connected UEs with a CQI from 1 to 6 or a PUSCH SNR below 5 dB, and BLER under 10 % (the backend's Low CQI alarm is below 5)" },
+    { k: "left", label: "Left", n: left, means: "Not in the latest report", title: "Reported in the last 15 minutes, not in the latest report" },
   ];
-  const cells: ConPart[] = ues.map((u) => {
-    const m = u.metrics;
-    const b = ueBad(m), low = ueWeak(m);
-    return {
-      key: `${u.endpoint}/${u.rnti}`,
-      label: hex(u.rnti),
-      value: 1,
-      tone: !u.live ? "idle" : b ? "danger" : low ? "warn" : failing ? "idle" : "ok",
-      title: `${hex(u.rnti)}${u.imsi ? ` (IMSI ${u.imsi})` : ""} on PCI ${u.pci}: ${
-        u.live
-          ? `connected, DL ${mbps(m.dl_brate)} / UL ${mbps(m.ul_brate)} Mbit/s, CQI ${cqiOf(m.cqi) ?? "—"}, SNR ${m.pusch_snr_db == null ? "—" : `${m.pusch_snr_db.toFixed(0)} dB`}, BLER ${pct(m.dl_bler)} / ${pct(m.ul_bler)}`
-          : `left ${agoS(u.last)}`
-      }`,
-    };
-  });
+  const rates = live.length ? `Together ${(sum((u) => u.metrics.dl_brate) / 1e6).toFixed(1)} Mbit/s down and ${(sum((u) => u.metrics.ul_brate) / 1e6).toFixed(1)} Mbit/s up.` : "";
   const slices = sliceShare(live);
   const title = !ues.length ? "No UE reported yet" : live.length ? `${live.length === 1 ? "1 UE" : `${live.length} UEs`} connected` : "No UE connected now";
-  const sub = bad.length ? `${bad.length} with BLER over 10 %` : live.length ? "No connected UE with BLER over 10 %" : left ? `${left} left in the last 15 minutes` : undefined;
+  const sub = [
+    bad.length ? `${bad.length} with BLER over 10 %` : live.length ? "No connected UE with BLER over 10 %" : "",
+    weak.length ? `${weak.length} with a low CQI or SNR` : "",
+    left ? `${left} left in the last 15 minutes` : "",
+  ].filter(Boolean);
+  const shares = live.length > 0 || slices.parts.length > 0;
   return (
-    <Console
-      ran
-      label="UEs at a glance"
+    <Summary
+      id="ues-head"
       title={lastKnown(title, failing)}
-      sub={sub}
-      side={failing ? "TOSSI RAN not answering" : latest ? `Latest report ${clockS(latest)}` : "No UE report yet"}
-      counters={counters}
+      lines={[sub.length ? `${sub.join(", ")}.`.replace(/^./, (x) => x.toUpperCase()) : "", rates]}
+      source={failing ? "TOSSI RAN is not answering. These are its last answers." : latest ? `From the TOSSI RAN backend. Last report ${agoS(latest)}.` : "No UE report yet."}
+      tallies={tallies}
+      value={filter}
+      onPick={(k) => onFilter(k === filter ? "all" : (k as UeFilter))}
+      label="Show UEs"
     >
-      {live.length > 0 && <ConShare title="Connected UEs by CQI" parts={cqiParts(live.map((u) => u.metrics))} unit="UEs" />}
-      {slices.parts.length > 0 && <ConShare title="Connected UEs by slice" parts={slices.parts} unit="UEs" note={slices.note} />}
-      <ConCells
-        title="Every UE of the last 15 minutes"
-        cells={cells}
-        meta={`${live.length} connected · ${bad.length} BLER over 10 % · ${live.filter((u) => !ueBad(u.metrics) && ueWeak(u.metrics)).length} low CQI or SNR · ${left} left`}
-        wide
-        empty="No UE reported yet"
-      />
-    </Console>
+      {shares && (
+        <div className="t-sum-pair">
+          {live.length > 0 && <ConShare title="Connected UEs by CQI" parts={cqiParts(live.map((u) => u.metrics))} unit="UEs" />}
+          {slices.parts.length > 0 && <ConShare title="Connected UEs by slice" parts={slices.parts} unit="UEs" note={slices.note} />}
+        </div>
+      )}
+    </Summary>
   );
 }
 
 function Ues() {
   const q = useRanUes();
   const ues = q.data?.ues;
+  // the list below shows what the summary's count picks
+  const [filter, setFilter] = useState<UeFilter>("all");
   return (
     <>
       <PageHead
         title="RAN overview"
-        sub="UEs seen in the last 15 minutes."
+        sub="UEs seen in the last 15 minutes. Select a UE for its radio KPIs, call flow and logs."
       />
       <RanNetTabs />
       {!ues ? (
@@ -110,9 +106,9 @@ function Ues() {
         )
       ) : (
         <>
-          <UesConsole ues={ues} failing={q.isError} />
+          <UesSummary ues={ues} failing={q.isError} filter={filter} onFilter={setFilter} />
           <RanStale show={q.isError} at={q.dataUpdatedAt} error={q.error} />
-          <UeExplorer />
+          <UeExplorer filter={filter} onFilter={setFilter} />
         </>
       )}
     </>

@@ -19,7 +19,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 const stepOf = (j: JobRow) => lines(j).filter((l) => l.startsWith("== ")).pop()?.slice(3) ?? "starting";
 // a job's chip opens that stack's own page (Q192, live 11-30: "deploy ue-sim" opened the main Deploy page)
 const hrefOf = (stack: string) =>
-  stack === "ue-sim" || stack === "rfsim-ho" ? "/ran/uesim" : stack.endsWith("-dapp") ? "/dapps?view=deploy" : "/ran/deploy";
+  stack === "ue-sim" || stack === "rfsim-ho" ? "/ran/uesim" : stack.endsWith("-dapp") ? "/apps/dapps?view=deploy" : "/ran/deploy";
 /** the stacks that run a RAN (gNB, CU/DU, ISAC): two of them on one server collide; the UE simulator does not */
 export const ranStacks = (s: StackRow[]) => s.filter((x) => x.deployed && x.group !== "UE simulator");
 
@@ -49,7 +49,7 @@ export function RanJobBar() {
     <>
       <Link href={hrefOf(j.stack)} className={`t-ranjob${tone}`} title={lines(j).slice(-6).join("\n")}>
         <b>{j.action}</b> <span className="t-mono">{j.stack}</span>
-        <span className="t-ranjob__step">· {busy ? `${stepOf(j)} · ${mmss(now - Number(j.started))}` : j.state}</span>
+        <span className="t-ranjob__step">{`, ${busy ? `${stepOf(j)}, ${mmss(now - Number(j.started))}` : j.state}`}</span>
         {run.length > 1 && <span className="t-faint"> +{run.length - 1}</span>}
       </Link>
       <span className={`t-ranjob__bar${tone}`} aria-hidden />

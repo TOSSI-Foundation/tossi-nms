@@ -20,22 +20,33 @@ function token(): string {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
-async function get<T>(path: string): Promise<T> {
+/** `ok` checks the answer's shape: one that is not what the NMS backend sends (a proxy's "{}", an older backend) reads
+ *  as not answering, never as data a page then fails on */
+async function get<T>(path: string, ok: (j: Record<string, unknown>) => boolean): Promise<T> {
   const res = await fetch(path, { headers: { Authorization: "Bearer " + token() }, signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
-  return (await res.json()) as T;
+  const j = await res.json();
+  if (!j || typeof j !== "object" || !ok(j)) throw new Error(`${path}: unexpected answer`);
+  return j as T;
 }
+const isObj = (v: unknown) => !!v && typeof v === "object";
 
 export const useCoreStatus = () =>
-  useQuery<CoreStatus>({ queryKey: ["nms", "core-status"], queryFn: () => get("/api/core/status"), refetchInterval: 10000, retry: false });
+  useQuery<CoreStatus>({ queryKey: ["nms", "core-status"], queryFn: () => get("/api/core/status", (j) => isObj(j.summary) && Array.isArray(j.nfs)), refetchInterval: 10000, retry: false });
 export const useFrameworkStatus = () =>
-  useQuery<FrameworkStatus>({ queryKey: ["nms", "framework-status"], queryFn: () => get("/api/framework/status"), refetchInterval: 10000, retry: false });
+  useQuery<FrameworkStatus>({ queryKey: ["nms", "framework-status"], queryFn: () => get("/api/framework/status", (j) => Array.isArray(j.services)), refetchInterval: 10000, retry: false });
 
 // RAN, dApps, SMO, Near-RT RIC and O1 from their own services (GET /api/domains/status)
 export type DomainView = { answers: boolean; why?: string; data?: Record<string, unknown> };
 export type DomainsStatus = { at: string; ran?: DomainView; smo?: DomainView; ric?: DomainView; o1?: DomainView };
 export const useDomainsStatus = () =>
-  useQuery<DomainsStatus>({ queryKey: ["nms", "domains-status"], queryFn: () => get("/api/domains/status"), refetchInterval: 15000, retry: false });
+  useQuery<DomainsStatus>({ queryKey: ["nms", "domains-status"], queryFn: () => get("/api/domains/status", (j) => typeof j.at === "string"), refetchInterval: 15000, retry: false });
+
+// the machine this NMS runs on (GET /api/nms/host): its address, node and namespace; no address when the backend cannot
+// tell (the Servers page then marks no server)
+export type NmsHost = { address: string; node?: string; namespace?: string; how?: string; why?: string; at: string };
+export const useNmsHost = () =>
+  useQuery<NmsHost>({ queryKey: ["nms", "host"], queryFn: () => get("/api/nms/host", (j) => typeof j.at === "string" && typeof j.address === "string"), refetchInterval: 60000, retry: false });
 
 // an intent the NMS reads by its own rules (POST /api/intent/quick): matched or not, and its question / plan / result
 export type Quick = { matched: boolean; rule?: string; reading?: string; question?: string; confirm?: string; done?: string; answer?: string;

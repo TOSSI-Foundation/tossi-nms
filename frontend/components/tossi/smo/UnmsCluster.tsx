@@ -48,7 +48,7 @@ function UnmsFacts() {
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
         {pod ? <Pill tone={POD_TONE[pod.state]}>{POD_TEXT[pod.state]}</Pill> : <Pill tone="idle">No pod</Pill>}
         <a className="t-link" href={url} target="_blank" rel="noreferrer">{url}</a>
-        <Link className="t-link" href="/smo/unms/console">UNMS console</Link>
+        <Link className="t-link" href="/apps/unms/console">UNMS console</Link>
       </div>
       <dl className="t-unms-facts">
         <Fact k="Image" v={image || "—"} mono />

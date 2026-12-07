@@ -6,7 +6,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardHead, Pill } from "@/components/tossi/ui";
+import { Pill } from "@/components/tossi/ui";
+import { State } from "@/components/tossi/Summary";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { smoApi } from "@/utils/smo/api";
 import { hereLink } from "@/utils/smo/model";
@@ -113,20 +114,45 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
   const st = q.data;
   if (!st?.installed) return null;
   return (
-    <Card className="t-boxcard">
-      <CardHead title="UNMS" meta="the SMO operations portal with its agents" />
-      <div className="t-card__body t-stack" style={{ gap: 12 }}>
-        <ErrLine text={err || st.why || ""} />
-        <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-          <Pill tone={st.ready ? "ok" : "warn"} dot={false}>{st.ready ? "running" : "starting"}</Pill>
-          {st.url && (
-            <a className="t-link" href={hereLink(st.url, st.host_ips)} target="_blank" rel="noreferrer">
-              {hereLink(st.url, st.host_ips)}
-            </a>
+    <section className="t-core-sec" aria-labelledby="unms-h">
+      <div className="t-core-sec__head">
+        <h2 id="unms-h">UNMS</h2>
+        <p>The SMO operations portal with its agents.</p>
+        <span className="t-smo-step__act">
+          <Link className="t-btn t-btn--sm" href="/apps/unms">
+            Manage UNMS
+          </Link>
+          {admin && !sure && (
+            <button type="button" className="t-btn t-btn--danger t-btn--sm" onClick={() => setSure(true)}>
+              Destroy
+            </button>
           )}
-          <span className="t-faint">{!st.aif ? "AIF off" : st.aif_total ? `AIF on (${st.aif_containers ?? 0} of ${st.aif_total} containers running)` : "AIF on"}</span>
-          <Link className="t-link" href="/smo/unms">Manage UNMS</Link>
+        </span>
+      </div>
+      <dl className="t-o1-facts">
+        <div>
+          <dt>State</dt>
+          <dd>
+            <State tone={st.ready ? "ok" : "warn"}>{st.ready ? "Running" : "Starting"}</State>
+          </dd>
         </div>
+        {st.url && (
+          <div>
+            <dt>Address</dt>
+            <dd>
+              <a className="t-mono" href={hereLink(st.url, st.host_ips)} target="_blank" rel="noreferrer">
+                {hereLink(st.url, st.host_ips)}
+              </a>
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt>AIF</dt>
+          <dd>{!st.aif ? "Off" : st.aif_total ? `On, ${st.aif_containers ?? 0} of ${st.aif_total} containers running` : "On"}</dd>
+        </div>
+      </dl>
+      <div className="t-core-sec__body t-smo-stepbody">
+        <ErrLine text={err || st.why || ""} />
         {admin && (
           sure ? (
             <div className="t-stack" style={{ gap: 8 }}>
@@ -141,13 +167,9 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
                 <button type="button" className="t-btn t-btn--sm" onClick={() => setSure(false)}>Keep it</button>
               </div>
             </div>
-          ) : (
-            <div>
-              <button type="button" className="t-btn t-btn--danger t-btn--sm" onClick={() => setSure(true)}>Destroy</button>
-            </div>
-          )
+          ) : null
         )}
       </div>
-    </Card>
+    </section>
   );
 }

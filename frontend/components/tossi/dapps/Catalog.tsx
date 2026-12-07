@@ -186,7 +186,7 @@ function NativeUpload({ admin, why }: { admin: boolean; why: string }) {
 
   const upload = async () => {
     setErr("");
-    if (!art || !man || !sbom) return setErr("pick all three files");
+    if (!art || !man || !sbom) return setErr("select all three files");
     setBusy(true);
     try {
       const p = await ranApi<Pkg>("/api/deploy/dapps/packages", {
@@ -260,7 +260,7 @@ function ContainerForm({ admin, why }: { admin: boolean; why: string }) {
     try {
       const env = Object.fromEntries(lines(f.env).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
       const c = await ranApi<Container>("/api/deploy/dapps/containers", { method: "POST", json: { name: f.name.trim(), image: f.image.trim(), args: lines(f.args), env, note: f.note } });
-      setDone(`Registered ${c.id}. Pick it on Deploy (container dApps) for a stack.`);
+      setDone(`Registered ${c.id}. Select it on Deploy (container dApps) for a stack.`);
       setF({ name: "", image: "", args: "", env: "", note: "" });
       refresh();
     } catch (e) {

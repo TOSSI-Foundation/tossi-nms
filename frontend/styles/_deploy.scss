@@ -1,0 +1,96 @@
+// Deploy page (redesign 2026-12-05; plan in tossi-nms-ui-research/DEPLOY-DESIGN.md). The form on the left, the plan on the
+// right: the network being built as a spine of parts, the deploy agents it needs, and Deploy. One colour per part, the
+// ones the settings boxes already use.
+
+.t-nb { --part-core: #305471; --part-ran: #4d7ca2; --part-ric: #6e5a8a; --part-smo: #3f7a7a; }
+.t-nb__grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.t-nb__main { display: grid; gap: 16px; min-width: 0; }
+
+/* the rail: sticky beside the form, its blocks divided by rules */
+.t-nb__rail { position: sticky; top: 16px; display: grid; max-height: calc(100vh - 32px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--card-edge); border-radius: var(--radius-lg); }
+.t-nb__rail > * { padding: 16px 18px; }
+.t-nb__rail > * + * { border-top: 1px solid var(--divider); }
+.t-skin .t-nb__rail h3, .t-nb__rail h3 { margin: 0; padding: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--heading); }
+.t-nb-rail__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.t-skin .t-nb-rail__note, .t-nb-rail__note { margin: 8px 0 0; padding: 0; font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+.t-nb-agents {
+  .t-agentlist__row { padding: 8px 10px; gap: 10px; }
+  .t-agentlist__state { font-size: 12.5px; }
+  .t-banner { margin-bottom: 8px; font-size: 12.5px; overflow-wrap: anywhere; .t-mono { display: block; margin-top: 4px; } }
+}
+
+/* the spine: a dot per part on one line, filled in the part's colour when it is in the deploy */
+.t-nb-spine { display: grid; margin: 12px 0 0; padding: 0; list-style: none; }
+.t-nb-spine li { margin: 0; }
+.t-nb-spine__part {
+  --pc: var(--border-strong);
+  position: relative; display: grid; gap: 1px; padding: 0 0 0 24px; font-weight: 400;
+  &.is-core { --pc: var(--part-core); } &.is-ran { --pc: var(--part-ran); } &.is-ric { --pc: var(--part-ric); } &.is-smo { --pc: var(--part-smo); }
+  &:not(.is-on) { --pc: var(--border-strong); }
+  // the line: down to this dot, and on from it to the next part
+  &::before, &::after { content: ""; position: absolute; left: 5px; border-left: 2px solid var(--border-strong); }
+  &::before { top: 0; height: 4px; }
+  &::after { top: 16px; bottom: 0; }
+  &:first-child::before, &:last-child::after { display: none; }
+}
+.t-nb-spine__dot { position: absolute; left: 0; top: 4px; width: 12px; height: 12px; border: 2px solid var(--pc); border-radius: 50%; background: var(--surface);
+  .is-on > & { background: var(--pc); } }
+.t-nb-spine__name { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--heading);
+  .t-nb-spine__part:not(.is-on) > & { color: var(--text-muted); font-weight: 500; } }
+.t-nb-spine__where { font-size: 12.5px; line-height: 17px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.t-nb-spine__what { font-size: 13px; line-height: 18px; color: var(--ink);
+  .t-nb-spine__part:not(.is-on) > & { color: var(--text-faint); }
+  .is-missing > & { color: var(--warn-fg); font-weight: 600; } }
+.t-nb-spine__state { font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+// between two parts: the line, and the interface they meet on when both are in the deploy
+.t-nb-spine__gap { position: relative; min-height: 14px; padding: 3px 0 3px 24px;
+  &::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; border-left: 2px solid var(--border-strong); }
+  &.has-link::before { border-left-color: var(--selected); }
+  span { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--selected); } }
+
+/* Deploy, with the reason it cannot run yet */
+.t-nb-go { display: grid; gap: 8px;
+  > .t-btn { width: 100%; margin: 0; justify-content: center; } }
+.t-skin .t-nb-go__why, .t-nb-go__why { margin: 0; padding: 0; font-size: 13px; line-height: 18px; color: var(--text-muted);
+  &.is-blocked { color: var(--ink); } }
+
+/* a section's head: its server, and for an optional part the switch that includes it */
+.t-nb .t-card__head .t-row { gap: 16px; }
+.t-nb-server { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-muted); white-space: nowrap;
+  .t-input { width: auto; min-width: 0; max-width: 300px; height: 32px; margin: 0; padding: 4px 30px 4px 10px; font-size: 13px; } }
+.t-nb-include { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.t-nb .t-card__meta { font-size: 13px; color: var(--text-muted); }
+
+/* the choice grids: long names wrap in a narrower column instead of being cut */
+.t-nb .t-ran-tree__row { grid-template-columns: 150px minmax(0, 1fr); }
+.t-nb .t-ran-node { padding: 6px 8px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+
+/* sentence case for every sub-heading inside the settings (the shared styles set some in capitals) */
+.t-nb {
+  .t-cfgsec__title { font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--heading); }
+  .t-cfgsec__hint { display: block; margin: 2px 0 0; font-size: 12.5px; }
+  .t-cfgfacts__title { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .t-simtable__head span, .t-dnntable__head span { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .t-ran-refs dt { font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+}
+
+/* the notes under the plan's steps */
+.t-skin .t-nb-notes, .t-nb-notes { display: grid; gap: 4px; margin: 0; padding: 0 0 0 18px; font-size: 13px; line-height: 19px; color: var(--text-muted);
+  li { margin: 0; } }
+
+/* a narrow window: the rail goes under the form, and Deploy is pinned under the page again */
+.t-nb .t-nb__bar { display: none; }
+@media (max-width: 1359px) {
+  .t-nb__grid { grid-template-columns: minmax(0, 1fr); }
+  .t-nb__rail { position: static; max-height: none; }
+  .t-nb-go { display: none; }
+  .t-nb .t-nb__bar { display: flex; }
+}
+
+/* the data network and SIM tables fit the form's column (their shared minimums are set for a full-width page) */
+.t-nb {
+  .t-cfgbox, .t-cfgbox__body, .t-cfgsec { min-width: 0; }
+  .t-dnntable__head, .t-dnntable__row { grid-template-columns: minmax(80px, 1fr) minmax(120px, 1.3fr) minmax(100px, 1.3fr) 52px 80px 80px 36px; }
+  .t-simtable__head, .t-simtable__row { grid-template-columns: minmax(130px, 1.1fr) minmax(140px, 1.4fr) minmax(140px, 1.4fr) 70px 36px; }
+}

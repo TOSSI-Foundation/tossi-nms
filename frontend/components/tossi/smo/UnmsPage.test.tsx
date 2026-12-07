@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UStatus } from "./unmsLogic";
 
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/smo/unms" }));
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/apps/unms" }));
 jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
 // a string render runs no effects: the deploy windows start as read (in a browser an effect reads them first)
 jest.mock("@/components/tossi/deploy/windows", () => {
@@ -77,7 +77,7 @@ describe("UNMS page with a remote server and the agent down", () => {
     qc.setQueryData(["smo", "targets"], { targets: ["far"], selected: "far" });
     qc.getQueryCache().build(qc, { queryKey: ["smo", "unms-full", "far"] }).setState({ status: "error", error: new Error("down"), fetchStatus: "idle", errorUpdatedAt: 2, dataUpdatedAt: 0 });
     const h = renderToString(<QueryClientProvider client={qc}><UnmsPage /></QueryClientProvider>);
-    expect(h).toContain("No UNMS");
+    expect(h).toContain("Cannot read UNMS");
     expect(h).not.toContain("Live from the cluster");
   });
 });

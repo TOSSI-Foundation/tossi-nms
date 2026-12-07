@@ -163,7 +163,7 @@ function Datasets({ lake, ml, preselect, admin, why, setErr, onStarted }: {
         <Empty icon="dataset" title="Runs are not being saved">The live RAN backend keeps datasets only when TOSSI_RAN_RUNS_DIR names a folder.</Empty>
       ) : !shown.length ? (
         <Empty icon="dataset" title={lake ? `No ${featureLabel(feat)} datasets yet` : "Reading the data lake…"}>
-          {lake && `Deploy ${stack} (Deploy › TossiRAN, AI-RAN) with ML mode Collect: its DU's datasets appear here about a minute after it writes them.`}
+          {lake && `Deploy ${stack} (Deploy › TOSSI RAN, AI-RAN) with ML mode Collect: its DU's datasets appear here about a minute after it writes them.`}
         </Empty>
       ) : (
         <div className="t-ai-tall">
@@ -353,7 +353,7 @@ function Upload({ ml, onClose, onDone }: { ml: Ml; onClose: () => void; onDone: 
       onCancel={onClose}
       onYes={async () => {
         setErr("");
-        if (!file) return setErr("pick a file");
+        if (!file) return setErr("select a file");
         try {
           await ranApi("/api/deploy/ml/models", { method: "POST", json: { stack, variant, name: name || file.name, content: await file.text() } });
           onDone();

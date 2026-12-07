@@ -315,7 +315,7 @@ export function Viewer3D({ title, sub, legend, toolbar, onClose, children, hint 
       style={{ position: 'fixed', inset: 0, zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
                background: 'rgba(14,26,32,.25)', backdropFilter: 'blur(10px) saturate(120%)', WebkitBackdropFilter: 'blur(10px) saturate(120%)' }}>
       <div onClick={(e) => e.stopPropagation()}
-        style={{ ...GLASS, width: 'min(1400px, 100%)', maxHeight: '94vh', overflowY: 'auto', borderRadius: 16, padding: '16px 20px 14px',
+        style={{ ...GLASS, width: 'min(1400px, 100%)', maxHeight: '94vh', overflowY: 'auto', borderRadius: 3, padding: '16px 20px 14px',
                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,.9), 0 24px 70px rgba(14,26,32,.3)' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 8 }}>
           <div>

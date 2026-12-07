@@ -70,16 +70,16 @@ function OpsAgent() {
   const s = q.data;
   const links = [{ href: "/smo/ops", label: "Ops agent" }];
   if (!s)
-    return <SmoCard name="SMO ops agent" role="Watches and fixes the SMO" state={q.isPending ? "Reading" : "Not answering"}
+    return <SmoCard name="SMO ops agent" role="Monitors and repairs the SMO" state={q.isPending ? "Reading" : "Not answering"}
       tone={q.isPending ? "idle" : "warn"} rows={[{ label: "Agent", value: q.isPending ? "…" : down(q.error) }]} links={links} />;
   const i = s.incidents;
   return (
-    <SmoCard name="SMO ops agent" role="Watches and fixes the SMO"
+    <SmoCard name="SMO ops agent" role="Monitors and repairs the SMO"
       state={s.error ? "In error" : s.governance.frozen ? "Kill switch on" : "Reporting"}
       tone={s.error ? "danger" : s.governance.frozen ? "warn" : "ok"}
       rows={[
-        { label: "Watches", value: s.namespaces.length ? s.namespaces.join(", ") : "no SMO yet" },
-        { label: "Incidents", value: `${i.open} open${i.waiting_for_operator ? `, ${i.waiting_for_operator} waiting for you` : ""}` },
+        { label: "Monitors", value: s.namespaces.length ? s.namespaces.join(", ") : "no SMO yet" },
+        { label: "Incidents", value: `${i.open} open${i.waiting_for_operator ? `, ${i.waiting_for_operator} awaiting operator` : ""}` },
         { label: "Learned fixes", value: String(s.learned) },
       ]}
       links={links} />
@@ -131,12 +131,12 @@ function O1Agent() {
       tone={!rans ? (q.isPending ? "idle" : "warn") : bad ? "warn" : "ok"}
       rows={rans ? [{ label: "RANs", value: rans.length ? rans.map((r) => r.name).slice(0, 3).join(", ") + (rans.length > 3 ? ` +${rans.length - 3}` : "") : "none" }]
         : [{ label: "Agent", value: q.isPending ? "…" : down(q.error) }]}
-      links={[{ href: "/o1/overview", label: "O1 overview" }, { href: "/o1/setup", label: "Setup" }]} />
+      links={[{ href: "/smo/o1/overview", label: "O1 overview" }, { href: "/smo/o1/setup", label: "Setup" }]} />
   );
 }
 
 const COLS = [
-  { key: "ops", title: "Operations", sub: "watches and repairs the SMO", count: 1, cards: <OpsAgent /> },
+  { key: "ops", title: "Operations", sub: "monitors and repairs the SMO", count: 1, cards: <OpsAgent /> },
   { key: "deploy", title: "Deploy and connect", sub: "SMO, Near-RT RIC, O1", count: 3, cards: <><SmoDeployAgent /><RicDeployAgent /><O1Agent /></> },
 ];
 

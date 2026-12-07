@@ -1,203 +1,131 @@
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
-// TOSSI design tokens, from the tossi.org site: neutral slate surfaces with one TOSSI teal
-// (#0e6680) for actions, links and where you are; dark is night ink with TOSSI cyan (#3fc4dc).
-// No blue chrome (operator 2026-11-15). Mint, pink
-// and orange stay inside the logo. Surfaces are flat and neutral; status
-// colours are used for status only. Light and dark are two independent sets
-// with the same names: change one without touching the other.
+// TOSSI design tokens, H2 design language (operator 2026-12-02): the Ericsson Design System's calm, square, light
+// console, with TOSSI blue (#305471, from the TOSSI banner) as the one accent for actions, links and "where you are". Light only (the dark
+// theme and its toggle were removed with H2). Neutral greys for surfaces and lines; status colours for status only.
 
 @mixin tossi-light {
   color-scheme: light;
 
-  /* ground and surfaces: the ground is a light tone of the sidebar's navy, so page and sidebar read as one */
-  --app-bg: #f5f7f9;
+  /* ground and surfaces: white panes on a light grey ground */
+  --app-bg: #f2f5f7;
   --surface: #ffffff;
-  --surface-muted: #f2f4f6;
-  --surface-hover: #eef2f4;
+  --surface-muted: #f4f7f9;
+  --surface-hover: #eef3f6;
   --input-bg: #ffffff;
 
-  /* lines */
-  --border: #aab5bf; /* = --border-strong: box edges read clearly on white (operator 2026-11-27: bolder, the same everywhere) */
-  --divider: #e5e9ed;
-  --border-strong: #aab5bf;
-  --input-border: #7c8792;
-  /* every box's edge: one calm line in the navy family and a faint shadow (actions, links and lines stay navy) */
-  --card-edge: #d5dce2;
-  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  /* lines: one calm 1px edge everywhere */
+  --border: #d9d9d9;
+  --divider: #ebebeb;
+  --border-strong: #b3b3b3;
+  --input-border: #8c8c8c;
+  --card-edge: #d9d9d9;
+  --card-shadow: none;
 
   /* text */
-  --ink: #101828;
-  --heading: #0f1e2b;
-  --text-muted: #475467;
-  --text-faint: #5d6b78;
-  --text-disabled: #98a3ae;
-  --text-link: #0e6680;
+  --ink: #1a1a1a;
+  --heading: #1a1a1a;
+  --text-muted: #5e5e5e;
+  --text-faint: #707070;
+  --text-disabled: #a6a6a6;
+  --text-link: #2c5f80;
 
-  /* navy: actions, links, focus */
-  --primary: #0e6680;
-  --primary-hover: #0b5569;
-  --primary-active: #094758;
+  /* TOSSI blue (the TOSSI banner, 2026-12-04: deep slate #234b5f to steel #427495, navy #305471, mint #beebde):
+     actions, links, focus */
+  --primary: #305471;
+  --primary-hover: #234b5f;
+  --primary-active: #1b3c4d;
   --on-primary: #ffffff;
-  --focus: #0e6680;
+  --focus: #427495;
 
-  /* teal: where you are (active nav, tabs, selection, current step) and data */
-  --selected: #0e7c94;
-  --selected-tint: #e6f2f5;
+  /* where you are: active nav, tabs, selection, current step */
+  --selected: #305471;
+  --selected-tint: #e2edf4;
+  /* the chosen option of a button group: the banner's deep slate */
+  --seg-on: #234b5f;
+  /* the banner's mint and lotus, for small highlights only */
+  --brand: #305471;
+  --brand-mint: #beebde;
+  --brand-lotus: #f1c2d7;
 
-  /* sidebar: the logo's navy */
-  --sidebar-bg: #104a64;
-  --sidebar-bg-image: linear-gradient(180deg, #0d3144 0%, #104a64 100%);   /* tossi.org's band */
-  --sidebar-edge: #0d3144;
-  --sidebar-divider: rgba(255, 255, 255, 0.10);
-  --sidebar-text: #e8f1f6;
-  --sidebar-text-strong: #ffffff;
-  --sidebar-muted: #b8cfdc;
-  --sidebar-hover: rgba(255, 255, 255, 0.08);
-  --sidebar-active-bg: rgba(255, 255, 255, 0.12);
-  --sidebar-indicator: #7fdcec;
-  --sidebar-badge-bg: rgba(255, 255, 255, 0.14);
-  --sidebar-focus: #ffffff;
+  /* system bar: the banner's gradient, deep slate to steel blue; app bar a cool light grey */
+  --sysbar-bg: linear-gradient(90deg, #1f4457 0%, #2a5870 45%, #3b6b8c 100%);
+  --sysbar-text: #eef4f8;
+  --sysbar-muted: #b8cddb;
+  --sysbar-hover: rgba(255, 255, 255, 0.12);
+  --appbar-bg: #e9eff3;
 
-  --topbar-bg: var(--surface);
+  /* sidebar: a light panel under the app bar */
+  --sidebar-bg: #f7f9fb;
+  --sidebar-bg-image: none;
+  --sidebar-edge: #d5dee5;
+  --sidebar-divider: #e6e6e6;
+  --sidebar-text: #1a1a1a;
+  --sidebar-text-strong: #1a1a1a;
+  --sidebar-muted: #5e5e5e;
+  --sidebar-hover: #eaf1f5;
+  --sidebar-active-bg: #e2edf4;
+  --sidebar-indicator: #305471;
+  --sidebar-badge-bg: #e6e6e6;
+  --sidebar-focus: #427495;
 
-  /* status: fg on bg for pills and banners, solid for dots, edges and bars */
-  --ok-fg: #2a7139;
-  --ok-bg: #e7f4e6;
-  --ok-solid: #2f8a46;
-  --warn-fg: #8a5a06;
-  --warn-bg: #fdf2d8;
-  --warn-solid: #b07a0c;
+  --topbar-bg: var(--appbar-bg);
+
+  /* status: fg on bg for tags and banners, solid for dots, edges and bars */
+  --ok-fg: #1e6b4e;
+  --ok-bg: #e6f3ed;
+  --ok-solid: #288964;
+  --warn-fg: #8a5300;
+  --warn-bg: #fdf1dc;
+  --warn-solid: #c47c00;
   --danger-fg: #b3202a;
-  --danger-bg: #fde8ea;
-  --danger-solid: #c7303a;
+  --danger-bg: #fdeaeb;
+  --danger-solid: #dc2d37;
   --danger-strong: #b3202a;
-  --info-fg: #0b5569;
-  --info-bg: #e6f2f5;
-  --info-solid: #0e6680;
-  --idle-fg: #46586a;
-  --idle-bg: #eef1f4;
-  --idle-solid: #7d8a97;
+  --info-fg: #2c5f80;
+  --info-bg: #e6eff5;
+  --info-solid: #427495;
+  --idle-fg: #4d4d4d;
+  --idle-bg: #f0f0f0;
+  --idle-solid: #8c8c8c;
   /* an operator has to act: filled, so it never reads as a plain warning */
   --attn-fg: #3b2a00;
   --attn-bg: #f2c463;
 
-  /* chart lines */
-  --chart-line: #0e7c94;
-  /* series in fixed order (downlink, uplink, a third): checked for colour-blind separation on white */
-  --series-1: #0e7c94;
-  --series-2: #c4572a;
+  /* chart lines: teal and a neutral grey, so a second series never reads as a warning */
+  --chart-line: #427495;
+  --series-1: #427495;
+  --series-2: #8b98a6;
   --series-3: #7d5ab0;
 
   /* elevation: overlays only */
-  --shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --shadow-overlay: 0 8px 24px rgba(16, 24, 40, 0.14);
-  --overlay: rgba(15, 23, 42, 0.55);
+  --shadow-raised: none;
+  --shadow-overlay: 0 6px 20px rgba(0, 0, 0, 0.16);
+  --overlay: rgba(0, 0, 0, 0.45);
 
   /* Vanilla's own hover/active fills and high-contrast border */
-  --vf-color-background-hover: #f2f4f6;
-  --vf-color-background-active: #e5e9ed;
-  --vf-color-border-high-contrast: #7c8792;
-}
-
-@mixin tossi-dark {
-  color-scheme: dark;
-
-  /* ground and surfaces: one night-navy family */
-  --app-bg: #0a0b17;
-  --surface: #12131f;
-  --surface-muted: #181a28;
-  --surface-hover: #1c1e2e;
-  --input-bg: #0e0f1b;
-
-  --border: #41465f; /* = --border-strong */
-  --divider: #1d1f2e;
-  --border-strong: #41465f;
-  --input-border: #535772;
-  --card-edge: #262839;
-  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-
-  --ink: #e6e7ef;
-  --heading: #f5f6fa;
-  --text-muted: #a6a9bf;
-  --text-faint: #8b8ea8;
-  --text-disabled: #5c5f78;
-  --text-link: #4fcfe8;
-
-  --primary: #127b93;
-  --primary-hover: #168ba5;
-  --primary-active: #0f6a7f;
-  --on-primary: #ffffff;
-  --focus: #4fcfe8;
-
-  --selected: #3fc4dc;
-  --selected-tint: #0f2531;
-
-  --sidebar-bg: #104a64;
-
-  --sidebar-bg-image: linear-gradient(180deg, #0d3144 0%, #104a64 100%);   /* tossi.org's band */
-  --sidebar-edge: #0d3144;
-  --sidebar-divider: rgba(255, 255, 255, 0.10);
-  --sidebar-text: #e8f1f6;
-  --sidebar-text-strong: #ffffff;
-  --sidebar-muted: #b8cfdc;
-  --sidebar-hover: rgba(255, 255, 255, 0.08);
-  --sidebar-active-bg: rgba(255, 255, 255, 0.12);
-  --sidebar-indicator: #7fdcec;
-  --sidebar-badge-bg: rgba(255, 255, 255, 0.14);
-  --sidebar-focus: #ffffff;
-
-  --topbar-bg: var(--surface);
-
-  --ok-fg: #8ad69a;
-  --ok-bg: #163323;
-  --ok-solid: #5fbf7b;
-  --warn-fg: #e8a54b;
-  --warn-bg: #352c15;
-  --warn-solid: #e0a63a;
-  --danger-fg: #ff9592;
-  --danger-bg: #3d1f27;
-  --danger-solid: #f0726f;
-  --danger-strong: #c7303a;
-  --info-fg: #8edcf0;
-  --info-bg: #0f2531;
-  --info-solid: #3fc4dc;
-  --idle-fg: #c3c5d6;
-  --idle-bg: #1e2030;
-  --idle-solid: #767a96;
-  --attn-fg: #3b2a00;
-  --attn-bg: #f2c463;
-
-  --chart-line: #3fc4dc;
-  /* checked on the night surface and on the console navy */
-  --series-1: #2bb5cf;
-  --series-2: #d9773a;
-  --series-3: #9b7fd4;
-
-  --shadow-raised: none;
-  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --overlay: rgba(4, 5, 12, 0.72);
-
-  --vf-color-background-hover: #1c1e2e;
-  --vf-color-background-active: #232538;
-  --vf-color-border-high-contrast: #535772;
+  --vf-color-background-hover: #f0f0f0;
+  --vf-color-background-active: #e6e6e6;
+  --vf-color-border-high-contrast: #8c8c8c;
 }
 
 :root {
   @include tossi-light;
 
-  /* shared by both themes */
-  --font-sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;   /* the previous TOSSI NMS's font */
-  --font-mono: "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --sidebar-w: 268px;
-  --sidebar-w-collapsed: 64px;
+  /* IBM Plex Sans for text, IBM Plex Mono for numbers, identifiers and times (self-hosted, OFL: public/fonts) */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* square, as Ericsson's: small radii only */
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --sidebar-w: 248px;
+  --sysbar-h: 44px;
+  --appbar-h: 52px;
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272.4%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M5 12.5l4.5 4.5L19 7.5%27/%3E%3C/svg%3E");
 
-  /* terminal output stays dark in both themes */
+  /* terminal output stays dark */
   --term-bg: #0d1117;
   --term-head: #161b22;
   --term-border: #30363d;
@@ -207,14 +135,4 @@
   --term-run: #6cc3c9;
   --term-ok: #56d364;
   --term-bad: #ff7b72;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    @include tossi-dark;
-  }
-}
-
-:root[data-theme="dark"] {
-  @include tossi-dark;
 }

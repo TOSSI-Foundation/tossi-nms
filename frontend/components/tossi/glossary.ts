@@ -14,7 +14,7 @@ export const GLOSSARY_AREAS: GlossaryArea[] = ["Operations", "5G core", "Interfa
 
 export const GLOSSARY: Record<string, GlossaryEntry> = {
   // area: 5G core
-  "5GC": { area: "5G core", name: "5G Core", text: "The 5G core network: AMF, SMF, UPF and the rest. TossiCore is this NMS's core." },
+  "5GC": { area: "5G core", name: "5G Core", text: "The 5G core network: AMF, SMF, UPF and the rest. TOSSI Core is this NMS's core." },
   AMF: { area: "5G core", name: "Access and Mobility Management Function", text: "Registers UEs, has the AUSF check their SIM keys and keeps the signalling link to the gNBs (N2)." },
   SMF: { area: "5G core", name: "Session Management Function", text: "Sets up PDU sessions, gives UEs addresses and programs the UPF." },
   UPF: { area: "5G core", name: "User Plane Function", text: "Carries UE traffic between the RAN (N3) and the data network (N6)." },
@@ -23,7 +23,7 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   UDR: { area: "5G core", name: "Unified Data Repository", text: "The database behind the UDM and the PCF." },
   PCF: { area: "5G core", name: "Policy Control Function", text: "Decides the QoS and bitrate policy each session gets." },
   NRF: { area: "5G core", name: "Network Repository Function", text: "The core's directory: every core function registers there and finds the others through it." },
-  NSSF: { area: "5G core", name: "Network Slice Selection Function", text: "Picks the network slice that serves a UE." },
+  NSSF: { area: "5G core", name: "Network Slice Selection Function", text: "Selects the network slice that serves a UE." },
   NF: { area: "5G core", name: "Network Function", text: "One component of the 5G core, such as the AMF, SMF or UPF." },
   NAS: { area: "5G core", name: "Non-Access Stratum", text: "Signalling between a UE and the AMF: registration, authentication and session requests." },
   // area: Interfaces
@@ -77,7 +77,7 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   SSB: { area: "RAN", name: "Synchronization Signal Block", text: "The beacon a UE finds and measures a cell by." },
   PRB: { area: "RAN", name: "Physical Resource Block", text: "The unit of radio capacity. Near 100 % usage, the cell is full." },
   CQI: { area: "RAN", name: "Channel Quality Indicator", text: "0 to 15, reported by the UE: how good its downlink radio is. Below 5 the link is poor." },
-  MCS: { area: "RAN", name: "Modulation and Coding Scheme", text: "How many bits each radio resource carries; the scheduler picks it from the CQI." },
+  MCS: { area: "RAN", name: "Modulation and Coding Scheme", text: "How many bits each radio resource carries; the scheduler selects it from the CQI." },
   BLER: { area: "RAN", name: "Block Error Rate", text: "The share of transport blocks that failed. Above 10 %, retransmissions eat into throughput." },
   HARQ: { area: "RAN", name: "Hybrid Automatic Repeat Request", text: "The MAC layer's fast retransmission. HARQ success is the share of blocks delivered." },
   SNR: { area: "RAN", name: "Signal-to-Noise Ratio", text: "In dB; PUSCH SNR is the uplink's. Below about 3 dB the uplink struggles." },
@@ -125,8 +125,7 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
   Event: { area: "Operations", text: "A one-off notice, such as a process start or a UE attach. There is nothing to clear." },
   Severity: { area: "Operations", text: "Critical: down. Major: degraded. Minor: may degrade. Warning: worth a look." },
   "Last known": { area: "Operations", text: "The source has stopped reporting: the value shown is the last one it sent, not the state now." },
-  "Wall mode": { area: "Operations", text: "A page's console full screen, without the menus, for a NOC display. Esc leaves it." },
-  NOC: { area: "Operations", name: "Network Operations Centre", text: "The team and room that watch the network around the clock." },
+  NOC: { area: "Operations", name: "Network Operations Centre", text: "The team and facility that monitor the network around the clock." },
   "Maintenance window": { area: "Operations", text: "A planned time for disruptive work, when few users are on." },
   "Sample data": {
     area: "Operations",
@@ -137,10 +136,10 @@ export const GLOSSARY: Record<string, GlossaryEntry> = {
       : "Preview builds show recorded data. This build is live.",
   },
   // area: TOSSI Agents
-  "TOSSI Agents": { area: "TOSSI Agents", text: "Software on each server that watches KPIs and fixes known problems on its own." },
-  Incident: { area: "TOSSI Agents", text: "A problem the agents found, with what they did about it: fixing, fixed, failed or waiting for you." },
+  "TOSSI Agents": { area: "TOSSI Agents", text: "Software on each server that monitors KPIs and repairs known faults automatically." },
+  Incident: { area: "TOSSI Agents", text: "A problem the agents found, with what they did about it: fixing, fixed, failed or awaiting operator." },
   Change: { area: "TOSSI Agents", text: "A planned network change, checked before and after, with a rollback point." },
-  Intent: { area: "TOSSI Agents", text: "A goal you give the agents in plain words; they turn it into checks and changes." },
+  Intent: { area: "TOSSI Agents", text: "An operator goal stated in plain language; the agents translate it into checks and changes." },
   Journal: { area: "TOSSI Agents", text: "The agents' log of every action they ran: when, on what, and how it ended." },
   Rollback: { area: "TOSSI Agents", text: "Undoing a change by putting back what was there before it." },
   "Learned fix": { area: "TOSSI Agents", text: "A fix that worked before, kept so the agents run it again when the same problem comes back." },

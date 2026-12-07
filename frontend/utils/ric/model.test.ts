@@ -77,7 +77,7 @@ describe("servers", () => {
     expect(serverBadge(server({ kind: "has-ran", fits: true })).tone).toBe("warn");
     expect(serverBadge(server({ kind: "has-ran", fits: true })).text).toBe("Shares with the RAN");
     expect(serverBadge(server({ kind: "ours" })).text).toBe("RIC installed here");
-    expect(serverBadge(server({ kind: "has-ric", fits: false })).text).toBe("Has a RIC already");
+    expect(serverBadge(server({ kind: "has-ric", fits: false })).text).toBe("A RIC is already here");
     expect(serverBadge(server({ kind: "empty", recommended: true })).text).toMatch(/Recommended/);
     expect(serverBadge(server({ kind: "cluster", recommended: true })).text).toMatch(/Recommended/);
     expect(serverBadge(server({ kind: "shared" })).tone).toBe("warn");

@@ -393,7 +393,6 @@ function RanServersConsole({ st, stale, alarms, alarmsRead }: { st: ServersState
     });
   return (
     <Console
-      ran
       label="RAN servers at a glance"
       title={lastKnown(title, stale)}
       sub="Checked every 30 s."
@@ -472,7 +471,7 @@ function RanServersView({ tabs }: { tabs: ReactNode }) {
         <>
           <RanServersConsole st={st} stale={q.isError} alarms={alarmsQ.data?.active ?? []} alarmsRead={!!alarmsQ.data} />
           <RanStale show={q.isError} at={q.dataUpdatedAt} error={q.error} />
-          {!admin && <div className="t-faint">{`${why} You can read the servers and the map here; adding, removing and probing servers are for admins.`}</div>}
+          {!admin && <div className="t-faint">{`${why} Servers and the map are read-only here; adding, removing and probing servers require admin rights.`}</div>}
           <ErrLine text={err} />
           <div className="t-ran-col">
             <Card>

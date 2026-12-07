@@ -13,8 +13,8 @@ export const SAMPLE_FROM = process.env.NEXT_PUBLIC_TOSSI_SAMPLE_FROM ?? "";
 export const SAMPLE_PARTS: { name: string; text: string }[] = SAMPLE
   ? [
       {
-        name: "TossiCore",
-        text: "Subscribers, slices (and the tracking areas on gNB inventory), accounts and Deploy answer from a sample core: Deploy shows it running on 10-10-1-111, and Deploy and Destroy change nothing. What you add or delete stays until the sample backend restarts.",
+        name: "TOSSI Core",
+        text: "Subscribers, slices (and the tracking areas on gNB inventory), accounts and Deploy answer from a sample core: Deploy shows it running on 10-10-1-111, and Deploy and Destroy change nothing. Additions and deletions persist until the sample backend restarts.",
       },
       {
         name: "TOSSI Agents",

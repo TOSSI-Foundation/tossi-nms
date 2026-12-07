@@ -3,10 +3,10 @@
 
 package webui_service
 
-// What the "Ask about ..." box knows of the NMS and what it may change (operator 2026-11-28: "it cannot edit anything and
-// does not know our NMS: make it do things too"). The model may PROPOSE one of these actions; the NMS checks it against
-// this list, shows what will change, and runs it only when the operator confirms (POST /api/assist/apply), through the
-// NMS's own APIs with the operator's own login — so an admin's rights are needed exactly where the pages need them.
+// What the copilot knows of the NMS and the changes the NMS makes itself (operator 2026-11-28: "make it do things too";
+// 2026-12-06: the copilot, copilot.go). The model may PROPOSE one of these actions; the NMS checks it against this list,
+// shows what will change, and runs it only when an admin confirms (POST /api/copilot/apply), through the NMS's own APIs
+// with the admin's own login — so an admin's rights are needed exactly where the pages need them.
 
 import (
 	"context"
@@ -34,15 +34,16 @@ const nmsGuide = `THE TOSSI NMS (pages, and where each thing is changed):
 - TOSSI Agents: Agents (Control: start/stop/restart any agent), Incidents, Changes. System: Servers, Users, AI model, KB.
 - Every agent and TOSSI service can be started or stopped from Agents > Control or the switch on its page.`
 
-// assistActions: what the box may propose. args: the fields each needs.
-const assistActions = `ACTIONS you may propose (only these, only with every field):
-- {"name":"slice_bitrate","args":{"slice":"<slice name>","direction":"downlink|uplink","mbps":<number>}}
-- {"name":"slice_tac","args":{"slice":"<slice name>","tac":<1..16777215>}}
-- {"name":"nf_image","args":{"nf":"<amf|smf|upf|...>","image":"<registry/name:tag>"}}
-- {"name":"undo_image","args":{}}
-- {"name":"mcx","args":{"on":true|false}}
-- {"name":"agent","args":{"name":"<agent or service, e.g. master-agent, tossi-smo-deploy.service>","action":"start|stop|restart"}}
-- {"name":"sensing_test","args":{"minutes":<1..30>}}`
+// nmsActions: the changes the NMS makes itself, as the copilot's model sees them (args: the fields each needs).
+var nmsActions = []struct{ Name, About string }{
+	{"slice_bitrate", `Set a slice's bitrate. args: {"slice": "<slice name>", "direction": "downlink|uplink", "mbps": <number>}`},
+	{"slice_tac", `Set a slice's tracking area code. args: {"slice": "<slice name>", "tac": <1..16777215>}`},
+	{"nf_image", `Pin a core network function's image for the next core deploy. args: {"nf": "<amf|smf|upf|...>", "image": "<registry/name:tag>"}`},
+	{"undo_image", `Undo the last image change. args: {}`},
+	{"mcx", `Start or stop TossiCore MCX. args: {"on": true|false}`},
+	{"agent", `Start, stop or restart an agent or TOSSI service. args: {"name": "<e.g. master-agent, tossi-smo-deploy.service>", "action": "start|stop|restart"}`},
+	{"sensing_test", `Run a sensing test. args: {"minutes": <1..30>}`},
+}
 
 type assistAction struct {
 	Name string         `json:"name"`
@@ -212,19 +213,4 @@ func runAction(ctx context.Context, auth string, a assistAction) gin.H {
 		return post("/api/deploy/senf/test", gin.H{"minutes": n})
 	}
 	return gin.H{"ok": false, "error": "unknown action"}
-}
-
-// AddAssistApply serves POST /api/assist/apply {name, args}: one confirmed action, run with the caller's own login.
-func AddAssistApply(engine *gin.Engine, middlewares ...gin.HandlerFunc) {
-	h := append(append([]gin.HandlerFunc{}, middlewares...), func(c *gin.Context) {
-		var a assistAction
-		if err := c.ShouldBindJSON(&a); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "name and args are needed"})
-			return
-		}
-		ctx, cancel := context.WithTimeout(c.Request.Context(), 60e9)
-		defer cancel()
-		c.JSON(http.StatusOK, runAction(ctx, c.GetHeader("Authorization"), a))
-	})
-	engine.POST("/api/assist/apply", h...)
 }

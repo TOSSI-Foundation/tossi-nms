@@ -148,12 +148,12 @@ describe("servers", () => {
   });
 
   test("an empty server and a cluster of its own that fit are the recommended ones", () => {
-    expect(serverBadge(look({ kind: "empty", recommended: true })).text).toMatch(/^Recommended · a dedicated server/);
+    expect(serverBadge(look({ kind: "empty", recommended: true })).text).toMatch(/^Recommended: a dedicated server/);
     expect(serverBadge(look({ kind: "cluster", recommended: true })).tone).toBe("ok");
   });
 
   test("a shared cluster that fits is allowed with a warning tone, one that does not fit is a danger", () => {
-    expect(serverBadge(look({ kind: "shared" }))).toEqual({ text: "Shared cluster · allowed, checked", tone: "warn" });
+    expect(serverBadge(look({ kind: "shared" }))).toEqual({ text: "Shared cluster: allowed, and checked", tone: "warn" });
     expect(serverBadge(look({ kind: "shared", fits: false }))).toEqual({ text: "Cannot hold the SMO", tone: "danger" });
   });
 

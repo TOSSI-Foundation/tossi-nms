@@ -90,7 +90,7 @@ func CoreForward() gin.HandlerFunc {
 		}
 		if err != nil {
 			logger.WebUILog.Warnw("TossiCore NMS proxy failed", "target", name, "error", err)
-			c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("the NMS of TossiCore on %s does not answer", name)})
+			c.JSON(http.StatusBadGateway, gin.H{"error": fmt.Sprintf("the NMS of TOSSI Core on %s does not answer", name)})
 			return
 		}
 		defer res.Body.Close()
@@ -99,7 +99,7 @@ func CoreForward() gin.HandlerFunc {
 	}
 }
 
-// address is where the NMS of TossiCore on `name` answers, from the deploy
+// address is where the NMS of TOSSI Core on `name` answers, from the deploy
 // agent's targets (kept for 30 s); only a server TossiCore is deployed on.
 func (p *coreProxy) address(name string) (string, error) {
 	p.mu.Lock()

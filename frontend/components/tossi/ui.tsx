@@ -5,8 +5,9 @@
 
 import { createPortal } from "react-dom";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { unansweredError } from "@/utils/agents/hooks";
 import { copyText } from "@/utils/copy";
@@ -74,13 +75,20 @@ export function Stat({ icon, label, value, sub, bar = "navy" }: { icon: IconName
   );
 }
 
+/** A page's title, kept with the path it belongs to (AppShell shows it in the app bar, H2). */
+export type PageTitle = { path: string; title: string };
+export const PageTitleContext = createContext<(t: PageTitle) => void>(() => {});
+
+// The page's title is the app bar's (H2: the title sits in the bar, after the menu section); what the page says about
+// itself (sub) and its actions stay at its top.
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
+  const setTitle = useContext(PageTitleContext);
+  const path = usePathname();
+  useEffect(() => setTitle({ path, title }), [setTitle, path, title]);
+  if (!sub && !actions) return null;
   return (
     <div className="t-pagehead">
-      <div style={{ minWidth: 0 }}>
-        <h1 className="t-pagehead__title">{title}</h1>
-        {sub && <div className="t-pagehead__sub">{sub}</div>}
-      </div>
+      <div className="t-pagehead__sub">{sub}</div>
       {actions && <div className="t-pagehead__actions">{actions}</div>}
     </div>
   );
@@ -182,10 +190,13 @@ export function Drawer({
   wide,
   tone,
   className,
+  lead,
 }: {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
+  /** before the title in the head: a picture of what the window is about */
+  lead?: ReactNode;
   head?: ReactNode;
   children: ReactNode;
   foot?: ReactNode;
@@ -236,6 +247,7 @@ export function Drawer({
       <div className="t-drawer-mask" onClick={onClose} />
       <aside className={`t-drawer${tone && ["ok", "warn", "down"].includes(tone) ? ` t-state--${tone}` : ""}${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={panel} tabIndex={-1} style={{ outline: "none", ...(wide ? { width: "min(1080px, 96vw)" } : {}) }}>
         <div className="t-drawer__head">
+          {lead}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="t-drawer__title" id={titleId}>{title}</div>
             {head && <div style={{ marginTop: 8 }}>{head}</div>}

@@ -11,8 +11,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"github.com/gin-gonic/gin"
 )
 
 // only the listed actions, with every field, ever become a proposal
@@ -49,25 +47,6 @@ func TestOnlyKnownCompleteActionsArePrepared(t *testing.T) {
 }
 
 // the model's reply: its JSON when it gives one (a proposal only when the action checks out), else its plain text
-func TestTheReplyBecomesAnAnswerAndAProposal(t *testing.T) {
-	text, a := readReply("thinking... {\"answer\":\"I can change it.\",\"action\":{\"name\":\"slice_tac\",\"args\":{\"slice\":\"tossi-slice\",\"tac\":5}}}")
-	out := proposal(text, a, "")
-	p, _ := out["proposal"].(gin.H)
-	if text != "I can change it." || p == nil || !strings.Contains(p["summary"].(string), "TAC of slice tossi-slice to 5") {
-		t.Fatalf("%q %v", text, out)
-	}
-	text, a = readReply("no JSON here")
-	if text != "no JSON here" || a != nil {
-		t.Fatalf("%q %v", text, a)
-	}
-	text, a = readReply(`{"answer":"x","action":{"name":"drop_core","args":{}}}`)
-	out = proposal(text, a, "")
-	if out["proposal"] != nil || !strings.Contains(out["answer"].(string), "could not be prepared") {
-		t.Fatalf("%v", out)
-	}
-}
-
-// requests the rules know need no model
 func TestRulesProposeWithoutAModel(t *testing.T) {
 	a, why := ruleAction("set the downlink bitrate of slice tossi-slice to 2 Gbps")
 	if a == nil || a.Name != "slice_bitrate" || a.Args["mbps"].(float64) != 2000 || why != "" {

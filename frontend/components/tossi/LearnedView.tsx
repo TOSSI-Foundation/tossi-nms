@@ -78,7 +78,7 @@ export function LearnedView({ head }: { head: ReactNode }) {
                     </td>
                     <td>
                       {f.learnedFrom ? (
-                        <Link href={`/incidents?id=${encodeURIComponent(f.learnedFrom)}`} className="t-mono" style={{ fontSize: 14.5 }}>{f.learnedFrom}</Link>
+                        <Link href={`/agents/incidents?id=${encodeURIComponent(f.learnedFrom)}`} className="t-mono" style={{ fontSize: 14.5 }}>{f.learnedFrom}</Link>
                       ) : (
                         <span className="t-faint">{f.firstLearned ? ago(f.firstLearned) : "—"}</span>
                       )}

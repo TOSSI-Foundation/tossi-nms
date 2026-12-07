@@ -32,7 +32,7 @@ export function useRanTab(): [boolean, (on: boolean) => void] {
   return [view === "ran", (on) => set(on ? "ran" : "main")];
 }
 
-/** A switch of more than two views (Deploy: TossiCore, TossiRAN, ISAC). */
+/** A switch of more than two views (Deploy: TOSSI Core, TOSSI RAN, ISAC). */
 export function ViewSwitch({ value, onChange, options, primary }: { value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; primary?: boolean }) {
   return (
     <div className={`t-ran-tabswitch${primary ? " t-ran-tabswitch--primary" : ""}`}>
@@ -79,7 +79,7 @@ export function ErrLine({ text }: { text: string }) {
 /** RAN overview's tabs. Each is its own page, so links such as /ran/cells?pci=1 keep working. */
 const RAN_NET_TABS = [
   { value: "/ran/overview", label: "Overview" },
-  { value: "/ran-kpis", label: "KPIs" },
+  { value: "/ran/kpis", label: "KPIs" },
   { value: "/ran/cells", label: "Cells" },
   { value: "/ran/ues", label: "UEs" },
 ];

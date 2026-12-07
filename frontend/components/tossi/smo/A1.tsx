@@ -5,7 +5,8 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardHead, Empty, Pill } from "@/components/tossi/ui";
+import { Empty } from "@/components/tossi/ui";
+import { State } from "@/components/tossi/Summary";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { smoApi } from "@/utils/smo/api";
 
@@ -41,12 +42,15 @@ export function SmoA1Card({ admin, why, target, onJob }: { admin: boolean; why: 
       .finally(() => setBusy(""));
   };
   return (
-    <Card className="t-boxcard">
-      <CardHead title="A1: Near-RT RICs this SMO controls" meta="its policy service sends their policies; one RIC, one SMO" />
-      <div className="t-card__body t-stack" style={{ gap: 10 }}>
+    <section className="t-core-sec" aria-labelledby="a1-smo-h">
+      <div className="t-core-sec__head">
+        <h2 id="a1-smo-h">A1: the Near-RT RICs this SMO controls</h2>
+        <p>Its policy service sends their policies. One RIC is controlled by one SMO.</p>
+      </div>
+      <div className="t-core-sec__body t-smo-stepbody">
         <ErrLine text={q.isError ? (q.error as Error).message : err || v.error || ""} />
         {v.rics.length === 0 ? (
-          <Empty icon="servers" title="No Near-RT RIC yet">Deploy one (Tossi Near-RT RIC › Deploy), then choose it here.</Empty>
+          <Empty icon="servers" title="No Near-RT RIC yet">Deploy one on TOSSI NRT RIC, Deploy, then choose it here.</Empty>
         ) : (
           v.rics.map((r) => {
             const other = r.held_by[0];
@@ -57,19 +61,18 @@ export function SmoA1Card({ admin, why, target, onJob }: { admin: boolean; why: 
                 <span>
                   <b>TOSSI NRT RIC</b> {ricWhere(r) && <span>on <span className="t-mono">{ricWhere(r)}</span></span>}{" "}
                   <span className="t-faint t-mono">({r.name})</span>{" "}
-                  {r.gone ? <Pill tone="warn" dot={false}>no longer reported</Pill>
-                    : !r.available ? <Pill tone="warn" dot={false}>not available</Pill> : null}
-                  {other && <span className="t-faint"> · controlled by the SMO on {smoLabel(v, other)}</span>}
-                  {busy === r.name && <span className="t-faint"> · applying…</span>}
+                  {r.gone ? <State tone="warn">No longer reported</State> : !r.available ? <State tone="warn">Not available</State> : null}
+                  {other && <span className="t-faint">{` Controlled by the SMO on ${smoLabel(v, other)}.`}</span>}
+                  {busy === r.name && <span className="t-faint"> Applying…</span>}
                 </span>
               </label>
             );
           })
         )}
-        {!admin && <span className="t-faint">{why}</span>}
-        <span className="t-faint">A change reaches the SMO&apos;s policy service within a minute (its policy types then show on the RIC).</span>
+        {!admin && <p className="t-smo-quiet">{why}</p>}
+        <p className="t-smo-quiet">A change reaches the SMO&apos;s policy service within a minute; its policy types then show on the RIC.</p>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -88,14 +91,17 @@ export function RicA1Card({ admin, why, ricTarget }: { admin: boolean; why: stri
     smoApi("/a1", body).then(() => { setNote(done); q.refetch(); }).catch((e: Error) => setErr(e.message)).finally(() => setBusy(false));
   };
   return (
-    <Card className="t-boxcard">
-      <CardHead title="A1: the SMO controlling this RIC" meta="one SMO per RIC" />
-      <div className="t-card__body t-stack" style={{ gap: 10 }}>
+    <section className="t-core-sec" aria-labelledby="a1-ric-h">
+      <div className="t-core-sec__head">
+        <h2 id="a1-ric-h">A1: the SMO controlling this RIC</h2>
+        <p>One SMO controls a RIC.</p>
+      </div>
+      <div className="t-core-sec__body t-smo-stepbody">
         <ErrLine text={q.isError ? (q.error as Error).message : err || v?.error || ""} />
         {!v ? (
           <span className="t-faint">Asking the SMO deploy agent…</span>
         ) : v.smos.length === 0 ? (
-          <span className="t-faint">No SMO is deployed yet. Deploy one (Tossi SMO › Deploy), then choose it here.</span>
+          <span className="t-faint">No SMO is deployed yet. Deploy one on TOSSI SMO, Deploy, then choose it here.</span>
         ) : !ric ? (
           <span className="t-faint">This Near-RT RIC is not reported yet (it shows here once it runs).</span>
         ) : holder ? (
@@ -118,8 +124,8 @@ export function RicA1Card({ admin, why, ricTarget }: { admin: boolean; why: stri
             </button>
           </div>
         )}
-        {note && <span className="t-faint">{note}</span>}
+        {note && <p className="t-smo-quiet">{note}</p>}
       </div>
-    </Card>
+    </section>
   );
 }

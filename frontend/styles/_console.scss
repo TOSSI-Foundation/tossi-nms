@@ -3,48 +3,33 @@
 
 @use "tokens";
 
-/* ---- the page console (components/tossi/console/Console.tsx): a page's numbers and charts on the logo's navy. The
-   dark token set applies inside, so status colours keep their contrast on the navy in both themes. The 48px numerals
-   (72px on a wall) are the one deliberate step outside the type scale: they are read from across a room. */
+/* ---- the page console (components/tossi/console/Console.tsx): a page's numbers and charts, H2: a white panel with
+   Ericsson's counters (large light monospace numerals over their label). The numerals grow on a wall display. */
 .t-con {
-  /* the logo's navy, softened: a gentle blend of the dashboard's own sidebar navy, TOSSI navy and TOSSI teal; the dark
-     token set inside keeps text and status colours readable on it in both themes */
-  @include tokens.tossi-dark;
-  /* lines that read on the navy: the dark set's own are made for a dark grey page and vanish here */
-  --divider: rgba(255, 255, 255, 0.28);
-  --border-strong: rgba(255, 255, 255, 0.4);
   display: grid;
   gap: 12px;
   margin-bottom: 16px;
-  padding: 14px 20px 14px;
-  border: 1px solid var(--sidebar-edge);
+  padding: 16px 20px;
+  border: 1px solid var(--card-edge);
   border-radius: var(--radius-lg);
-  background: linear-gradient(125deg, #0b2f3d 0%, #0e5a70 62%, #0f7a90 100%);
+  background: var(--surface);
   color: var(--ink);
 }
 .t-con__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 32px; }
 .t-con__head { flex: 1 1 auto; min-width: 0; }
 .t-con .t-con__title {
-  max-width: none; margin: 0; padding: 0; font-size: 22px; line-height: 28px; font-weight: 600;
+  max-width: none; margin: 0; padding: 0; font-size: 20px; line-height: 26px; font-weight: 400;
   letter-spacing: -0.01em; color: var(--heading);
 }
 .t-con__sub {
-  max-width: 90ch; margin-top: 2px; font-size: 14px; line-height: 19px; color: var(--text-muted);
-  a { color: var(--heading); text-decoration: underline; text-underline-offset: 3px; }
+  max-width: 90ch; margin-top: 2px; font-size: 13.5px; line-height: 19px; color: var(--text-muted);
+  a { color: var(--text-link); text-decoration: underline; text-underline-offset: 3px; }
 }
-.t-con__side { flex: 0 0 auto; display: grid; justify-items: end; gap: 6px; text-align: right; }
-.t-con__clock { display: grid; justify-items: end; }
-.t-con__time { font-family: var(--font-mono); font-size: 20px; line-height: 24px; font-weight: 500; color: var(--heading); font-variant-numeric: tabular-nums; }
-.t-con__date { font-size: 13px; line-height: 16px; color: var(--text-muted); }
-.t-con__fresh { font-size: 14.5px; line-height: 18px; color: var(--text-muted); }
-.t-con__wall {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 2px 0 0; padding: 0 10px;
-  border: 1.5px solid var(--border-strong); border-radius: var(--radius-md); background: transparent;
-  color: var(--ink); font-size: 14.5px; font-weight: 500; line-height: 18px; cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-  &:hover { background: var(--surface-hover); border-color: var(--input-border); }
-  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-}
+/* one row, as on the Overview: when it was read, how fresh. The date and the sample note are in the top bar. */
+.t-con__side { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; text-align: right; }
+.t-con__clock { display: block; }
+.t-con__time { font-family: var(--font-mono); font-size: 13px; line-height: 18px; font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.t-con__fresh { font-size: 13px; line-height: 18px; color: var(--text-muted); }
 
 /* counters: one column each up to six; five or six wrap to three columns, then two on a phone */
 .t-con__counts { padding-top: 10px; border-top: 1px solid var(--divider); }
@@ -60,19 +45,20 @@
 }
 a.t-con__count:hover { background: var(--surface-hover); }
 .t-con__num {
-  display: inline-flex; align-items: baseline; gap: 2px; max-width: 100%; overflow: hidden; font-size: 32px; line-height: 36px;
-  font-weight: 600; letter-spacing: -0.02em; color: var(--heading); font-variant-numeric: tabular-nums; white-space: nowrap;
+  display: inline-flex; align-items: baseline; gap: 2px; max-width: 100%; overflow: hidden; font-family: var(--font-mono);
+  font-size: 30px; line-height: 36px; font-weight: 300; letter-spacing: -0.03em; color: var(--heading);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 /* a word ("Local", "Queued") is wider than a number: smaller, on the same baseline as its neighbours */
-.t-con__num.is-text { font-size: 24px; letter-spacing: -0.01em; }
-.t-con__unit { margin-left: 2px; font-size: 17px; line-height: 20px; font-weight: 500; letter-spacing: 0; color: var(--text-muted); }
+.t-con__num.is-text { font-family: var(--font-sans); font-size: 22px; font-weight: 400; letter-spacing: 0; }
+.t-con__unit { margin-left: 4px; font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 400; letter-spacing: 0; color: var(--text-faint); }
 .t-con__bell { align-self: center; margin-right: 6px; }
-.t-con__label { font-size: 14.5px; line-height: 18px; color: var(--text-muted); }
+.t-con__label { font-size: 13.5px; line-height: 18px; color: var(--text-muted); }
 .t-con__note { color: var(--text-faint); }
 .t-con__count.is-ok .t-con__num { color: var(--ok-solid); }
 .t-con__count.is-warn .t-con__num { color: var(--warn-fg); }
 .t-con__count.is-danger .t-con__num { color: var(--danger-fg); }
-.t-con__count.is-attn .t-con__num { color: var(--attn-bg); }
+.t-con__count.is-attn .t-con__num { color: #9a6400; }
 .t-con__count.is-stale .t-con__num { color: var(--text-faint); }
 
 /* charts: as many columns as fit, at least 260px each */
@@ -96,8 +82,10 @@ a.t-con__count:hover { background: var(--surface-hover); }
   g.is-b polyline { stroke: var(--chart-line); }
 }
 .t-con__chart.is-wide { grid-column: 1 / -1; }
-.t-con__chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; font-size: 14.5px; line-height: 18px; }
-.t-con__chart-title { font-size: 15.5px; font-weight: 600; color: var(--heading); }
+.t-con__chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; font-size: 13px; line-height: 18px; }
+.t-con__chart-title { font-size: 14px; font-weight: 600; color: var(--heading); }
+/* Vanilla sets figcaptions in italic; every chart head here is upright */
+figcaption, figcaption * { font-style: normal; }
 .t-con__legend {
   display: inline-flex; flex-wrap: wrap; gap: 4px 14px; color: var(--text-muted); font-variant-numeric: tabular-nums;
   > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -113,7 +101,7 @@ a.t-con__count:hover { background: var(--surface-hover); }
 }
 /* the tick stays a small icon: the charts rule above draws every svg in a chart full-width */
 .t-con .t-con__allok > svg { display: inline-block; width: 13px; height: 13px; margin: 0; }
-.t-con__none { margin-top: 12px; font-size: 14.5px; line-height: 18px; color: var(--text-faint); }
+.t-con__none { margin-top: 12px; font-size: 13px; line-height: 18px; color: var(--text-faint); }
 
 /* a whole in parts */
 .t-con__share {
@@ -123,7 +111,7 @@ a.t-con__count:hover { background: var(--surface-hover); }
 }
 .t-con__keys {
   display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; padding: 0; list-style: none;
-  font-size: 14.5px; line-height: 18px; color: var(--text-muted);
+  font-size: 13px; line-height: 18px; color: var(--text-muted);
   > li { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; }
   i { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 2px; }
   b { color: var(--heading); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -134,9 +122,9 @@ a.t-con__count:hover { background: var(--surface-hover); }
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 8px 0 0; padding: 0; list-style: none;
   > li {
     display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; padding: 6px 10px;
-    border: 1px solid var(--divider); border-radius: var(--radius-md); font-size: 14.5px; line-height: 18px; color: var(--ink);
+    border: 1px solid var(--divider); border-radius: var(--radius-md); font-size: 13px; line-height: 18px; color: var(--ink);
   }
-  > li > i { flex: 0 0 auto; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 3px; color: var(--sidebar-bg); }
+  > li > i { flex: 0 0 auto; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 2px; color: #fff; }
   > li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   > li.is-warn { border-color: var(--warn-solid); }
   > li.is-danger { border-color: var(--danger-solid); }
@@ -151,7 +139,7 @@ a.t-con__count:hover { background: var(--surface-hover); }
 /* rows against their maximum */
 .t-con__meters {
   display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none;
-  > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0; padding: 0; font-size: 14.5px; line-height: 18px; }
+  > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0; padding: 0; font-size: 13px; line-height: 18px; }
 }
 .t-con__meter-label { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
 .t-con__meter-value { color: var(--heading); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -190,36 +178,7 @@ $con-tones: (ok: var(--ok-solid), warn: var(--warn-solid), danger: var(--danger-
   .t-con__num.is-text { font-size: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .t-con__count, .t-con__wall { transition: none; }
+  .t-con__count { transition: none; }
   .t-con__chart rect, .t-con__share > span, .t-con__meter > span { animation: none; }
 }
 
-/* ---- wall mode: full screen for a NOC display, no sidebar or top bar, larger numbers */
-.t-wall {
-  .t-sidebar-wrap, .t-topbar { display: none !important; }
-  .t-page { max-width: none; padding: 24px 40px 40px; }
-  .t-con { padding: 28px 32px 24px; }
-  .t-con .t-con__title { font-size: 40px; line-height: 48px; }
-  .t-con__time { font-size: 40px; line-height: 44px; }
-  .t-con__num { font-size: 72px; line-height: 76px; }
-  .t-con__num.is-text { font-size: 48px; }
-  .t-con__unit { font-size: 30px; line-height: 32px; }
-  .t-con__label, .t-con__chart-head, .t-con__keys, .t-con__cells > li, .t-con__meters > li { font-size: 17.5px; line-height: 22px; }
-  .t-con__chart-title { font-size: 17px; }
-  .t-con__chart svg { height: 96px; }
-  .t-con__share { height: 24px; }
-  .t-con__meter { height: 8px; }
-}
-
-/* the console's content as a normal card (Servers, operator 2026-11-13: "remove the blue box", the summary stays): the
-   page's own colours in either theme, the same calm edge as every card, no navy panel */
-.t-con.t-con--plain {
-  @include tokens.tossi-light;
-  background: var(--surface);
-  border: 1px solid var(--card-edge);
-  box-shadow: var(--card-shadow);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .t-con.t-con--plain { @include tokens.tossi-dark; }
-}
-:root[data-theme="dark"] .t-con.t-con--plain { @include tokens.tossi-dark; }

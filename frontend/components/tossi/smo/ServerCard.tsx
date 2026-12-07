@@ -3,7 +3,7 @@
 
 "use client";
 
-import { Pill } from "@/components/tossi/ui";
+import { State } from "@/components/tossi/Summary";
 import type { BadgeTone } from "@/utils/smo/model";
 
 // what the card reads of a server's look: the SMO's and the RIC's looks both have it
@@ -21,8 +21,8 @@ const kube = (v?: string) => (v && v !== "no cluster reached" ? `K8s ${v.split("
 export function compactFacts(s: Look): string {
   const f = s.facts;
   const c = f?.cluster;
-  const size = c?.exists ? `${c.free_cpu}/${c.cpu} CPU · ${c.free_mem_gb}/${c.mem_gb} GB free` : f?.cpu && f?.memory ? `${f.cpu} CPU · ${f.memory}` : "";
-  return [kube(f?.kubernetes), c?.exists && (c.nodes ?? 0) > 1 ? `${c.ready}/${c.nodes} nodes` : "", size].filter(Boolean).join(" · ");
+  const size = c?.exists ? `${c.free_cpu} of ${c.cpu} CPU and ${c.free_mem_gb} of ${c.mem_gb} GB free` : f?.cpu && f?.memory ? `${f.cpu} CPU, ${f.memory}` : "";
+  return [kube(f?.kubernetes), c?.exists && (c.nodes ?? 0) > 1 ? `${c.ready} of ${c.nodes} nodes ready` : "", size].filter(Boolean).join(", ");
 }
 
 /** The name worth showing beside the address: none when it only repeats it ("192-168-1-117") or is the agent's own host. */
@@ -56,23 +56,23 @@ export function ServerCard({ s, badge, on, disabled, why, never, rule, onChoose 
       <span className="t-smo-server__head">
         <span className="t-mono t-smo-server__name">{s.address || s.name}</span>
         {name && <span className="t-faint t-mono">{name}</span>}
-        {on && <Pill tone="info">Selected</Pill>}
+        {on && <span className="t-smo-server__on">Selected</span>}
       </span>
       <span>
-        <Pill tone={badge.tone}>{badge.text}</Pill>
+        <State tone={badge.tone === "ok" ? "ok" : badge.tone === "danger" ? "danger" : badge.tone === "warn" ? "warn" : "idle"}>{badge.text}</State>
       </span>
       {s.summary && <span className="t-smo-server__text">{s.summary}</span>}
       {facts && <span className="t-smo-server__facts">{facts}</span>}
       {cond && (
         <span className="t-smo-server__cond">
           {cond}
-          {(s.warns ?? []).length > 1 && <span className="t-smo-server__more"> · +{(s.warns ?? []).length - 1} more</span>}
+          {(s.warns ?? []).length > 1 && <span className="t-smo-server__more">{` And ${(s.warns ?? []).length - 1} more.`}</span>}
         </span>
       )}
       {first && (
         <span className="t-smo-server__why">
           {first}
-          {more > 0 && <span className="t-smo-server__more"> · +{more} more</span>}
+          {more > 0 && <span className="t-smo-server__more">{` And ${more} more.`}</span>}
         </span>
       )}
     </button>

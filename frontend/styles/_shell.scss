@@ -1,0 +1,539 @@
+/* ---------------------------------------------------------------- shell (H2)
+   A black system bar (brand, alarms, what needs you, Find, account), an app bar under it (the menu button, where you
+   are, the page's context controls), then the sidebar and the page. The sidebar is the NMS menu as it always was (same
+   sections and order); the menu button shows and hides it, and the choice is kept for this browser. */
+
+.t-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--app-bg);
+}
+.t-app__body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+/* system bar */
+.t-sysbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--sysbar-h);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 16px;
+  background: var(--sysbar-bg);
+  color: var(--sysbar-text);
+  /* a thin mint rule under the bar, the waves of the TOSSI logo */
+  box-shadow: inset 0 -2px 0 var(--brand-mint);
+}
+.t-sysbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+.t-sysbar__logo {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 1px;
+  display: block;
+  object-fit: contain;
+}
+.t-sysbar__tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* every control on the black bar: quiet light text, a dark key on hover */
+.t-sysbar .t-topbtn {
+  height: 32px;
+  min-width: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--sysbar-text);
+  font-size: 13.5px;
+  font-weight: 400;
+  &:hover,
+  &.is-open {
+    background: var(--sysbar-hover);
+    color: #fff;
+  }
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 0;
+  }
+}
+.t-sysbar .t-topuser__name {
+  color: inherit;
+}
+.t-sysbar .t-findbtn__kbd {
+  background: transparent;
+  box-shadow: none;
+  border: 1px solid #4d4d4d;
+  border-radius: var(--radius-sm);
+  padding: 0 4px;
+  color: var(--sysbar-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+}
+.t-sysbar .t-topbtn__dot {
+  top: 0;
+  right: 0;
+  background: #e0601b;
+  color: #fff;
+}
+.t-sysbar .t-avatar {
+  background: #fff;
+  color: #234b5f;
+}
+/* the alarm summary: one translucent slate chip per severity, its mark, the count and the word */
+.t-sysbar .t-topbtn.t-almbar {
+  gap: 4px;
+  padding: 0 4px;
+  > svg {
+    margin: 0 4px 0 6px;
+  }
+  &:has(.t-sev) > svg {
+    display: none;
+  }
+  .t-sev {
+    height: 26px;
+    padding: 0 10px;
+    gap: 6px;
+    border-radius: 13px;
+    background: rgba(10, 30, 42, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+    color: var(--sysbar-text);
+    font-weight: 400;
+    b {
+      color: #fff;
+      font-weight: 600;
+    }
+    &::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--idle-solid);
+    }
+    &.is-critical::before { background: #ff4d4f; }
+    &.is-major::before { background: #f08a00; }
+    &.is-minor::before { background: #e8c12a; }
+    &.is-warning::before { background: #4fb8d4; }
+  }
+}
+/* popovers open on the page's own light colours, under the bar */
+.t-sysbar .t-popover {
+  top: calc(100% + 6px);
+}
+
+/* app bar */
+.t-appbar {
+  position: sticky;
+  top: var(--sysbar-h);
+  z-index: 35;
+  height: var(--appbar-h);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 24px 0 12px;
+  background: var(--appbar-bg);
+  border-bottom: 1px solid var(--card-edge);
+}
+.t-appbar__menu {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--primary) !important;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  &:hover {
+    background: rgba(0, 0, 0, 0.06);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 0;
+  }
+}
+.t-skin .t-appbar .t-appbar__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 20px !important;
+  font-weight: 400 !important;
+  line-height: 26px;
+  color: var(--heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.t-appbar__section {
+  font-size: 14px;
+  color: var(--text-faint);
+}
+.t-appbar__tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* page-context controls (site, sample note, jobs): outlined keys on the grey bar */
+.t-appbar .t-topbtn {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 400;
+  &:hover,
+  &.is-open {
+    background: var(--surface-hover);
+    border-color: var(--input-border);
+    color: var(--ink);
+  }
+}
+.t-appbar .t-topbtn.t-sample {
+  border-color: var(--warn-solid);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  font-weight: 500;
+}
+
+/* sidebar: the NMS menu on a light panel, shown or hidden with the menu button */
+.t-sidebar-wrap {
+  width: var(--sidebar-w);
+  flex: 0 0 var(--sidebar-w);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-edge);
+  z-index: 20;
+}
+.t-app:not(.is-nav-open) .t-sidebar-wrap {
+  display: none;
+}
+html[data-nav-open] .t-app:not(.is-nav-ready) .t-sidebar-wrap {
+  display: block;
+}
+.t-sidebar {
+  width: 100%;
+  height: calc(100vh - var(--sysbar-h) - var(--appbar-h));
+  position: sticky;
+  top: calc(var(--sysbar-h) + var(--appbar-h));
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0 0;
+  color: var(--sidebar-text);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+.t-sidebar .t-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  > li {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  &[hidden] {
+    display: none;
+  }
+}
+/* the first group (Overview, Alarms, Deploy) ends in a divider */
+.t-nav__group:first-of-type {
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--sidebar-divider);
+}
+.t-sidebar .t-nav__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 14px 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sidebar-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  &:hover {
+    background: var(--sidebar-hover);
+    color: var(--sidebar-text);
+  }
+  &[aria-expanded="true"] {
+    color: var(--sidebar-text);
+  }
+}
+/* each product's section on a light tint of its logo's colour, deeper while open or under the pointer, with a thin bar of
+   the colour at the sidebar's edge; every name in the sidebar's one text colour. In an open section, the guide line and
+   the current page's marker in the colour. A hairline between sections, so two of one colour stay two. */
+// Intelligent RAN Apps in the RAN's colour, the NRT RIC in the SMO's; System in grey
+$nav-colours: (core: #367784, ran: #2558a8, apps: #2558a8, smo: #22684f, ric: #22684f, agents: #6543a4, system: #66727d);
+.t-nav__group:not(:first-of-type) + .t-nav__group { border-top: 1px solid var(--sidebar-divider); }
+@each $id, $c in $nav-colours {
+  .t-sidebar .t-nav__group[data-nav-section="#{$id}"] {
+    > .t-nav__head {
+      background: color-mix(in srgb, #{$c} 8%, #fff);
+      box-shadow: inset 3px 0 0 #{$c};
+      &, &:hover, &[aria-expanded="true"] { color: var(--sidebar-text); }
+      &:hover { background: color-mix(in srgb, #{$c} 13%, #fff); }
+      &[aria-expanded="true"] { background: color-mix(in srgb, #{$c} 15%, #fff); }
+      .t-nav__chev { color: var(--text-muted); }
+      .t-nav__headtext.t-nav__headtext::before { background: var(--sidebar-text); }
+      .t-nav__badge { background: color-mix(in srgb, #{$c} 20%, #fff); color: var(--sidebar-text); }
+    }
+    > .t-nav__list::before { border-left-color: color-mix(in srgb, #{$c} 35%, #fff); }
+    .t-nav__item.is-active { border-left-color: #{$c}; background-color: color-mix(in srgb, #{$c} 8%, #fff); }
+  }
+}
+.t-nav__chev {
+  width: 18px;
+  height: 16px;
+  flex: 0 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  svg {
+    transition: transform 0.12s ease;
+  }
+}
+.t-nav__head[aria-expanded="false"] .t-nav__chev svg {
+  transform: rotate(-90deg);
+}
+.t-nav__headtext {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+}
+/* the section holding the page you are on is marked by a teal dot before its name */
+.t-nav__group[data-holds-page] > .t-nav__head[aria-expanded="false"] .t-nav__headtext::before,
+.t-nav__sub[data-holds-page] > .t-nav__head[aria-expanded="false"] .t-nav__headtext::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 7px 1px 0;
+  border-radius: 50%;
+  background: var(--sidebar-indicator);
+}
+/* Before React has read the saved folds (.is-ready), the first paint shows them from <html> (Sidebar's inline script). */
+@each $id in core, ran, smo, ric, apps, apps-rapps, agents, ml, system {
+  html[data-nav-folded~="#{$id}"] .t-sidebar-wrap:not(.is-ready) [data-nav-section="#{$id}"] {
+    > .t-nav__list {
+      display: none;
+    }
+    .t-nav__chev svg {
+      transform: rotate(-90deg);
+    }
+  }
+}
+/* an open section: its items indented on a thin guide line */
+.t-nav__group[data-nav-section] > .t-nav__list,
+.t-nav__sub > .t-nav__list {
+  position: relative;
+  padding-bottom: 6px;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 23px;
+    top: 0;
+    bottom: 8px;
+    border-left: 1px solid var(--sidebar-divider);
+  }
+}
+.t-nav__group[data-nav-section] .t-nav__item {
+  padding-left: 36px;
+  font-size: 13.5px;
+  color: var(--sidebar-muted) !important;
+  &.is-active {
+    color: var(--sidebar-text) !important;
+  }
+}
+.t-nav__sub > .t-nav__head {
+  padding-left: 30px;
+  font-size: 13px;
+}
+/* a divider above an item, between the groups of one section */
+.t-nav__list > li.t-nav__gap::before {
+  content: "";
+  display: block;
+  margin: 5px 14px 5px 36px;
+  border-top: 1px solid var(--sidebar-divider);
+}
+.t-nav__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 14px 0 17px;
+  border-radius: 0;
+  border-left: 3px solid transparent;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--sidebar-text) !important;
+  white-space: nowrap;
+  text-decoration: none !important;
+  transition: background-color 0.12s ease;
+  &:hover {
+    background-color: var(--sidebar-hover);
+  }
+  &.is-active {
+    background-color: var(--sidebar-active-bg);
+    border-left-color: var(--sidebar-indicator);
+    font-weight: 500;
+  }
+  &.is-nested {
+    padding-left: 48px;
+  }
+}
+.t-nav__icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.t-nav__item.is-active .t-nav__icon {
+  color: var(--primary);
+}
+.t-nav__text {
+  flex: 1;
+  min-width: 0;
+}
+/* in a list where some items show their icon (Overview, Deploy), the others' names start where theirs do */
+.t-nav__list:has(.t-nav__icon) .t-nav__item:not(:has(.t-nav__icon)) {
+  padding-left: 45px;
+}
+.t-nav__badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--sidebar-badge-bg);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* the Alarms badge takes the worst active severity's colour */
+  &.is-critical { background: var(--danger-solid); color: #fff; }
+  &.is-major { background: #fde3d4; color: #a3420c; }
+  &.is-minor { background: var(--warn-bg); color: var(--warn-fg); }
+  &.is-warning { background: var(--info-bg); color: var(--info-fg); }
+}
+.t-sidebar__foot {
+  margin-top: auto;
+  padding: 8px 0 10px;
+  border-top: 1px solid var(--sidebar-edge);
+}
+.t-sidebar__links {
+  display: flex;
+  flex-direction: column;
+  a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 28px;
+    padding: 0 20px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-muted) !important;
+    white-space: nowrap;
+    text-decoration: none !important;
+    &:hover {
+      background-color: var(--sidebar-hover);
+      color: var(--ink) !important;
+    }
+    svg {
+      flex: 0 0 16px;
+      color: var(--text-faint);
+    }
+  }
+}
+a.t-sidebar__sign {
+  display: block;
+  padding: 0 20px 0 46px;
+  font-size: 13px;
+  line-height: 28px;
+  color: var(--text-muted) !important;
+  text-decoration: none !important;
+  &:hover {
+    text-decoration: underline !important;
+  }
+}
+.t-sidebar a:focus-visible,
+.t-sidebar button:focus-visible {
+  outline: 2px solid var(--sidebar-focus);
+  outline-offset: -2px;
+}
+
+.t-main {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+.t-page {
+  padding: 20px 24px 48px;
+  max-width: 1520px;
+}
+.t-page > .t-card + .t-card, .t-page > .t-card + .t-grid, .t-page > .t-grid + .t-card, .t-page > .t-seg + .t-card { margin-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .t-nav__item,
+  .t-nav__chev svg {
+    transition: none;
+  }
+}

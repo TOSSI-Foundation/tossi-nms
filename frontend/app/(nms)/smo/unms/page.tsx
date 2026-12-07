@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
-"use client";
+import { Moved } from "@/components/tossi/Moved";
 
-import { UnmsPage } from "@/components/tossi/smo/UnmsPage";
-
-export default function SmoUnmsPage() {
-  return <UnmsPage />;
+// moved to /apps/unms, under its section's address
+export default function Page() {
+  return <Moved to="/apps/unms" />;
 }

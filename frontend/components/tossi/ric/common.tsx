@@ -15,7 +15,7 @@ export function RicProblem({ error, what }: { error: Error | null; what: string 
   return (
     <Card>
       <CardHead title="TOSSI NRT RIC not answering" />
-      <Empty icon="coordinator" title={`No ${what}`}>
+      <Empty icon="coordinator" title={`Cannot read ${what}`}>
         {error?.message
           ? `${error.message} The RIC agent is set with TOSSI_RIC_URL on the NMS; check it runs and that this NMS has its token.`
           : "The RIC agent did not answer."}

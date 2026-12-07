@@ -1,0 +1,486 @@
+// Overview layouts under review (2026-12-04): /overview?v=a|b|c. Shared blocks first, then each layout's grid.
+
+.t-ov3 { display: grid; gap: 16px; min-width: 0; }
+.t-ov3__main, .t-ov3__rail, .t-ov3__health, .t-ov3__work { display: grid; gap: 16px; align-content: start; min-width: 0; }
+
+/* ---- status: one voice, the causes one per line */
+.t-ov3-status {
+  --tone: var(--idle-solid);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: inset 4px 0 0 var(--tone);
+  padding: 14px 20px 0 24px;
+  &--danger { --tone: var(--danger-solid); --tone-fg: var(--danger-fg); }
+  &--warn { --tone: var(--warn-solid); --tone-fg: var(--warn-fg); }
+  &--ok { --tone: var(--ok-solid); --tone-fg: var(--ok-fg); }
+  &--info { --tone: var(--info-solid); --tone-fg: var(--primary); }
+}
+.t-ov3-status__top { display: flex; align-items: center; gap: 16px; min-height: 32px; }
+.t-ov3-status__eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+.t-ov3-status__fresh { margin-left: auto; font-size: 13px; color: var(--text-muted); }
+.t-ov3-status__head { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; padding: 0; font-size: 24px; line-height: 32px; font-weight: 600; color: var(--heading); }
+.t-ov3-status__icon { flex: none; color: var(--tone-fg, var(--text-muted)); }
+.t-ov3-status__causes {
+  list-style: none; margin: 10px 0 0; padding: 0;
+  li { margin: 0; padding: 0; font-size: 14px; line-height: 20px; }
+  li + li { border-top: 1px solid var(--divider); }
+  a { display: grid; grid-template-columns: 160px minmax(0, 1fr) 16px; gap: 12px; align-items: center; padding: 7px 0; color: var(--ink) !important; text-decoration: none !important;
+    &:hover { background: var(--surface-hover); }
+    b { font-weight: 600; }
+    span { color: var(--tone-fg, var(--ink)); }
+    svg { color: var(--text-faint); } }
+  .is-muted { padding: 7px 0; color: var(--text-muted); a { display: inline; color: var(--text-link) !important; } }
+}
+.t-ov3-status__foot {
+  display: flex; align-items: center; gap: 16px; margin: 12px -20px 0 -24px; padding: 10px 20px 10px 24px; border-top: 1px solid var(--divider);
+  background: var(--surface-muted); font-size: 13px; line-height: 18px; color: var(--text-muted);
+  b { margin-right: 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  > span:first-child { min-width: 0; flex: 1; }
+}
+.t-ov3-status__wait { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; background: var(--warn-bg); color: var(--warn-fg) !important; font-weight: 600; text-decoration: none !important; white-space: nowrap; }
+.t-ov3-status__none { white-space: nowrap; }
+.t-ov3-status.is-compact .t-ov3-status__head { font-size: 20px; line-height: 28px; }
+.t-ov3-status.is-compact .t-ov3-status__causes a { grid-template-columns: 110px minmax(0, 1fr) 16px; }
+
+/* ---- key figures: equal tiles in one band */
+.t-ov3-kpis { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); }
+.t-ov3-kpi {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 16px 14px; border-right: 1px solid var(--divider);
+  color: var(--ink) !important; text-decoration: none !important;
+  &:last-child { border-right: 0; }
+  &:hover { background: var(--surface-hover); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+}
+.t-ov3-kpi__label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-ov3-kpi__value { display: flex; align-items: baseline; gap: 4px; font-size: 28px; line-height: 36px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--heading);
+  svg { align-self: center; margin-right: 2px; } }
+.t-ov3-kpi__unit { font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.t-ov3-kpi__sub { font-size: 12.5px; line-height: 18px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-ov3-kpi.is-danger { box-shadow: inset 0 3px 0 var(--danger-solid); .t-ov3-kpi__value { color: var(--danger-fg); } }
+.t-ov3-kpi.is-warn, .t-ov3-kpi.is-attn { box-shadow: inset 0 3px 0 var(--warn-solid); .t-ov3-kpi__value { color: var(--warn-fg); } }
+.t-ov3-kpi.is-stale .t-ov3-kpi__value { color: var(--text-faint); }
+.t-ov3-kpis.is-vertical { grid-template-columns: repeat(2, minmax(0, 1fr));
+  .t-ov3-kpi { border-bottom: 1px solid var(--divider); &:nth-child(2n) { border-right: 0; } }
+  .t-ov3-kpi__value { font-size: 24px; line-height: 30px; } }
+@media (max-width: 1320px) { .t-ov3-kpis:not(.is-vertical) { grid-template-columns: repeat(4, minmax(0, 1fr));
+  .t-ov3-kpi:nth-child(-n + 4) { border-bottom: 1px solid var(--divider); } .t-ov3-kpi:nth-child(4n) { border-right: 0; } } }
+
+.t-ov3-sev { display: inline-flex; gap: 10px; }
+.t-ov3-sev__i { display: inline-flex; align-items: center; gap: 5px;
+  i { width: 8px; height: 8px; border-radius: 50%; background: var(--idle-solid); }
+  &.is-critical i { background: var(--danger-solid); }
+  &.is-major i { background: #d4561c; }
+  &.is-minor i { background: var(--warn-solid); }
+  &.is-warning i { background: var(--info-solid); } }
+
+/* ---- domains: the quiet rows folded into one line */
+.t-ov3-foldcell { padding: 10px 16px !important; }
+.t-ov3-fold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; & + & { margin-top: 8px; } }
+.t-ov3-fold__names { display: flex; flex-wrap: wrap; gap: 6px; }
+.t-ov3-fold__name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--border); background: var(--surface);
+  font-size: 14px; line-height: 20px; color: var(--ink) !important; text-decoration: none !important;
+  &:hover { background: var(--surface-hover); border-color: var(--border-strong); } svg { color: var(--text-muted); } }
+.t-ov3-fold__why { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); b { font-weight: 600; } }
+
+.t-ov3-doms .t-card__head, .t-ov3-doms > :first-child { border-bottom: 1px solid var(--divider); }
+.t-ov3-doms__list { list-style: none; margin: 0; padding: 0; li { margin: 0; } li + li { border-top: 1px solid var(--divider); } }
+.t-ov3-dom {
+  --tone-fg: var(--ink);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 16px; color: var(--ink) !important; text-decoration: none !important;
+  &:hover { background: var(--surface-hover); }
+  &.is-danger { --tone-fg: var(--danger-fg); box-shadow: inset 3px 0 0 var(--danger-solid); }
+  &.is-warn { --tone-fg: var(--warn-fg); box-shadow: inset 3px 0 0 var(--warn-solid); }
+  &.is-ok { --tone-fg: var(--ok-fg); }
+  &.is-stale { opacity: .75; }
+}
+.t-ov3-dom__name { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; svg { color: var(--text-muted); } }
+.t-ov3-dom__state { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; color: var(--tone-fg); }
+.t-ov3-dom__line { grid-column: 1 / -1; display: grid; font-size: 13.5px; line-height: 19px; color: var(--text-muted); .is-cause { color: var(--tone-fg); font-weight: 500; } }
+.t-ov3-dom__sub { font-size: 12.5px; line-height: 18px; color: var(--text-muted); &.is-bad { color: var(--danger-fg); } }
+.t-ov3-dom__wait { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--warn-fg); }
+.t-ov3-doms__quiet { padding: 10px 16px; border-top: 1px solid var(--divider); background: var(--surface-muted); }
+
+/* ---- 24 h trends */
+.t-ov3-trends__charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; padding: 14px 16px 16px; }
+.t-ov3-trends__none { margin: 0; font-size: 13px; color: var(--text-muted); }
+
+/* ---- deploy and configure, compact */
+.t-ov3-setup__table { margin: 0; td, th { vertical-align: middle; } th:last-child, td:last-child { text-align: right; width: 120px; } }
+.t-ov3-setup__name { display: block; font-size: 14px; font-weight: 600; color: var(--heading); }
+.t-ov3-setup__tag { display: block; font-size: 12.5px; line-height: 18px; color: var(--text-muted); }
+.t-ov3-setup__state { font-size: 13.5px; &.is-none { color: var(--text-faint); } &.is-bad { color: var(--danger-fg); } }
+.t-ov3-setup__go a { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; font-weight: 600; color: var(--text-link) !important; text-decoration: none !important; white-space: nowrap; }
+.t-ov3-setup__links { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid var(--border); background: var(--surface-muted); }
+.t-ov3-setup__link { display: flex; flex-direction: column; min-width: 0; padding: 10px 16px; border-right: 1px solid var(--divider); color: var(--ink) !important; text-decoration: none !important;
+  &:last-child { border-right: 0; } &:hover { background: var(--surface-hover); } }
+.t-ov3-setup__lname { font-size: 14px; font-weight: 600; color: var(--text-link); }
+.t-ov3-setup__ltext { font-size: 12.5px; line-height: 18px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- action required as a full-width table (C) */
+.t-ov3-needs--wide .t-ov-qrow { grid-template-columns: 120px minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; }
+.t-ov3-needs--wide .t-ov-qrow > span:nth-child(2) { display: contents; }
+.t-ov3-needs--wide .t-ov-qrow__ctx { margin-top: 0; }
+
+/* ---- A: status, figures, then health beside the operator's work */
+.t-ov3__split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+.t-ov3__rail { position: sticky; top: 16px; }
+
+/* ---- B: the service path across the page */
+.t-ov3__top { display: grid; > .t-ov3-kpis { border-top: 0; } }
+.t-ov3--b .t-ov-path { margin: 0; }
+.t-ov3__cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; > * { margin: 0; min-width: 0; } }
+
+/* ---- C: health on the left, the operator's work on the right */
+.t-ov3--c { grid-template-columns: 420px minmax(0, 1fr); align-items: start; }
+.t-ov3__health { position: sticky; top: 16px; }
+
+@media (max-width: 1240px) {
+  .t-ov3__split, .t-ov3--c { grid-template-columns: minmax(0, 1fr); }
+  .t-ov3__cols3 { grid-template-columns: minmax(0, 1fr); }
+  .t-ov3__rail, .t-ov3__health { position: static; }
+}
+
+/* ---- polish */
+.t-ov3 .t-ov2-feed.t-card { background: var(--surface); border-color: var(--border); }
+.t-ov3 .t-ov2-feed .t-card__head, .t-ov3 .t-ov2-feed .t-ov-feed__row, .t-ov3 .t-ov2-feed .t-ov-feed__note { padding-left: 16px; padding-right: 16px; }
+.t-ov3 .t-ov2-feed .t-ov-feed__row:last-child { border-bottom: 0; }
+.t-ov3 .t-ov2-feed .t-ov-feed__note { padding-bottom: 12px; }
+.t-ov3__main > *, .t-ov3__work > *, .t-ov3__rail > *, .t-ov3__health > *, .t-ov3 > section, .t-ov3 > .t-card { margin-top: 0 !important; margin-bottom: 0 !important; }
+.t-ov3-status.is-compact .t-ov3-status__top { flex-wrap: wrap; row-gap: 4px; }
+.t-ov3-status__eyebrow { white-space: nowrap; }
+.t-ov3-status__foot { flex-wrap: wrap; row-gap: 6px; }
+.t-ov3-setup__state { white-space: nowrap; }
+.t-ov3-setup__ltext { white-space: normal; }
+.t-ov3-kpi__sub { white-space: normal; }
+
+/* B (2026-12-04): domains on the left; action required over recent activity on the right */
+.t-ov3__cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; > * { margin: 0 !important; min-width: 0; } }
+.t-ov3__stack { display: grid; gap: 16px; align-content: start; min-width: 0; > * { margin: 0 !important; } }
+@media (max-width: 1240px) { .t-ov3__cols2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ======================================================================================================
+   B, lean (2026-12-04, operator: "information overload ... only what is necessary at first glance, with
+   ways to go deeper"). Three levels: the network's state (one sentence, five figures) > where and what to
+   act on (path, domains, requests) > context (activity, trends, stacks, deploy: folded). Colour marks state
+   only; icons only where they carry meaning.
+   ====================================================================================================== */
+.t-ovb-dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--dot, var(--idle-solid)); }
+.t-ovb-sum--ok, .t-ovb-dom.is-ok { --dot: var(--ok-solid); --tone-fg: var(--ok-fg); }
+.t-ovb-sum--warn, .t-ovb-dom.is-warn { --dot: var(--warn-solid); --tone-fg: var(--warn-fg); }
+.t-ovb-sum--danger, .t-ovb-dom.is-danger { --dot: var(--danger-solid); --tone-fg: var(--danger-fg); }
+.t-ovb-sum--info, .t-ovb-dom.is-info { --dot: var(--info-solid); --tone-fg: var(--primary); }
+.t-ovb-sum .t-ovb-dot, .t-ovb-dom .t-ovb-dot { background: var(--dot, var(--idle-solid)); }
+
+/* ---- level 1: the summary */
+.t-ovb-sum { background: var(--surface); border: 1px solid var(--border); }
+.t-ovb-sum__status { padding: 18px 24px 16px; }
+.t-ovb-sum__top { display: flex; align-items: center; gap: 16px; }
+.t-skin .t-ovb-sum__head, .t-ovb-sum__head { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; margin: 0; padding: 0;
+  font-size: 22px; line-height: 30px; font-weight: 600; color: var(--heading); }
+.t-ovb-sum__head .t-ovb-dot { width: 12px; height: 12px; }
+.t-ovb-sum__fresh { font-size: 13px; color: var(--text-muted); white-space: nowrap; }
+.t-ovb-sum__causes { list-style: none; margin: 8px 0 0 24px; padding: 0;
+  li { margin: 0; padding: 2px 0; font-size: 14px; line-height: 20px; }
+  a { color: var(--ink) !important; text-decoration: none !important; &:hover { text-decoration: underline !important; } }
+  .is-muted { color: var(--text-muted); font-size: 13px; } }
+.t-ovb-sum__where { display: inline-block; min-width: 104px; margin-right: 8px; font-weight: 600; color: var(--tone-fg, var(--ink)); }
+
+.t-ovb-figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--divider); }
+.t-ovb-fig { display: flex; flex-direction: column; min-width: 0; padding: 14px 24px 16px; border-right: 1px solid var(--divider); color: var(--ink) !important; text-decoration: none !important;
+  &:last-child { border-right: 0; }
+  &:hover { background: var(--surface-hover); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+.t-ovb-fig__v { font-size: 32px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--heading);
+  small { margin-left: 4px; font-size: 15px; font-weight: 400; color: var(--text-muted); } }
+.t-ovb-fig__l { font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.t-ovb-fig__stale { color: var(--text-faint); }
+.t-ovb-fig__s { margin-top: 4px; font-size: 12.5px; line-height: 18px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-ovb-fig.is-danger .t-ovb-fig__v { color: var(--danger-fg); }
+.t-ovb-fig.is-warn .t-ovb-fig__v, .t-ovb-fig.is-attn .t-ovb-fig__v { color: var(--warn-fg); }
+.t-ovb-sum__more { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 9px 24px; border-top: 1px solid var(--divider); background: var(--surface-muted); font-size: 13px; line-height: 18px; color: var(--text-muted);
+  a { color: var(--text-muted) !important; text-decoration: none !important; &:hover { color: var(--ink) !important; } }
+  b { margin-left: 4px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; } }
+
+/* ---- level 2: cards, quieter heads */
+.t-ov3--b .t-card__head { padding-top: 12px; padding-bottom: 12px; }
+.t-ov3--b .t-card__title { font-size: 15px; font-weight: 600; }
+.t-ov3--b .t-card__meta { font-size: 13px; color: var(--text-muted); }
+
+/* the service path: state and one number per step; the second number and the server in the step's tooltip */
+.t-ov3--b .t-ov-num + .t-ov-num, .t-ov3--b .t-ov-node__where, .t-ov3--b .t-ov-node__state svg, .t-ov3--b .t-ov-link__mark { display: none; }
+.t-ov3--b .t-ov-node__state { font-weight: 500; }
+.t-ov3--b .t-ov-node--ok .t-ov-node__state { color: var(--ok-fg); }
+.t-ov3--b .t-ov-num__v { font-size: 18px; }
+
+/* domains */
+.t-ovb-doms__list { list-style: none; margin: 0; padding: 0; }
+.t-ovb-dom { margin: 0; border-top: 1px solid var(--divider); &:first-child { border-top: 0; } }
+.t-ovb-dom__row { display: grid; grid-template-columns: 128px 112px minmax(0, 1fr) auto 14px; align-items: center; column-gap: 12px; width: 100%; margin: 0; padding: 11px 16px;
+  border: 0; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  &:hover { background: var(--surface-hover); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+.t-ovb-dom__name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-ovb-dom__state { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); white-space: nowrap;
+  .t-ovb-dot { width: 8px; height: 8px; } }
+.t-ovb-dom.is-warn .t-ovb-dom__state, .t-ovb-dom.is-danger .t-ovb-dom__state { color: var(--tone-fg); font-weight: 500; }
+.t-ovb-dom__issue { min-width: 0; font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-ovb-dom__wait { font-size: 12.5px; font-weight: 600; color: var(--warn-fg); white-space: nowrap; }
+.t-ovb-dom__chev { color: var(--text-faint); transition: transform .15s ease; }
+.t-ovb-dom.is-open .t-ovb-dom__chev { transform: rotate(180deg); }
+.t-ovb-dom.is-open .t-ovb-dom__row { background: var(--surface-muted); }
+.t-ovb-dom.is-stale .t-ovb-dom__row { opacity: .75; }
+.t-ovb-dom__more { padding: 4px 16px 14px 156px; background: var(--surface-muted); font-size: 13px; line-height: 19px; color: var(--text-muted);
+  p { margin: 0 0 4px; padding: 0; font-size: 13px; line-height: 19px; max-width: none; }
+  .is-bad { color: var(--danger-fg); }
+  .t-corefw__detail { margin: 8px 0; } }
+.t-ovb-dom__cause { color: var(--tone-fg, var(--ink)) !important; font-weight: 500; }
+.t-ovb-dom__fact + .t-ovb-dom__fact::before { content: "·"; margin: 0 6px; color: var(--text-faint); }
+.t-ovb-dom__k { font-weight: 600; color: var(--ink); }
+.t-ovb-dom__open { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--text-link) !important; text-decoration: none !important; }
+.t-ovb-doms__quiet { padding: 10px 16px; border-top: 1px solid var(--divider); font-size: 13px; line-height: 19px; color: var(--text-muted);
+  p { margin: 0; padding: 0; font-size: 13px; line-height: 19px; max-width: none; }
+  a { color: var(--ink) !important; } }
+.t-ovb-doms__why { color: var(--text-faint); }
+
+/* action required: no tags; the request's kind leads its context line */
+.t-ovb-needs .t-ov-qrow { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 16px; }
+.t-ovb-needs .t-ov-qrow__title { font-weight: 500; }
+.t-ovb-kind { font-weight: 600; color: var(--ink); }
+
+/* recent activity: what happened first, who and where under it */
+.t-ov3--b .t-ov-feed__row > span:last-child { display: flex; flex-direction: column-reverse; }
+.t-ov3--b .t-ov-feed__what { font-size: 13.5px; color: var(--ink); }
+.t-ov3--b .t-ov-feed__line { font-size: 12.5px; color: var(--text-muted); b { font-weight: 500; color: var(--text-muted); } }
+.t-ov3--b .t-ov-feed__time { color: var(--text-muted); }
+
+/* ---- level 3: folded */
+.t-ovb-fold { background: var(--surface); border: 1px solid var(--border); }
+.t-ovb-fold__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 16px; width: 100%; margin: 0; padding: 13px 20px;
+  border: 0; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  &:hover { background: var(--surface-hover); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+.t-ovb-fold__title { font-size: 15px; font-weight: 600; color: var(--heading); }
+.t-ovb-fold__sum { min-width: 0; font-size: 13px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-ovb-fold__act { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text-link);
+  svg { transition: transform .15s ease; } }
+.t-ovb-fold.is-open .t-ovb-fold__act svg { transform: rotate(180deg); }
+.t-ovb-fold__body { border-top: 1px solid var(--divider);
+  > .t-card { margin: 0 !important; border: 0 !important; }
+  > .t-card > .t-card__head { display: none; } }
+@media (prefers-reduced-motion: reduce) { .t-ovb-dom__chev, .t-ovb-fold__act svg { transition: none; } }
+@media (max-width: 1240px) { .t-ovb-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .t-ovb-dom__more { padding-left: 16px; } }
+
+.t-ov3--b .t-ov-num__v.t-mono { font-size: 15px; }
+/* the base framework greys an expanded button: these rows keep their own surfaces */
+.t-ovb-fold__head, .t-ovb-dom__row { background-color: transparent !important; box-shadow: none !important;
+  &:hover { background-color: var(--surface-hover) !important; } }
+.t-ovb-dom.is-open .t-ovb-dom__row { background-color: var(--surface-muted) !important; }
+
+/* ---- the service path (B, enterprise pass 2026-12-05; plan in tossi-nms-ui-research/OVERVIEW-B-DESIGN.md).
+   Five parts joined by four interfaces. Each part has three rows (name, state, fields), and subgrid holds each row at
+   one height across the strip, so it reads across like a table. Colour only where state is. */
+.t-pd-card { container-type: inline-size; }
+.t-skin .t-pd, .t-pd { list-style: none; margin: 0; padding: 16px 24px 24px; display: grid; grid-template-rows: auto auto 1fr;
+  grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr) 76px minmax(0, 1fr) 76px minmax(0, 1fr) 76px minmax(0, 1fr);
+  background: var(--surface-muted); }
+.t-pd > li { margin: 0; padding: 0; min-width: 0; grid-row: 1 / span 3; display: grid; grid-template-rows: subgrid; }
+
+.t-pd__node {
+  --dot: var(--idle-solid); --tone-fg: var(--ink); --pd-edge: #c4ced6;
+  grid-row: 1 / span 3; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; align-items: stretch;
+  width: 100%; min-width: 0; margin: 0; padding: 0;
+  font: inherit; text-align: left; color: var(--ink) !important; background-color: var(--surface) !important;
+  border: 1px solid var(--pd-edge); border-radius: 4px; cursor: pointer; transition: border-color .12s ease;
+  &:hover { --pd-edge: #305471; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  &:disabled { cursor: default; }
+  &.is-sel { --pd-edge: #305471; box-shadow: 0 0 0 1px #305471; }
+  &.is-ok { --dot: var(--ok-solid); }
+  &.is-info { --dot: var(--info-solid); }
+  &.is-warn { --dot: var(--warn-solid); --tone-fg: var(--warn-fg); --band: var(--warn-bg); }
+  &.is-danger { --dot: var(--danger-solid); --tone-fg: var(--danger-fg); --band: var(--danger-bg); }
+  // a fault: the state's colour on the top edge, as on the summary above
+  &.is-warn, &.is-danger { box-shadow: inset 0 3px 0 var(--dot); }
+  &.is-warn.is-sel, &.is-danger.is-sel { box-shadow: inset 0 3px 0 var(--dot), 0 0 0 1px #305471; }
+  &.is-stale { opacity: .75; }
+}
+.t-pd__head { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 58px; padding: 10px 14px; border-bottom: 1px solid var(--divider); }
+.t-pd__name { font-size: 14px; line-height: 18px; font-weight: 600; color: var(--heading); overflow-wrap: anywhere; }
+.t-pd__kind { font-size: 12px; line-height: 16px; color: var(--text-muted); overflow-wrap: anywhere; }
+.t-pd__state { display: flex; flex-direction: column; gap: 3px; padding: 9px 14px; background: var(--band, transparent); border-bottom: 1px solid var(--divider); }
+.t-pd__word { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--tone-fg);
+  .t-ovb-dot { flex: none; width: 8px; height: 8px; background: var(--dot); } }
+.t-pd__cause { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12.5px; line-height: 17px; color: var(--ink); }
+.t-pd__props { display: flex; flex-direction: column; padding: 2px 14px 6px; }
+.t-pd__prop { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--divider);
+  font-size: 12.5px; line-height: 17px; color: var(--text-muted);
+  &:first-child { border-top: 0; }
+  > span { min-width: 0; overflow-wrap: anywhere; }
+  b { min-width: 0; text-align: right; font-size: 14px; line-height: 17px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  b.t-mono { font-size: 12.5px; font-weight: 500; }
+  b.is-none, b.is-stale { color: var(--text-faint); font-weight: 500; } }
+.t-pd__state .t-ov-skel, .t-pd__props .t-ov-skel { margin: 4px 0; }
+
+/* interfaces, at the height of the name row: the 3GPP name above the line, its state under it. Navy on a mint halo
+   when up, the state's colour when failing, dashed grey when not measured. Lines at 3:1 or more on the ground */
+.t-pd__link { --ln: #7b8d99; --lfg: var(--text-muted);
+  &.is-ok { --ln: #305471; }
+  &.is-warn { --ln: var(--warn-solid); --lfg: var(--warn-fg); }
+  &.is-danger { --ln: var(--danger-solid); --lfg: var(--danger-fg); } }
+.t-pd__wire { grid-row: 1; display: grid; grid-template-rows: 1fr auto 1fr; justify-items: center; }
+.t-pd__if { grid-row: 1; align-self: end; margin: 0 0 7px; padding: 0 4px; border: 0; border-radius: 2px; background-color: transparent !important; box-shadow: none !important;
+  font: inherit; font-size: 12.5px; line-height: 16px; font-weight: 600; color: var(--heading); cursor: pointer;
+  &:hover { text-decoration: underline; text-underline-offset: 3px; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  &.is-sel { color: #305471; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  &:disabled { cursor: default; text-decoration: none; } }
+.t-pd__line { grid-row: 2; justify-self: stretch; position: relative; height: 2px; background: var(--ln); transform-origin: left center; }
+.t-pd__line::before, .t-pd__line::after { content: ""; position: absolute; top: -3px; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--surface); border: 2px solid var(--ln); }
+.t-pd__line::before { left: -4px; }
+.t-pd__line::after { right: -4px; }
+.t-pd__link.is-ok .t-pd__line { box-shadow: 0 0 0 3px var(--brand-mint); }
+.t-pd__link.is-warn .t-pd__line { box-shadow: 0 0 0 3px var(--warn-bg); }
+.t-pd__link.is-danger .t-pd__line { box-shadow: 0 0 0 3px var(--danger-bg); }
+.t-pd__link.is-idle .t-pd__line, .t-pd__link.is-none .t-pd__line { background: repeating-linear-gradient(90deg, var(--ln) 0 6px, transparent 6px 11px); }
+.t-pd__lstate { grid-row: 3; align-self: start; margin-top: 7px; padding: 0 2px; font-size: 12px; line-height: 15px; text-align: center; color: var(--lfg); }
+.t-pd__link.is-warn .t-pd__lstate, .t-pd__link.is-danger .t-pd__lstate { font-weight: 600; }
+/* the one orchestrated moment: on load the interfaces draw from the UE to the data network */
+@keyframes t-pd-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.t-pd__link .t-pd__line { animation: t-pd-draw .45s cubic-bezier(.2, .7, .2, 1) both; }
+.t-pd > li:nth-child(4) .t-pd__line { animation-delay: .12s; }
+.t-pd > li:nth-child(6) .t-pd__line { animation-delay: .24s; }
+.t-pd > li:nth-child(8) .t-pd__line { animation-delay: .36s; }
+@media (prefers-reduced-motion: reduce) { .t-pd__node { transition: none; } .t-pd__link .t-pd__line { animation: none; } }
+/* a narrow strip (the menu open, a small laptop): shorter interfaces, tighter padding */
+@container (max-width: 1180px) {
+  .t-skin .t-pd, .t-pd { grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr) 60px minmax(0, 1fr) 60px minmax(0, 1fr) 60px minmax(0, 1fr); padding-left: 16px; padding-right: 16px; }
+  .t-pd__head, .t-pd__state { padding-left: 10px; padding-right: 10px; }
+  .t-pd__props { padding-left: 10px; padding-right: 10px; }
+}
+
+.t-pd-panel { border-top: 1px solid var(--border); padding: 14px 20px 18px; background: var(--surface); }
+.t-pd-panel[hidden] { display: none; }
+.t-pd-panel__head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  h3 { display: flex; align-items: baseline; gap: 10px; margin: 0; padding: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--heading);
+    span { font-size: 13px; font-weight: 400; color: var(--text-muted); } } }
+.t-pd-panel__state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text-muted);
+  &.is-ok { --dot: var(--ok-solid); color: var(--ok-fg); } &.is-warn { --dot: var(--warn-solid); color: var(--warn-fg); }
+  &.is-danger { --dot: var(--danger-solid); color: var(--danger-fg); } .t-ovb-dot { width: 8px; height: 8px; } }
+.t-pd-panel__open { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--text-link) !important; text-decoration: none !important; }
+.t-pd-panel__close { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 1px solid transparent; background: none !important;
+  color: var(--text-muted); cursor: pointer; &:hover { border-color: var(--border); color: var(--ink); } &:focus-visible { outline: 2px solid var(--focus); } }
+.t-pd-panel__head .t-pd-panel__state + .t-pd-panel__close { margin-left: auto; }
+.t-pd-panel__facts { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 12px 0 0; padding: 0;
+  div { margin: 0; } dt { font-size: 12px; line-height: 16px; color: var(--text-muted); }
+  dd { margin: 2px 0 0; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; } dd.t-mono { font-size: 13.5px; font-weight: 500; } }
+.t-pd-panel__causes { margin: 12px 0 0; padding: 0; list-style: none;
+  li { margin: 0 0 4px; padding: 0 0 0 12px; border-left: 3px solid var(--warn-solid); font-size: 13.5px; line-height: 19px; color: var(--ink); }
+  li span { display: block; font-size: 12.5px; color: var(--text-muted); }
+  li.is-note { border-left-color: var(--border-strong); color: var(--text-muted); } }
+.t-pd-checks { width: 100%; margin: 14px 0 0; border-collapse: collapse; font-size: 13px; line-height: 18px;
+  th { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; text-align: left; color: var(--text-muted); }
+  td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--divider); color: var(--ink); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  .t-pd-checks__res { font-weight: 600; color: var(--ok-fg); white-space: nowrap; }
+  tr.is-bad .t-pd-checks__res { color: var(--danger-fg); }
+  .t-pd-checks__at { color: var(--text-muted); white-space: nowrap; } }
+.t-pd-panel__none { margin: 12px 0 0; font-size: 13px; color: var(--text-muted); }
+
+/* the summary: the causes take keyboard focus visibly */
+.t-ovb-sum__causes a:focus-visible, .t-ovb-sum__more a:focus-visible, .t-ovb-doms__quiet a:focus-visible, .t-pd-panel__open:focus-visible, .t-ovb-dom__open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* a figure's note is never cut: it wraps */
+.t-ovb-fig__s { white-space: normal; overflow: visible; }
+.t-ovb-sum__more b.is-none { font-weight: 400; color: var(--text-muted); }
+/* folded sections: the title is a heading holding the toggle */
+.t-skin .t-ovb-fold__h, .t-ovb-fold__h { margin: 0; padding: 0; font-size: inherit; line-height: inherit; font-weight: inherit; }
+/* the checks table: compact, no framework fill */
+.t-skin .t-pd-panel table.t-pd-checks, .t-pd-panel table.t-pd-checks { margin: 14px 0 0; background: none; }
+.t-skin .t-pd-panel .t-pd-checks th, .t-pd-panel .t-pd-checks th { padding: 6px 16px 6px 0; background: none; font-size: 12px; line-height: 16px; }
+.t-skin .t-pd-panel .t-pd-checks td, .t-pd-panel .t-pd-checks td { padding: 6px 16px 6px 0; font-size: 13px; line-height: 18px; }
+.t-pd-checks th:first-child, .t-pd-checks td:first-child { width: 26%; }
+.t-pd-checks th:nth-child(2), .t-pd-checks td:nth-child(2) { width: 12%; }
+.t-pd-checks th:last-child, .t-pd-checks td:last-child { width: 12%; }
+.t-pd-checks .t-pd-checks__res.is-ok { color: var(--ok-fg); }
+.t-pd-checks .t-pd-checks__res.is-bad { color: var(--danger-fg); }
+.t-pd-checks .t-pd-checks__res.is-none { color: var(--text-muted); font-weight: 500; }
+.t-skin .t-ovb-fold__h, .t-ovb-fold__h { max-width: none; width: 100%; }
+
+/* ======================================================================================================
+   B, frontend-design pass (2026-12-04): the hero is the network itself. One type moment (the status
+   sentence at 28px), a ledger of network-wide figures in sentences, and the service path under them.
+   Scale 12 / 13 / 14 / 16 / 20 / 28. Interfaces drawn navy on a mint halo when traffic can pass.
+   ====================================================================================================== */
+.t-ovb-sum { box-shadow: inset 0 3px 0 var(--dot, var(--idle-solid)); }
+.t-ovb-sum__status { padding: 24px 24px 20px; }
+.t-skin .t-ovb-sum__head, .t-ovb-sum__head { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em; }
+.t-ovb-sum__causes { margin: 10px 0 0 24px; li { font-size: 14px; line-height: 22px; } }
+.t-ovb-sum__where { min-width: 112px; }
+
+.t-ovb-ledger { display: flex; flex-wrap: wrap; gap: 6px 36px; margin: 18px 0 0 24px; padding: 14px 0 0; list-style: none; border-top: 1px solid var(--divider);
+  li { margin: 0; padding: 0; font-size: 14px; line-height: 28px; color: var(--text-muted); white-space: nowrap; }
+  a, li > span { color: inherit !important; text-decoration: none !important; }
+  a:hover { color: var(--ink) !important; b { text-decoration: underline; text-underline-offset: 3px; } }
+  a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  b { margin-right: 1px; font-size: 20px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .is-danger b { color: var(--danger-fg); }
+  .is-warn b, .is-attn b { color: var(--warn-fg); } }
+.t-ovb-ledger__sub { color: var(--text-muted); }
+.t-ovb-ledger__none { color: var(--text-faint); font-style: normal; }
+
+/* the path inside the hero */
+.t-pd-card--bare { border-top: 1px solid var(--divider); }
+.t-pd-bar { display: flex; align-items: baseline; gap: 16px; padding: 14px 24px 0; background: var(--surface-muted);
+  h3 { margin: 0; padding: 0; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--heading); } }
+.t-pd-bar__hint { font-size: 13px; color: var(--text-muted); }
+.t-pd-bar__links { display: inline-flex; gap: 20px; margin-left: auto; font-size: 13px; font-weight: 600;
+  a { color: var(--text-link) !important; text-decoration: none !important; &:hover { text-decoration: underline !important; } &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } } }
+
+/* level 2: section titles at 16 */
+.t-ov3--b .t-card__title { font-size: 16px; }
+/* action required: the request's kind, then its context, as one sentence */
+.t-ovb-needs .t-ov-qrow__ctx > span:not(:last-child)::after { content: ","; margin: 0 5px 0 0; color: inherit; }
+.t-ovb-needs .t-ov-qrow__ctx > .t-ovb-kind::after { content: ":" !important; }
+/* a domain's facts, one per line */
+.t-ovb-dom__fact { display: block; }
+.t-ovb-dom__fact + .t-ovb-dom__fact::before { content: none; }
+
+/* level 3: the two folded sections in one box */
+.t-ovb-folds { background: var(--surface); border: 1px solid var(--border);
+  > .t-ovb-fold { border: 0; } > .t-ovb-fold + .t-ovb-fold { border-top: 1px solid var(--divider); } }
+/* one accessory less: the dot says the state, the panel needs no coloured bar as well */
+.t-ovb-sum { box-shadow: none; }
+/* Domains ends at its last row (2026-12-05: stretched to the right column's height it left a white gap under the rows) */
+.t-ov3--b .t-ov3__cols2 { align-items: start; }
+
+/* ======================================================================================================
+   The top card in steel blue (operator's choice, 2026-12-05, from four options): #3c6d8d to #5486ad, left to right.
+   Every word is white, the most this blue allows: 5.6:1 at the left, 3.9:1 at the right edge (the 28px headline needs
+   3:1). The state is the dot. Only the status part is coloured; the service path under it stays light. Not in the
+   glass version, which has its own dark panes.
+   ====================================================================================================== */
+.t-ov3--b:not(.t-ov3--glass) .t-ovb-sum__status {
+  background: linear-gradient(90deg, #3c6d8d 0%, #5486ad 100%);
+  --heading: #fff; --ink: #fff; --text-muted: #fff; --text-faint: #fff; --text-link: #fff; --divider: rgba(255, 255, 255, .28);
+  --warn-fg: #fff; --danger-fg: #fff; --ok-fg: #fff; --tone-fg: #fff; --focus: #fff;
+  .t-ovb-sum__causes a { color: #fff !important; }
+  .t-ovb-dot { box-shadow: 0 0 0 3px rgba(255, 255, 255, .3); }
+  // the headline's state dot: a white ring, so amber or green stays visible on the blue
+  .t-ovb-sum__head .t-ovb-dot { box-shadow: 0 0 0 2px #fff; }
+  .t-ovb-ledger li, .t-ovb-ledger li a, .t-ovb-ledger li > span { color: #fff !important; }
+}
+/* the cause labels take the card's state colour, set on the card itself: white here, the dot says the state */
+.t-ov3--b:not(.t-ov3--glass) .t-ovb-sum .t-ovb-sum__status { --tone-fg: #fff; }
+
+/* ---- overview fixes (2026-12-05) */
+/* a domain's problem wraps rather than being cut: "High UL BLER 11…" lost the reason */
+.t-ovb-dom__issue { white-space: normal; overflow: visible; text-overflow: clip; line-height: 19px; }
+/* what waits sits under the problem, so the problem keeps the row's width */
+.t-ovb-dom__row { grid-template-columns: 128px 112px minmax(0, 1fr) 14px; row-gap: 2px; }
+.t-ovb-dom__wait { grid-column: 3; grid-row: 2; &:empty { display: none; } }
+.t-ovb-dom__chev { grid-column: 4; grid-row: 1; }
+/* a figure on the path never breaks inside a number; an address may */
+.t-pd__prop b:not(.t-mono) { flex: none; white-space: nowrap; }
+/* the figures the ledger has no value for, named once on a quiet line under it */
+.t-skin .t-ovb-ledger__unmeasured, .t-ovb-ledger__unmeasured { margin: 6px 0 0 24px; padding: 0; max-width: none; font-size: 13px; line-height: 19px; color: var(--text-muted); }
+/* Last 24 hours: what was raised in amber, what was cleared in the chart blue, so the problem reads louder than its fix */
+.t-ov3-trends rect.is-a { fill: var(--warn-solid); }
+.t-ov3-trends g.is-a polyline { stroke: var(--warn-solid); }
+.t-ov3-trends i.is-a { background: var(--warn-solid); }

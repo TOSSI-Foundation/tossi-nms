@@ -5,51 +5,106 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
-import { Card, CardHead, Empty, PageHead, Pill, Seg, Term, ago, clock, dur, stamp, useNow, zoneOf, type Tone } from "@/components/tossi/ui";
+import { Fragment, Suspense, useState, type MouseEvent } from "react";
+import { Empty, PageHead, Term, ago, clock, dur, stamp, useNow, zoneOf } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
-import { ConBars, ConShare, Console, buckets, type ConCounter } from "@/components/tossi/console/Console";
-import { Scroll } from "@/components/tossi/ml/MlUi";
+import { buckets } from "@/components/tossi/console/Console";
 import { SevBadge } from "@/components/tossi/Severity";
-import { SEVERITIES, SEVERITY_LABEL, SEVERITY_MEANS, useAlarms, type AlarmDomain, type AlarmSeverity, type AlarmSource, type NmsAlarm } from "@/utils/alarms";
+import { pageName } from "@/components/tossi/Sidebar";
+import { Facet } from "@/components/tossi/Facet";
+import {
+  SEVERITIES,
+  SEVERITY_LABEL,
+  SEVERITY_MEANS,
+  useAlarms,
+  type AlarmDomain,
+  type AlarmReporter,
+  type AlarmSeverity,
+  type AlarmSource,
+  type AlarmState,
+  type NmsAlarm,
+} from "@/utils/alarms";
 import { useAgents } from "@/utils/agents/hooks";
 
-// Alarms: every fault in the network, from every source, in one list, the worst first. The page a NOC keeps open:
-// what is wrong, where, since when, whether anyone is on it, and the page that acts on it. utils/alarms.ts says where
-// each row comes from. TOSSI RAN's one-shot events (process and UE starts, error lines) stay on its Alarms & events.
+// Alarms: every fault in the network, from every source, in one list. The page a NOC keeps open: what is wrong, how
+// bad, where, since when, who is on it, and the page that acts on it. utils/alarms.ts says where each row comes from.
+// TOSSI RAN's one-shot events (process and UE starts, error lines) stay on its Alarms & events.
+// Redesign 2026-12-05 (tossi-nms-ui-research/ALARMS-DESIGN.md): the list above the fold; severity tallies that filter
+// it; facets for what to show, domain, handling and source, each with its count; rows that open in place; and a shared
+// 24-hour axis on every row, so a storm, a flapping alarm and a stale one read at a glance.
 
-type View = "active" | "history";
-type SevF = "all" | AlarmSeverity;
-type DomF = "all" | AlarmDomain;
+type View = "active" | "cleared" | "history";
+type Sort = "severity" | "newest";
 const DOMAINS: AlarmDomain[] = ["Core", "RAN", "SMO", "Servers"];
+const REPORTERS: AlarmReporter[] = ["TOSSI RAN", "TOSSI Agents", "Deploy agent", "NMS"];
 const DAY = 86400e3;
+const RANK: Record<AlarmSeverity, number> = {
+  critical: 0,
+  major: 1,
+  minor: 2,
+  warning: 3,
+};
 
-const STATE: Record<NmsAlarm["state"], { text: string; tone: Tone; means: string }> = {
-  active: { text: "Active", tone: "danger", means: "Raised and not cleared; no one is recorded as working on it" },
-  fixing: { text: "Agents fixing", tone: "info", means: "TOSSI Agents are running a fix" },
-  parked: { text: "Parked", tone: "idle", means: "Open, but TOSSI Agents stopped working on it: they judge it does not affect the service" },
-  "waits for you": { text: "Waits for you", tone: "rose", means: "TOSSI Agents need an operator's decision" },
-  "fix failed": { text: "Fix failed", tone: "danger", means: "The agents' fix did not work: it needs an operator" },
-  "set aside": { text: "Set aside as noise", tone: "idle", means: "Open, but set aside as noise: not counted as active" },
-  cleared: { text: "Cleared", tone: "ok", means: "The condition stopped or was fixed" },
+// who is on an alarm, as a dot and a word; the slug is the address's ?handling= value
+const STATE: Record<AlarmState, { text: string; slug: string; means: string }> = {
+  active: {
+    text: "Unassigned",
+    slug: "unassigned",
+    means: "Open, and no one is working on it yet",
+  },
+  fixing: {
+    text: "Agents fixing",
+    slug: "fixing",
+    means: "TOSSI Agents are working on a fix",
+  },
+  "waits for you": {
+    text: "Awaiting operator",
+    slug: "awaiting",
+    means: "TOSSI Agents need an operator to decide what to do",
+  },
+  "fix failed": {
+    text: "Fix failed",
+    slug: "failed",
+    means: "The automatic fix did not work. An operator needs to look at it",
+  },
+  parked: {
+    text: "Parked",
+    slug: "parked",
+    means: "Still open, but TOSSI Agents stopped working on it because it does not affect service",
+  },
+  "set aside": {
+    text: "Marked as noise",
+    slug: "aside",
+    means: "Still open, but marked as noise and not counted as active",
+  },
+  cleared: {
+    text: "Cleared",
+    slug: "cleared",
+    means: "The problem has stopped or been fixed",
+  },
 };
-const SOURCE_STATE: Record<AlarmSource["state"], { text: string; tone: Tone }> = {
-  ok: { text: "answering", tone: "ok" },
-  lost: { text: "not answering", tone: "danger" },
+const STATES = Object.keys(STATE) as AlarmState[];
+const OPEN_STATES = STATES.filter((s) => s !== "set aside" && s !== "cleared");
+const SOURCE_STATE: Record<AlarmSource["state"], { text: string; tone: string }> = {
+  ok: { text: "connected", tone: "ok" },
+  lost: { text: "not responding", tone: "danger" },
   // no answer since the page opened, as the alarm bar says it (TOSSI Agents' 503, no link at all, reads not connected)
-  none: { text: "not answering since the page opened", tone: "idle" },
-  reading: { text: "reading", tone: "idle" },
+  none: { text: "no response yet", tone: "idle" },
+  reading: { text: "connecting", tone: "idle" },
 };
-// what each source reports, read after its state ("answering … · reports …"), never as a state of its own
+// what each source reports, under its state
 const SOURCE_READS: Record<AlarmSource["name"], string> = {
-  "TOSSI RAN": "cell, UE, process and link alarms",
-  "TOSSI Agents": "incidents and agents that stopped reporting",
-  "Deploy agent": "core functions that are down or not ready",
+  "TOSSI RAN": "Cell, UE, process and link alarms",
+  "TOSSI Agents": "Incidents, and agents that stopped reporting",
+  "Deploy agent": "Core functions that are down or not ready",
   NMS: "",
 };
 const isoUtc = (ms: number | null) => (ms == null ? "" : new Date(ms).toISOString());
 /** no source has answered: still asking (a source reads), or none answers at all */
-const noneHeard = (sources: AlarmSource[]) => (sources.some((s) => s.state === "reading") ? "Reading the alarm sources" : "No alarm source answers");
+const noneHeard = (sources: AlarmSource[]) => (sources.some((s) => s.state === "reading") ? "Loading alarms" : "No alarm source is responding");
+// the sources join an object's parts with a middle dot ("PCI 2 · RNTI 0x4604"): on the page they read as a list
+const commas = (t: string) => t.replace(/ · /g, ", ");
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // the rows as shown (no secrets in them), for a ticket or a shift report
 function download(rows: NmsAlarm[]) {
@@ -58,8 +113,28 @@ function download(rows: NmsAlarm[]) {
     const s = String(v);
     return `"${(/^[=+\-@]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   };
-  const head = ["Severity", "State", "Problem", "Managed object", "Domain", "Reported by", "Raised (UTC, ISO 8601)", "Cleared (UTC, ISO 8601)", "Count"];
-  const body = rows.map((a) => [SEVERITY_LABEL[a.severity], STATE[a.state].text, a.problem, a.object, a.domain, a.reporter, isoUtc(a.raised), isoUtc(a.cleared), a.count]);
+  const head = [
+    "Severity",
+    "Handling",
+    "Problem",
+    "Managed object",
+    "Domain",
+    "Reported by",
+    "Raised (UTC, ISO 8601)",
+    "Cleared (UTC, ISO 8601)",
+    "Times raised",
+  ];
+  const body = rows.map((a) => [
+    SEVERITY_LABEL[a.severity],
+    STATE[a.state].text,
+    a.problem,
+    a.object,
+    a.domain,
+    a.reporter,
+    isoUtc(a.raised),
+    isoUtc(a.cleared),
+    a.count,
+  ]);
   const text = [head, ...body].map((r) => r.map(q).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
   const a = document.createElement("a");
@@ -69,114 +144,178 @@ function download(rows: NmsAlarm[]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function AlarmsConsole({ list, active, count, sources, now }: ReturnType<typeof useAlarms> & { now: number }) {
-  const heard = sources.filter((s) => s.state === "ok" || s.state === "lost");
-  const lost = sources.filter((s) => s.state === "lost");
+// a RAN backend answering 401 is up and needs this browser's access token (RAN overview asks for it), as its alarm row
+// and the alarm bar say, never "not answering"; TOSSI Agents answering 503 have no link from this NMS: not connected
+function sourceState(s: AlarmSource, noLink: boolean) {
+  if (s.state === "none" && s.name === "TOSSI Agents" && noLink) return { text: "not connected", tone: "idle" };
+  if (s.token && (s.state === "none" || s.state === "lost"))
+    return {
+      text: s.state === "lost" ? "access token rejected" : "needs an access token",
+      tone: SOURCE_STATE[s.state].tone,
+    };
+  return SOURCE_STATE[s.state];
+}
+
+/** The network's alarm state in a sentence, the sources behind it, and the severity tallies that filter the list. */
+function Status({
+  list,
+  active,
+  count,
+  sources,
+  noLink,
+  now,
+  tally,
+  sev,
+  onSev,
+}: ReturnType<typeof useAlarms> & {
+  noLink: boolean;
+  now: number;
+  tally: (s: "all" | AlarmSeverity) => number;
+  sev: "all" | AlarmSeverity;
+  onSev: (s: "all" | AlarmSeverity) => void;
+}) {
+  const heard = sources.some((s) => s.state === "ok" || s.state === "lost");
   const oldest = active.reduce<number | null>((o, a) => (a.raised != null && (o == null || a.raised < o) ? a.raised : o), null);
   const undated = active.filter((a) => a.raised == null).length;
   const raisedDay = list.filter((a) => a.raised != null && now - a.raised < DAY).length;
-  const sevTone = (s: AlarmSeverity) => (count[s] === 0 ? "none" : s === "critical" || s === "major" ? "danger" : s === "minor" ? "warn" : "none");
-  const counters: ConCounter[] = [
-    // with no source heard yet, the active alarms are the NMS's own "not answering" ones: counted, as the alarm bar and
-    // the sidebar count them; a severity none of them has is not known ("—"), never 0
-    ...SEVERITIES.map((s) => ({ key: s, label: SEVERITY_LABEL[s].toLowerCase(), value: heard.length ? count[s] : count[s] || null, tone: sevTone(s) as ConCounter["tone"], title: SEVERITY_MEANS[s] })),
-    {
-      key: "oldest",
-      label: "oldest active",
-      value: null,
-      // an active alarm whose source does not say when it was raised has no age: "Not known", never "None"
-      text: oldest == null ? (active.length ? "Not known" : heard.length ? "None" : undefined) : dur((now - oldest) / 1000),
-      title:
-        oldest == null
-          ? active.length
-            ? "The sources do not say when the active alarms were raised"
-            : undefined
-          : `Raised ${stamp(oldest)} ${zoneOf(oldest)}${undated ? `; ${undated} more active without a raise time` : ""}`,
-    },
-    { key: "raised", label: "raised, 24 h", value: heard.length ? raisedDay : null, title: "Alarms raised in the last 24 hours, cleared or not, by every source" },
-  ];
+  const clearedDay = list.filter((a) => a.cleared != null && now - a.cleared < DAY).length;
   const worst = SEVERITIES.find((s) => count[s] > 0);
-  const title = !heard.length
+  const aside = list.filter((a) => a.state === "set aside").length;
+  const head = !heard
     ? noneHeard(sources)
     : active.length
-      ? `${active.length} active ${active.length === 1 ? "alarm" : "alarms"}${worst ? `, the worst ${SEVERITY_LABEL[worst].toLowerCase()}` : ""}`
+      ? `${plural(active.length, "active alarm")}${worst ? `, highest severity: ${SEVERITY_LABEL[worst]}` : ""}`
       : "No active alarms";
-  const on = (st: NmsAlarm["state"][]) => active.filter((a) => st.includes(a.state)).length;
-  const aside = list.filter((a) => a.state === "set aside").length;
+  const lines = [
+    // an active alarm whose source does not say when it was raised has no age: said so, never "none"
+    oldest != null
+      ? `The oldest was raised ${dur((now - oldest) / 1000)} ago (${stamp(oldest)} ${zoneOf(oldest)}).${undated ? ` ${undated === 1 ? "1 other has" : `${undated} others have`} no raise time.` : ""}`
+      : active.length
+        ? "No raise time is available for the active alarms."
+        : "",
+    heard ? `Last 24 hours: ${raisedDay} raised, ${clearedDay} cleared.` : "",
+    aside ? `${plural(aside, "open problem")} marked as noise by TOSSI Agents ${aside === 1 ? "is" : "are"} not counted. Select All to see ${aside === 1 ? "it" : "them"}.` : "",
+  ].filter(Boolean);
   return (
-    <Console
-      label="Alarms at a glance"
-      title={title}
-      sub={`Every source's faults, worst first.${
-        aside ? ` Not counted: ${aside} open ${aside === 1 ? "problem" : "problems"} TOSSI Agents set aside as noise (Active and cleared lists ${aside === 1 ? "it" : "them"}).` : ""
-      }`}
-      side={
-        lost.length
-          ? lost.map((s) => `${s.name} ${s.token ? "refuses this browser's access token" : "not answering"}`).join(", ")
-          : heard.length
-            ? `${heard.length} of ${sources.length} sources answering`
-            : sources.some((s) => s.state === "reading")
-              ? "No source has answered yet"
-              : "No source answers this NMS"
-      }
-      counters={counters}
-    >
-      <ConBars
-        title="Raised and cleared per hour, last 24 h"
-        a={buckets(list.map((a) => a.raised), 24, 3600e3, now)}
-        aName="raised"
-        b={buckets(list.map((a) => a.cleared), 24, 3600e3, now)}
-        bName="cleared"
-      />
-      <ConShare
-        title="Active, by domain"
-        unit="active"
-        parts={DOMAINS.map((d) => ({ key: d, label: d === "Servers" ? "servers" : d, value: active.filter((a) => a.domain === d).length, tone: d === "Core" ? "teal" : d === "RAN" ? "info" : "idle" }))}
-      />
-      <ConShare
-        title="Active, who is on it"
-        unit="active"
-        parts={[
-          { key: "fixing", label: "agents fixing", value: on(["fixing"]), tone: "info" },
-          { key: "parked", label: "parked, no service impact", value: on(["parked"]), tone: "idle" },
-          { key: "you", label: "waits for you", value: on(["waits for you", "fix failed"]), tone: "attn" },
-          { key: "none", label: "no one recorded", value: on(["active"]), tone: "danger" },
-        ]}
-      />
-    </Console>
+    <section className={`t-alm-status is-${worst ?? (heard ? "clear" : "unknown")}`} aria-labelledby="alm-head">
+      <div className="t-alm-status__top">
+        <div className="t-alm-status__say">
+          <h2 id="alm-head" role="status">
+            {head}
+          </h2>
+          {lines.length > 0 && (
+            <p>
+              {lines.map((l) => (
+                <span key={l}>{l}</span>
+              ))}
+            </p>
+          )}
+        </div>
+        <ul className="t-alm-sources" aria-label="Alarm sources">
+          {sources.map((s) => {
+            const st = sourceState(s, noLink);
+            return (
+              <li key={s.name} className={`is-${st.tone}`}>
+                <i aria-hidden />
+                <span>
+                  <b>{s.name}</b>: {st.text}
+                  {s.at > 0 && s.state !== "none" ? `, updated ${clock(s.at)} ${zoneOf(s.at)}` : ""}
+                </span>
+                {SOURCE_READS[s.name] && <small>{SOURCE_READS[s.name]}</small>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="t-alm-tallies" role="group" aria-label="Severity">
+        {(["all", ...SEVERITIES] as const).map((s) => {
+          const n = tally(s);
+          return (
+            <button
+              key={s}
+              type="button"
+              className={`t-alm-tally is-${s}${sev === s ? " is-on" : ""}${n ? "" : " is-zero"}`}
+              aria-pressed={sev === s}
+              onClick={() => onSev(s)}
+              title={s === "all" ? "Show all severities" : `${SEVERITY_LABEL[s]}: ${SEVERITY_MEANS[s].toLowerCase()}`}
+            >
+              <span className="t-alm-tally__k">{s === "all" ? "All" : SEVERITY_LABEL[s]}</span>
+              {/* with no source heard, a severity none of the NMS's own alarms has is not known: "—", never 0 */}
+              <b>{heard || n ? n : "—"}</b>
+              <span className="t-alm-tally__m">{s === "all" ? "In this view" : SEVERITY_MEANS[s]}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
-// `noLink`: TOSSI Agents answer 503, the NMS has no link to them: not connected (AgentsOffline's rule), not an outage
-function Sources({ sources, noLink }: { sources: AlarmSource[]; noLink: boolean }) {
+/** the timeline column's head: raised per hour above the line (navy), cleared per hour below it (mint), last 24 h */
+function TimelineHead({ list, now }: { list: NmsAlarm[]; now: number }) {
+  const up = buckets(
+    list.map((a) => a.raised),
+    24,
+    3600e3,
+    now,
+  );
+  const down = buckets(
+    list.map((a) => a.cleared),
+    24,
+    3600e3,
+    now,
+  );
+  const max = Math.max(1, ...up, ...down);
+  const raised = up.reduce((s, x) => s + x, 0);
+  const cleared = down.reduce((s, x) => s + x, 0);
+  const H = 16;
+  const label = `Last 24 hours: ${raised} raised and ${cleared} cleared, at most ${max} in an hour`;
   return (
-    <ul className="t-alm-src" aria-label="Alarm sources">
-      {sources.map((s) => {
-        // a RAN backend answering 401 is up and needs this browser's access token (RAN overview asks for it), as its alarm
-        // row and the alarm bar say, never "not answering"
-        const st =
-          s.state === "none" && s.name === "TOSSI Agents" && noLink
-            ? { text: "not connected", tone: "idle" as Tone }
-            : s.token && (s.state === "none" || s.state === "lost")
-              ? { text: s.state === "lost" ? "refuses this browser's access token" : "needs its access token", tone: SOURCE_STATE[s.state].tone }
-              : SOURCE_STATE[s.state];
-        return (
-          <li key={s.name}>
-            <Pill tone={st.tone}>{s.name}</Pill>
-            <span className="t-faint">
-              {st.text}
-              {s.at > 0 && s.state !== "none" ? `, last read ${clock(s.at)} ${zoneOf(s.at)}` : ""}
-              {SOURCE_READS[s.name] ? ` · reports ${SOURCE_READS[s.name]}` : ""}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="t-alm-tlh" title={label}>
+      <span className="t-alm-tlh__t">Last 24 h</span>
+      <svg viewBox={`0 0 240 ${H * 2 + 1}`} preserveAspectRatio="none" role="img" aria-label={label}>
+        {up.map((n, i) => n > 0 && <rect key={`u${i}`} className="is-up" x={i * 10 + 1.5} width={7} y={H - (n / max) * H} height={(n / max) * H} />)}
+        {down.map((n, i) => n > 0 && <rect key={`d${i}`} className="is-down" x={i * 10 + 1.5} width={7} y={H + 1} height={(n / max) * H} />)}
+        <line x1="0" x2="240" y1={H + 0.5} y2={H + 0.5} />
+      </svg>
+      <span className="t-alm-tlh__k">
+        <span>
+          <i className="is-up" />
+          {raised} raised
+        </span>
+        <span>
+          <i className="is-down" />
+          {cleared} cleared
+        </span>
+      </span>
+    </div>
   );
 }
 
-// The filters are in the address (?view=history, ?sev=major, ?domain=RAN, in any case), so a link opens the list
-// filtered, a filter chosen here can be bookmarked or passed on, and a link followed while the page is open applies.
+/** one alarm's span on the shared 24-hour axis: raised to cleared, or to now while it is open */
+function Track({ a, now }: { a: NmsAlarm; now: number }) {
+  const t0 = now - DAY;
+  if (a.raised == null) return <span className="t-alm-track is-na">Time unknown</span>;
+  const end = a.cleared ?? now;
+  if (end < t0) return <span className="t-alm-track is-na">Older than 24 h</span>;
+  const from = Math.max(a.raised, t0);
+  const left = ((from - t0) / DAY) * 100;
+  const width = Math.max(0, ((end - from) / DAY) * 100);
+  const open = a.cleared == null && a.state !== "cleared";
+  const title = `Raised ${stamp(a.raised)}${open ? ", still open" : a.cleared != null ? `, cleared ${stamp(a.cleared)}` : ", cleared"} (${zoneOf(a.raised)})`;
+  return (
+    <span className="t-alm-track" title={title}>
+      <span
+        className={`t-alm-track__span is-${a.severity}${open ? " is-open" : ""}${a.raised < t0 ? " is-early" : ""}`}
+        style={{ left: `${left}%`, width: `${width}%` }}
+      />
+    </span>
+  );
+}
+
+// The filters are in the address (?view=, ?sev=, ?domain=, ?handling=, ?by=, ?sort=, ?group=, in any case), so a
+// link opens the list filtered, and a filter chosen here can be bookmarked or passed on. Old links (?view=history,
+// ?sev=major, ?domain=RAN) still work.
 const pick = <T extends string>(v: string | null, ok: readonly T[], dflt: T): T => ok.find((o) => o.toLowerCase() === v?.toLowerCase()) ?? dflt;
 
 function AlarmsView() {
@@ -188,35 +327,201 @@ function AlarmsView() {
   const now = useNow(5000);
   const router = useRouter();
   const params = useSearchParams();
-  const view = pick(params.get("view"), ["active", "history"] as const, "active");
+  const view = pick(params.get("view"), ["active", "cleared", "history"] as const, "active");
   const sev = pick(params.get("sev"), ["all", ...SEVERITIES] as const, "all");
   const dom = pick(params.get("domain"), ["all", ...DOMAINS] as const, "all");
+  const hSlug = pick(params.get("handling"), ["all", ...STATES.map((s) => STATE[s].slug)], "all");
+  const by = pick(params.get("by"), ["all", ...REPORTERS], "all");
+  // the view sets the order: what is open by severity, history by time
+  const sortDefault: Sort = view === "active" ? "severity" : "newest";
+  const sort = pick(params.get("sort"), ["severity", "newest"] as const, sortDefault);
+  const group = params.get("group") === "object";
   const [text, setText] = useState("");
+  const [open, setOpen] = useState("");
+  const [folded, setFolded] = useState<string[]>([]);
+
   const go = (q: URLSearchParams) => {
     const s = q.toString();
     router.replace(s ? `/alarms?${s}` : "/alarms", { scroll: false });
   };
-  const set = (key: "view" | "sev" | "domain", v: string, dflt: string) => {
+  const set = (key: string, v: string, dflt: string) => {
     const q = new URLSearchParams(params.toString());
     if (v === dflt) q.delete(key);
     else q.set(key, v);
+    // a sort chosen for one view is not carried to the next
+    if (key === "view") q.delete("sort");
+    // a handling the new view does not have is dropped
+    if (key === "view" && v === "cleared") q.delete("handling");
     go(q);
   };
-  // every severity and domain, no search; the view stays
+  // every filter off, no search; the view, sort and grouping stay
   const clear = () => {
     setText("");
-    go(new URLSearchParams(view === "history" ? { view } : {}));
+    const q = new URLSearchParams();
+    for (const k of ["view", "sort", "group"]) {
+      const v = params.get(k);
+      if (v) q.set(k, v);
+    }
+    go(q);
   };
 
-  const base = view === "active" ? active : list;
+  const base = view === "active" ? active : view === "cleared" ? list.filter((a) => a.state === "cleared") : list;
   const words = text.trim().toLowerCase();
-  const shown = base.filter(
-    (a) => (sev === "all" || a.severity === sev) && (dom === "all" || a.domain === dom) && (!words || `${a.problem} ${a.object} ${a.reporter}`.toLowerCase().includes(words)),
-  );
-  const sevCount = (s: SevF) => base.filter((a) => (s === "all" || a.severity === s) && (dom === "all" || a.domain === dom)).length;
-  const domCount = (d: DomF) => base.filter((a) => (d === "all" || a.domain === d) && (sev === "all" || a.severity === sev)).length;
+  type Key = "sev" | "dom" | "h" | "by" | "text";
+  const match = (a: NmsAlarm, except?: Key) =>
+    (except === "sev" || sev === "all" || a.severity === sev) &&
+    (except === "dom" || dom === "all" || a.domain === dom) &&
+    (except === "h" || hSlug === "all" || STATE[a.state].slug === hSlug) &&
+    (except === "by" || by === "all" || a.reporter === by) &&
+    (except === "text" ||
+      !words ||
+      `${a.problem} ${a.object} ${commas(a.object)} ${a.reporter} ${a.domain} ${STATE[a.state].text}`.toLowerCase().includes(words));
+  const shown = base.filter((a) => match(a));
+  const order = (xs: NmsAlarm[]) =>
+    sort === "newest" ? [...xs].sort((a, b) => (b.raised ?? 0) - (a.raised ?? 0) || RANK[a.severity] - RANK[b.severity]) : xs; // useAlarms gives worst first, then newest
+  const rows = order(shown);
+  const countIn = (k: Key, f: (a: NmsAlarm) => boolean) => base.filter((a) => match(a, k) && f(a)).length;
+  const tally = (s: "all" | AlarmSeverity) => countIn("sev", (a) => s === "all" || a.severity === s);
   const heard = sources.some((s) => s.state === "ok" || s.state === "lost");
+  const filtered = sev !== "all" || dom !== "all" || hSlug !== "all" || by !== "all" || !!words;
   const zone = zoneOf();
+  const handlingStates = view === "active" ? OPEN_STATES : view === "cleared" ? [] : STATES;
+
+  // grouped: one head per managed object, the worst object first; a storm on one object folds into one line
+  const groups = (() => {
+    if (!group) return [{ key: "", rows }];
+    const m = new Map<string, NmsAlarm[]>();
+    for (const a of rows) m.set(a.object, [...(m.get(a.object) ?? []), a]);
+    return Array.from(m, ([key, rs]) => ({ key, rows: rs })).sort(
+      (x, y) => Math.min(...x.rows.map((a) => RANK[a.severity])) - Math.min(...y.rows.map((a) => RANK[a.severity])) || y.rows.length - x.rows.length,
+    );
+  })();
+  const COLS = 6;
+  // a click anywhere on a row opens it, except on a link or a button inside it (those do their own thing)
+  const rowClick = (key: string) => (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    setOpen((x) => (x === key ? "" : key));
+  };
+
+  const row = (a: NmsAlarm) => {
+    const isOpen = open === a.key;
+    const id = `alm-${a.key}`;
+    const st = STATE[a.state];
+    const cleared = a.state === "cleared";
+    const path = a.href.split("?")[0];
+    return (
+      <Fragment key={a.key}>
+        <tr className={`t-alm-row${isOpen ? " is-open" : ""}${cleared ? " is-cleared" : ""}`} onClick={rowClick(a.key)}>
+          <td>
+            <SevBadge s={a.severity} />
+          </td>
+          <td className="t-alm-what">
+            <button type="button" className="t-alm-what__btn" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(isOpen ? "" : a.key)}>
+              <Icon.chevronDown size={14} className="t-alm-what__chev" />
+              <span>{commas(a.problem)}</span>
+            </button>
+            <span className="t-alm-what__sub">
+              {!group && <span className="t-mono">{commas(a.object)}</span>}
+              <span>
+                {a.reporter}
+                {a.count > 1 ? `, raised ${a.count} times` : ""}
+              </span>
+            </span>
+          </td>
+          <td>{a.domain}</td>
+          <td className="t-alm-when">
+            <span className="t-num" title={a.raised == null ? "Raise time unknown" : ago(new Date(a.raised).toISOString(), now)}>
+              {a.raised == null ? "—" : stamp(a.raised)}
+            </span>
+            <span className="t-alm-when__state">
+              {cleared ? (
+                <span
+                  className="t-alm-cleared"
+                  title={a.cleared != null && a.raised != null ? `Cleared after ${dur((a.cleared - a.raised) / 1000)}` : undefined}
+                >
+                  {a.cleared == null ? "Cleared" : `Cleared ${stamp(a.cleared)}`}
+                </span>
+              ) : a.raised == null ? (
+                <span className="t-faint">Open, start time unknown</span>
+              ) : (
+                `Open for ${dur((now - a.raised) / 1000)}`
+              )}
+            </span>
+          </td>
+          <td>
+            <span className={`t-alm-h is-${st.slug}`} title={st.means}>
+              <i aria-hidden />
+              {st.text}
+            </span>
+          </td>
+          <td className="t-alm-tl">
+            <Track a={a} now={now} />
+          </td>
+        </tr>
+        {isOpen && (
+          <tr className="t-alm-more" id={id}>
+            <td colSpan={COLS}>
+              <dl>
+                <div>
+                  <dt>Handling</dt>
+                  <dd>
+                    {st.text}. {st.means}.
+                  </dd>
+                </div>
+                <div>
+                  <dt>Severity</dt>
+                  <dd>
+                    {SEVERITY_LABEL[a.severity]}. {SEVERITY_MEANS[a.severity]}.
+                  </dd>
+                </div>
+                <div>
+                  <dt>Managed object</dt>
+                  <dd className="t-mono">{commas(a.object)}</dd>
+                </div>
+                <div>
+                  <dt>Domain</dt>
+                  <dd>{a.domain}</dd>
+                </div>
+                <div>
+                  <dt>Reported by</dt>
+                  <dd>{a.reporter}</dd>
+                </div>
+                <div>
+                  <dt>Raised</dt>
+                  <dd>
+                    {a.raised == null
+                      ? "Unknown"
+                      : `${stamp(a.raised)} ${zoneOf(a.raised)} (${ago(new Date(a.raised).toISOString(), now)})`}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{cleared ? "Cleared" : "Open for"}</dt>
+                  <dd>
+                    {cleared
+                      ? a.cleared == null
+                        ? "Unknown"
+                        : `${stamp(a.cleared)} ${zoneOf(a.cleared)}${a.raised != null ? ` (open for ${dur((a.cleared - a.raised) / 1000)})` : ""}`
+                      : a.raised == null
+                        ? "Unknown"
+                        : dur((now - a.raised) / 1000)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Times raised</dt>
+                  <dd>{a.count}</dd>
+                </div>
+              </dl>
+              <div className="t-alm-more__act">
+                <Link href={a.href} className="t-btn t-btn--sm">
+                  Go to {pageName(path) ?? "the source page"}
+                </Link>
+              </div>
+            </td>
+          </tr>
+        )}
+      </Fragment>
+    );
+  };
 
   return (
     <>
@@ -224,157 +529,218 @@ function AlarmsView() {
         title="Alarms"
         sub={
           <>
-            Active <Term t="Alarm">alarms</Term>, worst first.
+            Current and past <Term t="Alarm">alarms</Term> from across the network. Click an alarm to see its details.
           </>
         }
-      />
-      <AlarmsConsole {...alarms} now={now} />
-      <Card>
-        <CardHead
-          title={view === "active" ? "Active alarms" : "Active and cleared alarms"}
-          actions={
-            <button type="button" className="t-btn t-btn--sm" onClick={() => download(shown)} disabled={!shown.length} title="The rows shown, as a CSV file (times in UTC)">
-              <Icon.download size={15} />
-              Export CSV
-            </button>
-          }
-        />
-        <div className="t-card__body" style={{ paddingBottom: 0 }}>
-          <Sources sources={sources} noLink={noLink} />
-          <div className="t-alm-filters">
-            <Seg<View>
-              options={[
-                { value: "active", label: "Active" },
-                { value: "history", label: "Active and cleared" },
-              ]}
-              label="Which alarms"
-              value={view}
-              onChange={(v) => set("view", v, "active")}
-              counts={{ active: active.length, history: list.length }}
-            />
-            <Seg<SevF>
-              options={[{ value: "all", label: "Every severity" }, ...SEVERITIES.map((s) => ({ value: s, label: SEVERITY_LABEL[s] }))]}
-              label="Severity"
-              value={sev}
-              onChange={(v) => set("sev", v, "all")}
-              counts={Object.fromEntries((["all", ...SEVERITIES] as SevF[]).map((s) => [s, sevCount(s)]))}
-            />
-            <Seg<DomF>
-              options={[{ value: "all", label: "Every domain" }, ...DOMAINS.map((d) => ({ value: d, label: d }))]}
-              label="Domain"
-              value={dom}
-              onChange={(v) => set("domain", v, "all")}
-              counts={Object.fromEntries((["all", ...DOMAINS] as DomF[]).map((d) => [d, domCount(d)]))}
-            />
-            <input className="t-input t-alm-search" type="search" placeholder="Find a problem or an object" aria-label="Find a problem or an object" value={text} onChange={(e) => setText(e.target.value)} />
-          </div>
-        </div>
-        {shown.length === 0 ? (
-          <Empty
-            icon={heard ? "check" : "info"}
-            title={!heard ? noneHeard(sources) : base.length ? "No alarm matches" : view === "active" ? "No active alarms" : "No alarms on record"}
-            action={
-              heard && base.length ? (
-                <button type="button" className="t-btn" onClick={clear}>
-                  Show every alarm
-                </button>
-              ) : undefined
-            }
+        actions={
+          <button
+            type="button"
+            className="t-btn"
+            onClick={() => download(rows)}
+            disabled={!rows.length}
+            title="Download the alarms shown as a CSV file (times in UTC)"
           >
-            {!heard ? (
-              sources.some((s) => s.state === "reading") ? (
-                "No source has answered yet."
+            <Icon.download size={15} />
+            Export CSV
+          </button>
+        }
+      />
+      <Status {...alarms} noLink={noLink} now={now} tally={tally} sev={sev} onSev={(s) => set("sev", s, "all")} />
+      <div className="t-alm">
+        <nav className="t-alm-facets" aria-label="Filter the alarms">
+          <Facet
+            title="Show"
+            value={view}
+            onPick={(v) => set("view", v, "active")}
+            options={[
+              { value: "active", label: "Active", n: active.length },
+              {
+                value: "cleared",
+                label: "Cleared",
+                n: list.filter((a) => a.state === "cleared").length,
+              },
+              { value: "history", label: "All", n: list.length },
+            ]}
+          />
+          <Facet
+            title="Domain"
+            value={dom}
+            onPick={(v) => set("domain", v, "all")}
+            options={[
+              {
+                value: "all",
+                label: "All domains",
+                n: countIn("dom", () => true),
+              },
+              ...DOMAINS.map((d) => ({
+                value: d,
+                label: d,
+                n: countIn("dom", (a) => a.domain === d),
+              })),
+            ]}
+          />
+          {handlingStates.length > 0 && (
+            <Facet
+              title="Handling"
+              value={hSlug}
+              onPick={(v) => set("handling", v, "all")}
+              options={[
+                { value: "all", label: "All", n: countIn("h", () => true) },
+                ...handlingStates.map((s) => ({
+                  value: STATE[s].slug,
+                  label: STATE[s].text,
+                  n: countIn("h", (a) => a.state === s),
+                })),
+              ]}
+            />
+          )}
+          <Facet
+            title="Reported by"
+            value={by}
+            onPick={(v) => set("by", v, "all")}
+            options={[
+              {
+                value: "all",
+                label: "All sources",
+                n: countIn("by", () => true),
+              },
+              ...REPORTERS.map((r) => ({
+                value: r,
+                label: r === "NMS" ? "NMS (source not responding)" : r,
+                n: countIn("by", (a) => a.reporter === r),
+              })),
+            ]}
+          />
+          {filtered && (
+            <button type="button" className="t-alm-facets__clear" onClick={clear}>
+              Clear filters
+            </button>
+          )}
+        </nav>
+        <section className="t-alm-list" aria-label="Alarm list">
+          <div className="t-alm-bar">
+            <input
+              className="t-input t-alm-bar__search"
+              type="search"
+              placeholder="Search alarms"
+              aria-label="Search alarms by problem, object or source"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <label className="t-alm-bar__sort">
+              Sort
+              <select className="t-input" value={sort} onChange={(e) => set("sort", e.target.value, sortDefault)}>
+                <option value="severity">Severity</option>
+                <option value="newest">Newest first</option>
+              </select>
+            </label>
+            <label className="t-alm-bar__group">
+              <input type="checkbox" checked={group} onChange={(e) => set("group", e.target.checked ? "object" : "", "")} />
+              Group by object
+            </label>
+            <span className="t-alm-bar__n" aria-live="polite">
+              {rows.length === base.length ? plural(rows.length, "alarm") : `${rows.length} of ${base.length}`}
+            </span>
+          </div>
+          {rows.length === 0 ? (
+            <Empty
+              icon={heard ? "check" : "info"}
+              title={
+                !heard
+                  ? noneHeard(sources)
+                  : base.length
+                    ? "No matching alarms"
+                    : view === "active"
+                      ? "No active alarms"
+                      : view === "cleared"
+                        ? "No cleared alarms"
+                        : "No alarms yet"
+              }
+              action={
+                heard && base.length ? (
+                  <button type="button" className="t-btn" onClick={clear}>
+                    Clear filters
+                  </button>
+                ) : undefined
+              }
+            >
+              {!heard ? (
+                sources.some((s) => s.state === "reading") ? (
+                  "Waiting for the alarm sources to respond."
+                ) : (
+                  <>
+                    No alarm source is responding, so no alarms can be shown. Check <Link href="/ran/overview">RAN overview</Link>,{" "}
+                    <Link href="/agents">Agents</Link> and <Link href="/deploy">Deploy</Link>.
+                  </>
+                )
+              ) : base.length ? (
+                "No alarms match the current filters."
+              ) : view === "active" ? (
+                "There are no active alarms."
+              ) : view === "cleared" ? (
+                "No alarms have cleared yet."
               ) : (
-                <>
-                  No source answers, so alarms cannot be shown. See{" "}
-                  <Link href="/ran/overview">RAN overview</Link>, <Link href="/agents">Agents</Link> and <Link href="/deploy">Deploy</Link>.
-                </>
-              )
-            ) : base.length ? (
-              "No alarm has this severity, domain and text."
-            ) : view === "active" ? (
-              "No active alarm."
-            ) : (
-              "No source has raised an alarm since it started."
-            )}
-          </Empty>
-        ) : (
-          <Scroll>
-            <table className="t-table t-alm-table">
-              <thead>
-                <tr>
-                  <th>Severity</th>
-                  <th>Problem</th>
-                  <th>Managed object</th>
-                  <th>Domain</th>
-                  <th>Raised ({zone})</th>
-                  <th>{view === "active" ? "Active for" : `Cleared (${zone})`}</th>
-                  <th>State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((a) => (
-                  <tr key={a.key}>
-                    <td>
-                      <SevBadge s={a.severity} />
-                    </td>
-                    <td className="t-alm-problem">
-                      <Link href={a.href}>{a.problem}</Link>
-                      <span className="t-faint">
-                        {a.reporter}
-                        {a.count > 1 ? ` · raised ${a.count} times` : ""}
-                      </span>
-                    </td>
-                    <td className="t-mono t-alm-object">{a.object}</td>
-                    <td>{a.domain}</td>
-                    <td className="t-num" title={a.raised == null ? "The source does not say when" : ago(new Date(a.raised).toISOString(), now)}>
-                      {a.raised == null ? "—" : stamp(a.raised)}
-                    </td>
-                    <td className="t-num">
-                      {/* in the cleared list an active row says so, so its duration is never read as a time */}
-                      {a.state === "cleared" ? (
-                        a.cleared == null ? "Cleared" : stamp(a.cleared)
-                      ) : view === "active" ? (
-                        a.raised == null ? "—" : dur((now - a.raised) / 1000)
-                      ) : (
-                        <span className="t-faint">{a.raised == null ? "Not cleared" : `Active for ${dur((now - a.raised) / 1000)}`}</span>
-                      )}
-                    </td>
-                    <td>
-                      <span title={STATE[a.state].means}>
-                        <Pill tone={STATE[a.state].tone}>{STATE[a.state].text}</Pill>
-                      </span>
-                    </td>
+                "No alarms have been raised yet."
+              )}
+            </Empty>
+          ) : (
+            <div className="t-alm-scroll">
+              <table className="t-alm-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Alarm</th>
+                    <th scope="col">Domain</th>
+                    <th scope="col">Raised ({zone})</th>
+                    <th scope="col">Handling</th>
+                    <th scope="col" className="t-alm-tl">
+                      <TimelineHead list={list} now={now} />
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-        )}
-      </Card>
-      <Card bar="steel">
-        <CardHead title="How to read this list" />
-        <div className="t-card__body t-alm-legend">
-          <dl>
-            {SEVERITIES.map((s) => (
-              <div key={s}>
-                <dt>
-                  <SevBadge s={s} />
-                </dt>
-                <dd>{SEVERITY_MEANS[s]}.</dd>
-              </div>
-            ))}
-          </dl>
-          <p>
-            <Icon.info size={14} /> An alarm clears when its condition stops. One-off events are on <Link href="/ran/alarms">Alarms &amp; events</Link>.
+                </thead>
+                {groups.map((g) => {
+                  const isFolded = folded.includes(g.key);
+                  const worst = g.rows.reduce((w, a) => (RANK[a.severity] < RANK[w] ? a.severity : w), g.rows[0].severity);
+                  return (
+                    <tbody key={g.key || "all"}>
+                      {group && (
+                        <tr className="t-alm-group">
+                          <td colSpan={COLS}>
+                            <button
+                              type="button"
+                              aria-expanded={!isFolded}
+                              onClick={() => setFolded((f) => (isFolded ? f.filter((k) => k !== g.key) : [...f, g.key]))}
+                            >
+                              <Icon.chevronDown size={14} className="t-alm-group__chev" />
+                              <span className="t-mono">{commas(g.key)}</span>
+                              <span className="t-alm-group__n">
+                                {plural(g.rows.length, "alarm")} in {Array.from(new Set(g.rows.map((a) => a.domain))).join(" and ")}, highest severity:{" "}
+                                {SEVERITY_LABEL[worst]}
+                              </span>
+                            </button>
+                          </td>
+                        </tr>
+                      )}
+                      {!isFolded && g.rows.map(row)}
+                    </tbody>
+                  );
+                })}
+              </table>
+            </div>
+          )}
+          <p className="t-alm-note">
+            <Icon.info size={14} />
+            <span>
+              Alarms clear on their own when the problem stops. For one-off events, see <Link href="/ran/alarms">Alarms &amp; events</Link>.
+            </span>
           </p>
-        </div>
-      </Card>
+        </section>
+      </div>
     </>
   );
 }
 
-// ?view=history, ?sev=major and ?domain=RAN are read with useSearchParams, which needs a Suspense boundary
+// the filters are read with useSearchParams, which needs a Suspense boundary
 export default function AlarmsPage() {
   return (
     <Suspense fallback={null}>

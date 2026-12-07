@@ -6,13 +6,11 @@
 import Link from "next/link";
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/tossi/Icon";
-import { clock, zoneId, zoneOf } from "@/components/tossi/ui";
-import { RAN_SAMPLE, SAMPLE } from "@/utils/sample";
+import { clock } from "@/components/tossi/ui";
 
 // A page's console, on the logo's navy: what the page is about in one line, the numbers an operator watches (large
 // enough to read from across a room) and charts of the data behind them. The Overview's mission control is one, and
-// every section page opens with its own. Wall mode shows the page full screen, without the sidebar and top bar, for a
-// NOC display. Every number comes from data the page already reads: nothing here fetches.
+// every section page opens with its own (Wall mode, full screen for a NOC display, removed 2026-12-05). Every number comes from data the page already reads: nothing here fetches.
 
 export type ConTone = "ok" | "warn" | "danger" | "attn" | "none";
 export type ConCounter = {
@@ -109,12 +107,11 @@ function Clock() {
   return (
     <span className="t-con__clock" aria-hidden>
       <span className="t-con__time">{now ? clock(now) : " "}</span>
-      <span className="t-con__date">{now ? `${now.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: zoneId() })} · ${zoneOf(now)}` : " "}</span>
     </span>
   );
 }
 
-function Counter({ c }: { c: ConCounter }) {
+export function Counter({ c }: { c: ConCounter }) {
   const v = useCountUp(c.text ? null : c.value, c.decimals);
   const shown = c.text ?? (v === null ? null : fmt(v, c.decimals));
   const cls = `t-con__count is-${c.tone ?? "none"}${c.stale ? " is-stale" : ""}`;
@@ -355,7 +352,7 @@ export function ConCells({ title, cells, meta, wide, empty = "None yet" }: { tit
             );
           })}
           {bad.length > MAX_CELLS && <li className="t-con__more">and {fmt(bad.length - MAX_CELLS)} more</li>}
-          {fine > 0 && <li className="t-con__more">+{fmt(fine)} fine</li>}
+          {fine > 0 && <li className="t-con__more">and {fmt(fine)} OK</li>}
         </ul>
       )}
     </figure>
@@ -402,41 +399,6 @@ export function ConMeters({
   );
 }
 
-// full screen without the sidebar and top bar; Esc (or the button) leaves it
-function WallButton() {
-  const [wall, setWall] = useState(false);
-  useEffect(() => {
-    const sync = () => setWall(!!document.fullscreenElement);
-    // a page opened from a wall-mode counter is still full screen
-    sync();
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, []);
-  useEffect(() => {
-    document.documentElement.classList.toggle("t-wall", wall);
-    if (!wall) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.fullscreenElement && setWall(false);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.documentElement.classList.remove("t-wall");
-    };
-  }, [wall]);
-  const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else if (wall) setWall(false);
-    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => setWall(true));
-    else setWall(true);
-  };
-  const I = wall ? Icon.shrink : Icon.expand;
-  return (
-    <button type="button" className="t-con__wall" onClick={toggle} aria-pressed={wall} title={wall ? "Leave wall mode (Esc)" : "Full screen for a NOC display"}>
-      <I size={16} />
-      {wall ? "Exit wall mode" : "Wall mode"}
-    </button>
-  );
-}
-
 export function Console({
   label,
   title,
@@ -445,7 +407,6 @@ export function Console({
   counters,
   children,
   className = "",
-  ran = false,
 }: {
   label: string;
   /** one line: the state of what the page is about (a heading, or the Overview's verdict) */
@@ -457,8 +418,6 @@ export function Console({
   /** the charts: ConBars, ConLine, ConShare, ConCells, ConMeters */
   children?: ReactNode;
   className?: string;
-  /** a TOSSI RAN page's console: its data is sample only when TOSSI RAN is (a sample build may use a live RAN) */
-  ran?: boolean;
 }) {
   const shownCounters = pickCounters(counters);
   return (
@@ -470,14 +429,7 @@ export function Console({
         </div>
         <div className="t-con__side">
           <Clock />
-          {SAMPLE && (!ran || RAN_SAMPLE) && (
-            <span className="t-con__sample" title="Sample data, not a live network">
-              <Icon.info size={13} />
-              Sample data
-            </span>
-          )}
           {side && <span className="t-con__fresh">{side}</span>}
-          <WallButton />
         </div>
       </div>
       {shownCounters.length > 0 && (

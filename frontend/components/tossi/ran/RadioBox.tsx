@@ -45,7 +45,7 @@ export function RadioBox({ needs, admin, why }: { needs?: string[]; admin: boole
         </div>
       ))}
       <div className="t-row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <input className="t-input" style={{ width: 150 }} placeholder="node (Readiness shows it)" title="The node of the server selected for TossiRAN" value={node} onChange={(e) => setNode(e.target.value)} aria-label="Node" />
+        <input className="t-input" style={{ width: 150 }} placeholder="node (Readiness shows it)" title="The node of the server selected for TOSSI RAN" value={node} onChange={(e) => setNode(e.target.value)} aria-label="Node" />
         <input className="t-input t-mono" style={{ width: 190 }} placeholder="DU MAC 00:11:22:33:44:55" value={du} onChange={(e) => setDu(e.target.value)} aria-label="DU MAC" />
         <button type="button" className="t-btn t-btn--sm" disabled={!admin || !node.trim() || !du.trim()} title={admin ? "Keep this node's DU MAC" : why} onClick={save}>
           Keep

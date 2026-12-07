@@ -140,7 +140,7 @@ export function Datalake() {
           </Empty>
         ) : !shown.length ? (
           <Empty icon="dataset" title={q.data ? (all.length ? "No file matches" : "No files yet") : "Reading the data lake…"}>
-            {q.data && !all.length && "Deploy any TossiRAN stack: its pods' logs and data files appear here within a minute."}
+            {q.data && !all.length && "Deploy any TOSSI RAN stack: its pods' logs and data files appear here within a minute."}
           </Empty>
         ) : (
           <Scroll>
@@ -190,7 +190,7 @@ export function Datalake() {
           </Scroll>
         )}
       </Card>
-      {open && <PreviewDrawer d={open} onClose={() => setOpen(null)} onTrain={() => router.push(`/ai-studio?view=training&ds=${encodeURIComponent(open.id)}`)} />}
+      {open && <PreviewDrawer d={open} onClose={() => setOpen(null)} onTrain={() => router.push(`/ran/ai-studio?view=training&ds=${encodeURIComponent(open.id)}`)} />}
       {drop && (
         <ConfirmBox
           question={`Delete run ${drop.release} · ${stamp(runTime(drop))}?`}

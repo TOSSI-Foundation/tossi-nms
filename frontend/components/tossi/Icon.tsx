@@ -31,6 +31,7 @@ function svg(path: ReactNode, sw = 1.7) {
 
 // Glyphs follow the TOSSI testbed icon set (24px grid, 1.7 stroke).
 const Line = {
+  menu: svg(<path d="M4 7h16M4 12h16M4 17h16" />),
   overview: svg(<><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" /></>),
   slices: svg(<><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5V12l6.5 5.2" /><path d="M12 12L4.6 16.2" /></>),
   download: svg(<><path d="M12 4v11" /><path d="M7.5 10.5 12 15l4.5-4.5" /><path d="M5 19.5h14" /></>),
@@ -74,7 +75,7 @@ const Line = {
   cpu: svg(<><rect x="6.5" y="6.5" width="11" height="11" rx="2.4" /><path d="M9.5 3.5v2M14.5 3.5v2M9.5 18.5v2M14.5 18.5v2M3.5 9.5h2M3.5 14.5h2M18.5 9.5h2M18.5 14.5h2" /><circle cx="12" cy="12" r="2.2" /></>),
   core: svg(<><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></>),
   radio: svg(<><path d="M12 10v10M8 20l4-10 4 10M6.5 8a7 7 0 0111 0M4 5.5a11 11 0 0116 0" /></>, 1.8),
-  // a radio tower sending to both sides: TossiRAN (the radio network as a whole)
+  // a radio tower sending to both sides: TOSSI RAN (the radio network as a whole)
   tower: svg(<><path d="M12 9.6L8 20.5M12 9.6l4 10.9M9.4 16.6h5.2" /><circle cx="12" cy="7.6" r="1.7" /><path d="M8.6 4.6a4.9 4.9 0 000 6M15.4 4.6a4.9 4.9 0 010 6M6 2.6a8.3 8.3 0 000 10M18 2.6a8.3 8.3 0 010 10" /></>, 1.8),
   // a sector antenna on its mast: RAN cells
   cell: svg(<><path d="M12 11.5L5.2 5a9.6 9.6 0 0113.6 0z" /><path d="M12 11.5v9M8.5 20.5h7" /></>),
@@ -86,6 +87,7 @@ const Line = {
   logs: svg(<><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4" /></>),
   coordinator: svg(<><circle cx="12" cy="12" r="3.2" /><circle cx="12" cy="12" r="8.4" /><path d="M12 3.6v3.2M12 17.2v3.2M3.6 12h3.2M17.2 12h3.2" /></>, 1.6),
   link: svg(<><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></>),
+  topology: svg(<><rect x="3" y="3.5" width="6" height="5" rx="1.2" /><rect x="15" y="3.5" width="6" height="5" rx="1.2" /><rect x="9" y="15.5" width="6" height="5" rx="1.2" /><path d="M9 6h6M6 8.5v3.5h12V8.5M12 12v3.5" /></>),
   search: svg(<><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>, 1.9),
   send: svg(<><path d="M4 12l16-7.5L13.5 20l-2.5-6.5z" /><path d="M11 13.5l9-9" /></>),
   info: svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.2v.1" /></>, 1.9),

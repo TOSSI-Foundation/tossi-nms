@@ -13,6 +13,11 @@ import type { Flavours, Job, Registrations, ServerLook, Servers, Status, Targets
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/deploy" }));
 jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
+// a string render runs no effects: the deploy windows start as read (in a browser an effect reads them first), as SmoDeploy.test does
+jest.mock("@/components/tossi/deploy/windows", () => {
+  const real = jest.requireActual("@/components/tossi/deploy/windows");
+  return { ...real, useDeployWindows: (page: string) => ({ ...real.useDeployWindows(page), ready: true }) };
+});
 
 const mockE2: { data: unknown; isError: boolean; error: Error | null; errorUpdatedAt: number; dataUpdatedAt: number } = { data: undefined, isError: false, error: null, errorUpdatedAt: 0, dataUpdatedAt: 1 };
 const mockCluster: { view: PlatformView | undefined; error: Error | null } = { view: undefined, error: null };
@@ -51,7 +56,7 @@ const STATUS: Status = {
   problems: [], release: "m-release", sha: FLAVOURS.sha, ports: PORTS, a1_ok: true, smo_url: "http://192.168.1.114:8097", registration: REG,
 };
 const JOB: Job = {
-  id: "20261120102417-026dd7", action: "deploy", flavour: "m-release", target: "host", user: "claude", state: "ok", rc: 0, started: 1000, ended: 1281,
+  id: "20261120102417-026dd7", action: "deploy", flavour: "m-release", target: "host", user: "admin", state: "ok", rc: 0, started: 1000, ended: 1281,
   steps: [{ label: "Check host", state: "done" }, { label: "Install the RIC (attempt 1 of 2)", state: "done" }], log: "== Check host\n  ok  Kubernetes\nThe RIC is up\n", offset: 40,
 };
 
@@ -74,10 +79,10 @@ const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "
 describe("Deploy", () => {
   it("has the four steps, a card per server, and says what is recommended and what shares with the RAN", () => {
     const t = text(page(<RicDeploy />));
-    for (const s of ["1 · Where to install it", "2 · What it installs", "3 · Is the server ready?", "4 · Deploy", "Job"]) expect(t).toContain(s);
+    for (const s of ["Step 1: Where to install it", "Step 2: What it installs", "Step 3: Is the server ready?", "Step 4: Deploy", "Job"]) expect(t).toContain(s);
     expect(t).toContain("this server");
-    expect(t).toContain("Shared cluster · allowed, checked");
-    expect(t).toContain("Recommended · a dedicated server, the agent installs Kubernetes");
+    expect(t).toContain("Shared cluster: allowed, and checked");
+    expect(t).toContain("Recommended: a dedicated server; the agent installs Kubernetes");
     expect(t).toContain("Shares with the RAN");
   });
   it("shows what the RIC adds to a shared cluster before anything is deployed", () => {
@@ -119,7 +124,8 @@ describe("Deploy", () => {
   });
   it("puts the page's own tabs under the heading when it is the Deploy page's tab", () => {
     const t = text(page(<RicDeploy tabs={<span>TABS-HERE</span>} />));
-    expect(t).toContain("Deploy the Near-RT RIC in four steps. TABS-HERE");
+    // the heading (and its Start a new deploy button), then the tabs, before anything else on the page
+    expect(t).toMatch(/Deploy the Near-RT RIC in four steps\. (Start a new deploy )?TABS-HERE /);
   });
   it("is an empty page, not an error, before anything is deployed", () => {
     const t = text(page(<RicDeploy />, { status: { ...STATUS, phase: "idle", deployed: false, namespaces: [], components: [], registration: null }, jobs: [] }));
@@ -133,7 +139,7 @@ describe("Overview and Components", () => {
   it("shows the state, the registration, the links and the components", () => {
     const t = text(page(<RicOverview />));
     expect(t).toContain("Near-RT RIC");
-    expect(t).toContain("Running");
+    expect(t).toContain("The Near-RT RIC is running");
     expect(t).toContain("What the SMO reads");
     expect(t).toContain("http://192.168.1.114:32180/appmgr/ric/v1/health/ready");
     expect(t).toContain("Components");
@@ -148,7 +154,7 @@ describe("Overview and Components", () => {
     expect(t).toContain("2 of 2 components up");
     expect(t).toContain("deployment-ricplt-appmgr");
     expect(t).toContain("ricplt");
-    expect(t).toContain("2 of 2 up");
+    expect(t).toContain("2 of 2 pods running");
   });
   it("says what is wrong when the agent has a problem: the failed pod in words and the choices", () => {
     const st: Status = { ...STATUS, phase: "partial", can_accept: true, components: [{ name: "deployment-ricplt-submgr", namespace: "ricplt", up: 0, total: 1, state: "failed" }],
@@ -182,7 +188,9 @@ describe("A RIC this agent did not install", () => {
     const t = text(html);
     expect(t).toContain("A RIC is here that this agent did not install");
     expect(t).toContain("A Near-RT RIC runs here that this agent did not install.");
-    expect(t).toContain("deployment-ricplt-appmgr");
+    // a tile shows the component's name ("App Manager"); its Kubernetes name is in its tooltip
+    expect(t).toContain("App Manager");
+    expect(html).toContain("deployment-ricplt-appmgr");
     expect(t).not.toContain("No RIC deployed by this agent here");
     for (const b of ["Reinstall", "Keep it as it is", "Stop the RIC"]) expect(t).not.toContain(b);
   });
@@ -209,7 +217,7 @@ describe("Without the deploy agent", () => {
     expect(t).toContain("Live from the cluster");
     expect(html).toContain('aria-label="Read from the cluster. The Near-RT RIC deploy agent is not answering');
     expect(html).toContain("t-src t-src--cluster");
-    expect(t).toContain("Running");
+    expect(t).toContain("The Near-RT RIC is running");
     expect(t).toContain("2 of 2");
     expect(t).not.toContain("What the SMO reads");
     expect(html).not.toContain("<select");
@@ -217,13 +225,13 @@ describe("Without the deploy agent", () => {
   it("lists the namespaces present on the Components page", () => {
     const t = text(page(<RicComponents />, { down: true }));
     expect(t).toContain("deployment-ricplt-e2term-alpha");
-    expect(t).toContain("2 of 2 up");
+    expect(t).toContain("2 of 2 pods running");
   });
-  it("shows no state banner when everything is up, and a slim one otherwise", () => {
+  it("shows no state section when everything is up, and one that says what is wrong otherwise", () => {
     const banner = (st: Status) => renderToString(<QueryClientProvider client={new QueryClient()}><StateBanner status={st} /></QueryClientProvider>);
     expect(banner({ ...STATUS, phase: "healthy" })).toBe("");
     const html = banner({ ...STATUS, phase: "failing", reason: "boom" });
-    expect(html).toContain("t-banner--slim");
+    expect(html).toContain("t-smo-state is-failing");
     expect(html).toContain("Failing: boom");
   });
   it("shows the agent's data, not the cluster's, when the agent answers", () => {
@@ -266,7 +274,7 @@ describe("E2 nodes", () => {
     mockE2.data = local;
     const t = text(page(<RicE2Nodes />, { targets: { targets: ["host", "ran-seven"], selected: "ran-seven" }, e2: agent }));
     expect(t).toContain("gNB 001-001/00019b");
-    expect(t).toContain("CU-CP : connected");
+    expect(t).toContain("CU-CP: connected");
     expect(t).not.toContain("002-002/0000aa");
   });
   it("uses the agent's answer when the local cluster has no E2 manager or fails", () => {

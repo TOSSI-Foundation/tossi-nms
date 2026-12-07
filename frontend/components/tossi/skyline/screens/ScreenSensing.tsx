@@ -50,7 +50,7 @@ const STATUS_TONE: Record<TruthStatus, { fg: string; bg: string; label: string; 
   'multipath only': { fg: '#A56C08', bg: '#FBF1D6', label: 'multipath only', why: 'Its direct echo is too weak; what reaches the gNB comes over a longer path, at the wrong range.' },
   'removed by clutter filter': { fg: '#5B6E77', bg: '#EEF3F4', label: 'removed with the static scene', why: 'Its radial speed is so low that removing the static scene removed it too.' },
   'no echo': { fg: '#5B6E77', bg: '#EEF3F4', label: 'no echo', why: 'No echo path reached the gNB within the scene\u2019s bounce limit (max depth), diffracted and diffuse ones included: hidden by buildings at that depth. Raising the bounce limit may find one.' },
-  'not detected': { fg: '#5B6E77', bg: '#EEF3F4', label: 'not detected', why: 'A background mover the radar did not pick up.' },
+  'not detected': { fg: '#5B6E77', bg: '#EEF3F4', label: 'not detected', why: 'A background mover the radar did not detect.' },
 }
 const PANEL_LABEL = { own: '', '1x4': 'hypothetical 1×4 (azimuth only)', '1x8': 'hypothetical 1×8 (azimuth only)', '4x4': 'hypothetical 4×4 (azimuth + elevation, positions; slow)' } as const
 
@@ -95,7 +95,7 @@ type SenseTab = 'map' | 'charts' | 'comm' | 'logs'
 const SENSE_TABS: [SenseTab, string][] = [['map', 'Map View'], ['charts', 'Charts'], ['comm', 'Communication'], ['logs', 'Logs']]
 // The full-page tabs: their parts as cards, side by side where the screen is wide enough.
 const GRID: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(440px, 1fr))', gap: 14, alignItems: 'start' }
-const CARD: React.CSSProperties = { ...GLASS, borderRadius: 12, padding: '12px 14px', minWidth: 0 }
+const CARD: React.CSSProperties = { ...GLASS, borderRadius: 3, padding: '12px 14px', minWidth: 0 }
 
 /** A chart card's header: title, a short subtitle, and controls on the right. */
 function CardHead({ title, sub, right }: { title: string; sub?: React.ReactNode; right?: React.ReactNode }) {
@@ -749,7 +749,7 @@ export function ScreenSensing() {
 
   const panelStyle: React.CSSProperties = {
     position: 'absolute', top: PANEL_INSET, right: PANEL_INSET, bottom: PANEL_INSET,
-    width: PANEL_W, overflowY: 'auto', overflowX: 'hidden', borderRadius: 14,
+    width: PANEL_W, overflowY: 'auto', overflowX: 'hidden', borderRadius: 3,
     transform: panelFolded ? `translateX(calc(100% + ${PANEL_INSET * 2}px))` : 'none',
     transition: 'transform .22s ease', pointerEvents: panelFolded ? 'none' : 'auto',
     background: T.panel, backdropFilter: 'blur(16px) saturate(160%)',
@@ -794,7 +794,7 @@ export function ScreenSensing() {
               <CardHead title="Job messages" right={rawMsgs.length ? <span style={{ fontSize: 12, fontWeight: 650, color: T.mut }}>{rawMsgs.length}</span> : undefined} />
               {rawMsgs.length === 0 ? <Hint>No job in this session yet.</Hint> : (
                 <div style={{ maxHeight: 360, overflow: 'auto', background: '#0E1A20', borderRadius: 10, padding: '10px 14px',
-                              fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, lineHeight: 1.55 }}>
+                              fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.55 }}>
                   {rawMsgs.map((m, i) => (
                     <div key={i} style={{ display: 'flex', gap: 12, color: m.bad ? '#FF9A9A' : '#CFE3E8' }}>
                       <span style={{ flex: '0 0 auto', color: '#7E9AA3' }}>{new Date(m.t).toLocaleTimeString()}</span>
@@ -810,7 +810,7 @@ export function ScreenSensing() {
               <CardHead title="Process log" right={jobLog.length ? <span style={{ fontSize: 12, fontWeight: 650, color: T.mut }}>{jobLog.length} lines{busy || commBusy || sensBusy ? ' · running' : ''}</span> : undefined} />
               {jobLog.length === 0 ? <Hint>No job in this session yet.</Hint> : (
                 <pre style={{ margin: 0, maxHeight: 520, overflow: 'auto', background: '#0E1A20', color: '#CFE3E8', borderRadius: 10,
-                              padding: '12px 14px', fontSize: 12, lineHeight: 1.5, fontFamily: "'IBM Plex Mono', monospace", whiteSpace: 'pre-wrap' }}>
+                              padding: '12px 14px', fontSize: 12, lineHeight: 1.5, fontFamily: "var(--font-mono)", whiteSpace: 'pre-wrap' }}>
                   {jobLog.join(String.fromCharCode(10))}
                 </pre>
               )}
@@ -1089,7 +1089,7 @@ export function ScreenSensing() {
         )}
         {tab === 'map' && result && !panelFolded && legendOpen && (
           <div data-map-legend style={{ position: 'absolute', zIndex: 2, right: PANEL_W + PANEL_INSET * 2 + 8, top: 16, width: 236,
-                                        background: 'rgba(255,255,255,.95)', border: '1px solid rgba(226,233,234,.95)', borderRadius: 12,
+                                        background: 'rgba(255,255,255,.95)', border: '1px solid rgba(226,233,234,.95)', borderRadius: 3,
                                         boxShadow: '0 6px 18px rgba(24,52,66,.12)', padding: '9px 11px', fontSize: 11.5, fontWeight: 650, color: T.ink }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: 5 }}>
               <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '.5px', color: T.mut, flex: 1 }}>ON THE MAP</span>
@@ -1196,7 +1196,7 @@ export function ScreenSensing() {
                 </div>
                 <div data-run-length style={{ marginTop: 8, borderRadius: 10, padding: '8px 10px', background: '#F4F8F9' }}>
                   <div style={{ fontSize: 12, fontWeight: 650, color: T.ink }}>
-                    The run watches for <b>{span.toFixed(0)} s</b>
+                    Run duration: <b>{span.toFixed(0)} s</b>
                   </div>
                   {flights.map((f) => {
                     const tone = f.share == null || f.share >= 0.9 ? '#0B6B4A' : f.share >= 0.25 ? T.ink : '#8A5B0B'
@@ -1218,7 +1218,7 @@ export function ScreenSensing() {
 
                 </Section>
                 {preflight.length > 0 && (
-                  <Section n={3} title="Before you run" open={radarStep === 'checks'} onToggle={() => openRadarStep('checks')}
+                  <Section n={3} title="Pre-run checks" open={radarStep === 'checks'} onToggle={() => openRadarStep('checks')}
                     hint={`${preflight.length} to check`} summary={`${preflight.length} to check`}>
                 {/* ---------------- what would spoil it */}
                 {preflight.length > 0 && (
@@ -1313,11 +1313,11 @@ export function ScreenSensing() {
             )}
             {(busy || commBusy || sensBusy) && (
               <div data-run-progress style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                <Bar share={(jobPct ?? 0) / 100} color="#0E7C86" />
+                <Bar share={(jobPct ?? 0) / 100} color="#3B6B8C" />
                 <span style={{ fontSize: 11.5, fontWeight: 800, minWidth: 34, textAlign: 'right' }}>{jobPct != null ? `${Math.round(jobPct)}%` : '…'}</span>
               </div>
             )}
-            <div data-activity style={{ marginTop: 14, background: '#fff', border: '1px solid #E3EBED', borderRadius: 12, padding: '11px 13px' }}>
+            <div data-activity style={{ marginTop: 14, background: '#fff', border: '1px solid #E3EBED', borderRadius: 3, padding: '11px 13px' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
                 <span style={{ fontSize: 13.5, fontWeight: 800, color: T.ink }}>Highlights</span>
                 <span style={{ fontSize: 11.5, fontWeight: 650, color: T.mut }}>{busy ? 'running' : activity.length ? `${activity.length} step${activity.length === 1 ? '' : 's'}` : ''}</span>

@@ -4,7 +4,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Card, CardHead, Field, Kv, Pill } from "@/components/tossi/ui";
+import { Field } from "@/components/tossi/ui";
+import { State } from "@/components/tossi/Summary";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { opsApi, useOpsRefresh, type OpsStatus } from "@/utils/smo/ops-api";
 
@@ -45,30 +46,40 @@ export function ModelCard({ s, admin, why }: { s: OpsStatus | undefined; admin: 
     }
   };
   return (
-    <Card>
-      <CardHead title="The model" meta="debugs what the rules do not know, and proposes or makes the fix the autonomy level allows (an OpenAI-compatible server)" />
-      <div className="t-card__body t-stack" style={{ gap: 12 }}>
-        <Kv
-          rows={[
-            ["In use", m.configured ? <Pill tone={m.breaker_open ? "warn" : "ok"}>{m.breaker_open ? "Not answering just now" : "Ready"}</Pill> : <Pill tone="idle">None set</Pill>],
-            ["Where it comes from", m.configured ? m.source : "—"],
-            ...(m.configured ? ([["Model", <span key="m" className="t-mono">{`${m.model}${m.base_url ? ` at ${m.base_url}` : ""}`}</span>], ["Key", m.key_set ? `set ${m.key_hint ?? ""}` : "none"]] as [string, ReactNode][]) : []),
-          ]}
-        />
-        {!m.configured && <div className="t-faint">With no model the agent still watches and announces known fixes; for anything it does not know it asks you with what it found.</div>}
-        <div className="t-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-          <Field label="Address" hint="an OpenAI-compatible server (vLLM, Ollama, llama.cpp…), for example http://host:8084/v1">
+    <section className="t-core-sec" aria-labelledby="ops-model-h">
+      <div className="t-core-sec__head">
+        <h2 id="ops-model-h">The model</h2>
+        <p>It looks into what the rules do not know, and proposes or makes the fix the autonomy level allows. An OpenAI-compatible server.</p>
+      </div>
+      <dl className="t-o1-facts">
+        {(
+          [
+            ["In use", m.configured ? <State tone={m.breaker_open ? "warn" : "ok"}>{m.breaker_open ? "Not responding" : "Ready"}</State> : <State tone="idle">None set</State>],
+            ["Where it comes from", m.configured ? m.source.replace(/^./, (x) => x.toUpperCase()) : "—"],
+            ...(m.configured ? ([["Model", <span key="m" className="t-mono">{`${m.model}${m.base_url ? ` at ${m.base_url}` : ""}`}</span>], ["Key", m.key_set ? `Set ${m.key_hint ?? ""}` : "None"]] as [string, ReactNode][]) : []),
+          ] as [string, ReactNode][]
+        ).map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="t-core-sec__body t-ops-model">
+        {!m.configured && <p className="t-ops-quiet">Without a model the agent still monitors and announces known fixes; for unknown faults it asks the operator and reports its findings.</p>}
+        <div className="t-ops-model__grid">
+          <Field label="Address" hint="An OpenAI-compatible server (vLLM, Ollama, llama.cpp), for example http://host:8084/v1">
             <input className="t-input t-mono" value={baseUrl} disabled={!admin} onChange={(e) => setBaseUrl(e.target.value)} />
           </Field>
           <Field label="Model">
             <input className="t-input t-mono" value={model} disabled={!admin} onChange={(e) => setModel(e.target.value)} />
           </Field>
-          <Field label="API key" hint={own && m.key_set ? "empty keeps the key it has" : undefined}>
+          <Field label="API key" hint={own && m.key_set ? "Empty keeps the key it has" : undefined}>
             <input className="t-input t-mono" type="password" autoComplete="off" value={key} disabled={!admin} onChange={(e) => setKey(e.target.value)} />
           </Field>
         </div>
-        {!admin && <div className="t-faint">{why}</div>}
-        <div className="t-row" style={{ gap: 8, flexWrap: "wrap" }}>
+        {!admin && <p className="t-ops-quiet">{why}</p>}
+        <div className="t-ops-ask__act">
           <button type="button" className="t-btn t-btn--sm t-btn--primary" disabled={!admin || busy} onClick={() => call("/llm", { base_url: baseUrl, model, ...(key ? { api_key: key } : {}) }, "Saved")}>
             Save
           </button>
@@ -79,9 +90,9 @@ export function ModelCard({ s, admin, why }: { s: OpsStatus | undefined; admin: 
             Clear
           </button>
         </div>
-        {note && <div className="t-faint">{note}</div>}
+        {note && <p className="t-ops-quiet">{note}</p>}
         <ErrLine text={err} />
       </div>
-    </Card>
+    </section>
   );
 }

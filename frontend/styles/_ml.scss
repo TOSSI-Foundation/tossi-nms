@@ -41,7 +41,7 @@
 
 /* a framed list or table inside a drawer: one border, rows split by dividers */
 .t-ml-frame {
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
 }
@@ -52,7 +52,7 @@
   justify-content: center;
   gap: 8px;
   padding: 40px 16px;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--text-muted);
 }
@@ -103,7 +103,7 @@
   background: transparent;
   box-shadow: none;
   font-family: var(--font-sans);
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   color: var(--ink);
@@ -217,7 +217,7 @@
 
 /* a running run that stopped reporting: a status, so in the warning colour */
 .t-ml-silent {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--warn-fg);
@@ -233,7 +233,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--ink);
 }
@@ -256,7 +256,7 @@
   place-items: center;
   border-radius: var(--radius-md);
   background: var(--surface-muted);
-  font-size: 14.5px;
+  font-size: 13px;
   color: var(--text-faint);
 }
 /* one row high even when empty, so a chart with a legend and one without, side by side, keep their axes level */
@@ -355,7 +355,7 @@
   z-index: 2;
   min-width: 156px;
   padding: 8px 10px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-overlay);
@@ -377,7 +377,7 @@
     margin-top: 2px;
   }
   b {
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
@@ -393,7 +393,7 @@
   display: grid;
   gap: 8px;
   padding: 12px 16px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }
 .t-ml-runprog__line {
@@ -401,7 +401,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
 }
 .t-ml-runprog__left {
@@ -421,9 +421,9 @@
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   .t-pill {
     flex: 0 0 auto;
@@ -465,7 +465,7 @@
   dd {
     margin: 0 !important;
     padding: 0 !important;
-    font-size: 14.5px;
+    font-size: 13px;
     line-height: 18px;
   }
   dt {
@@ -503,7 +503,7 @@
     font-weight: 500 !important;
   }
   td {
-    font-size: 14.5px;
+    font-size: 13px;
   }
   .t-ml-sample__text {
     white-space: normal;
@@ -543,7 +543,7 @@
 }
 .t-ml-list__title {
   display: block;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
 }
@@ -558,14 +558,14 @@
   margin: -4px 0 16px;
 }
 .t-ml-model-head__name {
-  font-size: 17.5px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 24px;
   color: var(--heading);
 }
 .t-ml-model-head__text {
   flex-basis: 100%;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--text-muted);
 }
@@ -578,10 +578,10 @@
   gap: 8px 12px;
   margin: -4px 0 16px;
   padding: 10px 16px;
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--ink);
   > svg {
@@ -623,7 +623,7 @@
 }
 .t-ml-decision__text {
   max-width: 80ch;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--ink);
 }
@@ -641,7 +641,7 @@
   min-width: 0;
 }
 .t-ml-delta__label {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--text-muted);
@@ -650,21 +650,21 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--text-muted);
   svg {
     color: var(--text-faint);
   }
   b {
-    font-size: 17.5px;
+    font-size: 16px;
     font-weight: 600;
     line-height: 24px;
     color: var(--ink);
   }
 }
 .t-ml-delta__sub {
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--text-muted);
 }
@@ -679,7 +679,7 @@
 }
 .t-ml-decision__why {
   margin-right: auto;
-  font-size: 14.5px;
+  font-size: 13px;
   line-height: 18px;
 }
 
@@ -700,7 +700,7 @@
     padding: 10px 12px 10px 16px !important;
     background: var(--surface);
     border-bottom: 1px solid var(--divider) !important;
-    font-size: 15.5px !important;
+    font-size: 14px !important;
     font-weight: 500 !important;
     color: var(--ink) !important;
     white-space: normal;
@@ -711,7 +711,7 @@
   }
   tfoot th,
   tfoot td {
-    border-top: 1.5px solid var(--border) !important;
+    border-top: 1px solid var(--border) !important;
     border-bottom: 0 !important;
   }
   td.is-cand,
@@ -732,7 +732,7 @@
   gap: 8px;
   padding: 12px 16px;
   border-top: 1px solid var(--divider);
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--text-muted);
   > svg {
@@ -752,12 +752,12 @@
   min-height: 24px;
 }
 .t-ml-vhead__name {
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   color: var(--ink);
   &.t-mono {
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 500;
   }
 }
@@ -781,7 +781,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
   color: var(--ink);
@@ -841,7 +841,7 @@ tfoot .t-ml-gate__delta {
 }
 .t-ml-db__label {
   display: grid;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
   color: var(--ink);
@@ -906,7 +906,7 @@ tfoot .t-ml-gate__delta {
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   svg {
     color: var(--text-faint);
@@ -1006,7 +1006,7 @@ tfoot .t-ml-gate__delta {
   gap: 4px 12px;
 }
 .t-ml-suite__text {
-  font-size: 15.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--ink);
 }

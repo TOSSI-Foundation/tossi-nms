@@ -9,7 +9,7 @@
 // leads with the service (active alarms, UEs, traffic, gNBs on N2, core functions); the NMS's own counts are below.
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 import { queryKeys } from "@/utils/queryKeys";
@@ -26,17 +26,18 @@ import { AgentChip, DOMAIN_LABEL, IncidentPill, SeverityTag, occurrencesText } f
 import { Icon, type IconName } from "@/components/tossi/Icon";
 import { MissionControl, type McCounter } from "@/components/tossi/overview/MissionControl";
 import { RunningStacks } from "@/components/tossi/overview/RunningStacks";
-import { CoreFramework } from "@/components/tossi/overview/CoreFramework";
-import { StacksPanel } from "@/components/tossi/overview/StacksPanel";
+import { useDomainRows, type DomainRow } from "@/components/tossi/overview/CoreFramework";
+import { useStacks } from "@/components/tossi/overview/StacksPanel";
 import { useServers as useSmoServers } from "@/utils/smo/api";
 import { useServers as useRicServers } from "@/utils/ric/api";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { RanUnauthorized, useRanPoll, type Pending } from "@/utils/ran/api";
-import { SEVERITIES, useAlarms } from "@/utils/alarms";
-import { buckets } from "@/components/tossi/console/Console";
+import { SEVERITIES, SEVERITY_LABEL, useAlarms } from "@/utils/alarms";
+import { ConBars, Counter, buckets } from "@/components/tossi/console/Console";
 import { PAGES as NAV_PAGES } from "@/components/tossi/Sidebar";
 import type { UeInfo } from "@/components/tossi/ran/net/UeExplorer";
 import { usePlanJob, type PlanStep } from "@/utils/plan";
+import { GlassBackdrop, GlassPane } from "./glass";
 
 // ------------------------------------------------------------------ pure rules
 
@@ -95,10 +96,10 @@ const checkLabel = (name: string) => CHECK_LABEL[name] ?? `${readingLabel(name)}
 
 // what the operator builds and grows the network with, always at hand (operator 2026-11-13: options stay available even
 // when something runs, another stack may be added; no numbering, no ticks; the whole row opens its page)
-// Build your network: what the operator deploys first (TossiCore, TossiRAN), then the setup the agents need
+// Build your network: what the operator deploys first (TOSSI Core, TOSSI RAN), then the setup the agents need
 const PRODUCTS = [
-  { key: "core", name: "TossiCore", tag: "TOSSI Core Stack", href: "/core/deploy" },
-  { key: "ran", name: "TossiRAN", tag: "TOSSI RAN Stacks", href: "/ran/deploy" },
+  { key: "core", name: "TOSSI Core", tag: "TOSSI Core Stack", href: "/core/deploy" },
+  { key: "ran", name: "TOSSI RAN", tag: "TOSSI RAN Stacks", href: "/ran/deploy" },
   { key: "smo", name: "TOSSI SMO", tag: "Service management and orchestration", href: "/smo/deploy" },
   { key: "ric", name: "TOSSI NRT RIC", tag: "Near-RT RIC and xApps", href: "/ric/deploy" },
 ];
@@ -204,7 +205,7 @@ function judge(list: R[]): Cause[] {
 }
 
 /** one incident opens that incident; several open the incidents list */
-const incHref = (list: Incident[]) => (list.length === 1 ? `/incidents?id=${encodeURIComponent(list[0].id)}` : "/incidents");
+const incHref = (list: Incident[]) => (list.length === 1 ? `/agents/incidents?id=${encodeURIComponent(list[0].id)}` : "/agents/incidents");
 
 /** open incidents as causes, by what they ask of the operator; each links to the incidents it names */
 function incCauses(list: Incident[]): Cause[] {
@@ -370,6 +371,12 @@ export default function OverviewPage() {
   const isAdmin = user?.role === 1;
   const { site, setSite } = useSite();
   const now = useNow(5000);
+  // layout B is the Overview (operator 2026-12-04); ?v=a, ?v=c and ?v=old (the earlier page) stay for comparison
+  const [layout, setLayout] = useState("b");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setLayout(q.get("v") ?? "b");
+  }, []);
   const since = (iso?: string) => (iso ? ago(iso, now).replace(/ ago$/, "") : "");
 
   // ---- queries (every key is shared with another page, so caches are reused)
@@ -403,6 +410,8 @@ export default function OverviewPage() {
   const ranPending = ranAgentsQ.data?.pending ?? [];
   // every source's alarms, as the top bar and the Alarms page count them
   const alarms = useAlarms();
+  const stacksSum = useStacks();
+  const domainRows = useDomainRows();
   const slicesQ = useQuery<NetworkSlice[]>({ queryKey: [queryKeys.networkSlices, token], queryFn: () => getNetworkSlices(token), enabled: !!token });
   const simsQ = useQuery({ queryKey: [queryKeys.subscribers, "ids", token], queryFn: () => apiGetAllSubscribersIds(token), enabled: !!token, retry: false, refetchInterval: 60000 });
   const modelQ = useQuery<Json>({ queryKey: ["agents", "models"], queryFn: () => agentsGet("models"), retry: false, refetchInterval: 30000 });
@@ -515,9 +524,9 @@ export default function OverviewPage() {
   const incOf = (ids: string[]) => (A?.incidents ?? []).filter((i) => i.status !== "fixed" && ids.includes(i.agentId ?? ""));
   const serverDown = (s: Site | undefined, addr: string): Cause[] =>
     s && healthOf(s) === "down"
-      ? [{ text: `Server ${addr} is down`, tone: "danger", href: "/servers" }]
+      ? [{ text: `Server ${addr} is down`, tone: "danger", href: "/system/servers" }]
       : !A && core && addr === coreServer && core.reachable === false
-        ? [{ text: `Server ${addr} is unreachable`, tone: "danger", href: "/servers" }]
+        ? [{ text: `Server ${addr} is unreachable`, tone: "danger", href: "/system/servers" }]
         : [];
   const silentFor = (agents: Agent[]) => since(latest(agents.map((a) => a.lastSeen)));
 
@@ -558,7 +567,7 @@ export default function OverviewPage() {
   const elCP = settle({
     key: "cp",
     name: "Control plane",
-    href: "/core-kpis",
+    href: "/core/kpis",
     causes: [...serverDown(coreSite, coreServer), ...cpPods, ...judge(cpReadings.filter((r) => r.fresh)), ...incCauses(incOf(CP)), ...deployLostCause, ...deployNoneCause],
     info: deployingCore,
     idle: coreIdle(cpFresh, cpAgents, cpRows && !rowsOld ? cpRows.length > 0 && cpOk === cpRows.length : null),
@@ -583,7 +592,7 @@ export default function OverviewPage() {
   const elUP = settle({
     key: "up",
     name: "User plane",
-    href: "/core-kpis",
+    href: "/core/kpis",
     causes: [...serverDown(coreSite, coreServer), ...upPods, ...judge(upReadings.filter((r) => r.fresh)), ...incCauses(incOf(UP))],
     info: deployingCore,
     idle: coreIdle(upFresh, upAgents, upRows && !rowsOld ? upRows.length > 0 && upRows.every((r) => r.state === "ok") : null),
@@ -630,12 +639,12 @@ export default function OverviewPage() {
   const elRAN = settle({
     key: "ran",
     name: "RAN",
-    href: "/ran-kpis",
+    href: "/ran/kpis",
     causes: [...(ranServer ? serverDown(ranSite, ranServer) : []), ...judge(ranReadings.filter((r) => r.fresh)), ...ranLostCause, ...ranAlarms, ...incCauses(incOf([...CU, ...DU]))],
     idle: !A
       ? { word: "Not measured", note: agentsDown ? "TOSSI Agents not answering" : "TOSSI Agents not connected" }
       : ranAgents.length === 0
-        ? { word: gnbMeasured && gnbCount > 0 ? "Not watched" : "No gNB yet" }
+        ? { word: gnbMeasured && gnbCount > 0 ? "Not monitored" : "No gNB" }
         : !ranFresh
           ? { word: `Not reporting for ${silentFor(ranAgents)}` }
           : null,
@@ -678,12 +687,12 @@ export default function OverviewPage() {
   const secOf = (i: Incident): Domain => (i.domain === "core" || i.domain === "ran" || i.domain === "infra" ? i.domain : "master");
   const openInc = (d: Domain) => (A?.incidents ?? []).filter((i) => secOf(i) === d && i.status !== "fixed").length;
   const needInc = (d: Domain) => (A?.incidents ?? []).filter((i) => secOf(i) === d && (i.status === "needs-you" || i.status === "failed")).length;
-  const needs = (n: number) => (n > 0 ? { n, text: `${n} ${n === 1 ? "needs" : "need"} you` } : undefined);
+  const needs = (n: number) => (n > 0 ? { n, text: `${n} awaiting operator` } : undefined);
   const incFact = (d: Domain) => fact(openInc(d) ? plural(openInc(d), "open incident") : "No open incidents");
 
   const coreSec: Sec = (() => {
     // attention is never hidden: every branch carries it, so the tile pills add up to the verdict pill
-    const base = { key: "core", name: "TOSSI Core", icon: "core" as IconName, href: "/core-kpis", page: "Core KPIs", attention: needs(needInc("core")) };
+    const base = { key: "core", name: "TOSSI Core", icon: "core" as IconName, href: "/core/kpis", page: "Core KPIs", attention: needs(needInc("core")) };
     // the slices can show a deployed network while the deploy agent does not answer: the core is there, its
     // functions are just not read. "No core deployed" only when the deploy agent answered with none.
     const nfs = rows ? rows.filter(isNf) : null;
@@ -698,8 +707,8 @@ export default function OverviewPage() {
             : fact("No core deployed");
     if (deployLoading || (agentsPending && deployed !== false)) return { ...base, tone: "idle", word: "Checking…", loading: true, facts: [] };
     if (deployUnknown) return { ...base, tone: "idle", word: "Not measured", cause: { text: "The deploy agent and the NMS backend did not answer", short: "", href: "/deploy" }, facts: [fact("Network state unknown")] };
-    if (deployed === false) return { ...base, href: "/core/deploy", page: "Deploy", tone: "idle", word: "Not deployed", facts: [fact("Deploy TossiCore to start"), fact("From Deploy, in one step")] };
-    const r = rollup([elCP, asEl(lkN4, "/core-kpis"), elUP, asEl(lkN6, "/core-kpis")]);
+    if (deployed === false) return { ...base, href: "/core/deploy", page: "Deploy", tone: "idle", word: "Not deployed", facts: [fact("Deploy TOSSI Core to start"), fact("From Deploy, in one step")] };
+    const r = rollup([elCP, asEl(lkN4, "/core/kpis"), elUP, asEl(lkN6, "/core/kpis")]);
     return { ...base, ...r, href: base.href, facts: [fnFact, A ? incFact("core") : fact("Incidents not measured")] };
   })();
 
@@ -708,7 +717,7 @@ export default function OverviewPage() {
     const nInc = needInc("ran");
     const nWait = nInc + ranPending.length;
     const attention = ranPending.length
-      ? { n: nWait, text: `${[nInc ? plural(nInc, "incident") : "", plural(ranPending.length, "decision")].filter(Boolean).join(" · ")} ${nWait === 1 ? "waits" : "wait"}` }
+      ? { n: nWait, text: `${[nInc ? plural(nInc, "incident") : "", plural(ranPending.length, "decision")].filter(Boolean).join(" · ")} pending` }
       : needs(nInc);
     const base = { key: "ran", name: "TOSSI RAN", icon: "radio" as IconName, href: "/ran/overview", page: "RAN overview", attention };
     const stackText = ranStacks[0] ? `${ranStacks[0].name} on ${ranStacks[0].address}` : ranServer ? `CU and DU on ${ranServer}` : "No RAN stack found";
@@ -728,10 +737,10 @@ export default function OverviewPage() {
     // no RAN watched or deployed: nothing to rate (a RAN the agents only detected is not the network's); a gNB that is
     // connected to the core is a fact of the core, said as such
     if (ranAgents.length === 0 && !ranStacks.length)
-      return { ...base, href: "/servers", page: "Servers", tone: "idle", word: "No RAN watched", facts: [fact(gnbMeasured && gnbCount > 0 ? `${plural(gnbCount, "gNB")} connected to the core (N2)` : "No RAN deployed or watched"), fact("Deploy one from Deploy, or watch one on Servers")] };
+      return { ...base, href: "/system/servers", page: "Servers", tone: "idle", word: "No RAN monitored", facts: [fact(gnbMeasured && gnbCount > 0 ? `${plural(gnbCount, "gNB")} connected to the core (N2)` : "No RAN deployed or watched"), fact("Deploy one from Deploy, or watch one on Servers")] };
     if (ranAgents.length === 0 && (!gnbMeasured || gnbCount === 0) && !ranLive?.length && !ranAlarms.length && !ranLost)
-      return { ...base, href: "/inventory", page: "gNB inventory", tone: "idle", word: "No RAN yet", facts: [fact("A gNB shows up once it completes NG Setup"), fact(tacs.length ? `TAC ${tacs.join(", ")} configured` : "No TAC configured yet")] };
-    const r = rollup([elRAN, asEl(lkN2, "/ran-kpis"), asEl(lkUu, "/ran-kpis")]);
+      return { ...base, href: "/core/inventory", page: "gNB inventory", tone: "idle", word: "No RAN yet", facts: [fact("A gNB shows up once it completes NG Setup"), fact(tacs.length ? `TAC ${tacs.join(", ")} configured` : "No TAC configured yet")] };
+    const r = rollup([elRAN, asEl(lkN2, "/ran/kpis"), asEl(lkUu, "/ran/kpis")]);
     return { ...base, ...r, href: base.href, facts: [stackFact, incFact("ran")], title: ranLive ? `TOSSI RAN reports ${plural(ranLive.length, "UE")} live · ${stackText}` : undefined };
   })();
 
@@ -749,7 +758,7 @@ export default function OverviewPage() {
     if (agentsDown) return { ...base, tone: "danger", word: "Down", cause: { text: "TOSSI Agents not answering this NMS", short: "not answering", href: "/agents" }, facts: [fact("No answer since this page opened")] };
     // a 503: the NMS backend has no link to TOSSI Agents, and until it has one Servers can neither list nor add servers
     if (!A)
-      return { ...base, tone: "idle", word: "Not connected", cause: { text: "The NMS backend has no link to TOSSI Agents", short: "", href: "/agents" }, facts: [fact("They watch the core, the RAN and your servers once it is linked")] };
+      return { ...base, tone: "idle", word: "Not connected", cause: { text: "The NMS backend has no link to TOSSI Agents", short: "", href: "/agents" }, facts: [fact("Once linked, they monitor the core, the RAN and the servers")] };
     const lastSeen = latest(dom.map((a) => a.lastSeen));
     const working = ag.filter((a) => a.state === "working").length;
     // reporting is counted over the agents that watch something (the master has no readings of its own)
@@ -764,21 +773,21 @@ export default function OverviewPage() {
     ]
       .filter(Boolean)
       .join(" · ");
-    const attention = nWait ? { n: nWait, text: `${parts} ${nWait === 1 ? "waits" : "wait"}` } : undefined;
+    const attention = nWait ? { n: nWait, text: `${parts} pending` } : undefined;
     const cause = (text: string, short = text) => ({ text, short, href: "/agents" });
     if (!live) return { ...base, tone: "danger", word: "Down", cause: cause(`TOSSI Agents not answering for ${since(updatedIso)}`), facts, attention, stale: true };
     if (dom.length > 0 && silent.length === dom.length)
       return { ...base, tone: "danger", word: "Down", cause: cause(`No agent has reported for ${since(lastSeen)}`, `none reported for ${since(lastSeen)}`), facts, attention };
     if (silent.length > 0) return { ...base, tone: "warn", word: "Degraded", cause: cause(`${silent.length} of ${dom.length} not reporting`), facts, attention };
-    if (A.changesUnread) return { ...base, tone: "warn", word: "Degraded", cause: { text: "Change list not read: a change that waits may be missing", short: "change list not read", href: "/changes" }, facts, attention };
-    if (A.journalUnread) return { ...base, tone: "warn", word: "Degraded", cause: { text: "Journal not read: the agents' actions are last known", short: "journal not read", href: "/changes?view=history" }, facts, attention };
+    if (A.changesUnread) return { ...base, tone: "warn", word: "Degraded", cause: { text: "Change list not read: a change that waits may be missing", short: "change list not read", href: "/agents/changes" }, facts, attention };
+    if (A.journalUnread) return { ...base, tone: "warn", word: "Degraded", cause: { text: "Journal not read: the agents' actions are last known", short: "journal not read", href: "/agents/changes?view=history" }, facts, attention };
     return { ...base, tone: "ok", word: "Healthy", facts, attention };
   })();
 
   const mlWaiting = (evalsQ.data ?? []).filter((m) => m.decision?.state === "awaiting-approval");
   const mlSec: Sec = (() => {
     // attention is never hidden: every branch carries it, so the tile counts add up to the queue
-    const attention = mlWaiting.length ? { n: mlWaiting.length, text: `${plural(mlWaiting.length, "model")} ${mlWaiting.length === 1 ? "waits" : "wait"}` } : undefined;
+    const attention = mlWaiting.length ? { n: mlWaiting.length, text: `${plural(mlWaiting.length, "model")} pending approval` } : undefined;
     const base = { key: "ml", name: "ML Training", icon: "trainRun" as IconName, href: "/ml/runs", page: "Training runs", attention };
     if (runsQ.isPending) return { ...base, tone: "idle", word: "Checking…", loading: true, facts: [] };
     // an error after an earlier answer keeps that answer, shown as stale; only an error with nothing read is "Not connected"
@@ -822,7 +831,7 @@ export default function OverviewPage() {
         : staleDs
           ? { text: `${staleDs.name} not collecting`, short: `${staleDs.name} not collecting`, href: `/ml/datasets?id=${encodeURIComponent(staleDs.id)}`, title: staleDs.staleWhy }
           : modelQ.data?.ok === false
-            ? { text: "AI model not answering", short: "AI model not answering", href: "/models" }
+            ? { text: "AI model not answering", short: "AI model not answering", href: "/system/models" }
             : undefined;
     const model = modelQ.data?.main?.model ? String(modelQ.data.main.model) : "";
     const facts = [
@@ -869,7 +878,7 @@ export default function OverviewPage() {
   const siteDown = (s: Site) => `${s.name} is down${s.downSince ? ` for ${since(s.downSince)}` : ""}`;
   const siteWarn = (s: Site) => `${s.name}: ${s.causes?.[0]?.what ?? "needs attention"}`;
   const sysSec: Sec = (() => {
-    const base = { key: "system", name: "System", icon: "servers" as IconName, href: "/servers", page: "Servers" };
+    const base = { key: "system", name: "System", icon: "servers" as IconName, href: "/system/servers", page: "Servers" };
     const attention = needs(needInc("infra"));
     if (A) {
       const lan = A.serversFull && lanMore > 0 ? [fact(`${lanMore} more found on the LAN`)] : [];
@@ -882,7 +891,7 @@ export default function OverviewPage() {
           ...base,
           tone: "idle",
           word: "Not measured",
-          cause: { text: lastChecked ? `Servers last checked ${since(lastChecked)} ago` : "Servers not checked yet", short: "", href: "/servers" },
+          cause: { text: lastChecked ? `Servers last checked ${since(lastChecked)} ago` : "Servers not checked yet", short: "", href: "/system/servers" },
           facts: [fact(`${ok} of ${servers.length} servers up`), ...lan],
           lastKnown: was ? (healthOf(was) === "down" ? siteDown(was) : siteWarn(was)) : undefined,
           attention,
@@ -894,11 +903,11 @@ export default function OverviewPage() {
       const title = staleSites.length ? `${lastChecked ? `Last checked ${since(lastChecked)} ago` : "Not checked yet"}: ${staleSites.map((s) => s.name).join(", ")}` : undefined;
       if (downSites.length) {
         const s = downSites[0];
-        return { ...base, tone: "danger", word: "Down", cause: { text: siteDown(s), short: "", href: "/servers" }, facts, attention, title };
+        return { ...base, tone: "danger", word: "Down", cause: { text: siteDown(s), short: "", href: "/system/servers" }, facts, attention, title };
       }
       if (warnSites.length) {
         const s = warnSites[0];
-        return { ...base, tone: "warn", word: "Degraded", cause: { text: siteWarn(s), short: "", href: "/servers", title: s.causes?.[0]?.detail }, facts, attention, title };
+        return { ...base, tone: "warn", word: "Degraded", cause: { text: siteWarn(s), short: "", href: "/system/servers", title: s.causes?.[0]?.detail }, facts, attention, title };
       }
       if (servers.length && servers.every((s) => healthOf(s) === "pending")) return { ...base, tone: "idle", word: "Not connected", facts, attention };
       return { ...base, tone: "ok", word: "Healthy", facts, attention, title };
@@ -906,7 +915,7 @@ export default function OverviewPage() {
     if (targetsQ.isPending || agentsPending) return { ...base, tone: "idle", word: "Checking…", loading: true, facts: [] };
     if (!targetsQ.data) return { ...base, tone: "idle", word: "Not measured", facts: [fact("The deploy agent did not answer")] };
     const facts = [fact(`${targets.filter((t) => t.reachable === true).length} of ${targets.length} reachable`), fact("From the deploy agent")];
-    if (unreachable.length) return { ...base, tone: "danger", word: "Down", cause: { text: `${unreachable[0].name} unreachable`, short: "", href: "/servers" }, facts };
+    if (unreachable.length) return { ...base, tone: "danger", word: "Down", cause: { text: `${unreachable[0].name} unreachable`, short: "", href: "/system/servers" }, facts };
     if (targets.length && targets.every((t) => t.reachable === true)) return { ...base, tone: "ok", word: "Healthy", facts };
     return { ...base, tone: "idle", word: "Not measured", facts };
   })();
@@ -947,15 +956,25 @@ export default function OverviewPage() {
     let head: string;
     if (deployUnknown) head = "Network state unknown";
     else if (A && !live) head = "TOSSI Agents stopped answering: live health not measured";
-    else if (bad.length) head = upperFirst(bad.map(fragment).join(", "));
+    else if (bad.length) {
+      // core and RAN in the same state share one verb: "TOSSI Core and TOSSI RAN are degraded" (2026-12-05)
+      const out: { w: string; names: string[]; text: string }[] = [];
+      for (const s of bad) {
+        const w = s.key === "core" || s.key === "ran" ? fragment(s).slice(s.name.length + 4) : "";
+        const g = w ? out.find((o) => o.w === w) : undefined;
+        if (g) g.names.push(s.name);
+        else out.push({ w, names: [s.name], text: fragment(s) });
+      }
+      head = upperFirst(out.map((o) => (o.names.length > 1 ? `${andList(o.names)} are ${o.w}` : o.text)).join(", "));
+    }
     else if (notConnected || vSecs.every((s) => s.tone === "idle")) head = "Live health not measured";
-    else if (vSecs.some((s) => s.tone === "idle" || s.word === PARTIAL)) head = "No problem in what is measured";
+    else if (vSecs.some((s) => s.tone === "idle" || s.word === PARTIAL)) head = "No faults in measured domains";
     else head = "The network is healthy";
     const causes = bad.filter((s) => s.cause && s.tone !== "info").map((s) => ({ key: s.key, label: s.name, text: lowerFirst(s.cause!.short || s.cause!.text), href: s.cause!.href }));
     // muted notes: what is wrong outside the traffic path, and whether the agents' fixes hold
     const notes: { key: string; text: string; href?: string }[] = [];
     if (!bad.length && (mlSec.tone === "warn" || mlSec.tone === "danger") && mlSec.cause) notes.push({ key: "ml", text: `ML Training: ${lowerFirst(mlSec.cause.short || mlSec.cause.text)}`, href: mlSec.cause.href });
-    if (live && notHolding) notes.push({ key: "recur", text: `Fixes are not holding: ${recurredAll} of ${fixed24All.length} fixes came back within a day`, href: "/incidents" });
+    if (live && notHolding) notes.push({ key: "recur", text: `Fixes are not holding: ${recurredAll} of ${fixed24All.length} fixes came back within a day`, href: "/agents/incidents" });
     // what silent agents last said, for a section they leave not measured or measured in part
     const last = vSecs
       .filter((s) => (s.tone === "idle" || s.word === PARTIAL) && s.lastKnown)
@@ -997,7 +1016,7 @@ export default function OverviewPage() {
         ...(i.severity !== "minor" ? [<SeverityTag key="s" severity={i.severity} />] : []),
       ],
       verb: "Open incident",
-      href: `/incidents?id=${encodeURIComponent(i.id)}`,
+      href: `/agents/incidents?id=${encodeURIComponent(i.id)}`,
     });
   }
   for (const n of approvals)
@@ -1059,7 +1078,7 @@ export default function OverviewPage() {
         ...adminNote,
       ],
       verb: NEEDS_UI[need].verb,
-      href: one ? `/changes?id=${encodeURIComponent(top.id)}` : "/changes",
+      href: one ? `/agents/changes?id=${encodeURIComponent(top.id)}` : "/agents/changes",
     });
   }
   for (const m of mlWaiting) {
@@ -1097,13 +1116,13 @@ export default function OverviewPage() {
   // ---- head
   const sliceText = (s: NetworkSlice) => s["slice-name"] || s.name;
   const ident: ReactNode = (() => {
-    if (deployed === false) return "No network yet. Deploy TossiCore to start.";
+    if (deployed === false) return "No network yet. Deploy TOSSI Core to start.";
     if (deployLoading) return "Reading the network…";
     const parts: ReactNode[] = [];
     if (core)
       parts.push(
         <span key="core">
-          TossiCore {rec?.release && <span className="t-mono">{String(rec.release)}</span>} on <span className="t-mono">{core.address || core.name}</span>
+          TOSSI Core {rec?.release && <span className="t-mono">{String(rec.release)}</span>} on <span className="t-mono">{core.address || core.name}</span>
           {cores.length > 1 && ` +${plural(cores.length - 1, "more core")}`}
         </span>,
       );
@@ -1206,7 +1225,7 @@ export default function OverviewPage() {
       label: gnbCount === 1 ? "gNB on N2" : "gNBs on N2",
       value: gnbMeasured ? gnbCount : null,
       stale: gnbMeasured && !gnbFresh,
-      href: "/inventory",
+      href: "/core/inventory",
       title: gnbMeasured ? (gnbFresh ? "gNBs with an N2 (NGAP) association to the AMF, read on the AMF by TOSSI Agents" : "Last known: the core agents are not reporting") : "Not measured yet",
     },
     {
@@ -1223,7 +1242,7 @@ export default function OverviewPage() {
     },
     {
       key: "wait",
-      label: waitingTotal === 1 ? "waits for you" : "wait for you",
+      label: "awaiting action",
       // the change list never read: none waiting is not known ("—"); a count is what the other lists hold
       value: (A && !changesNever) || waitingTotal > 0 ? waitingTotal : null,
       tone: waitingTotal > 0 ? "attn" : "none",
@@ -1238,60 +1257,16 @@ export default function OverviewPage() {
     },
   ];
 
-  return (
-    <>
-      <PageHead
-        title="Overview"
-        actions={
-          <>
-            {selected && (
-              <button
-                type="button"
-                className="t-chipbtn is-on"
-                onClick={() => setSite(ALL_SITES)}
-                aria-label={`Lists show ${site} only. Show all sites`}
-                title="Activity and the agents' work are filtered. Health and actions stay network-wide."
-              >
-                {site}
-                <Icon.x size={12} />
-              </button>
-            )}
-          </>
-        }
-      />
-
-      <Banner
-        stale={aq.isError && !!A ? { when: updatedIso ? ago(updatedIso, now) : "a while ago", retry: retryAgents } : null}
-        deploying={deploying ? busyOn : null}
-        failed={statusQ.data?.last?.ok === false ? { on: core?.name ?? statusTarget ?? "", why: statusQ.data.last.why ?? "no reason given" } : null}
-      />
-
-      {deployed !== false && (
-        <StacksPanel
-          alarms={mcCounters[0]}
-          ues={ueCount}
-          side={
-            <Freshness
-              status={aq.status}
-              updatedAt={aq.dataUpdatedAt}
-              pending={agentsPending}
-              lastReport={latest(dom.map((a) => a.lastSeen))}
-              tone={agentsSec.tone}
-              silent={silent.length}
-            />
-          }
-        />
-      )}
-
-      <Setup deploying={deploying ? busyOn : null} coreOn={deployed === true ? coreServer || "this server" : ""} servers={servers.length} />
-
-      <Sections sections={sections} />
-
-      {(() => {
+  // H2 (operator 2026-12-03: "I don't like the overview at all"): a glance strip (the stacks' state in one line, the
+  // numbers an operator watches), the Domains table (every part of the network: its state, what is wrong, what waits,
+  // its details), then what runs and how to build the network. What waits for the operator and what happened lately sit
+  // in the right-hand pane, beside it. The service path, agents at work and network configuration stay off (2026-11-26).
+  const { queueCard, queueWide, activity, path } = (() => {
         const path =
           deployed !== false ? (
             <ServicePath
               key="path"
+              diagram={layout === "b" || layout === "glass"}
               loading={deployLoading || agentsPending}
               nodes={[
                 {
@@ -1303,7 +1278,7 @@ export default function OverviewPage() {
                   why: simsEl.word,
                   causes: [],
                   stale: false,
-                  href: "/subscribers",
+                  href: "/core/subscribers",
                   n1: { v: sims ? { text: String(sims.length), cls: "", title: "SIMs provisioned in the NMS" } : { text: "—", cls: "is-none", title: simsQ.isError ? "Not read from the NMS backend" : "Reading…" }, l: "SIMs" },
                   n2: ranLiveUes
                     ? { v: { text: String(ranLiveUes.length), cls: "", title: "UEs the TOSSI RAN backend sees connected now" }, l: "UEs connected" }
@@ -1365,6 +1340,7 @@ export default function OverviewPage() {
         const queueCard = (
           <NeedsYou
             key="q"
+            lean={layout === "b" || layout === "glass"}
             items={queue}
             total={waitingTotal}
             counts={qCounts}
@@ -1376,21 +1352,6 @@ export default function OverviewPage() {
           />
         );
         const activity = A ? <Activity key="a" journal={A.journal} unread={A.journalUnread} here={here} site={selected ? site : ""} now={now} /> : agentsPending ? <Activity key="a" journal={null} here={here} site="" now={now} /> : null;
-        if (deployed === false) {
-          // no core here: the stacks that do run (RAN, SMO, Near-RT RIC, xApps) are still shown (operator 2026-12-01)
-          const left = queue.length ? queueCard : null;
-          return (
-            <>
-              {(left || activity) && (
-                <div className={left && activity ? "t-ov-split" : "t-ov-col"}>
-                  {left && <div className="t-ov-col">{left}</div>}
-                  {activity && <div className="t-ov-col">{activity}</div>}
-                </div>
-              )}
-              <RunningStacks core={null} />
-            </>
-          );
-        }
         const work = !offline ? (
           <AgentsAtWork
             key="w"
@@ -1416,27 +1377,641 @@ export default function OverviewPage() {
             ranStacks={ranStacks}
           />
         );
-        // What must I do comes first: when anything waits (or while it is being read), Needs you and Recent activity sit
-        // right under the sections, above the path. When nothing waits, the empty card is left out and the verdict says so.
-        // With TOSSI Agents not connected or not answering, the queue's empty state (saying why) sits beside the configuration.
-        // With their change list never read, the card stays: it says a change that waits may be missing.
-        const queueFirst = !offline && (agentsPending || queue.length > 0 || !!changesNever);
-        // (operator 2026-11-26) the service path, agents at work, recent activity and network configuration made way for
-        // the stacks that run, with their parts; what waits for the operator still comes first
-        void path; void work; void activity; void config;
-        return (
+        const queueWide = layout === "c" ? (
+          <NeedsYou
+            key="qw"
+            wide
+            items={queue}
+            total={waitingTotal}
+            counts={qCounts}
+            pending={agentsPending}
+            offline={notConnected ? "not connected" : agentsDown ? "not answering" : null}
+            unread={changesNever}
+            checked={updatedIso ? agoNow(updatedIso, now) : ""}
+            primary={!showGetStarted}
+          />
+        ) : null;
+        void work; void config;
+        return { queueCard, queueWide, activity, path };
+  })();
+  const byKey = (k: string) => mcCounters.find((c) => c.key === k);
+  // two levels of numbers: what the operator acts on (alarms, what waits, core functions, UEs), then the rest
+  const glanceMain = [byKey("alarms"), byKey("wait"), byKey("nf"), byKey("ues")].filter((c): c is McCounter => !!c);
+  const glanceMore = [
+    stacksSum.healthy,
+    // the core's own count of connected gNBs; the core agents' N2 count when the core status does not answer
+    stacksSum.gnbs.value === null ? byKey("gnb") ?? stacksSum.gnbs : stacksSum.gnbs,
+    stacksSum.sessions,
+    byKey("dl"),
+  ].filter((c): c is McCounter => !!c);
+  const doms = domRowsOf(sections, domainRows);
+
+  if (layout === "a" || layout === "b" || layout === "c" || layout === "glass") {
+    const siteChip = selected && (
+      <button
+        type="button"
+        className="t-chipbtn is-on"
+        onClick={() => setSite(ALL_SITES)}
+        aria-label={`Lists show ${site} only. Show all sites`}
+        title="Activity and the agents' work are filtered. Health and actions stay network-wide."
+      >
+        {site}
+        <Icon.x size={12} />
+      </button>
+    );
+    const waitParts = [
+      qCounts.incidents ? plural(qCounts.incidents, "incident") : "",
+      qCounts.changes ? plural(qCounts.changes, "change") : "",
+      qCounts.approvals ? plural(qCounts.approvals, "approval") : "",
+      qCounts.ran ? plural(qCounts.ran, "RAN decision") : "",
+      qCounts.models ? plural(qCounts.models, "model") : "",
+    ].filter(Boolean).join(" · ");
+    const gnbC = stacksSum.gnbs.value === null ? byKey("gnb") ?? stacksSum.gnbs : stacksSum.gnbs;
+    type KpiIn = { c: McCounter | undefined; sub: ReactNode };
+    const kpis = ([
+      { c: byKey("alarms"), sub: <SevSplit count={alarms.count} /> },
+      { c: byKey("wait"), sub: waitParts ? <span title={waitParts}>{waitParts}</span> : "Nothing waiting" },
+      { c: byKey("nf"), sub: rows && fnOk !== null && nfRowsOnly && fnOk < nfRowsOnly.length ? `Down: ${nfRowsOnly.filter((r) => r.state !== "ok").map((r) => r.label).join(", ")}` : coreServer ? `On ${coreServer}` : "" },
+      { c: byKey("ues"), sub: ranLiveUes ? "Read from TOSSI RAN" : ranSource ? "Read from the DU agent" : "" },
+      { c: gnbC && { ...gnbC, label: gnbC.value === 1 ? "gNB on N2" : "gNBs on N2" }, sub: "Associated with the AMF" },
+      { c: stacksSum.sessions, sub: "Read from the core" },
+      { c: byKey("dl"), sub: "Downlink, all UEs" },
+      { c: stacksSum.healthy, sub: "Deployed by this NMS" },
+    ] as KpiIn[]).filter((x): x is { c: McCounter; sub: ReactNode } => !!x.c);
+    // the downlink figure's label is its context line: the tile says the measure
+    const kpiList = kpis.map((x) => (x.c.key === "dl" ? { ...x, c: { ...x.c, label: "throughput" } } : x));
+    const fresh = (
+      <Freshness status={aq.status} updatedAt={aq.dataUpdatedAt} pending={agentsPending} lastReport={latest(dom.map((a) => a.lastSeen))} tone={agentsSec.tone} silent={silent.length} />
+    );
+    const status = (compact?: boolean) => (
+      <StatusHead v={verdict} waitingTotal={waitingTotal} nothingWaits={!!A && live && !changesNever && waitingTotal === 0} stacks={stacksSum.title} fresh={fresh} compact={compact} />
+    );
+    const banner = (
+      <Banner
+        stale={aq.isError && !!A ? { when: updatedIso ? ago(updatedIso, now) : "a while ago", retry: retryAgents } : null}
+        deploying={deploying ? busyOn : null}
+        failed={statusQ.data?.last?.ok === false ? { on: core?.name ?? statusTarget ?? "", why: statusQ.data.last.why ?? "no reason given" } : null}
+      />
+    );
+    // with no core here the stacks that do run (RAN, SMO, Near-RT RIC, xApps) are still shown (operator 2026-12-01)
+    const running = <RunningStacks core={deployed === true ? { server: coreServer, parts: rows ? rows.map((r) => ({ name: r.label, state: r.state })) : null } : null} />;
+    const setup = <Setup compact deploying={deploying ? busyOn : null} coreOn={deployed === true ? coreServer || "this server" : ""} servers={servers.length} />;
+    // the Running fold's line: the core's parts, as the Running card counts them
+    const runningSum =
+      deployed === true
+        ? `TOSSI Core on ${coreServer || "this server"}${rows ? `, ${rows.filter((r) => r.state === "ok").length} of ${rows.length} parts running` : ""}`
+        : "Stacks deployed by this NMS, monitored by TOSSI Agents";
+    const trends = (row?: boolean) => <Trends alarms={alarmHours} incidents={hours} row={row} />;
+    // ?v=glass: each pane of B on Liquid Glass; B itself renders the node as it is
+    const pane = (node: ReactNode, hero?: boolean) => (layout === "glass" ? <GlassPane hero={hero}>{node}</GlassPane> : node);
+    return (
+      <>
+        {/* ?v=glass: layout B on Liquid Glass over a photograph (./glass.tsx, styles/_overview-glass.scss) */}
+        {layout === "glass" && <GlassBackdrop />}
+        <PageHead title="Overview" actions={siteChip || undefined} />
+        {banner}
+        {layout === "a" && (
+          <div className="t-ov3 t-ov3--a">
+            {status()}
+            <KpiBand list={kpiList} />
+            <div className="t-ov3__split">
+              <div className="t-ov3__main">
+                <Domains list={doms} fold />
+                {trends(true)}
+                {running}
+                {setup}
+              </div>
+              <aside className="t-ov3__rail" aria-label="Action required and recent activity">
+                {queueCard}
+                {activity}
+              </aside>
+            </div>
+          </div>
+        )}
+        {(layout === "b" || layout === "glass") && (
+          <div className={`t-ov3 t-ov3--b${layout === "glass" ? " t-ov3--glass" : ""}`}>
+            {pane(
+              <Summary
+                v={verdict}
+                fresh={fresh}
+                stacks={stacksSum.title}
+                sev={alarms.count}
+                path={path}
+                ledger={[
+                  byKey("alarms"),
+                  byKey("wait"),
+                  byKey("nf"),
+                  byKey("dl") && { ...byKey("dl")!, label: "downlink", unit: " Mbit/s" },
+                  stacksSum.sessions,
+                  stacksSum.healthy,
+                ].filter((c): c is McCounter => !!c)}
+              />,
+              true,
+            )}
+            <div className="t-ov3__cols2">
+              {pane(<DomainsLean list={doms} />)}
+              <div className="t-ov3__stack">
+                {pane(queueCard)}
+                {pane(activity)}
+              </div>
+            </div>
+            {pane(trends(true))}
+            {pane(
+              <div className="t-ovb-folds">
+                {running && (
+                  <Fold title="Running" summary={runningSum}>
+                    {running}
+                  </Fold>
+                )}
+                <Fold title="Network deployment" summary={deployed === true ? <PlanLine /> : "Deploy the 5G network and configure supporting services"}>
+                  {setup}
+                </Fold>
+              </div>,
+            )}
+          </div>
+        )}
+        {layout === "c" && (
+          <div className="t-ov3 t-ov3--c">
+            <aside className="t-ov3__health" aria-label="Network health">
+              {status(true)}
+              <KpiBand list={kpiList} vertical />
+              <DomainList list={doms} />
+            </aside>
+            <div className="t-ov3__work">
+              {queueWide}
+              {trends(true)}
+              {activity}
+              {running}
+              {setup}
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHead
+        title="Overview"
+        actions={
           <>
-            {(queueFirst || offline) && queueCard}
-            <CoreFramework />
-            <RunningStacks core={deployed === true ? { server: coreServer, parts: rows ? rows.map((r) => ({ name: r.label, state: r.state })) : null } : null} />
+            {selected && (
+              <button
+                type="button"
+                className="t-chipbtn is-on"
+                onClick={() => setSite(ALL_SITES)}
+                aria-label={`Lists show ${site} only. Show all sites`}
+                title="Activity and the agents' work are filtered. Health and actions stay network-wide."
+              >
+                {site}
+                <Icon.x size={12} />
+              </button>
+            )}
           </>
-        );
-      })()}
+        }
+      />
+
+      <Banner
+        stale={aq.isError && !!A ? { when: updatedIso ? ago(updatedIso, now) : "a while ago", retry: retryAgents } : null}
+        deploying={deploying ? busyOn : null}
+        failed={statusQ.data?.last?.ok === false ? { on: core?.name ?? statusTarget ?? "", why: statusQ.data.last.why ?? "no reason given" } : null}
+      />
+
+      <div className="t-ov2">
+        <div className="t-ov2__main">
+          <section className={`t-ov2-glance t-ov2-glance--${verdict.tone}`} aria-labelledby="ov-glance-h">
+            <h2 className="u-off-screen" id="ov-glance-h">
+              Network at a glance
+            </h2>
+            <div className="t-ov2-glance__head">
+              <div className="t-ov2-glance__verdict">
+                <Verdict v={verdict} waitingTotal={waitingTotal} nothingWaits={!!A && live && !changesNever && waitingTotal === 0} />
+              </div>
+              <span className="t-ov2-glance__fresh">
+                <Freshness
+                  status={aq.status}
+                  updatedAt={aq.dataUpdatedAt}
+                  pending={agentsPending}
+                  lastReport={latest(dom.map((a) => a.lastSeen))}
+                  tone={agentsSec.tone}
+                  silent={silent.length}
+                />
+              </span>
+            </div>
+            <p className="t-ov2-glance__stacks">
+              <b>Stacks</b> {stacksSum.title}
+            </p>
+            <div className="t-ov2-glance__counts">
+              {glanceMain.map((c) => (
+                <Counter key={c.key} c={c} />
+              ))}
+            </div>
+            <div className="t-ov2-glance__more">
+              {glanceMore.map((c) => (
+                <Counter key={c.key} c={c} />
+              ))}
+            </div>
+          </section>
+
+          <Domains list={doms} />
+
+          {/* one level down: what runs, part by part, and building the network (a starting point) */}
+          <div className="t-ov2__lower">
+            {deployed !== false && <RunningStacks core={deployed === true ? { server: coreServer, parts: rows ? rows.map((r) => ({ name: r.label, state: r.state })) : null } : null} />}
+            <Setup deploying={deploying ? busyOn : null} coreOn={deployed === true ? coreServer || "this server" : ""} servers={servers.length} />
+          </div>
+        </div>
+        <aside className="t-ov2__rail" aria-label="Action required and recent activity">
+          {queueCard}
+          {activity}
+        </aside>
+      </div>
     </>
   );
 }
 
 // ------------------------------------------------------------------ blocks
+
+// ------------------------------------------------------------------ the 2026-12-04 layouts' blocks (?v=a|b|c)
+
+/** B's head (2026-12-04, "only what is necessary at first glance"): the verdict, its causes, the five figures watched,
+ *  and the rest of the figures on one quiet line. Everything else is a click away. */
+/** "a, b and c" */
+// a figure the ledger has no value for is named on the "Not measured" line, as a noun
+const known = (c: McCounter) => c.value !== null && c.value !== undefined;
+const UNMEASURED: Record<string, string> = { healthy: "stack health" };
+// the agents' texts join their details with a middle dot: on the page they read as a list
+const dots = (t: string) => t.replace(/ · /g, ", ");
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** B's hero (2026-12-04, frontend-design pass): the network's state in one sentence, its causes, a ledger of the
+ *  figures that span the network, and the service path, whose nodes carry each part's own figures */
+function Summary({ v, fresh, ledger, sev, stacks, path }: { v: VerdictModel; fresh: ReactNode; ledger: McCounter[]; sev: Record<string, number>; stacks: string; path: ReactNode }) {
+  const MAX = 3;
+  const extra = v.causes.length - MAX + v.more;
+  const muted = [v.note, ...v.notes.map((n) => n.text), v.last ? `Last known: ${v.last}` : ""].filter(Boolean);
+  const sevText = andList(SEVERITIES.filter((x) => sev[x] > 0).map((x) => `${sev[x]} ${SEVERITY_LABEL[x].toLowerCase()}`));
+  const unmeasured = ledger.filter((c) => !known(c));
+  return (
+    <section className={`t-ovb-sum t-ovb-sum--${v.loading ? "idle" : v.tone}`} aria-labelledby="ovb-sum-h">
+      <div className="t-ovb-sum__status">
+        <div className="t-ovb-sum__top">
+          <h2 className="t-ovb-sum__head" id="ovb-sum-h" role="status">
+            <i className="t-ovb-dot" aria-hidden />
+            {v.loading ? "Reading the network's state…" : v.head}
+          </h2>
+          <span className="t-ovb-sum__fresh">{fresh}</span>
+        </div>
+        {!v.loading && (v.causes.length > 0 || muted.length > 0) && (
+          <ul className="t-ovb-sum__causes">
+            {v.causes.slice(0, MAX).map((c) => (
+              <li key={c.key}>
+                <Link href={c.href}>
+                  <span className="t-ovb-sum__where">{c.label}</span>
+                  {upperFirst(dots(c.text))}
+                </Link>
+              </li>
+            ))}
+            {extra > 0 && <li className="is-muted">{plural(extra, "more cause")}</li>}
+            {muted.length > 0 && <li className="is-muted">{muted.join(". ")}</li>}
+          </ul>
+        )}
+        <ul className="t-ovb-ledger" aria-label="Network-wide figures">
+          {ledger.filter(known).map((c) => {
+            const label = c.label;
+            const n = c.decimals ? (c.value as number).toFixed(c.decimals) : String(c.value);
+            const title = c.key === "healthy" ? [stacks, c.title].filter(Boolean).join("\n") : c.title;
+            const body = (
+              <>
+                <b>{n}</b>
+                {c.of != null && <> of {c.of}</>}
+                {c.unit ? ` ${c.unit.trim()} ` : " "}
+                {label}
+                {c.key === "alarms" && sevText && <span className="t-ovb-ledger__sub"> ({sevText})</span>}
+                {c.stale && <span className="t-ovb-ledger__sub"> (last known)</span>}
+              </>
+            );
+            return (
+              <li key={c.key} className={`is-${c.tone ?? "none"}`}>
+                {c.href ? (
+                  <Link href={c.href} title={title}>
+                    {body}
+                  </Link>
+                ) : (
+                  <span title={title}>{body}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {unmeasured.length > 0 && (
+          <p className="t-ovb-ledger__unmeasured" title={unmeasured.map((c) => c.title).filter(Boolean).join("\n") || undefined}>
+            Not measured: {andList(unmeasured.map((c) => UNMEASURED[c.key] ?? c.label))}
+          </p>
+        )}
+      </div>
+      {path}
+    </section>
+  );
+}
+
+/** B's domains: one line each (state, the problem, what waits); its details open in place; the quiet ones on one line */
+function DomainsLean({ list }: { list: DomRow[] }) {
+  const [open, setOpen] = useState("");
+  const loud = list.filter((r) => (r.tone !== "idle" && r.tone !== "none") || r.attention || r.live?.details);
+  const quiet = list.filter((r) => !loud.includes(r));
+  const rank = (r: DomRow) => (r.tone === "danger" ? 0 : r.tone === "warn" ? 1 : r.tone === "info" ? 2 : 3);
+  const rows = [...loud].sort((a, b) => rank(a) - rank(b));
+  const problems = list.filter((r) => r.tone === "danger" || r.tone === "warn").length;
+  const byWhy = new Map<string, DomRow[]>();
+  for (const r of quiet) byWhy.set(r.word, [...(byWhy.get(r.word) ?? []), r]);
+  return (
+    <Card className="t-ovb-card t-ovb-doms">
+      <CardHead title={<span role="heading" aria-level={2}>Domains</span>} meta={problems ? `${problems} of ${list.length} need attention` : `${list.length}`} />
+      <ul className="t-ovb-doms__list">
+        {rows.map((r) => {
+          const isOpen = open === r.key;
+          const id = `ovb-dom-${r.key}`;
+          const bad = r.tone === "danger" || r.tone === "warn";
+          return (
+            <li key={r.key} className={`t-ovb-dom is-${r.tone}${isOpen ? " is-open" : ""}${r.stale ? " is-stale" : ""}`}>
+              <button type="button" className="t-ovb-dom__row" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(isOpen ? "" : r.key)} title={r.title}>
+                <span className="t-ovb-dom__name">{r.name}</span>
+                <span className="t-ovb-dom__state">
+                  <i className="t-ovb-dot" aria-hidden />
+                  {r.loading ? "Reading…" : r.word}
+                </span>
+                <span className="t-ovb-dom__issue">{bad && r.cause ? brief(r.cause.text) : ""}</span>
+                <span className="t-ovb-dom__wait">{r.attention ? r.attention.text : ""}</span>
+                <Icon.chevronDown size={14} className="t-ovb-dom__chev" />
+              </button>
+              {isOpen && (
+                <div className="t-ovb-dom__more" id={id}>
+                  {r.cause && <p className="t-ovb-dom__cause" title={r.cause.title}>{dots(r.cause.text)}</p>}
+                  {r.facts.length > 0 && (
+                    <p>
+                      {r.facts.map((x, i) => (
+                        <span key={i} className="t-ovb-dom__fact">
+                          {x.node}
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                  {r.live && (
+                    <p>
+                      <span className="t-ovb-dom__k">{r.live.key === "services" ? "Services" : "Direct check"}</span> {r.live.line}
+                    </p>
+                  )}
+                  {r.live?.bad.map((b) => (
+                    <p key={b} className="is-bad">
+                      {b}
+                    </p>
+                  ))}
+                  {r.live?.details && <div className="t-corefw__detail">{r.live.details}</div>}
+                  <Link href={r.href} className="t-ovb-dom__open">
+                    Open {pageOf(r.href)}
+                  </Link>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {quiet.length > 0 && (
+        <div className="t-ovb-doms__quiet">
+          {Array.from(byWhy.entries()).map(([word, rs]) => (
+            <p key={word}>
+              <span className="t-ovb-dom__k">{word}:</span>{" "}
+              {rs.map((r, i) => (
+                <Fragment key={r.key}>
+                  {i > 0 && (i === rs.length - 1 ? " and " : ", ")}
+                  <Link href={r.href} title={[r.name, r.live?.line].filter(Boolean).join(": ")}>
+                    {r.name}
+                  </Link>
+                </Fragment>
+              ))}
+              .{rs[0].live?.line && <span className="t-ovb-doms__why"> {upperFirst(rs[0].live.line)}.</span>}
+            </p>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** a section that is rarely needed at a glance: its title and one line, opened on demand */
+function Fold({ title, summary, children }: { title: string; summary: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = `ovb-fold-${title.replace(/\W+/g, "-").toLowerCase()}`;
+  return (
+    <section className={`t-ovb-fold${open ? " is-open" : ""}`}>
+      <h2 className="t-ovb-fold__h">
+      <button type="button" className="t-ovb-fold__head" aria-expanded={open} aria-controls={id} onClick={() => setOpen((x) => !x)}>
+        <span className="t-ovb-fold__title">{title}</span>
+        <span className="t-ovb-fold__sum">{summary}</span>
+        <span className="t-ovb-fold__act">
+          {open ? "Hide" : "Show"}
+          <Icon.chevronDown size={14} aria-hidden />
+        </span>
+      </button>
+      </h2>
+      {open && (
+        <div className="t-ovb-fold__body" id={id}>
+          {children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** the page's one status voice: the verdict, its causes one per line, how fresh it is, and what waits */
+function StatusHead({ v, waitingTotal, nothingWaits, stacks, fresh, compact }: { v: VerdictModel; waitingTotal: number; nothingWaits: boolean; stacks: string; fresh: ReactNode; compact?: boolean }) {
+  const I = TONE_ICON[v.tone];
+  return (
+    <section className={`t-ov3-status t-ov3-status--${v.loading ? "idle" : v.tone}${compact ? " is-compact" : ""}`} aria-labelledby="ov3-status-h">
+      <div className="t-ov3-status__top">
+        <span className="t-ov3-status__eyebrow" id="ov3-status-h">Network status</span>
+        <span className="t-ov3-status__fresh">{fresh}</span>
+      </div>
+      {v.loading ? (
+        <div aria-busy="true">
+          <span className="t-ov-skel t-ov-skel--head" />
+          <span className="t-ov-skel t-ov-skel--short" style={{ marginTop: 8, maxWidth: 360 }} />
+          <span className="u-off-screen">Loading</span>
+        </div>
+      ) : (
+        <>
+          <p className="t-ov3-status__head" role="status">
+            <I size={22} width={2.4} className="t-ov3-status__icon" />
+            <span>{v.head}</span>
+          </p>
+          {(v.causes.length > 0 || v.notes.length > 0 || v.note || v.last) && (
+            <ul className="t-ov3-status__causes">
+              {v.causes.map((c) => (
+                <li key={c.key}>
+                  <Link href={c.href}>
+                    <b>{c.label}</b>
+                    <span>{c.text}</span>
+                    <Icon.chevronRight size={14} />
+                  </Link>
+                </li>
+              ))}
+              {v.more > 0 && <li className="is-muted">+{v.more} more</li>}
+              {v.note && <li className="is-muted">{v.note}</li>}
+              {v.notes.map((n) => (
+                <li key={n.key} className="is-muted">
+                  {n.href ? <Link href={n.href}>{n.text}</Link> : n.text}
+                </li>
+              ))}
+              {v.last && <li className="is-muted">Last known: {v.last}</li>}
+            </ul>
+          )}
+        </>
+      )}
+      <div className="t-ov3-status__foot">
+        <span>
+          <b>Stacks</b> {stacks}
+        </span>
+        {waitingTotal > 0 ? (
+          <a href="#ov-queue" className="t-ov3-status__wait" aria-label={`${waitingTotal} ${waitingTotal === 1 ? "item" : "items"} awaiting action. Go to Action required`}>
+            <Icon.bell size={14} width={2.4} />
+            {waitingTotal} awaiting action
+          </a>
+        ) : nothingWaits ? (
+          <span className="t-ov3-status__none">No pending actions</span>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/** one figure: label, value, one line of context; a missing value says why in its title */
+function Kpi({ c, sub }: { c: McCounter; sub?: ReactNode }) {
+  const shown = c.text ?? (c.value === null || c.value === undefined ? null : c.decimals ? c.value.toFixed(c.decimals) : String(c.value));
+  const body = (
+    <>
+      <span className="t-ov3-kpi__label">{/^gNB/.test(c.label) ? c.label : upperFirst(c.label)}</span>
+      <span className="t-ov3-kpi__value">
+        {c.tone === "attn" && !!c.value && <Icon.bell size={18} width={2.4} />}
+        {shown ?? "—"}
+        {shown !== null && c.of != null && <span className="t-ov3-kpi__unit">of {c.of}</span>}
+        {shown !== null && c.unit && <span className="t-ov3-kpi__unit">{c.unit.trim()}</span>}
+      </span>
+      <span className="t-ov3-kpi__sub">
+        {c.stale ? "Last known" : shown === null ? "Not measured" : sub}
+      </span>
+    </>
+  );
+  const cls = `t-ov3-kpi is-${c.tone ?? "none"}${c.stale ? " is-stale" : ""}`;
+  return c.href ? (
+    <Link href={c.href} className={cls} title={c.title}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls} title={c.title}>
+      {body}
+    </div>
+  );
+}
+
+function KpiBand({ list, vertical }: { list: { c: McCounter; sub?: ReactNode }[]; vertical?: boolean }) {
+  return (
+    <section className={`t-ov3-kpis${vertical ? " is-vertical" : ""}`} aria-label="Key figures">
+      {list.map((x) => (
+        <Kpi key={x.c.key} c={x.c} sub={x.sub} />
+      ))}
+    </section>
+  );
+}
+
+/** the alarm figure's context: how many of each severity */
+function SevSplit({ count }: { count: Record<string, number> }) {
+  const xs = SEVERITIES.filter((s) => count[s] > 0);
+  if (!xs.length) return <>None active</>;
+  return (
+    <span className="t-ov3-sev">
+      {xs.map((s) => (
+        <span key={s} className={`t-ov3-sev__i is-${s}`}>
+          <i />
+          {count[s]} {SEVERITY_LABEL[s].toLowerCase()}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** the domains as a short list (layouts B and C): state, what is wrong, what waits; the quiet ones folded */
+function DomainList({ list }: { list: DomRow[] }) {
+  const loud = list.filter((r) => r.tone !== "idle" && r.tone !== "none" || r.attention || r.live?.details);
+  const quiet = list.filter((r) => !loud.includes(r));
+  const problems = list.filter((r) => r.tone === "danger" || r.tone === "warn").length;
+  return (
+    <Card className="t-ov3-doms">
+      <CardHead title={<span role="heading" aria-level={2}>Domains</span>} meta={[`${list.length}`, problems ? `${problems} with a problem` : ""].filter(Boolean).join(" · ")} />
+      <ul className="t-ov3-doms__list">
+        {loud.map((r) => {
+          const I = Icon[r.icon];
+          const S = TONE_ICON[r.tone];
+          const line = r.cause ? brief(r.cause.text) : r.facts.map((x) => x.text).join(" · ") || r.live?.line || "";
+          const sub = r.cause ? r.facts.map((x) => x.text).join(" · ") : "";
+          return (
+            <li key={r.key}>
+              <Link href={r.href} className={`t-ov3-dom is-${r.tone}${r.stale ? " is-stale" : ""}`} title={[r.title, r.cause?.title ?? r.cause?.text, r.live ? `${r.live.key === "services" ? "Services" : "Direct check"}: ${r.live.line}` : "", ...(r.live?.bad ?? [])].filter(Boolean).join("\n")}>
+                <span className="t-ov3-dom__name">
+                  <I size={16} />
+                  {r.name}
+                </span>
+                <span className="t-ov3-dom__state">
+                  {!r.loading && <S size={14} width={2.4} />}
+                  {r.word}
+                </span>
+                <span className="t-ov3-dom__line">
+                  <span className={r.cause ? "is-cause" : undefined}>{line}</span>
+                  {sub && <span className="t-ov3-dom__sub">{sub}</span>}
+                  {r.live && (r.cause || r.facts.length > 0) && (
+                    <span className="t-ov3-dom__sub">
+                      {r.live.key === "services" ? "Services" : "Direct check"}: {r.live.line}
+                    </span>
+                  )}
+                  {r.live?.bad.map((b) => (
+                    <span key={b} className="t-ov3-dom__sub is-bad">
+                      {b}
+                    </span>
+                  ))}
+                </span>
+                {r.attention && (
+                  <span className="t-ov3-dom__wait">
+                    <Icon.bell size={12} width={2.4} />
+                    {r.attention.text}
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {quiet.length > 0 && (
+        <div className="t-ov3-doms__quiet">
+          <FoldedRows rows={quiet} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** the last 24 hours by the hour: alarms from every source and the agents' incidents */
+function Trends({ alarms, incidents, row }: { alarms: { raised: number[]; cleared: number[] } | null; incidents: { opened: number[]; resolved: number[] } | null; row?: boolean }) {
+  return (
+    <Card className={`t-ov3-trends${row ? " is-row" : ""}`}>
+      <CardHead title={<span role="heading" aria-level={2}>Last 24 hours</span>} meta={`Per hour, times in ${zoneOf()}`} actions={<span className="t-ov-links"><Link href="/alarms">Alarms</Link><Link href="/agents/incidents">Incidents</Link></span>} />
+      <div className="t-ov3-trends__charts">
+        {alarms ? <ConBars title="Alarms, every source" a={alarms.raised} aName="raised" b={alarms.cleared} bName="cleared" /> : <p className="t-ov3-trends__none">Alarms: no source has answered yet</p>}
+        {incidents ? <ConBars title="Incidents" a={incidents.opened} aName="opened" b={incidents.resolved} bName="resolved" /> : <p className="t-ov3-trends__none">Incidents: TOSSI Agents do not answer</p>}
+      </div>
+    </Card>
+  );
+}
 
 /**
  * How current the health below is. It follows the newest agent report, not the NMS poll: the NMS can ask every 5 s
@@ -1467,7 +2042,7 @@ function Freshness({ status, updatedAt, pending, lastReport, tone, silent }: { s
   return (
     <span className={`t-ov-live${someSilent ? " is-stale" : ""}`} title={title}>
       Agents reported {agoNow(lastReport, now)}
-      {someSilent && ` · ${silent} silent`}
+      {someSilent && `, ${silent} silent`}
     </span>
   );
 }
@@ -1491,7 +2066,7 @@ function Banner({ stale, deploying, failed }: { stale: { when: string; retry: ()
       <div className="t-banner t-ov-banner" role="status">
         <Icon.bolt size={16} />
         <span style={{ flex: 1, minWidth: 0 }}>
-          Deploying TossiCore on <span className="t-mono">{deploying}</span>. Core functions may restart until it finishes.
+          Deploying TOSSI Core on <span className="t-mono">{deploying}</span>. Core functions may restart until it finishes.
         </span>
         <Link href="/core/deploy">Open Deploy</Link>
       </div>
@@ -1554,7 +2129,7 @@ function Verdict({ v, waitingTotal, nothingWaits }: { v: VerdictModel; waitingTo
       ),
     ),
     ...(v.last ? [<span key="last" className="t-ov-verdict__last">last known: {v.last}</span>] : []),
-    ...(nothingWaits ? [<span key="nw" className="t-ov-verdict__last">Nothing waits for you</span>] : []),
+    ...(nothingWaits ? [<span key="nw" className="t-ov-verdict__last">No pending actions</span>] : []),
   ];
   return (
     <div className={`t-ov-verdict t-ov-verdict--${v.tone}`}>
@@ -1577,8 +2152,8 @@ function Verdict({ v, waitingTotal, nothingWaits }: { v: VerdictModel; waitingTo
       </div>
       {waitingTotal > 0 && (
         <div className="t-ov-verdict__acts">
-          <a href="#ov-queue" aria-label={`${waitingTotal} ${waitingTotal === 1 ? "item waits" : "items wait"} for you. Go to Needs you`}>
-            <Pill tone="rose">{waitingTotal} {waitingTotal === 1 ? "waits" : "wait"} for you</Pill>
+          <a href="#ov-queue" aria-label={`${waitingTotal} ${waitingTotal === 1 ? "item" : "items"} awaiting action. Go to Action required`}>
+            <Pill tone="rose">{waitingTotal} awaiting action</Pill>
           </a>
         </div>
       )}
@@ -1605,7 +2180,14 @@ function planState(j: { kind?: string; state: string; steps: PlanStep[] } | null
   return `Last deploy: everything is deployed${ok.length && parts.length ? ` (${Array.from(new Set(parts)).join(", ")})` : ""}`;
 }
 
-function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreOn: string; servers: number }) {
+/** the deployment fold's line once a network runs: the last plan's outcome, from the Deploy page's own job (none yet:
+ *  what the section is for) */
+function PlanLine() {
+  const job = usePlanJob().data?.job;
+  return <>{job ? planState(job) : "Deploy the 5G network and configure supporting services"}</>;
+}
+
+function Setup({ deploying, coreOn, servers, compact }: { deploying: string | null; coreOn: string; servers: number; compact?: boolean }) {
   const planJob = usePlanJob().data?.job;
   // where each product runs now (the same reads as the Running section below; one request each, shared)
   const ranQ = useRanPoll<{ running: { server: string; address: string }[] }>("/api/deploy/running", 15000);
@@ -1618,14 +2200,67 @@ function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreO
     k === "core" ? (deploying !== null ? `Deploying on ${deploying}` : coreOn ? `Running on ${coreOn}` : "")
       : k === "ran" ? on((ranQ.data?.running ?? []).map((r) => r.address || norm(r.server)))
       : k === "smo" ? on(upOn(smoQ.data)) : k === "ric" ? on(upOn(ricQ.data)) : "";
+  const setups = [
+    { key: "servers", name: "Servers", text: servers > 0 ? `${servers} connected` : "Add the servers that host the network", href: "/system/servers" },
+    { key: "model", name: "AI model", text: "Language model used by the agents", href: "/system/models" },
+    { key: "kb", name: "Knowledge base", text: "3GPP and O-RAN references", href: "/system/knowledge" },
+    // Intelligent RAN Apps (Q129, operator 2026-11-29): xApps, dApps and UNMS (the rApps) each open their page
+    { key: "xapps", name: "xApps", text: "Apps on the Near-RT RIC", href: "/apps/xapps" },
+    { key: "dapps", name: "dApps", text: "Real-time apps beside the DU", href: "/apps/dapps" },
+    { key: "unms", name: "UNMS", text: "rApps on the SMO: the unified NMS", href: "/apps/unms" },
+  ];
+  if (compact) {
+    const whole = { key: "whole", name: "End-to-End Network", tag: "Core and RAN in one deployment, with optional SMO, Near-RT RIC and xApps. All parts are configured and interconnected.", href: "/deploy" };
+    return (
+      <Card className="t-ov3-setup">
+        <CardHead title={<span role="heading" aria-level={2}>Network deployment</span>} meta="Deploy the 5G network and configure supporting services" />
+        <table className="t-table t-ov3-setup__table">
+          <thead>
+            <tr>
+              <th scope="col">Deployment</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span className="u-off-screen">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {[whole, ...PRODUCTS].map((p) => {
+              const st = p.key === "whole" ? planState(planJob) : state(p.key);
+              return (
+                <tr key={p.key}>
+                  <td>
+                    <span className="t-ov3-setup__name">{p.name}</span>
+                    <span className="t-ov3-setup__tag">{p.tag}</span>
+                  </td>
+                  <td className={`t-ov3-setup__state${p.key === "whole" && planJob?.state === "failed" ? " is-bad" : st ? "" : " is-none"}`}>{st || "Not deployed from here"}</td>
+                  <td className="t-ov3-setup__go">
+                    <Link href={p.href} aria-label={`Deploy ${p.name}`}>
+                      Deploy <Icon.chevronRight size={14} />
+                    </Link>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="t-ov3-setup__links" role="list" aria-label="Configure">
+          {setups.map((x) => (
+            <Link key={x.key} href={x.href} role="listitem" className="t-ov3-setup__link">
+              <span className="t-ov3-setup__lname">{x.name}</span>
+              <span className="t-ov3-setup__ltext">{x.text}</span>
+            </Link>
+          ))}
+        </div>
+      </Card>
+    );
+  }
   return (
     <Card className="t-ov-setup">
-      <CardHead title={<span role="heading" aria-level={2}>Build your network</span>} meta="Deploy your 5G network, then set up what the agents need." />
+      <CardHead title={<span role="heading" aria-level={2}>Network deployment</span>} meta="Deploy the 5G network and configure supporting services" />
       <div className="t-card__body">
         <Link href="/deploy" className="t-ov-product t-ov-product--whole">
           <span style={{ minWidth: 0 }}>
             <span className="t-ov-product__name">End-to-End Network</span>
-            <span className="t-ov-product__tag">Deploy the core and the RAN in one go, and add the SMO, the Near-RT RIC and xApps as you need them. Every part is set up and connected for you.</span>
+            <span className="t-ov-product__tag">Core and RAN in one deployment, with optional SMO, Near-RT RIC and xApps. All parts are configured and interconnected.</span>
             <span className={`t-ov-product__state${planJob?.state === "failed" ? " is-bad" : ""}`}>{planState(planJob)}</span>
           </span>
           <span className="t-ov-product__go">
@@ -1648,13 +2283,13 @@ function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreO
         </div>
         <div className="t-ov-setups">
           {[
-            { key: "servers", name: "Servers", text: servers > 0 ? `${servers} connected` : "Add the servers your network runs on", href: "/servers" },
-            { key: "model", name: "AI model", text: "The model the agents reason with", href: "/models" },
-            { key: "kb", name: "Knowledge base", text: "3GPP and O-RAN references", href: "/knowledge" },
+            { key: "servers", name: "Servers", text: servers > 0 ? `${servers} connected` : "Add the servers that host the network", href: "/system/servers" },
+            { key: "model", name: "AI model", text: "Language model used by the agents", href: "/system/models" },
+            { key: "kb", name: "Knowledge base", text: "3GPP and O-RAN references", href: "/system/knowledge" },
             // Intelligent RAN Apps (Q129, operator 2026-11-29): xApps, dApps and UNMS (the rApps) each open their page
             { key: "xapps", name: "xApps", text: "Apps on the Near-RT RIC", href: "/apps/xapps" },
-            { key: "dapps", name: "dApps", text: "Real-time apps beside the DU", href: "/dapps" },
-            { key: "unms", name: "UNMS", text: "rApps on the SMO: the unified NMS", href: "/smo/unms" },
+            { key: "dapps", name: "dApps", text: "Real-time apps beside the DU", href: "/apps/dapps" },
+            { key: "unms", name: "UNMS", text: "rApps on the SMO: the unified NMS", href: "/apps/unms" },
           ].map((x) => (
             <Link key={x.key} href={x.href} className="t-ov-setupbox">
               <span style={{ minWidth: 0 }}>
@@ -1670,67 +2305,242 @@ function Setup({ deploying, coreOn, servers }: { deploying: string | null; coreO
   );
 }
 
-function Sections({ sections }: { sections: Sec[] }) {
+/**
+ * The Domains table (H2, operator 2026-12-03): every part of the network on one row. The section tiles (TOSSI Core,
+ * TOSSI RAN, TOSSI Agents, ML Training, System) are joined with what the NMS reads from each part's own interface
+ * (TOSSI Core, RAN, dApps, SMO, Near-RT RIC, O1, the services); nothing the tiles or the Core and domains card said is
+ * left out. A row says its state in a word, what is wrong, what waits for the operator, and opens to its details.
+ */
+type DomRow = {
+  key: string;
+  name: string;
+  icon: IconName;
+  href: string;
+  tone: T;
+  word: string;
+  loading?: boolean;
+  stale?: boolean;
+  title?: string;
+  cause?: Sec["cause"];
+  facts: Fact[];
+  attention?: Sec["attention"];
+  /** what the NMS reads from the part's own interface */
+  live?: DomainRow;
+};
+const LIVE_ICON: Record<DomainRow["key"], IconName> = { core: "core", ran: "radio", dapps: "bolt", smo: "coordinator", ric: "servers", o1: "link", services: "servers" };
+
+/** every part of the network, in the menu's order: the section tiles joined with what each interface says */
+function domRowsOf(sections: Sec[], rows: DomainRow[]): DomRow[] {
+  const sec = (k: string) => sections.find((x) => x.key === k);
+  const live = (k: DomainRow["key"]) => rows.find((r) => r.key === k);
+  const fromSec = (x: Sec, l?: DomainRow): DomRow => ({
+    key: x.key, name: x.name, icon: x.icon, tone: x.tone, word: x.word, loading: x.loading, stale: x.stale, title: x.title,
+    cause: x.cause, facts: x.facts, attention: x.attention, live: l,
+    // a problem opens where it is; otherwise the section's page
+    href: x.cause && x.tone !== "ok" && x.tone !== "idle" ? x.cause.href : x.href,
+  });
+  const fromLive = (r: DomainRow): DomRow => ({ key: r.key, name: r.name, icon: LIVE_ICON[r.key], href: r.href, tone: r.tone, word: r.word, facts: [], live: r });
+  const order: DomRow[] = [];
+  const add = (x: DomRow | undefined) => x && order.push(x);
+  const core = sec("core"), ran = sec("ran"), agents = sec("agents"), ml = sec("ml"), system = sec("system");
+  add(core ? fromSec(core, live("core")) : live("core") && fromLive(live("core")!));
+  add(ran ? fromSec(ran, live("ran")) : live("ran") && fromLive(live("ran")!));
+  for (const k of ["dapps", "smo", "ric", "o1"] as const) add(live(k) && fromLive(live(k)!));
+  add(agents && fromSec(agents));
+  add(ml && fromSec(ml));
+  add(system ? fromSec(system, live("services")) : live("services") && fromLive(live("services")!));
+  return order;
+}
+
+// the table's three groups (operator 2026-12-03, "everything is on the same depth"): what needs attention first and
+// marked, what runs plainly, what is not deployed or not read dimmed at the end
+const GROUPS: { key: string; label: string; has: (r: DomRow) => boolean }[] = [
+  { key: "attn", label: "Needs attention", has: (r) => r.tone === "danger" || r.tone === "warn" || r.tone === "info" },
+  { key: "ok", label: "Running", has: (r) => r.tone === "ok" },
+  { key: "rest", label: "Not deployed or not read", has: (r) => r.tone === "idle" || r.tone === "none" },
+];
+
+/** the rows that only say "not deployed" or "not read", with the same reason: one line, each name a link */
+function FoldedRows({ rows }: { rows: DomRow[] }) {
+  const why = new Map<string, DomRow[]>();
+  for (const r of rows) {
+    const k = `${r.word}|${r.live?.line ?? r.cause?.text ?? ""}`;
+    why.set(k, [...(why.get(k) ?? []), r]);
+  }
   return (
-    <section aria-labelledby="ov-sec-h">
-      <h2 className="u-off-screen" id="ov-sec-h">
-        Status by section
-      </h2>
-      <ul className="t-ov-secs">
-        {sections.map((s) => {
-          const I = Icon[s.icon];
-          const S = TONE_ICON[s.tone];
-          const shown = s.cause ? [s.cause.text, s.facts[0]?.text].filter(Boolean) : s.facts.map((f) => f.text);
-          const href = s.cause && s.tone !== "ok" && s.tone !== "idle" ? s.cause.href : s.href;
-          const label = [`${s.name}: ${s.word}`, shown.join(", "), s.attention?.text ?? "", `Open ${pageOf(href)}`].filter(Boolean).join(". ") + ".";
+    <>
+      {Array.from(why.entries()).map(([k, rs]) => {
+        const [word, line] = k.split("|");
+        const S = TONE_ICON[rs[0].tone];
+        return (
+          <div key={k} className="t-ov3-fold">
+            <span className="t-ov3-fold__names">
+              {rs.map((r) => {
+                const I = Icon[r.icon];
+                return (
+                  <Link key={r.key} href={r.href} className="t-ov3-fold__name" title={r.title ?? `${r.name}: ${word}. Open ${pageOf(r.href)}`}>
+                    <I size={14} />
+                    {r.name}
+                  </Link>
+                );
+              })}
+            </span>
+            <span className="t-ov3-fold__why">
+              <S size={14} width={2.4} />
+              <b>{word}</b>
+              {line && <span>{line}</span>}
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function Domains({ list, fold }: { list: DomRow[]; fold?: boolean }) {
+  const [open, setOpen] = useState("");
+  const order = list;
+  const problems = order.filter((r) => r.tone === "danger" || r.tone === "warn").length;
+  const waits = order.reduce((n, r) => n + (r.attention?.n ?? 0), 0);
+  return (
+    <Card className="t-ovd">
+      <CardHead
+        title={<span role="heading" aria-level={2}>Domains</span>}
+        meta={[`${order.length}`, problems ? `${problems} with a problem` : "", waits ? `${waits} awaiting action` : ""].filter(Boolean).join(" · ")}
+      />
+      <table className="t-table t-ovd__table">
+        <colgroup>
+          <col className="t-ovd__c-name" />
+          <col className="t-ovd__c-state" />
+          <col />
+          <col className="t-ovd__c-wait" />
+          <col className="t-ovd__c-acts" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Domain</th>
+            <th scope="col">State</th>
+            <th scope="col">Summary</th>
+            <th scope="col">Pending actions</th>
+            <th scope="col"><span className="u-off-screen">Actions</span></th>
+          </tr>
+        </thead>
+        {GROUPS.map((g) => {
+          const rowsOf = order.filter(g.has);
+          if (!rowsOf.length) return null;
+          if (fold && g.key === "rest" && rowsOf.every((r) => !r.live?.details && !r.attention))
+            return (
+              <tbody key={g.key} className={`t-ovd__body t-ovd__body--${g.key}`}>
+                <tr className="t-ovd__group">
+                  <th scope="colgroup" colSpan={5}>
+                    {g.label} <span>{rowsOf.length}</span>
+                  </th>
+                </tr>
+                <tr>
+                  <td colSpan={5} className="t-ov3-foldcell">
+                    <FoldedRows rows={rowsOf} />
+                  </td>
+                </tr>
+              </tbody>
+            );
           return (
-            <li key={s.key}>
-              <Link href={href} className={`t-ov-sec t-ov-sec--${s.tone}${s.loading ? " is-loading" : ""}${s.stale ? " is-stale" : ""}`} aria-label={label} title={s.title}>
-                <span className="t-ov-sec__name">
-                  <I size={16} />
-                  <span>{s.name}</span>
-                </span>
-                <span className="t-ov-sec__state">
-                  {!s.loading && <S size={18} width={2.4} />}
-                  <span>{s.word}</span>
-                </span>
-                <span className="t-ov-sec__body">
-                  {s.loading ? (
-                    <>
-                      <span className="t-ov-skel" />
-                      <span className="t-ov-skel t-ov-skel--short" />
-                    </>
-                  ) : (
-                    <>
-                      {s.cause && (
-                        <span className="t-ov-sec__cause" title={s.cause.title ?? s.cause.text}>
-                          {brief(s.cause.text)}
-                        </span>
-                      )}
-                      <span className="t-ov-sec__facts">
-                        {s.facts.map((f, i) => (
-                          <span key={i}>{f.node}</span>
-                        ))}
-                      </span>
-                    </>
-                  )}
-                </span>
-                {/* plain text, not a filled pill: the amber pills are kept for the places the operator acts (verdict, queue rows) */}
-                <span className="t-ov-sec__foot">
-                  {s.attention && (
-                    <span className="t-ov-sec__wait">
-                      <Icon.bell size={12} width={2.4} />
-                      {s.attention.text}
+        <tbody key={g.key} className={`t-ovd__body t-ovd__body--${g.key}`}>
+          <tr className="t-ovd__group">
+            <th scope="colgroup" colSpan={5}>
+              {g.label} <span>{rowsOf.length}</span>
+            </th>
+          </tr>
+          {rowsOf.map((r) => {
+            const I = Icon[r.icon];
+            const S = TONE_ICON[r.tone];
+            const details = r.live?.details;
+            const isOpen = open === r.key && !!details;
+            const label = [`${r.name}: ${r.word}`, r.cause?.text ?? "", r.facts.map((x) => x.text).join(", "), r.attention?.text ?? "", `Open ${pageOf(r.href)}`].filter(Boolean).join(". ") + ".";
+            return (
+              <Fragment key={r.key}>
+                <tr className={`t-ovd__row t-ovd__row--${r.tone}${r.stale ? " is-stale" : ""}${isOpen ? " is-open" : ""}`}>
+                  <td>
+                    <Link href={r.href} className="t-ovd__name" aria-label={label} title={r.title}>
+                      <I size={16} />
+                      <span>{r.name}</span>
+                    </Link>
+                  </td>
+                  <td>
+                    <span className="t-ovd__state">
+                      {!r.loading && <S size={16} width={2.4} />}
+                      <span>{r.word}</span>
                     </span>
-                  )}
-                </span>
-                <Icon.chevronRight size={16} className="t-ov-sec__chev" />
-              </Link>
-            </li>
+                  </td>
+                  <td className="t-ovd__sum">
+                    {r.loading ? (
+                      <>
+                        <span className="t-ov-skel" />
+                        <span className="t-ov-skel t-ov-skel--short" />
+                      </>
+                    ) : (
+                      <>
+                        {(r.cause || r.facts.length > 0) && (
+                          <span className="t-ovd__main">
+                            {r.cause && (
+                              <span className="t-ovd__cause" title={r.cause.title ?? r.cause.text}>
+                                {brief(r.cause.text)}
+                              </span>
+                            )}
+                            {r.facts.map((x, i) => (
+                              <span key={i} className="t-ovd__fact">
+                                {x.node}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                        {r.live && (
+                          <span className="t-ovd__live" title="What the NMS reads from this part's own interface">
+                            {r.cause || r.facts.length ? <b>{r.live.key === "services" ? "Services" : "Direct check"}: </b> : null}
+                            {r.live.line}
+                          </span>
+                        )}
+                        {r.live?.bad.map((b) => (
+                          <span key={b} className="t-ovd__bad">
+                            {b}
+                          </span>
+                        ))}
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {r.attention && (
+                      <span className="t-ovd__wait">
+                        <Icon.bell size={12} width={2.4} />
+                        {r.attention.text}
+                      </span>
+                    )}
+                  </td>
+                  <td className="t-ovd__acts">
+                    {details && (
+                      <button type="button" className="t-linkbtn" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : r.key)}>
+                        {isOpen ? "Hide" : "Details"}
+                      </button>
+                    )}
+                    <Link href={r.href} className="t-ovd__open" aria-hidden tabIndex={-1}>
+                      Open <Icon.chevronRight size={14} />
+                    </Link>
+                  </td>
+                </tr>
+                {isOpen && (
+                  <tr className="t-ovd__detail">
+                    <td colSpan={5}>
+                      <div className="t-corefw__detail">{details}</div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
           );
         })}
-      </ul>
-    </section>
+      </table>
+    </Card>
   );
 }
 
@@ -1745,11 +2555,261 @@ type PathNode = Pick<El, "key" | "name" | "tone" | "word" | "short" | "why" | "c
 };
 
 // The card has no meta line: PLMN, TAC and DNN are in the page head and the configuration card already.
-function ServicePath({ loading, nodes, links, now }: { loading: boolean; nodes: PathNode[]; links: Link_[]; now: number }) {
+// the node diagram (B, 2026-12-04): each part of the service path a node, the 3GPP interfaces between them links
+const NODE_KIND: Record<string, string> = { sims: "Subscribers", ran: "Radio access", cp: "5G core", up: "5G core", dn: "Internet and services" };
+// the diagram's field names (2026-12-05): one name per field, as in a table, the same in the node and the panel
+const FIELDS: Record<string, [string, string]> = {
+  sims: ["SIMs", "UEs connected"],
+  ran: ["gNBs on N2", "Cells on air"],
+  cp: ["CP functions", "Registration success"],
+  up: ["PFCP sessions", "Throughput, Mbit/s"],
+  dn: ["DNN", "UE pool"],
+};
+const field = (n: PathNode, j: number) => FIELDS[n.key]?.[j] ?? (j === 0 ? n.n1.l : n.n2.l);
+function PathDiagram({ loading, nodes, links, now, bare }: { loading: boolean; nodes: PathNode[]; links: Link_[]; now: number; bare?: boolean }) {
+  // the selected node or link: its checks open in the panel under the diagram (click or keyboard, never hover only)
+  const [sel, setSel] = useState("");
+  const pick = (k: string) => setSel((x) => (x === k ? "" : k));
+  const items: ReactNode[] = [];
+  nodes.forEach((n, i) => {
+    const tone = loading ? "none" : n.tone;
+    const bad = tone === "danger" || tone === "warn";
+    const on = sel === n.key;
+    // three rows in every node (name, state, fields), held at one height across the strip by the grid
+    items.push(
+      <li key={n.key} className="t-pd__cell">
+        <button
+          type="button"
+          className={`t-pd__node is-${tone}${n.stale ? " is-stale" : ""}${on ? " is-sel" : ""}`}
+          aria-expanded={on}
+          aria-controls="ovb-pd-panel"
+          disabled={loading}
+          onClick={() => pick(n.key)}
+        >
+          <span className="t-pd__head">
+            <span className="t-pd__name">{n.name}</span>
+            {NODE_KIND[n.key] && <span className="t-pd__kind">{NODE_KIND[n.key]}</span>}
+          </span>
+          {loading ? (
+            <>
+              <span className="t-pd__state">
+                <span className="t-ov-skel t-ov-skel--short" />
+              </span>
+              <span className="t-pd__props">
+                <span className="t-ov-skel" />
+                <span className="t-ov-skel" />
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="t-pd__state">
+                <span className="t-pd__word">
+                  <i className="t-ovb-dot" aria-hidden />
+                  {n.word}
+                </span>
+                {bad && n.causes[0] && <span className="t-pd__cause">{brief(n.causes[0].text)}</span>}
+              </span>
+              <span className="t-pd__props">
+                {[n.n1, n.n2].map((x, j) => (
+                  <span key={j} className="t-pd__prop">
+                    <span>{field(n, j)}</span>
+                    <b className={`${x.v.cls}${x.v.mono ? " t-mono" : ""}`} title={x.v.title}>
+                      {x.v.text}
+                    </b>
+                  </span>
+                ))}
+                {n.whereText && (
+                  <span className="t-pd__prop">
+                    <span>Server</span>
+                    {/^on /.test(n.whereText) ? <b className="t-mono">{n.whereText.slice(3)}</b> : <b className="is-none">None</b>}
+                  </span>
+                )}
+              </span>
+            </>
+          )}
+        </button>
+      </li>,
+    );
+    const l = links[i];
+    if (l) {
+      const lt = loading ? "idle" : l.tone;
+      const word = lt === "danger" || lt === "warn" ? "Failing" : lt === "ok" ? "Up" : loading ? "" : "Not measured";
+      items.push(
+        <li key={l.key} className={`t-pd__link is-${lt}`}>
+          <span className="t-pd__wire">
+            <button type="button" className={`t-pd__if${sel === l.key ? " is-sel" : ""}`} aria-expanded={sel === l.key} aria-controls="ovb-pd-panel" disabled={loading} onClick={() => pick(l.key)}>
+              {l.label}
+              <span className="u-off-screen">{`, between ${l.between}: ${word || "loading"}`}</span>
+            </button>
+            <span className="t-pd__line" aria-hidden />
+            <span className="t-pd__lstate" aria-hidden>
+              {word}
+            </span>
+          </span>
+        </li>,
+      );
+    }
+  });
+
+  // the panel: what the selected node or link is, its figures, its causes and every check behind its state
+  const node = nodes.find((n) => n.key === sel);
+  const link = links.find((l) => l.key === sel);
+  const mark = (r: R) => (r.healthy === true ? "OK" : r.healthy === false ? "Failing" : "Not judged");
+  const checks = (rs: R[]) =>
+    rs.length > 0 ? (
+      <table className="t-pd-checks">
+        <caption className="u-off-screen">Checks</caption>
+        <thead>
+          <tr>
+            <th scope="col">Check</th>
+            <th scope="col">Result</th>
+            <th scope="col">Reading</th>
+            <th scope="col">As of</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rs.map((r, j) => (
+            <tr key={j} className={r.healthy === false ? "is-bad" : undefined}>
+              <td>{readingLabel(r.name)}</td>
+              <td className={`t-pd-checks__res is-${r.healthy === true ? "ok" : r.healthy === false ? "bad" : "none"}`}>{mark(r)}</td>
+              <td>{r.detail || "—"}</td>
+              <td className="t-pd-checks__at">{r.fresh ? "now" : r.agent.lastSeen ? ago(r.agent.lastSeen, now) : "earlier"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : (
+      <p className="t-pd-panel__none">No agent check reports on this part yet.</p>
+    );
+  const panel = node ? (
+    <>
+      <div className="t-pd-panel__head">
+        <h3>
+          {node.name}
+          <span>{NODE_KIND[node.key]}</span>
+        </h3>
+        <span className={`t-pd-panel__state is-${node.tone}`}>
+          <i className="t-ovb-dot" aria-hidden />
+          {node.word}
+        </span>
+        <Link href={node.href} className="t-pd-panel__open">
+          Open {pageOf(node.href)}
+        </Link>
+        <button type="button" className="t-pd-panel__close" onClick={() => setSel("")} aria-label="Close details">
+          <Icon.x size={14} />
+        </button>
+      </div>
+      <dl className="t-pd-panel__facts">
+        {[node.n1, node.n2].map((x, j) => (
+          <div key={j}>
+            <dt>{field(node, j)}</dt>
+            <dd className={x.v.mono ? "t-mono" : undefined} title={x.v.title}>
+              {x.v.text}
+            </dd>
+          </div>
+        ))}
+        {node.whereText && (
+          <div>
+            <dt>Server</dt>
+            <dd className="t-mono">{node.whereText.replace(/^on /, "")}</dd>
+          </div>
+        )}
+      </dl>
+      {(node.causes.length > 0 || node.note) && (
+        <ul className="t-pd-panel__causes">
+          {node.causes.map((c, j) => (
+            <li key={j}>
+              {dots(c.text)}
+              {c.detail && <span>{dots(c.detail)}</span>}
+            </li>
+          ))}
+          {node.note && <li className="is-note">{node.note}</li>}
+        </ul>
+      )}
+      {node.readings !== undefined && checks((node.readings ?? []).filter((r) => r.healthy !== null || r.fresh))}
+    </>
+  ) : link ? (
+    <>
+      <div className="t-pd-panel__head">
+        <h3>
+          {link.label}
+          <span>between {link.between}</span>
+        </h3>
+        <span className={`t-pd-panel__state is-${link.tone}`}>
+          <i className="t-ovb-dot" aria-hidden />
+          {link.tone === "danger" || link.tone === "warn" ? "Failing" : link.tone === "ok" ? "Up" : "Not measured"}
+        </span>
+        <button type="button" className="t-pd-panel__close" onClick={() => setSel("")} aria-label="Close details">
+          <Icon.x size={14} />
+        </button>
+      </div>
+      {link.causes.length > 0 && (
+        <ul className="t-pd-panel__causes">
+          {link.causes.map((c, j) => (
+            <li key={j}>{dots(c.text)}</li>
+          ))}
+        </ul>
+      )}
+      {checks(link.readings)}
+    </>
+  ) : null;
+
+  const body = (
+    <>
+      <ol className="t-pd" aria-label="Service path, from SIMs to the data network" aria-busy={loading || undefined}>
+        {items}
+      </ol>
+      <div id="ovb-pd-panel" className="t-pd-panel" hidden={!panel} onKeyDown={(e) => e.key === "Escape" && setSel("")}>
+        {panel}
+      </div>
+    </>
+  );
+  // in the hero (B): a sub-section of the network's state, under its own small heading
+  if (bare)
+    return (
+      <section className="t-pd-card t-pd-card--bare" aria-labelledby="ov-path-h">
+        <div className="t-pd-bar">
+          <h3 id="ov-path-h">Service path</h3>
+          <span className="t-pd-bar__hint">Select a part or an interface to see its checks.</span>
+          <span className="t-pd-bar__links">
+            <Link href="/core/kpis">Core KPIs</Link>
+            <Link href="/ran/kpis">RAN KPIs</Link>
+          </span>
+        </div>
+        {body}
+      </section>
+    );
+  return (
+    <section aria-labelledby="ov-path-h">
+      <Card className="t-pd-card">
+        <CardHead
+          title={
+            <span role="heading" aria-level={2} id="ov-path-h">
+              Service path
+            </span>
+          }
+          meta="Select a part or an interface to see its checks"
+          actions={
+            <span className="t-ov-links">
+              <Link href="/core/kpis">Core KPIs</Link>
+              <Link href="/ran/kpis">RAN KPIs</Link>
+            </span>
+          }
+        />
+        {body}
+      </Card>
+    </section>
+  );
+}
+
+function ServicePath({ loading, nodes, links, now, diagram }: { loading: boolean; nodes: PathNode[]; links: Link_[]; now: number; diagram?: boolean }) {
+  if (diagram) return <PathDiagram loading={loading} nodes={nodes} links={links} now={now} bare />;
   const items: ReactNode[] = [];
   nodes.forEach((n, i) => {
     const I = TONE_ICON[n.tone];
     const details = [
+      // the step's second figure and its server: the lean path (B) shows neither
+      `${n.n2.v.text}${n.n2.l ? ` ${n.n2.l}` : ""}${n.whereText ? ` · ${n.whereText}` : ""}`,
       ...n.causes.map((c) => (c.detail ? `${c.text}: ${c.detail}` : c.text)),
       ...(n.note ? [n.note] : []),
       ...(n.readings ?? []).filter((r) => r.healthy !== null || r.fresh).slice(0, 12).map((r) => `${r.healthy === true ? "✓" : r.healthy === false ? "✕" : "–"} ${readingLabel(r.name)}${r.detail ? `: ${r.detail}` : ""}${r.fresh ? "" : " (stale)"}`),
@@ -1838,8 +2898,8 @@ function ServicePath({ loading, nodes, links, now }: { loading: boolean; nodes: 
           }
           actions={
             <span className="t-ov-links">
-              <Link href="/core-kpis">Core KPIs ›</Link>
-              <Link href="/ran-kpis">RAN KPIs ›</Link>
+              <Link href="/core/kpis">Core KPIs</Link>
+              <Link href="/ran/kpis">RAN KPIs</Link>
             </span>
           }
         />
@@ -1861,7 +2921,13 @@ function NeedsYou({
   unread,
   checked,
   primary,
+  wide,
+  lean,
 }: {
+  /** a full-width table (layout C) */
+  wide?: boolean;
+  /** B: no tags; the kind of request leads the context line */
+  lean?: boolean;
   items: QItemView[];
   total: number;
   counts: { incidents: number; changes: number; approvals: number; ran: number; models: number };
@@ -1874,7 +2940,8 @@ function NeedsYou({
   primary: boolean;
 }) {
   const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, 6);
+  const cap = wide ? 10 : lean ? 4 : 6;
+  const shown = all ? items : items.slice(0, cap);
   const firstAct = primary ? items.findIndex((x) => x.tier <= 5) : -1;
   const parts = [
     counts.incidents ? plural(counts.incidents, "incident") : "",
@@ -1884,12 +2951,12 @@ function NeedsYou({
     counts.models ? plural(counts.models, "model") : "",
   ].filter(Boolean);
   return (
-    <Card>
+    <Card className={`t-ov2-needs${total > 0 ? " is-waiting" : ""}${wide ? " t-ov3-needs--wide" : ""}${lean ? " t-ovb-card t-ovb-needs" : ""}`}>
       <div id="ov-queue" className="t-ov-anchor" />
       {/* the count is plain text here: the filled amber pills are the rows' own actions */}
-      <CardHead title={<span role="heading" aria-level={2}>Needs you</span>} meta={total > 0 ? <span className="t-ov-qmeta">{[String(total), ...parts].join(" · ")}</span> : undefined} />
+      <CardHead title={<span role="heading" aria-level={2}>Action required</span>} meta={total > 0 ? <span className="t-ov-qmeta">{lean ? upperFirst(andList(parts)) || String(total) : [String(total), ...parts].join(" · ")}</span> : undefined} />
       <span className="u-off-screen" role="status">
-        {pending ? "" : `${total} ${total === 1 ? "item needs" : "items need"} you${offline ? `; TOSSI Agents ${offline}: theirs are not counted` : unread ? "; TOSSI Agents' change list cannot be read" : ""}`}
+        {pending ? "" : `${total} ${total === 1 ? "item requires" : "items require"} action${offline ? `; TOSSI Agents ${offline}: theirs are not counted` : unread ? "; TOSSI Agents' change list cannot be read" : ""}`}
       </span>
       {pending ? (
         <div className="t-ov-q" aria-busy="true">
@@ -1915,54 +2982,57 @@ function NeedsYou({
             </Link>
           }
         >
-          What needs you shows here once TOSSI Agents answer. They have not answered yet.
+          Pending actions are listed once TOSSI Agents respond. No response yet.
         </Empty>
       ) : offline === "not connected" && items.length === 0 ? (
         <Empty icon="agents" title="TOSSI Agents not connected">
-          What needs you shows here once the NMS is linked to TOSSI Agents. Not linked yet.
+          Pending actions are listed once the NMS is linked to TOSSI Agents. Not linked yet.
         </Empty>
       ) : items.length === 0 && unread ? (
-        <Empty icon="info" title="Nothing listed needs you" action={<Link className="t-btn" href="/changes">Go to Changes</Link>}>
+        <Empty icon="info" title="No pending actions listed" action={<Link className="t-btn" href="/agents/changes">Go to Changes</Link>}>
           {`TOSSI Agents' change list cannot be read (${unread}): a change waiting for approval or paused may be missing here.`}
         </Empty>
       ) : items.length === 0 ? (
-        <Empty icon="check" title="Nothing needs you">
-          No question, approval or incident is waiting for you.{checked ? ` Checked ${checked}.` : ""}
+        <Empty icon="check" title="No pending actions">
+          No questions, approvals or incidents are pending.{checked ? ` Checked ${checked}.` : ""}
         </Empty>
       ) : (
         <>
           {unread && (
             <p className="t-faint" style={{ margin: "0 0 10px", fontSize: 14.5, lineHeight: "18px" }}>
               {`TOSSI Agents' change list cannot be read (${unread}): a change waiting for approval or paused may be missing below.`}{" "}
-              <Link href="/changes">Changes</Link>
+              <Link href="/agents/changes">Changes</Link>
             </p>
           )}
-          <ol className="t-ov-q" id="ov-queue-list" aria-label="Needs you, most urgent first">
+          <ol className="t-ov-q" id="ov-queue-list" aria-label="Action required, most urgent first">
             {shown.map((q, i) => (
               <li key={q.key}>
                 <Link href={q.href} className="t-ov-qrow">
-                  <span className="t-ov-qrow__pill">
-                    <Pill tone={q.pill.tone}>{q.pill.text}</Pill>
-                  </span>
+                  {!lean && (
+                    <span className="t-ov-qrow__pill">
+                      <Pill tone={q.pill.tone}>{q.pill.text}</Pill>
+                    </span>
+                  )}
                   <span style={{ minWidth: 0 }}>
                     <span className="t-ov-qrow__title" title={q.full ?? q.title}>
                       {q.title}
                     </span>
                     <span className="t-ov-qrow__ctx">
+                      {lean && <span className={`t-ovb-kind is-${q.pill.tone}`}>{q.pill.text}</span>}
                       {q.ctx.map((c, k) => (
                         <span key={k}>{c}</span>
                       ))}
                     </span>
                   </span>
-                  {i === firstAct ? <span className="t-btn t-btn--primary t-btn--sm t-ov-qrow__btn">{q.verb}</span> : <span className="t-ov-qrow__verb">{q.verb} ›</span>}
+                  {i === firstAct ? <span className="t-btn t-btn--primary t-btn--sm t-ov-qrow__btn">{q.verb}</span> : <span className="t-ov-qrow__verb">{q.verb}</span>}
                 </Link>
               </li>
             ))}
           </ol>
-          {items.length > 6 && (
+          {items.length > cap && (
             <div className="t-ov-qmore">
               <button type="button" className="t-linkbtn" aria-expanded={all} aria-controls="ov-queue-list" onClick={() => setAll((x) => !x)}>
-                {all ? "Show fewer" : `Show ${items.length - 6} more`}
+                {all ? "Show fewer" : `Show ${items.length - cap} more`}
               </button>
             </div>
           )}
@@ -1987,7 +3057,7 @@ function AgentsAtWork({ incidents, site, now, waiting }: { incidents: Incident[]
       meta={`last 24 h${site ? ` · on ${site}` : ""} · times in ${zoneOf()}`}
       actions={
         <span className="t-ov-links">
-          <Link href="/incidents">All incidents ›</Link>
+          <Link href="/agents/incidents">All incidents</Link>
         </span>
       }
     />
@@ -2054,19 +3124,19 @@ function AgentsAtWork({ incidents, site, now, waiting }: { incidents: Incident[]
         <>
           {/* whether the fixes hold comes first: a fix that comes back is not a fix */}
           <div className="t-grid t-ov-metrics">
-            <Link href="/incidents" className={`t-mini${recurWarn ? " is-warn" : ""}`}>
+            <Link href="/agents/incidents" className={`t-mini${recurWarn ? " is-warn" : ""}`}>
               <span className="t-mini__value">{recurred}</span>
               <span className="t-mini__label">{fixed24.length ? `of ${fixed24.length} came back within a day` : "came back within a day"}</span>
             </Link>
-            <Link href="/incidents" className="t-mini">
+            <Link href="/agents/incidents" className="t-mini">
               <span className="t-mini__value">{median === null ? "—" : dur(median)}</span>
               <span className="t-mini__label">median time to resolve</span>
             </Link>
-            <Link href="/incidents" className="t-mini" title={`${fixed24.length - cleared24} fixed by the agents, ${cleared24} cleared with no fix recorded`}>
+            <Link href="/agents/incidents" className="t-mini" title={`${fixed24.length - cleared24} fixed by the agents, ${cleared24} cleared with no fix recorded`}>
               <span className="t-mini__value">{fixed24.length}</span>
               <span className="t-mini__label">resolved</span>
             </Link>
-            <Link href="/changes?view=learned" className="t-mini">
+            <Link href="/agents/changes?view=learned" className="t-mini">
               <span className="t-mini__value">{learned}</span>
               <span className="t-mini__label">with a learned fix</span>
             </Link>
@@ -2112,7 +3182,7 @@ function AgentsAtWork({ incidents, site, now, waiting }: { incidents: Incident[]
                   const back = occ >= 3;
                   return (
                     <li key={i.id}>
-                      <Link href={`/incidents?id=${encodeURIComponent(i.id)}`} className={`t-ov-row${back ? " is-back" : ""}`}>
+                      <Link href={`/agents/incidents?id=${encodeURIComponent(i.id)}`} className={`t-ov-row${back ? " is-back" : ""}`}>
                         {back ? <Icon.info size={16} width={2.4} /> : <Icon.check size={16} width={2.4} />}
                         <span style={{ minWidth: 0 }}>
                           <span className="t-ov-row__title" title={i.title}>
@@ -2159,7 +3229,7 @@ function WorkingNow({ list, now, waiting }: { list: Incident[]; now: number; wai
             <>
               Nothing in progress ·{" "}
               <a href="#ov-queue" className="t-ov-inline">
-                {plural(waiting, "open incident")} {waiting === 1 ? "waits" : "wait"} for you
+                {plural(waiting, "open incident")} awaiting action
               </a>
             </>
           ) : (
@@ -2169,7 +3239,7 @@ function WorkingNow({ list, now, waiting }: { list: Incident[]; now: number; wai
       ) : (
         <div>
           {list.map((i) => (
-            <Link key={i.id} href={`/incidents?id=${encodeURIComponent(i.id)}`} className={`t-inc t-ov-work t-dom--${i.domain ?? "master"} t-sev--${i.severity}`}>
+            <Link key={i.id} href={`/agents/incidents?id=${encodeURIComponent(i.id)}`} className={`t-inc t-ov-work t-dom--${i.domain ?? "master"} t-sev--${i.severity}`}>
               <span className="t-inc__edge" />
               <span className="t-ov-inc">
                 <span className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
@@ -2256,14 +3326,14 @@ function Activity({ journal, unread, here, site, now }: { journal: AgentsSnapsho
       meta={`${site ? `on ${site} · ` : ""}times in ${zoneOf()}`}
       actions={
         <span className="t-ov-links">
-          <Link href="/changes?view=history">Journal ›</Link>
+          <Link href="/agents/changes?view=history">Journal</Link>
         </span>
       }
     />
   );
   if (!journal)
     return (
-      <Card>
+      <Card className="t-ov2-feed">
         {head}
         <ul className="t-ov-feed" aria-busy="true">
           <li className="u-off-screen">Loading</li>
@@ -2291,14 +3361,14 @@ function Activity({ journal, unread, here, site, now }: { journal: AgentsSnapsho
       : `The journal cannot be read (${unread.why}): the agents' actions are not shown.`
     : "";
   return (
-    <Card>
+    <Card className="t-ov2-feed">
       {head}
       {rows.length === 0 && unread ? (
         <Empty
           icon="info"
           title="Journal not read"
           action={
-            <Link className="t-btn" href="/changes?view=history">
+            <Link className="t-btn" href="/agents/changes?view=history">
               Go to Journal
             </Link>
           }
@@ -2327,8 +3397,8 @@ function Activity({ journal, unread, here, site, now }: { journal: AgentsSnapsho
                 <span style={{ minWidth: 0 }}>
                   {(showWho || r.target) && (
                     <span className="t-ov-feed__line">
-                      {showWho && <b className="t-ov-feed__who">{r.who}</b>}
-                      {r.target && <span className="t-mono t-ov-feed__target">{r.target}</span>}
+                      {showWho && <b className="t-ov-feed__who">{dots(r.who)}</b>}
+                      {r.target && <span className="t-mono t-ov-feed__target">{r.target.replace(/ · /g, "/")}</span>}
                     </span>
                   )}
                   <span className={`t-ov-feed__what${r.failed ? " is-failed" : ""}`} title={r.details.slice(0, 4).join("\n") + (r.details.length > 4 ? `\n+${r.details.length - 4} more` : "")}>
@@ -2453,7 +3523,7 @@ function NetworkConfig({
         noDeploy
       ),
     ],
-    ["Subscribers", sims === undefined ? <span className="t-faint">…</span> : sims === null ? noNms : <Link href="/subscribers">{sims}</Link>],
+    ["Subscribers", sims === undefined ? <span className="t-faint">…</span> : sims === null ? noNms : <Link href="/core/subscribers">{sims}</Link>],
   ];
   const ranRows: [string, ReactNode][] = [
     [

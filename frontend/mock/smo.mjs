@@ -12,11 +12,12 @@
 //
 // What is real here: the components and their rules (smo-agent/smo_agent/components.py), the prerequisites, the steps, the
 // words of a failed pod, the links. The cluster, its pods and their timing are made up.
+import { ricsUp } from "./ric.mjs";
 
 const COMPONENTS = [
   ["pms", "Policy Management Service", true], ["ics", "Information Coordinator Service", true], ["controlpanel", "Control Panel", true],
   ["gateway", "Non-RT RIC Gateway", true], ["kong", "Kong", true], ["a1sim", "A1 Simulator", true], ["a1controller", "A1 Controller", false],
-  ["topology", "Topology", true], ["dmaap", "Dmaap Adapter Service", true], ["dme", "DME Participant", true], ["rappmanager", "rApp Manager", true],
+  ["topology", "Topology", true], ["dmaap", "DMaaP Adapter Service", true], ["dme", "DME Participant", true], ["rappmanager", "rApp Manager", true],
   ["capif", "CAPIF Core", true], ["servicemanager", "Service Manager", true], ["ranpm", "RANPM", true],
   ["common", "Common services (Keycloak, MinIO, InfluxDB, OPA, ...)", true], ["teiv", "TEIV", true],
   ["onap", "ONAP components (SDNC, Policy, CPS, Strimzi Kafka, MariaDB, ...)", true],
@@ -71,7 +72,7 @@ function look(name) {
   const summary = { ours: `The SMO this agent installed here (${(state.smo[name] || {}).phase}).`, shared: `A cluster that already runs ${c.others ? c.others.pods : 0} other pods (${c.others ? c.others.namespaces.join(", ") : ""}): the SMO would share it.`,
     cluster: "A cluster with nothing else on it.", empty: "No Kubernetes: the deploy can install it here (a dedicated server)." }[kind];
   return { name, address: c.address, host: !!c.host, kind, fits, recommended: fits && ["empty", "cluster"].includes(kind), summary, blocks, warns: [],
-    facts: { kubernetes: c.k8s || "no cluster reached", cpu: String(c.cpu), memory: `${c.mem_gb} GB`, cluster: cl }, t: now() };
+    facts: { kubernetes: c.k8s || "no cluster reached", cpu: String(c.cpu), memory: `${c.mem_gb} GB`, cluster: cl, phase: ours ? state.smo[name].phase : "" }, t: now() };
 }
 const now = () => Date.now() / 1000;
 
@@ -282,6 +283,11 @@ export function smo(method, path, q, body) {
     return start("stop", s.sel || PRESELECTED, target, body.user);
   }
   if (method === "GET" && path === "/status") return [200, status(target)];
+  // A1: a running SMO controls each running RIC
+  if (method === "GET" && path === "/a1") {
+    const ours = ["healthy", "partial"].includes((state.smo[target] || {}).phase);
+    return [200, { smo: target, installed: ours, smos: [], rics: ricsUp().map((r) => ({ ...r, available: true, chosen: ours, held_by: [] })) }];
+  }
   if (method === "GET" && path === "/jobs") return [200, state.jobs.map((j) => view(j))];
   let m;
   if ((m = path.match(/^\/jobs\/([\w-]+)$/)) && method === "GET") {

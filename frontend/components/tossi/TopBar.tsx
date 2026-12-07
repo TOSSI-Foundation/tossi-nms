@@ -5,14 +5,17 @@
 
 import { CoreJobBar } from "@/components/tossi/deploy/CoreJobBar";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/utils/auth";
 import { useAgents } from "@/utils/agents/hooks";
 import { Icon } from "./Icon";
+import TossiLogo from "./Logo";
+import { pageName, pageSection } from "./Sidebar";
 import { FindButton } from "./Search";
 import { AlarmBar } from "./Severity";
 import { Toast, ago, isUtc, setUtc } from "./ui";
-import { ChangePasswordModal } from "@/app/(nms)/users/modals";
+import { ChangePasswordModal } from "@/app/(nms)/system/users/modals";
 import { useMlEvaluations } from "@/utils/ml";
 import { RanUnauthorized, useRanPoll } from "@/utils/ran/api";
 import { setCoreServer } from "@/utils/core";
@@ -60,7 +63,7 @@ function Menu({ button, title, children, width = 320 }: { button: (open: boolean
   );
 }
 
-// An earlier NMS passed calls on to the core's own NMS: never again (the old choice is cleared once). The TossiCore chip
+// An earlier NMS passed calls on to the core's own NMS: never again (the old choice is cleared once). The TOSSI Core chip
 // that stood here is gone (operator 2026-11-13): the site selector already says which network this is.
 function ClearCoreServer() {
   useEffect(() => setCoreServer(""), []);
@@ -111,7 +114,7 @@ function NeedsYou() {
   const ranAt = ran.map((p) => p.created).filter((x): x is number => typeof x === "number");
   const items: { id: string; title: string; detail: string; at?: string; href: string }[] = [
     ...(data?.needsYou ?? []),
-    ...(changes ? [{ id: "changes", title: `${plural(changes, "change waits", "changes wait")} for an admin`, detail: "TOSSI Agents · Changes", href: "/changes" }] : []),
+    ...(changes ? [{ id: "changes", title: `${plural(changes, "change waits", "changes wait")} for an admin`, detail: "TOSSI Agents · Changes", href: "/agents/changes" }] : []),
     ...(ran.length
       ? [{ id: "ran", title: `RAN agents: ${plural(ran.length, "decision", "decisions")} waiting for approval`, detail: "TOSSI RAN · Agents, RAN agents tab", at: ranAt.length ? new Date(Math.min(...ranAt) * 1000).toISOString() : undefined, href: "/agents?view=ran" }]
       : []),
@@ -123,10 +126,10 @@ function NeedsYou() {
   const unread =
     aq.isError && !data
       ? /: 503$/.test(why)
-        ? "TOSSI Agents are not connected to this NMS: what waits for you there is not known."
-        : "TOSSI Agents are not answering: what waits for you there is not known."
+        ? "TOSSI Agents are not connected to this NMS: their pending actions are not known."
+        : "TOSSI Agents are not answering: their pending actions are not known."
       : data?.changesUnread
-        ? "TOSSI Agents' change list cannot be read: a change waiting for you may be missing."
+        ? "TOSSI Agents' change list cannot be read: a pending change may be missing."
         : "";
   const notes = [
     unread,
@@ -137,14 +140,14 @@ function NeedsYou() {
   ].filter(Boolean);
   return (
     <Menu
-      title="Needs you"
+      title="Action required"
       width={360}
       button={(open, toggle) => (
         <button
           className={`t-topbtn${open ? " is-open" : ""}`}
-          aria-label={total ? `Needs you, ${total} waiting` : "Needs you"}
+          aria-label={total ? `Action required, ${total} pending` : "Action required"}
           aria-expanded={open}
-          title="Needs you"
+          title="Action required"
           onClick={toggle}
         >
           <Icon.bell size={16} />
@@ -159,7 +162,7 @@ function NeedsYou() {
               {n}
             </div>
           ))}
-          {items.length === 0 && notes.length === 0 && <div className="t-popover__note">Nothing is waiting for you.</div>}
+          {items.length === 0 && notes.length === 0 && <div className="t-popover__note">No pending actions.</div>}
           {items.map((n) => (
             <Link key={n.id} href={n.href} className="t-popover__item" onClick={close} style={{ alignItems: "flex-start" }}>
               <span style={{ minWidth: 0 }}>
@@ -172,28 +175,6 @@ function NeedsYou() {
         </>
       )}
     </Menu>
-  );
-}
-
-export function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const attr = document.documentElement.getAttribute("data-theme");
-    setDark(attr ? attr === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches);
-  }, []);
-  const flip = () => {
-    const next = dark ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem("tossi-theme", next);
-    } catch {}
-    setDark(!dark);
-  };
-  return (
-    <button className="t-topbtn" onClick={flip} aria-label={dark ? "Switch to light" : "Switch to dark"} title={dark ? "Switch to light" : "Switch to dark"}>
-      {dark ? <Icon.sun size={16} /> : <Icon.moon size={16} />}
-      {dark ? "Light" : "Dark"}
-    </button>
   );
 }
 
@@ -281,18 +262,54 @@ function UserMenu() {
   );
 }
 
-export default function TopBar() {
+// The black system bar (Ericsson's, H2): the brand, then what is true everywhere: the alarms, what waits for you, Find
+// and the account.
+export function SystemBar() {
   return (
-    <div className="t-topbar">
-      <RanJobBar />
-      <CoreJobBar />
-      <ClearCoreServer />
-      <FindButton />
-      {SAMPLE && <SampleNote />}
-      <AlarmBar />
-      <NeedsYou />
-      <ThemeToggle />
-      <UserMenu />
+    <header className="t-sysbar">
+      <Link href="/overview" className="t-sysbar__brand">
+        <TossiLogo className="t-sysbar__logo" />
+        TOSSI Network Management
+      </Link>
+      <div className="t-sysbar__tools">
+        <AlarmBar />
+        <NeedsYou />
+        <FindButton />
+        <UserMenu />
+      </div>
+    </header>
+  );
+}
+
+// The app bar: the menu button, where you are (the menu section, then the page's own title or its menu name) and the
+// page's context controls: the running RAN job, the site and the sample note.
+export function AppBar({ navOpen, onToggle, title }: { navOpen: boolean; onToggle: () => void; title: string }) {
+  const pathname = usePathname();
+  const section = pageSection(pathname);
+  const name = pageName(pathname) || title || "";   // the tab's own name (RAN › UEs), as the browser tab says
+  return (
+    <div className="t-appbar">
+      <button
+        type="button"
+        className="t-appbar__menu"
+        onClick={onToggle}
+        aria-label="Menu"
+        aria-expanded={navOpen}
+        aria-controls="t-sidebar"
+        title={navOpen ? "Hide the menu" : "Show the menu"}
+      >
+        {navOpen ? <Icon.x size={20} /> : <Icon.menu size={20} />}
+      </button>
+      <h1 className="t-appbar__title">
+        {section && <span className="t-appbar__section">{section} /</span>}
+        {name}
+      </h1>
+      <div className="t-appbar__tools">
+        <RanJobBar />
+        <CoreJobBar />
+        <ClearCoreServer />
+        {SAMPLE && <SampleNote />}
+      </div>
     </div>
   );
 }

@@ -51,8 +51,8 @@ export const SEVERITY_LABEL: Record<AlarmSeverity, string> = { critical: "Critic
 export const SEVERITY_MEANS: Record<AlarmSeverity, string> = {
   critical: "Service is down",
   major: "Service is degraded",
-  minor: "A fault that can degrade service",
-  warning: "Worth a look before it becomes a fault",
+  minor: "May degrade service",
+  warning: "Could become a fault",
 };
 const RANK: Record<AlarmSeverity, number> = { critical: 0, major: 1, minor: 2, warning: 3 };
 /** the worst first, then the newest: the order a NOC works through them */
@@ -93,7 +93,7 @@ function fromIncident(i: Incident): NmsAlarm {
     raised: ms(i.detectedAt),
     cleared: i.status === "fixed" ? ms(i.resolvedAt) : null,
     state: i.parked && i.status !== "fixed" ? "parked" : INC_STATE[i.status],
-    href: `/incidents?id=${encodeURIComponent(i.id)}`,
+    href: `/agents/incidents?id=${encodeURIComponent(i.id)}`,
     count: i.occurrences ?? 1,
   };
 }
@@ -132,7 +132,7 @@ function fromCheck(a: Agent, r: KpiReading, coreInfra?: string): NmsAlarm {
     raised: null,
     cleared: null,
     state: "active",
-    href: domain === "Core" ? "/core-kpis" : domain === "RAN" ? "/ran-kpis" : "/kpis",
+    href: domain === "Core" ? "/core/kpis" : domain === "RAN" ? "/ran/kpis" : "/kpis",
     count: 1,
   };
 }
@@ -272,7 +272,7 @@ export function useAlarms() {
           "TOSSI Agents' change list",
           `Not read (${aq.data.changesUnread.why}): changes waiting for approval, running or paused are last known or missing`,
           partSince(aq.data.changesUnread),
-          "/changes",
+          "/agents/changes",
         ),
       );
     if (aq.data.journalUnread)

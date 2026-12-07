@@ -224,7 +224,7 @@ export function CellConfig({ cfg, prbs }: { cfg?: CellCfg | null; prbs?: number 
     { k: "plmn", label: <Term t="PLMN" />, v: plmnText(cfg.plmn) },
     { k: "tac", label: <Term t="TAC" />, v: cfg.tac == null ? "—" : String(cfg.tac) },
     { k: "band", label: "Band", v: `n${cfg.band}` },
-    { k: "bw", label: "Bandwidth", v: `${cfg.bw_mhz} MHz${prbs ? ` · ${prbs} PRBs` : ""}` },
+    { k: "bw", label: "Bandwidth", v: `${cfg.bw_mhz} MHz${prbs ? `, ${prbs} PRBs` : ""}` },
     { k: "scs", label: <Term t="SCS" />, v: `${cfg.scs_khz} kHz` },
     { k: "freq", label: "DL centre frequency", v: cfg.dl_mhz ? `${cfg.dl_mhz} MHz` : "—" },
     { k: "arfcn", label: <><Term t="NR-ARFCN" /> (DL)</>, v: String(cfg.dl_arfcn) },
@@ -252,9 +252,9 @@ export function CellConfig({ cfg, prbs }: { cfg?: CellCfg | null; prbs?: number 
             ))}
           </span>
           <span className="t-rancfg__tdd-note">
-            {cfg.tdd.period_slots} slots = {((cfg.tdd.period_slots * 15) / cfg.scs_khz).toFixed(cfg.scs_khz > 15 ? 1 : 0)} ms · D downlink, S
-            special ({cfg.tdd.dl_symbols} DL / {cfg.tdd.ul_symbols} UL symbols), U uplink
-            {cfg.tdd.default ? " · OCUDU default" : ""}
+            {cfg.tdd.period_slots} slots = {((cfg.tdd.period_slots * 15) / cfg.scs_khz).toFixed(cfg.scs_khz > 15 ? 1 : 0)} ms. D downlink, S
+            special ({cfg.tdd.dl_symbols} DL / {cfg.tdd.ul_symbols} UL symbols), U uplink.
+            {cfg.tdd.default ? " The OCUDU default." : ""}
           </span>
         </div>
       )}

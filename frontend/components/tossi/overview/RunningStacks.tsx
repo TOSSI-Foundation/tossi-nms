@@ -11,7 +11,7 @@ import { useServers as useSmoServers, useSmoStatus } from "@/utils/smo/api";
 import { useServers as useRicServers, useRicStatus, useE2Nodes } from "@/utils/ric/api";
 import { useA1, ricWhere } from "@/components/tossi/smo/A1";
 
-// The Overview's main view (operator 2026-11-26): the stacks this NMS deployed and runs now - TossiCore, the RAN and ISAC
+// The Overview's main view (operator 2026-11-26): the stacks this NMS deployed and runs now - TOSSI Core, the RAN and ISAC
 // stacks, the SMO, the Near-RT RIC - each where it runs and its parts. A part that is fine is a quiet chip; one that is not
 // says so. Nothing running: one line pointing to Build your network above.
 
@@ -162,12 +162,12 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
   const none = !core && rans.length === 0 && smos.length === 0 && rics.length === 0;
   const issues: Issue[] = [];
   const coreBad = (core?.parts ?? []).filter((p) => p.state !== "ok");
-  if (core && coreBad.length) issues.push({ key: "core", what: `TossiCore: ${coreBad.map((p) => p.name).join(", ")} not running`, where: core.server, href: "/core/deploy", bad: coreBad.some((p) => p.state === "bad") });
+  if (core && coreBad.length) issues.push({ key: "core", what: `TOSSI Core: ${coreBad.map((p) => p.name).join(", ")} not running`, where: core.server, href: "/core/deploy", bad: coreBad.some((p) => p.state === "bad") });
   for (const r of rans) {
     const off = (r.parts ?? []).filter((x) => x.state !== "deployed");
     if (!FINE.has(r.state) || off.length)
       issues.push({ key: `ran/${r.server}/${r.stack}`, what: `${r.stack}: ${off.length ? `${off.map((x) => x.name).join(", ")} not running` : r.state}`,
-        where: r.address || ipOf(r.server), href: r.group === "ISAC" ? "/isac" : "/ran/overview", bad: BAD.has(r.state) || off.some((x) => x.state === "failed") });
+        where: r.address || ipOf(r.server), href: r.group === "ISAC" ? "/ran/isac" : "/ran/overview", bad: BAD.has(r.state) || off.some((x) => x.state === "failed") });
   }
   for (const [list, label, href] of [[smos, "TOSSI SMO", "/smo/overview"], [rics, "TOSSI NRT RIC", "/ric/overview"]] as const) {
     for (const x of list) {
@@ -177,10 +177,10 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
   }
   return (
     <Card className="t-boxcard t-ov-running">
-      <CardHead title={<span role="heading" aria-level={2}>Running</span>} meta="deployed by this NMS, watched by the TOSSI agents" />
+      <CardHead title={<span role="heading" aria-level={2}>Running</span>} meta="deployed by this NMS, monitored by TOSSI Agents" />
       <div className="t-card__body">
         {none ? (
-          <Empty icon="servers" title="Nothing deployed yet">Deploy a stack from Build your network above.</Empty>
+          <Empty icon="servers" title="Nothing deployed yet">Deploy a stack from Network deployment below.</Empty>
         ) : (
           <>
           {issues.length > 0 && (
@@ -194,11 +194,11 @@ export function RunningStacks({ core }: { core: { server: string; parts: Part[] 
             </div>
           )}
           <div className="t-stack-runs">
-            {core && <StackCard icon="core" name="TossiCore" kind="5G core" where={core.server || "this server"} parts={core.parts && core.parts.map(corePart)} href="/core/deploy" />}
+            {core && <StackCard icon="core" name="TOSSI Core" kind="5G core" where={core.server || "this server"} parts={core.parts && core.parts.map(corePart)} href="/core/deploy" />}
             {rans.map((r) => (
               <StackCard key={`${r.server}/${r.stack}`} icon={r.group === "ISAC" ? "signal" : "tower"} name={r.stack}
-                kind={r.group === "ISAC" ? "ISAC" : "TossiRAN"} where={r.address || ipOf(r.server)} state={r.state}
-                parts={(r.parts ?? []).map(helmPart)} href={r.group === "ISAC" ? "/isac" : "/ran/overview"} />
+                kind={r.group === "ISAC" ? "ISAC" : "TOSSI RAN"} where={r.address || ipOf(r.server)} state={r.state}
+                parts={(r.parts ?? []).map(helmPart)} href={r.group === "ISAC" ? "/ran/isac" : "/ran/overview"} />
             ))}
             {smos.map((s) => <SmoCard key={s.name} name={s.name} address={s.address ?? ""} />)}
             {rics.map((s) => <RicCard key={s.name} name={s.name} address={s.address ?? ""} only={rics.length === 1} />)}

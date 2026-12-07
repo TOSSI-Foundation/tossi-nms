@@ -5,9 +5,9 @@
 
 import { useState } from "react";
 import { Icon } from "@/components/tossi/Icon";
-import { Pill } from "@/components/tossi/ui";
 import type { ConPart } from "@/components/tossi/console/Console";
 import { PROC_TONE, severityOf } from "@/components/tossi/ran/charts";
+import { State } from "@/components/tossi/Summary";
 import { clockS, nciHex, plmnText, ranApi, useRanRefresh, type Alarm, type Proc, type Sample } from "@/utils/ran/api";
 
 /** A form value remembered in this browser, so PLMN / NCI / TAC are typed once per cell. */
@@ -233,6 +233,11 @@ export function replacementOf(p: Proc, procs: Proc[], alarms?: Alarm[]) {
 /** A process's state; a failure something has replaced reads as history (`alarms`: the backend's active ones). */
 export function ProcPill({ p, procs, alarms }: { p: Proc; procs: Proc[]; alarms?: Alarm[] }) {
   const by = p.state === "failed" ? replacementOf(p, procs, alarms) : undefined;
-  if (by) return <Pill tone="idle">{`exited ${p.exit_code ?? "?"} · replaced by #${by.id}`}</Pill>;
-  return <Pill tone={PROC_TONE[p.state] ?? "idle"}>{p.state === "failed" && p.exit_code != null ? `failed · exit ${p.exit_code}` : p.state}</Pill>;
+  if (by) return <State tone="idle">{`Exited ${p.exit_code ?? "with no code"}, replaced by #${by.id}`}</State>;
+  const tone = PROC_TONE[p.state];
+  return (
+    <State tone={tone === "ok" || tone === "warn" || tone === "danger" ? tone : "idle"}>
+      {p.state === "failed" && p.exit_code != null ? `Failed, exit ${p.exit_code}` : p.state.charAt(0).toUpperCase() + p.state.slice(1)}
+    </State>
+  );
 }

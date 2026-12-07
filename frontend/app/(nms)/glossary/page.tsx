@@ -46,7 +46,7 @@ export default function GlossaryPage() {
   const areas = GLOSSARY_AREAS.filter((a) => (area === "all" || area === a) && inArea(a).length > 0);
   return (
     <>
-      <PageHead title="Glossary" sub="NMS words in plain language." />
+      <PageHead title="Glossary" sub="Definitions of terms used in this NMS." />
       <div className="t-gloss-tools">
         <input className="t-input" type="search" placeholder="Find a term, for example PCI or slice" aria-label="Find a term" value={text} onChange={(e) => setText(e.target.value)} />
         <Seg<AreaF>
