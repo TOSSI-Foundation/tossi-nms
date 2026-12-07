@@ -33,6 +33,7 @@ const AGENT: [RegExp, string, string][] = [
   [/^tossi-anaf-sandbox$/, "Sandbox", "A closed space to try a repair before it runs for real"],
   [/^tossicore-cp-agent/, "Core control-plane agent", "Watches and repairs the core's control plane (AMF, SMF and the others)"],
   [/^tossicore-upf-agent/, "User-plane agent", "Watches and repairs the UPF"],
+  [/^ran-layers-agent/, "RAN layers agent", "Looks after one RAN stack: its CU, DU and every layer; each change has an undo"],
   [/^cu-agent/, "CU agent", "Watches and repairs a RAN central unit"],
   [/^du-agent/, "DU agent", "Watches and repairs a RAN distributed unit"],
   [/^tei-embed$/, "Learning memory", "Lets the agents search what they learned from past incidents"],

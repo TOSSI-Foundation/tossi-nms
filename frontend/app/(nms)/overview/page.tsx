@@ -49,6 +49,8 @@ type Cause = { text: string; tone: "danger" | "warn"; detail?: string; pod?: boo
 
 const CP = ["tossicore-cp-agent"];
 const UP = ["tossicore-upf-agent"];
+// ponytail: the CU's and the DU's readings come from the CU and DU agents; when the RAN layers agent takes over from them
+// (phase 5) these read its readings, split by name (it reports both halves', so listing it under both doubles them)
 const CU = ["cu-agent"];
 const DU = ["du-agent"];
 

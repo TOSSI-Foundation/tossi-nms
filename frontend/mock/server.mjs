@@ -42,6 +42,39 @@ const fixtures = (sub) =>
   Object.fromEntries(readdirSync(join(DIR, sub)).map((f) => [f.replace(/\.json$/, "").replace(/__/g, "/"), load(join(sub, f))]));
 const AGENTS = fixtures("agents");
 const DEPLOY = fixtures("deploy");
+// the RAN layers agent as the master shows it (sample): watching beside the CU and DU agents, one MAC problem with its
+// specialist's recommendation, and a short change log with a rollback
+function ranLayersSample() {
+  const t = Date.now() / 1000;
+  const L = (id, layer, status, evidence, extra = {}) => ({ id, layer, status, evidence, owner: "rl", ...extra });
+  return {
+    agents: { "ran-layers-agent": { ts: t - 8, shadow: true, frozen: true, layers: [
+      L("rl-phy:ocudu-du", "phy", "ok", "no problem in the last reports", { du: "ocudu-du", scope: "PHY of ocudu-du" }),
+      L("rl-mac:1", "mac", "fail", "RNTI 0x4601 DL BLER 31%; RNTI 0x4601 low CQI 4", { du: "ocudu-du", pci: "1", scope: "MAC of ocudu-du, cell PCI 1",
+        findings: ["RNTI 0x4601 DL BLER 31%", "RNTI 0x4601 low CQI 4"],
+        advice: { cause: "The UE's link is weak (CQI 4) while the MCS stays high: link adaptation is too aggressive for it.",
+          recommendation: "Run link adaptation in shadow on cell 1, then cap the DL MCS for weak UEs if its shadow differences agree.",
+          change: { what: "link adaptation policy", to: "shadow, DL MCS max 16" }, expected_effect: { kpi: "ue_dl_bler", direction: "down" },
+          owner: "mac", confidence: 0.7, at: t - 300 } }),
+      L("rl-slice:1", "slice", "ok", "no problem in the last reports", { du: "ocudu-du", pci: "1", scope: "SLICE of ocudu-du, cell PCI 1" }),
+      L("rl-rlc:ocudu-du", "rlc", "ok", "no problem in the last reports", { du: "ocudu-du", scope: "RLC of ocudu-du" }),
+      L("rl-ru:ocudu-du", "ru", "n/a", "n/a — no fronthaul report (no Open Fronthaul radio, or the ru metrics layer is off).", { du: "ocudu-du" }),
+      L("rl-pdcp:ocudu-cu", "pdcp", "ok", "no problem in the last reports", { cu: "ocudu-cu", scope: "PDCP of ocudu-cu" }),
+      L("rl-rrc:ocudu-cu", "rrc", "ok", "no problem in the last reports", { cu: "ocudu-cu", scope: "RRC of ocudu-cu" }),
+    ] } },
+    changes: [
+      { at: t - 1800, kind: "assurance", agent: "ran-layers-agent", tool: "rl-slice-ratio", layer: "slice", verdict: "rolled_back", kpi: "cell_dl_bler", pre: 0.04, post: 0.12,
+        undo: { action: "rl-slice-ratio", args: { du: "ocudu-du", plmn: "00101", sst: 1, min_prb_ratio: 0, max_prb_ratio: 100, dedicated_ratio: 0 } } },
+      { at: t - 1860, kind: "change", agent: "ran-layers-agent", tool: "rl-slice-ratio", layer: "slice", ok: true,
+        args: { plmn: "00101", sst: 1, min_prb_ratio: 40, max_prb_ratio: 80, dedicated_ratio: 0 },
+        undo: { action: "rl-slice-ratio", args: { du: "ocudu-du", plmn: "00101", sst: 1, min_prb_ratio: 0, max_prb_ratio: 100, dedicated_ratio: 0 } },
+        detail: "rrm_policy_ratio_set -> ok", approved_by: null },
+      { at: t - 3600, kind: "refused", agent: "ran-layers-agent", tool: "rl-ru-gain", layer: "phy", why: "at most 6 dB from the current 10 dB per step" },
+    ],
+    chains: { "ran-layers-agent": { ok: true, records: 3, broken_at: null } },
+    demoted: { "ran-layers-agent": { slice: t + 4 * 3600 } },
+  };
+}
 // the platform as ./tossi install left it (sample): every part in place but the learning memory
 const PLATFORM_STEPS = { agents: "Agents", monitoring: "Metrics", learning: "Learning memory", "agent-control": "TOSSI Agent Control",
   "ran-agent": "TOSSI RAN deploy agent", "ran-services": "TOSSI RAN services", "smo-agent": "TOSSI SMO deploy agent",
@@ -273,6 +306,7 @@ const routes = [
     if (p === "kpis") return [200, await liveKpis()];
     if (p === "status") return [200, await liveStatus()];
     if (p === "problems") return [200, await liveProblems()];
+    if (p === "ran-layers") return [200, ranLayersSample()];
     if (AGENTS[p]) return [200, AGENTS[p]];
     if (p.startsWith("change-records/")) return [200, Object.values(AGENTS).find((v, i) => Object.keys(AGENTS)[i].startsWith("change-records/")) || {}];
     if (p.startsWith("intent")) return [200, { intents: [] }];

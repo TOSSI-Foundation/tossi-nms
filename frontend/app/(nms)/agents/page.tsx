@@ -18,6 +18,7 @@ import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
 import { ViewSwitch, useView } from "@/components/tossi/ran/tabs/RanTab";
 import { SmoAgents } from "@/components/tossi/smo/SmoAgents";
 import { AgentControl } from "@/components/tossi/agents/AgentControl";
+import { RanLayersAgent } from "@/components/tossi/agents/RanLayersAgent";
 import { ReportProblem } from "@/components/tossi/agents/ReportProblem";
 import { useAuth } from "@/utils/auth";
 import { DOMAIN_KEY, MdoTop, OrchDrawer, SharedStrip, tierOf, useOrchPanel, useOrchestrators } from "@/components/tossi/Orchestrators";
@@ -76,7 +77,7 @@ function Health({ checks, silent }: { checks: KpiReading[]; silent?: boolean }) 
 const parentIn = (a: Agent, list: Agent[]) => (a.parent && list.some((x) => x.id === a.parent) ? a.parent : undefined);
 // the RAN in its own order: the DU, CU and RU agents, then each one's layers up the stack (PHY, MAC, RLC; PDCP/SDAP,
 // RRC); any other agent after them, by name
-const RANK = ["du-agent", "cu-agent", "ran-ru-agent", "ran-phy-agent", "ran-mac-agent", "ran-rlc-agent", "ran-slice-agent", "ran-pdcp-agent", "ran-rrc-agent"];
+const RANK = ["ran-layers-agent", "du-agent", "cu-agent", "ran-ru-agent", "ran-phy-agent", "ran-mac-agent", "ran-rlc-agent", "ran-slice-agent", "ran-pdcp-agent", "ran-rrc-agent"];
 const rank = (id: string) => (RANK.includes(id) ? RANK.indexOf(id) : RANK.length);
 const kidsIn = (id: string | undefined, list: Agent[]) =>
   list.filter((a) => parentIn(a, list) === id).sort((x, y) => rank(x.id) - rank(y.id) || x.name.localeCompare(y.name));
@@ -419,7 +420,8 @@ function AgentsView() {
   // TOSSI's own agents, then each other team's agents as their own network: the RAN's and the SMO's
   const tabs = (
     <ViewSwitch value={view} onChange={setView}
-      options={[{ value: "main", label: "TOSSI Agents" }, { value: "ran", label: "RAN agents" }, { value: "smo", label: "SMO agents" }, { value: "control", label: "Control" }]} />
+      options={[{ value: "main", label: "TOSSI Agents" }, { value: "ran-layers", label: "RAN layers agent" }, { value: "ran", label: "RAN team agents" },
+        { value: "smo", label: "SMO agents" }, { value: "control", label: "Control" }]} />
   );
   const q = useAgents();
   const { data } = q;
@@ -430,6 +432,16 @@ function AgentsView() {
   const [panel, setPanel] = useOrchPanel();
   if (ran) return <RanAgents tabs={tabs} />;
   if (view === "smo") return <SmoAgents tabs={tabs} />;
+  // the one agent per RAN stack, beside the core agents (2026-12-07); the RAN team's layer agents stay on their tab until
+  // it takes over from them
+  if (view === "ran-layers")
+    return (
+      <>
+        <PageHead title="Agents" sub={SUB} />
+        {tabs}
+        <RanLayersAgent />
+      </>
+    );
   if (view === "control")
     return (
       <>

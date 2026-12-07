@@ -62,7 +62,7 @@ const TITLES = new Map<string, string>();
 
 // every watched stack has its own agents (TOSSI Agents 2026-11-27): the first stack's are cu-agent, du-agent ..., each
 // further one's <role>-<server> ("cu-agent-192-168-1-113"). The role decides where an agent stands and what it does.
-const ROLES = ["tossicore-cp-agent", "tossicore-upf-agent", "cu-agent", "du-agent"];
+const ROLES = ["tossicore-cp-agent", "tossicore-upf-agent", "cu-agent", "du-agent", "ran-layers-agent"];
 export function roleOf(id: string): string {
   return ROLES.find((r) => id === r || id.startsWith(`${r}-`)) ?? id;
 }
@@ -79,6 +79,7 @@ export function agentName(id: string): string {
   const told = TITLES.get(id);
   if (told) return told;
   if (id === "ran-supervisor-agent") return "RAN supervisor";
+  if (id === "ran-layers-agent") return "RAN layers agent";            // one per RAN stack, not one of the layer agents
   const layer = id.match(/^ran-([a-z0-9]+)-agent$/);
   if (layer) return `${layer[1].toUpperCase()} agent`;
   if (id.startsWith("infra-agent@")) return `Infra agent on ${id.slice(12)}`;
@@ -93,7 +94,7 @@ export function agentName(id: string): string {
 
 export function domainOf(id: string): Domain {
   if (id.startsWith("tossicore")) return "core";
-  if (["cu-agent", "du-agent"].includes(roleOf(id)) || id.startsWith("ran-")) return "ran";
+  if (["cu-agent", "du-agent", "ran-layers-agent"].includes(roleOf(id)) || id.startsWith("ran-")) return "ran";
   if (id.startsWith("infra")) return "infra";
   if (id.startsWith("smo-")) return "smo";
   return "master";
@@ -539,6 +540,7 @@ const ROLE: Record<string, string> = {
   "tossicore-upf-agent": "Looks after the core user plane: the UPF datapath, PFCP with the SMF and UE traffic.",
   "cu-agent": "Looks after the RAN CU: the NG link to the core, the F1 link to the DUs and UE contexts.",
   "du-agent": "Looks after the RAN DU: the cell, the radio and fronthaul, and the scheduler.",
+  "ran-layers-agent": "Looks after one RAN stack: its CU and DU, every RAN layer from PHY to RRC, slices and the RU; each change it makes has an undo and is measured.",
   infra: "Looks after a server: Kubernetes, network interfaces, routes and the host itself.",
 };
 
@@ -977,7 +979,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
     a.parent = ups.find((p) => running.has(p)) ?? agents.find((b) => (kpiAgents[b.id]?.adopts || []).includes(a.id))?.id;
   }
 
-  const ORDER = ["tossicore-cp-agent", "tossicore-upf-agent", "cu-agent", "du-agent"];
+  const ORDER = ["tossicore-cp-agent", "tossicore-upf-agent", "ran-layers-agent", "cu-agent", "du-agent"];
   const order = (id: string) => (ORDER.indexOf(roleOf(id)) === -1 ? 9 : ORDER.indexOf(roleOf(id)));
   const kpiGroups: KpiGroup[] = Object.entries(kpiAgents).sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b)).map(([id, v]) => ({
     agent: id,
