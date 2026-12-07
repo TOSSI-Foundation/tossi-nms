@@ -235,9 +235,13 @@
 .t-ovb-dom__fact + .t-ovb-dom__fact::before { content: "·"; margin: 0 6px; color: var(--text-faint); }
 .t-ovb-dom__k { font-weight: 600; color: var(--ink); }
 .t-ovb-dom__open { display: inline-block; margin-top: 4px; font-weight: 600; color: var(--text-link) !important; text-decoration: none !important; }
-.t-ovb-doms__quiet { padding: 10px 16px; border-top: 1px solid var(--divider); font-size: 13px; line-height: 19px; color: var(--text-muted);
-  p { margin: 0; padding: 0; font-size: 13px; line-height: 19px; max-width: none; }
-  a { color: var(--ink) !important; } }
+/* the quiet domains, one row per state: the state in a column, then the domains. Line heights scale with the text, so
+   a browser that enlarges small text never makes the rows overlap */
+.t-ovb-doms__quiet { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; padding: 12px 16px; border-top: 1px solid var(--divider);
+  font-size: 13px; line-height: 1.5; color: var(--text-muted);
+  /* each row's two parts sit in the card's two columns, so the states line up whatever the text size */
+  p { display: contents; }
+  a { color: var(--ink) !important; text-underline-offset: 2px; } }
 .t-ovb-doms__why { color: var(--text-faint); }
 
 /* action required: no tags; the request's kind leads its context line */
