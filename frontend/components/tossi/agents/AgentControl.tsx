@@ -10,6 +10,7 @@
 // a whole by the core deploy agent (its platform steps). On and off go through TOSSI Agent Control (/api/agent-control:
 // not an agent, so it works when every agent is down); install and reinstall through the core deploy agent.
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Summary, State, type Tally } from "@/components/tossi/Summary";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
@@ -20,7 +21,7 @@ import { platformStep, usePlatform, type Platform, type PlatformJob } from "@/ut
 type Tone = "ok" | "warn" | "danger" | "idle";
 /** one part as the table shows it: id is what Agent Control switches ("tossi-ran-deploy.service", "tossi-anaf/cu-agent") */
 type Part = { id: string; name: string; what: string; on: boolean; state: string; why: string; auto: boolean; switchable: boolean };
-type Product = { key: string; name: string; about: string; steps: string[]; parts: Part[] };
+type Product = { key: string; name: string; about: ReactNode; steps: string[]; parts: Part[] };
 
 // each Kubernetes agent by its name ("cu-agent-192-168-1-113" is "CU agent for 192.168.1.113") and what it does
 const AGENT: [RegExp, string, string][] = [
@@ -38,12 +39,12 @@ const AGENT: [RegExp, string, string][] = [
   [/^ran-agents$/, "RAN layer agents", "The RAN team's agents for each RAN layer"],
 ];
 const SERVICE: Record<string, [string, string]> = {
-  "tossi-deploy": ["TOSSI Core deploy agent", "Deploys TOSSI Core, and installs and reinstalls the parts on this page"],
-  "tossi-ran-deploy": ["RAN deploy agent", "Deploys RAN stacks on the servers"],
-  "tossi-smo-deploy": ["SMO deploy agent", "Deploys and removes the SMO"],
+  "tossi-deploy": ["TOSSI Core deploy agent", "Installs TOSSI Core, and installs and reinstalls the parts on this page"],
+  "tossi-ran-deploy": ["RAN deploy agent", "Installs and removes RAN stacks on the servers"],
+  "tossi-smo-deploy": ["SMO deploy agent", "Installs and removes the SMO"],
   "tossi-smo-ops": ["SMO ops agent", "Watches and repairs a running SMO"],
-  "tossi-ric-deploy": ["NRT RIC deploy agent", "Deploys and removes the Near-RT RIC"],
-  "tossi-xapp-deploy": ["xApp deploy agent", "Deploys xApps on the Near-RT RIC"],
+  "tossi-ric-deploy": ["NRT RIC deploy agent", "Installs and removes the Near-RT RIC"],
+  "tossi-xapp-deploy": ["xApp deploy agent", "Installs and removes xApps on the Near-RT RIC"],
   "tossi-ric-ops": ["NRT RIC ops agent", "Watches and repairs a running Near-RT RIC"],
   "tossi-o1-agent": ["O1 agent", "Connects the RAN to the SMO over O1"],
 };
@@ -88,15 +89,23 @@ function products(services: { name: string; on: boolean; state: string; why?: st
   };
   const has = (xs: (Part | null)[]) => xs.filter(Boolean) as Part[];
   const anaf = (n: string) => n.startsWith("tossi-anaf/") && n !== "tossi-anaf/tei-embed";
+  // operator 2026-12-07: the sections are named for what they hold. The core, the RAN, the SMO and the RIC themselves are
+  // not here (they are on their own pages): here are the installers that put them on the servers, and the ops agents
+  const where = (href: string, what: string, pages: string) => <>{" "}{what} itself is on the <Link href={href}>{pages} pages</Link>.</>;
   return [
-    { key: "agents", name: "TOSSI Agents", steps: ["agents"], about: "Watch the network, find faults and repair them.", parts: k8s(anaf) },
-    { key: "core", name: "TOSSI Core", steps: [], about: "Its deploy agent. The core itself is deployed from Deploy.", parts: has([svc("tossi-deploy")]) },
-    { key: "ran", name: "TOSSI RAN", steps: ["ran-agent", "ran-services"], about: "Deploys RAN stacks and runs the RAN layer agents.",
-      parts: [...has([svc("tossi-ran-deploy")]), ...k8s((n) => n === "tossi-nms/ran-agents")] },
-    { key: "smo", name: "SMO", steps: ["smo-agent", "smo-ops-agent"], about: "Deploys the SMO and keeps it running.", parts: has([svc("tossi-smo-deploy"), svc("tossi-smo-ops")]) },
-    { key: "ric", name: "NRT RIC", steps: ["ric-agent"], about: "Deploys the Near-RT RIC and its xApps, and keeps them running.",
-      parts: has([svc("tossi-ric-deploy"), svc("tossi-xapp-deploy"), svc("tossi-ric-ops")]) },
-    { key: "o1", name: "O1", steps: ["o1-agent"], about: "Connects the RAN to the SMO.", parts: has([svc("tossi-o1-agent")]) },
+    { key: "agents", name: "TOSSI Agents", steps: ["agents"], parts: k8s(anaf),
+      about: "Watch the core and the RAN, find faults and repair them. They carry no traffic: the network runs without them." },
+    { key: "core", name: "TOSSI Core installer", steps: [], parts: has([svc("tossi-deploy")]),
+      about: <>Installs TOSSI Core when you deploy it, and installs and reinstalls the parts on this page.{where("/core/components", "The core", "TOSSI Core")}</> },
+    { key: "ran", name: "TOSSI RAN installer", steps: ["ran-agent"], parts: has([svc("tossi-ran-deploy")]),
+      about: <>Installs RAN stacks on the servers when you deploy them.{where("/ran/overview", "The RAN", "TOSSI RAN")}</> },
+    { key: "ran-services", name: "RAN services", steps: ["ran-services"], parts: k8s((n) => n === "tossi-nms/ran-agents"),
+      about: "The live RAN data the RAN pages show, and the RAN team's agents for each RAN layer." },
+    { key: "smo", name: "SMO installer and ops agent", steps: ["smo-agent", "smo-ops-agent"], parts: has([svc("tossi-smo-deploy"), svc("tossi-smo-ops")]),
+      about: <>Installs the SMO, then watches and repairs it while it runs.{where("/smo/overview", "The SMO", "TOSSI SMO")}</> },
+    { key: "ric", name: "NRT RIC installer and ops agent", steps: ["ric-agent"], parts: has([svc("tossi-ric-deploy"), svc("tossi-xapp-deploy"), svc("tossi-ric-ops")]),
+      about: <>Installs the Near-RT RIC and its xApps, then watches and repairs them while they run.{where("/ric/overview", "The RIC", "TOSSI NRT RIC")}</> },
+    { key: "o1", name: "O1 agent", steps: ["o1-agent"], parts: has([svc("tossi-o1-agent")]), about: "Connects the RAN to the SMO over O1." },
     { key: "platform", name: "Platform services", steps: [], about: "Shared by the parts above.",
       parts: [...has([stepPart("agent-control"), stepPart("monitoring")]), ...k8s((n) => n === "tossi-anaf/tei-embed")] },
   ];
@@ -232,7 +241,7 @@ export function AgentControl({ admin }: { admin: boolean }) {
   ];
   const lines = [
     q.data && !masterUp ? (admin ? "Reinstall TOSSI Agents below to bring them back. Incidents and settings are kept." : "An admin can reinstall them from this page.") : "",
-    "Every part of TOSSI on this server, by product. This page works when the agents themselves are down.",
+    "The installers, agents and services of TOSSI on this server. The core and the RAN themselves are on their own pages. This page works when the agents are down.",
     admin ? "" : "Only an admin can turn parts on or off, or install them.",
   ];
 
