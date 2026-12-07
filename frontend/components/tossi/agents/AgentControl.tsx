@@ -12,6 +12,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead } from "@/components/tossi/ui";
 import { failed } from "@/utils/cluster/view";
 import { serviceAction, useAgentControl, type ControlledAgent } from "@/utils/services";
+import { PART, partState, platformStep, usePlatform, type PlatformAction } from "@/utils/platform";
+import { State } from "@/components/tossi/Summary";
+import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 
 type Row = { id: string; name: string; tech: string; on: boolean; state: string; why: string; fleet: boolean };
 
@@ -58,6 +61,65 @@ function Group({ title, rows, admin, busy, onToggle }: { title: string; rows: Ro
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+// Installation (operator 2026-12-07: "the agents are part of the NMS: it controls them fully; if one is down the NMS
+// redeploys it"): each platform part the core deploy agent installs for the NMS, its state, and Install (not in place)
+// or Redeploy (applied again as the release has it: what was stopped, deleted or changed by hand comes back).
+function Installation({ admin }: { admin: boolean }) {
+  const q = usePlatform();
+  const qc = useQueryClient();
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const act = async (step: string, action: PlatformAction) => {
+    setNote(null);
+    try {
+      const r = await platformStep(step, action);
+      setNote({ ok: true, text: `${PART[step] ?? step}: ${r.said ?? (action === "redeploy" ? "redeploying" : "installing")}. Its state shows here.` });
+    } catch (e) {
+      setNote({ ok: false, text: `${PART[step] ?? step}: ${(e as Error).message}` });
+    }
+    qc.invalidateQueries({ queryKey: ["deploy", "platform"] });
+  };
+  const p = q.data;
+  return (
+    <section className="t-ctl">
+      <div className="t-ctl__title">Installation<span className="t-faint">installed and kept as the release has them by the core deploy agent</span></div>
+      {q.isError && <div className="t-banner t-banner--warn"><span>{(q.error as Error).message}. Installing and redeploying need the core deploy agent.</span></div>}
+      {p && !p.installed && <div className="t-banner t-banner--warn"><span>{`${p.why ?? "The platform here was not installed with ./tossi install"}. Run ./tossi install on this server once; after that the NMS installs and redeploys each part.`}</span></div>}
+      {note && <div className={`t-banner ${note.ok ? "t-banner--ok" : "t-banner--warn"}`}><span>{note.text}</span></div>}
+      {!p && !q.isError && <span className="t-faint">Reading…</span>}
+      {p?.installed && (
+        <div className="t-agentlist">
+          {p.steps.map((s) => {
+            const j = p.jobs[s.step];
+            const st = partState(s, j);
+            const name = PART[s.step] ?? s.title ?? s.step;
+            const action: PlatformAction = s.status === "done" ? "redeploy" : "install";
+            return (
+              <div key={s.step} className={`t-agentlist__row is-${st.tone === "ok" ? "on" : st.tone === "danger" ? "bad" : "off"}`}>
+                <span className="t-ctl__name">
+                  <span className="t-agentlist__name">{name}</span>
+                  <span className="t-ctl__tech t-mono">{s.step}</span>
+                  {j?.state === "failed" && j.why && <span className="t-ctl__why">{j.why}</span>}
+                </span>
+                <span className="t-agentlist__state"><State tone={st.tone}>{st.word}</State></span>
+                <ConfirmAction
+                  label={action === "redeploy" ? "Redeploy" : "Install"}
+                  disabled={!admin || j?.state === "running"}
+                  title={admin ? undefined : "Only an admin installs and redeploys"}
+                  question={action === "redeploy" ? `Redeploy ${name}?` : `Install ${name}?`}
+                  detail={action === "redeploy" ? "It is applied again as the release has it; what was stopped, deleted or changed by hand comes back. Its data and settings are kept." : "The core deploy agent installs it on this server. This can take a few minutes."}
+                  yes={action === "redeploy" ? "Yes, redeploy" : "Yes, install"}
+                  danger={false}
+                  onConfirm={() => act(s.step, action)}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -110,6 +172,7 @@ export function AgentControl({ admin }: { admin: boolean }) {
             </span>
           </div>
         )}
+        <Installation admin={admin} />
         {!q.data && !failed(q) && <span className="t-faint">Reading…</span>}
         <Group title="Deploy agents and services" rows={services} admin={admin} busy={busy} onToggle={toggle} />
         <Group title="TOSSI Agents" rows={agents} admin={admin} busy={busy} onToggle={toggle} />

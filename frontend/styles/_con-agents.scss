@@ -185,3 +185,10 @@
 .t-chg-req { display: grid; gap: 10px; padding: 12px 16px; > .t-alm-scroll { margin: 0 -16px -12px; } }
 .t-mainside > .t-stack > .t-intent-sec, .t-mainside > .t-intent-sec { margin-top: 0; }
 .t-mainside > .t-stack { gap: 16px; }
+
+/* the agents not answering: install or redeploy them from the card (Agents, Control has the same per part) */
+.t-agents-repair { display: grid; gap: 8px; justify-items: center; }
+.t-agents-repair__acts, .t-agents-repair__ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.t-agents-repair__ask > span { flex-basis: 100%; max-width: 60ch; text-align: center; font-size: 14px; color: var(--ink); }
+.t-agents-repair__note { font-size: 14px; color: var(--warn-fg); }
+.t-agents-repair__bad { max-width: 60ch; font-size: 13.5px; color: var(--danger-fg); text-align: center; }

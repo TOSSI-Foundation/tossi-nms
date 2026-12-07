@@ -42,6 +42,23 @@ const fixtures = (sub) =>
   Object.fromEntries(readdirSync(join(DIR, sub)).map((f) => [f.replace(/\.json$/, "").replace(/__/g, "/"), load(join(sub, f))]));
 const AGENTS = fixtures("agents");
 const DEPLOY = fixtures("deploy");
+// the platform as ./tossi install left it (sample): every part in place but the learning memory
+const PLATFORM_STEPS = { agents: "Agents", monitoring: "Metrics", learning: "Learning memory", "agent-control": "TOSSI Agent Control",
+  "ran-agent": "TOSSI RAN deploy agent", "ran-services": "TOSSI RAN services", "smo-agent": "TOSSI SMO deploy agent",
+  "smo-ops-agent": "TOSSI SMO ops agent", "ric-agent": "TOSSI Near-RT RIC deploy agent", "o1-agent": "TOSSI O1 integration agent" };
+const platformJobs = {};
+const platformDone = new Set(Object.keys(PLATFORM_STEPS).filter((k) => k !== "learning"));
+function platformView() {
+  for (const [k, j] of Object.entries(platformJobs))
+    if (j.state === "running" && Date.now() / 1000 - j.at > 8) { platformJobs[k] = { ...j, state: "done" }; platformDone.add(k); }
+  return { installed: true, steps: Object.entries(PLATFORM_STEPS).map(([step, title]) => ({ step, title, status: platformDone.has(step) ? "done" : "will-run" })), jobs: platformJobs };
+}
+function platformStep(step, action) {
+  if (!PLATFORM_STEPS[step]) return [400, { ok: false, why: `${step || "that"} is not a part this deploy agent installs for the NMS` }];
+  if (!["install", "redeploy"].includes(action)) return [400, { ok: false, why: "action is install or redeploy" }];
+  platformJobs[step] = { state: "running", action, why: "", at: Date.now() / 1000 };
+  return [202, { ok: true, step, action }];
+}
 const CFG = load("config.json");
 // the sample RAN's UEs register against these subscribers (the Subscribers page), as against a real TossiCore
 linkCore(() => CFG.subscribers.filter((i) => Object.values(CFG["device-group"]).some((g) => (g.imsis || []).includes(i))));
@@ -225,6 +242,9 @@ const routes = [
   ["POST", /^\/api\/deploy\/(senf(?:\/test)?|mcx(?:\/users)?)$/, (m, b) => (m[1].startsWith("mcx") ? mcx : sensing)("POST", `/api/deploy/${m[1]}`, b)],
   ["GET", /^\/api\/agent-control$/, () => agentControl("GET")],
   ["POST", /^\/api\/agent-control$/, () => agentControl("POST")],
+  // the platform parts the NMS governs (Agents, Control: Installation): a sample state; a job is a timed simulation
+  ["GET", /^\/api\/deploy\/platform$/, () => [200, platformView()]],
+  ["POST", /^\/api\/deploy\/platform\/step$/, (m, b) => platformStep(String(b.step ?? ""), String(b.action ?? ""))],
   // the deploy agent (Deploy page)
   // status and workloads are per server: a server with no core deployed answers as one
   ["GET", /^\/api\/deploy\/([a-z-]+)$/, (m, b, q) => {

@@ -212,3 +212,49 @@ func TestStoppingADeployIsForAdminsOnly(t *testing.T) {
 		t.Fatalf("non-admin: %d, want 403", res.StatusCode)
 	}
 }
+
+// TOSSI Agents and the other platform parts are the NMS's (operator 2026-12-07): anyone signed in reads their state and
+// the install jobs (the install poll was refused before: "no such deploy endpoint"), only an admin installs or redeploys
+func TestThePlatformIsReadByAllAndInstalledOrRedeployedByAdminsOnly(t *testing.T) {
+	agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.Method+" "+r.URL.Path)
+	}))
+	t.Cleanup(agent.Close)
+	t.Setenv("TOSSI_DEPLOY_URL", agent.URL)
+	t.Setenv("TOSSI_DEPLOY_TOKEN", "deploy-token")
+	gin.SetMode(gin.TestMode)
+	for _, admin := range []bool{true, false} {
+		r := gin.New()
+		AddDeployProxy(r, func(h func(*gin.Context)) func(*gin.Context) {
+			if admin {
+				return h
+			}
+			return func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) }
+		})
+		srv := httptest.NewServer(r)
+		for _, p := range []string{"/platform", "/agents/install"} {
+			res, err := http.Get(srv.URL + "/api/deploy" + p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			if res.StatusCode != http.StatusOK || string(b) != "GET /api/deploy"+p {
+				t.Fatalf("read %s: %d %q", p, res.StatusCode, b)
+			}
+		}
+		res, err := http.Post(srv.URL+"/api/deploy/platform/step", "application/json", strings.NewReader(`{"step":"agents","action":"redeploy"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if admin && (res.StatusCode != http.StatusOK || string(b) != "POST /api/deploy/platform/step") {
+			t.Fatalf("admin redeploy: %d %q", res.StatusCode, b)
+		}
+		if !admin && res.StatusCode != http.StatusForbidden {
+			t.Fatalf("non-admin redeploy: %d, want 403", res.StatusCode)
+		}
+		srv.Close()
+	}
+}

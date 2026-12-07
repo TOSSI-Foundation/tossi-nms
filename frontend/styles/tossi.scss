@@ -5793,7 +5793,7 @@ button.t-orch__row {
 
 /* Agents › Control (Q135): groups of agents, a toggle each; the tab bar above a little bolder */
 .t-ctl { display: grid; gap: 8px; }
-.t-ctl__title { display: flex; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 700; color: var(--heading); text-transform: uppercase; letter-spacing: .06em; }
+.t-ctl__title { display: flex; align-items: baseline; gap: 10px; font-size: 15px; font-weight: 600; color: var(--heading); }
 .t-ctl__title .t-faint { font-size: 12.5px; font-weight: 500; text-transform: none; letter-spacing: 0; }
 .t-ctl__name { display: grid; gap: 2px; min-width: 0; }
 .t-ctl__tech { font-size: 12px; color: var(--text-faint); overflow-wrap: anywhere; }

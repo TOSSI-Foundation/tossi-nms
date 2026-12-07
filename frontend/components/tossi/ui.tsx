@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { unansweredError } from "@/utils/agents/hooks";
 import { copyText } from "@/utils/copy";
 import { GLOSSARY } from "./glossary";
+import { AgentsRepair } from "./agents/AgentsRepair";
 import { Icon, type IconName } from "./Icon";
 
 export type Tone = "ok" | "warn" | "danger" | "info" | "brand" | "rose" | "idle";
@@ -161,20 +162,23 @@ export function AgentsOffline({ what, bar = "navy" }: { what: string; bar?: Bar 
           icon="agents"
           title={`No ${what} to show now`}
           action={
-            <Link className="t-btn" href="/alarms">
-              Go to Alarms
-            </Link>
+            <>
+              <AgentsRepair />
+              <Link className="t-btn" href="/alarms">
+                Go to Alarms
+              </Link>
+            </>
           }
         >
-          {`TOSSI Agents not answering (${why}).`}
+          {`TOSSI Agents not answering (${why}). An admin can redeploy them from here; incidents and settings are kept.`}
         </Empty>
       </Card>
     );
   return (
     <Card bar={bar}>
       <CardHead title="TOSSI Agents not connected" />
-      <Empty icon="agents" title={`No ${what} to show`}>
-        {`This NMS is not linked to TOSSI Agents yet.`}
+      <Empty icon="agents" title={`No ${what} to show`} action={<AgentsRepair />}>
+        {`TOSSI Agents are not installed, or this NMS is not linked to them yet.`}
       </Empty>
     </Card>
   );

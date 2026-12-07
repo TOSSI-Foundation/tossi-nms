@@ -78,7 +78,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/agents" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/plan" || planJob.MatchString(path)):
+		case method == http.MethodGet && (path == "/questions" || path == "/status" || path == "/targets" || path == "/workloads" || path == "/links" || path == "/links/prepare" || path == "/agents" || path == "/agents/install" || path == "/platform" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/plan" || planJob.MatchString(path)):
 			forward(c)
 		// a whole-network plan (the network builder, Q104): checking it changes nothing, starting it is an admin's
 		case method == http.MethodPost && (path == "/check" || path == "/plan/check"):
@@ -89,6 +89,10 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		case method == http.MethodPost && (agentAction.MatchString(path) || path == "/change" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/mcx/users"):
 			adminForward(c)
 		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kubernetes" || path == "/plan" || path == "/plan/destroy" || path == "/plan/cancel" || path == "/cancel" || path == "/agents/install"):
+			adminForward(c)
+		// the platform parts the NMS governs (TOSSI Agents, metrics, the host deploy agents): one installed or redeployed
+		// alone by the deploy agent (operator 2026-12-07: "the NMS controls the agents and redeploys them when down")
+		case method == http.MethodPost && path == "/platform/step":
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"ok": false, "why": "no such deploy endpoint"})
