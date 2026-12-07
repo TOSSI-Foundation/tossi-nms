@@ -62,8 +62,16 @@ function script(body) {
       answer: "The network is serving: the core, the user plane and the RAN all report healthy.\n- 2 major alarms are open on the TOSSI "
         + "Agents host (disk 91 % full, an SMF check failing).\n- No repair is waiting for you.", proposals: [] };
   }
+  if (/what can you|what do you do|help me|how can you help|what are you/.test(q)) {
+    return { steps: [], proposals: [], answer: "I work with TOSSI Agents on this network. I can:\n"
+      + "- Explain what a page shows, and why a part is degraded or down.\n"
+      + "- Look into a problem: I read each service's health, the alarms and incidents, and the last deploys.\n"
+      + "- Fix what I find. Safe fixes run on their own when automatic fixes are on; anything that changes the network waits for you.\n"
+      + "Try: \"Why is TOSSI Core degraded?\" or \"Why did the last deploy fail?\"\n"
+      + "Sample data: this NMS is not connected to TOSSI Agents, so the answer is a scripted one." };
+  }
   const lines = String(page.text || "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 4);
-  return { steps: [], answer: `This page is **${page.title || page.path || "this page"}**. ${lines.length ? `It shows: ${lines.join("; ").slice(0, 300)}.` : ""}\n`
+  return { steps: [], answer: `This page is **${page.title || page.path || "this page"}**. ${lines.length ? `It shows: ${lines.join(". ").slice(0, 300)}.` : ""}\n`
     + "Sample data: this NMS is not connected to TOSSI Agents, so the answer is a scripted one.", proposals: [] };
 }
 
