@@ -10,7 +10,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 import { platformStep, usePlatform } from "@/utils/platform";
 
-export function AgentsRepair() {
+/** inline: in a banner line (the last-known note on every page), its buttons small and on the right */
+export function AgentsRepair({ inline = false }: { inline?: boolean }) {
   const { user } = useAuth();
   const admin = user?.role === 1;
   const q = usePlatform(admin);
@@ -31,8 +32,9 @@ export function AgentsRepair() {
     }
     qc.invalidateQueries({ queryKey: ["deploy", "platform"] });
   };
+  const sm = inline ? " t-btn--sm" : "";
   const control = (
-    <Link className="t-btn" href="/agents?view=control">
+    <Link className={`t-btn${sm}`} href="/agents?view=control">
       Open Agents, Control
     </Link>
   );
@@ -40,7 +42,7 @@ export function AgentsRepair() {
   // the deploy agent cannot do it: the platform was not installed with ./tossi install, or it does not answer
   const cannot = q.isError ? (q.error as Error).message : q.data && !q.data.installed ? q.data.why : "";
   return (
-    <div className="t-agents-repair">
+    <div className={`t-agents-repair${inline ? " is-inline" : ""}`}>
       {job?.state === "running" ? (
         <span className="t-agents-repair__note">{job.action === "redeploy" ? "Redeploying TOSSI Agents…" : "Installing TOSSI Agents…"} This takes a few minutes.</span>
       ) : asking ? (
@@ -55,7 +57,7 @@ export function AgentsRepair() {
         </span>
       ) : (
         <span className="t-agents-repair__acts">
-          <button type="button" className="t-btn t-btn--primary" disabled={!!cannot || !q.data} title={cannot || undefined} onClick={() => setAsking(true)}>
+          <button type="button" className={`t-btn t-btn--primary${sm}`} disabled={!!cannot || !q.data} title={cannot || undefined} onClick={() => setAsking(true)}>
             {`${verb} TOSSI Agents`}
           </button>
           {control}

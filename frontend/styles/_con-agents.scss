@@ -192,3 +192,7 @@
 .t-agents-repair__ask > span { flex-basis: 100%; max-width: 60ch; text-align: center; font-size: 14px; color: var(--ink); }
 .t-agents-repair__note { font-size: 14px; color: var(--warn-fg); }
 .t-agents-repair__bad { max-width: 60ch; font-size: 13.5px; color: var(--danger-fg); text-align: center; }
+.t-agents-repair.is-inline { justify-items: end; margin-left: auto;
+  .t-agents-repair__acts, .t-agents-repair__ask { justify-content: flex-end; }
+  .t-agents-repair__ask > span, .t-agents-repair__bad { text-align: right; } }
+.t-lastknown { flex-wrap: wrap; align-items: center; }
