@@ -3,6 +3,7 @@
 // 2026-12-05: the pages work without the agents; what they show is said to be the last known, never as now).
 import { useSyncExternalStore } from "react";
 import { agentsLastKnown, onAgentsLastKnown } from "@/utils/agents/live";
+import { AgentsRepair } from "@/components/tossi/agents/AgentsRepair";
 
 export function AgentsLastKnown() {
   const at = useSyncExternalStore(onAgentsLastKnown, agentsLastKnown, () => null);
@@ -10,11 +11,13 @@ export function AgentsLastKnown() {
   const when = new Date(at);
   const t = isNaN(when.getTime()) ? at : when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return (
-    <div className="t-banner t-banner--warn" role="status" style={{ marginBottom: 16 }}>
+    <div className="t-banner t-banner--warn t-lastknown" role="status" style={{ marginBottom: 16 }}>
       <span>
         <b>TOSSI Agents are not answering.</b> This page shows what they last reported at {t}. Changes that need them
         (adding a server, saving a model) work again when they answer.
       </span>
+      {/* an admin brings them back from here (operator 2026-12-07: "if the agents are down, can I bring them up from the NMS") */}
+      <AgentsRepair inline />
     </div>
   );
 }
