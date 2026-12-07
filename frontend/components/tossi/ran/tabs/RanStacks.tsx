@@ -979,15 +979,29 @@ function RanSummary({
   // the recent jobs of the stacks on this view (the ISAC view counts only ISAC jobs)
   const count = (st: JobState) => jobs.filter((j) => j.state === st && data.stacks.some((x) => x.name === j.stack)).length;
   const jobParts = (["ok", "failed", "running", "cancelled", "orphaned", "lost"] as JobState[]).filter((st) => count(st)).map((st) => `${count(st)} ${JOB_WORD[st].toLowerCase()}`);
-  const names = (xs: Stack[]) => (xs.length === 1 ? xs[0].name : `${xs.slice(0, -1).map((x) => x.name).join(", ")} and ${xs[xs.length - 1].name}`);
+  // the stacks not ready, counted by why (operator 2026-12-07: the head listed all 20 by name): each one's own gaps are
+  // in the stack list below, where it is picked
+  const why = (
+    [
+      [["waits for its feature branch to be merged", "wait for their feature branch to be merged"], gaps.filter((s) => s.ocudu?.merged === false || s.ocudu?.merged === null).length],
+      [["misses a config file", "miss a config file"], gaps.filter((s) => (s.configs ?? []).some((c) => !c.exists)).length],
+      [["reports an error", "report an error"], gaps.filter((s) => !!s.error).length],
+    ] as [[string, string], number][]
+  )
+    .filter(([, k]) => k)
+    .map(([w, k]) => `${k} ${w[k === 1 ? 0 : 1]}`);
   const lines = [
     running.length > 1 && `${running.map((s) => `${s.name}${where(s)}`).join(", ")}.`,
-    n > 0 && `${ready.length} of ${n} stacks can be deployed from this tree.${gaps.length ? ` ${names(gaps)} ${gaps.length === 1 ? "needs" : "need"} something first.` : ""}`,
+    n > 0 &&
+      (gaps.length
+        ? `${ready.length} of ${n} stacks are ready to deploy. ${gaps.length} ${gaps.length === 1 ? "needs" : "need"} setup first: ${why.join(", ")}. Pick one below to see what it needs.`
+        : `All ${n} stacks are ready to deploy.`),
     !jobsRead ? "Reading the jobs…" : jobParts.length ? `Recent jobs: ${jobParts.join(", ")}.` : "No job has run yet.",
   ];
   const tallies: Tally[] = [
     { k: "running", label: "Stacks running", n: running.length, tone: running.length ? "ok" : undefined, means: running.length ? "Listed under Running" : "Pick one below" },
-    { k: "ready", label: "Ready to deploy", n: n ? ready.length : null, means: `Out of ${n}`, title: "Stacks this tree can build: branch merged, configs present" },
+    { k: "ready", label: "Ready to deploy", n: n ? ready.length : null, means: `Out of ${n}`, title: `Stacks this tree can build: branch merged, configs present. Stacks from ${String(data.tree ?? "").replace(/ · /g, ", ")}` },
+    { k: "setup", label: "Need setup", n: n ? gaps.length : null, tone: undefined, means: gaps.length ? "Marked in the list below" : "None", title: "A feature branch to merge or a config to add before they can deploy" },
     {
       k: "job",
       label: "Job running",
@@ -1011,7 +1025,7 @@ function RanSummary({
       id="ran-deploy-head"
       title={lastKnown(title, stale)}
       lines={lines}
-      source={stale ? "TOSSI RAN is not answering. These are its last answers." : <>From the TOSSI RAN deploy agent. Stacks from <span className="t-mono">{data.tree}</span>.</>}
+      source={stale ? "TOSSI RAN is not answering. These are its last answers." : undefined}
       tallies={tallies}
     />
   );
