@@ -121,7 +121,6 @@ function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId)
             <b>{d.label}</b>
             <span>
               {plural(list.length, "agent")}
-              {d.domain === "ran" && list.some((a) => (a.id ?? "").startsWith("ran-")) ? ` (${list.filter((a) => (a.id ?? "").startsWith("ran-")).length} layer agents)` : ""}
             </span>
             <span className="t-mdotop__dom-state">{words}</span>
             {d.domain === "smo" && smoSide.length > 0 && (

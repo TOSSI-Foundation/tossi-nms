@@ -1030,7 +1030,7 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
     id: String(a.id),
     kind: "approval",
     title: String(a.request || a.action),
-    detail: `${agentName(a.agent)}${a.detail ? " · " + a.detail : ""}`,
+    detail: `${agentName(a.agent)}${a.detail ? `: ${say(a.detail)}` : ""}`,
     at: iso(a.created ?? a.ts),
     href: "/agents/changes#approvals",
   }));
