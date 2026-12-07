@@ -3,8 +3,8 @@
 
 "use client";
 // dApps › Running and Live: what runs on each dApp DU now (ran-live asks each pod's ocudu-dappctl): its instances, health,
-// incidents, an instance's counters and its live config, changed at once by an admin or proposed through the RAN agents'
-// gateway (approval, ledger, rollback); and Live, the DU's E3 streams and latest UL spectrum through its e3bridge.
+// incidents, an instance's counters and its live config, changed at once by an admin or through the RAN layers agent
+// (its change log, measured, undone if worse); and Live, the DU's E3 streams and latest UL spectrum through its e3bridge.
 import { useEffect, useRef, useState } from "react";
 import { Card, CardHead, Empty, Field, Kv, Pill, Seg } from "@/components/tossi/ui";
 import { Scroll } from "@/components/tossi/ml/MlUi";
@@ -20,6 +20,8 @@ import {
   type Sensing,
 } from "./data";
 import { Group } from "./Deploy";
+import { useAgents } from "@/utils/agents/hooks";
+import { agentsPost } from "@/utils/agents/live";
 
 const useDus = () => useRanPoll<{ dus: Du[] }>("/api/dapps/state", 3000);
 /** a number the bridge may leave out (null) or not have yet */
@@ -211,9 +213,13 @@ function badOf(k: SchemaKey, v: string): string {
 }
 const KPIS = ["cell_dl_mbps", "cell_ul_mbps", "cell_dl_bler", "cell_ul_bler"];
 
-/** The instance's config from its schema: typed inputs, applied at a slot boundary by an admin, or proposed through the
- *  RAN agents' gateway as set_dapp_config (approval, ledger and rollback as for any agent change). */
+/** The instance's config from its schema: typed inputs, applied at a slot boundary by an admin, or applied by the RAN
+ *  layers agent watching this DU (rl-dapp-config: in its change log, measured, undone when the KPI goes the wrong way). */
 function ConfigCard({ d, i, admin, why }: { d: Du; i: Instance; admin: boolean; why: string }) {
+  // the RAN layers agent that watches this DU, and the DU by the name it knows (the pod's Deployment: "<du>-<hash>-<id>")
+  const viaAgent = (useAgents().data?.agents ?? [])
+    .filter((a) => a.id.startsWith("ran-layers-agent"))
+    .flatMap((a) => (a.instances ?? []).filter((x) => d.pod.startsWith(`${x}-`)).map((du) => ({ agent: a.id, du })))[0];
   const q = useRanPoll<DappConfig>(`/api/dapps/config?${duQ(d)}&instance=${encodeURIComponent(i.instance)}`, 10000);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [dry, setDry] = useState(false);
@@ -267,10 +273,10 @@ function ConfigCard({ d, i, admin, why }: { d: Du; i: Instance; admin: boolean; 
             }} />
         )}
         {mode === "propose" && (
-          <ConfirmBox danger={false} question={`Propose ${Object.entries(set).map(([k, v]) => `${k}=${v}`).join(", ")} for ${i.name}?`}
+          <ConfirmBox danger={false} question={`Apply ${Object.entries(set).map(([k, v]) => `${k}=${v}`).join(", ")} to ${i.name} through the RAN layers agent?`}
             detail={
               <div className="t-ai-form" style={{ padding: 0 }}>
-                <span>It goes to the RAN agents&apos; gateway as set_dapp_config: it waits for approval (Agents › RAN agents), is logged in the ledger and rolled back if the KPI goes the wrong way.</span>
+                <span>The RAN layers agent applies it as rl-dapp-config: your confirmation is the approval. It is kept in the agent&apos;s change log (Agents › RAN layers agent), measured, and undone if the KPI goes the wrong way.</span>
                 <Field label="Why"><textarea className="t-input" rows={2} value={why2} onChange={(e) => setWhy2(e.target.value)} placeholder="the evidence for this change" /></Field>
                 <div className="t-ai-params">
                   <Field label="Expected effect">
@@ -280,23 +286,29 @@ function ConfigCard({ d, i, admin, why }: { d: Du; i: Instance; admin: boolean; 
                 </div>
               </div>
             }
-            yes="Propose" onCancel={() => setMode(null)}
+            yes="Apply through the agent" onCancel={() => setMode(null)}
             onYes={async () => {
               if (!why2.trim()) throw new Error("say why");
-              const r = await ranApi<{ status: string; action_id?: string; reason?: string; error?: string }>("/api/agents/tools/set_dapp_config", {
-                method: "POST",
-                json: { args: { pod: d.pod, ns: d.ns, instance: i.instance, set }, rationale: why2.trim(), expected_effect: { kpi, direction: dir, within_s: 120 }, propose: true },
+              if (!viaAgent) throw new Error("no RAN layers agent watches this DU");
+              const r = await agentsPost("execute", {
+                agent: viaAgent.agent,
+                action: "rl-dapp-config",
+                args: { du: viaAgent.du, instance: i.instance, set, expected_effect: { kpi, direction: dir, within_s: 120 }, reason: why2.trim() },
+                request: `dApp ${i.name} on ${viaAgent.du}: ${Object.entries(set).map(([k, v]) => `${k}=${v}`).join(", ")}`,
               });
-              if (r.status === "denied" || r.status === "error") throw new Error(r.reason || r.error || r.status);
-              setNote(r.status === "pending" ? `Proposed: waiting for approval on Agents › RAN agents (${r.action_id ?? ""}).` : `Sent: ${r.status}.`);
+              if (r.ok === false) throw new Error(String(r.error || "refused"));
+              setNote(`Applied by the RAN layers agent${r.message ? `: ${String(r.message).slice(0, 200)}` : "."}`);
+              setEdit({});
               setMode(null);
+              q.refetch();
             }} />
         )}
       </div>
       <div className="t-ai-foot">
         <Check checked={dry} onChange={setDry}>Dry run</Check>
         <span className="t-ai-actions">
-          <button type="button" className="t-btn" disabled={!admin || !n || !!bad || !!mode} title={why || (!n ? "Change a value first" : bad)} onClick={() => setMode("propose")}>Propose via agent</button>
+          <button type="button" className="t-btn" disabled={!admin || !n || !!bad || !!mode || !viaAgent}
+            title={why || (!viaAgent ? "No RAN layers agent watches this DU" : !n ? "Change a value first" : bad)} onClick={() => setMode("propose")}>Apply through the agent</button>
           <button type="button" className="t-btn t-btn--primary" disabled={!admin || !n || !!bad || !!mode} title={why || (!n ? "Change a value first" : bad)} onClick={() => setMode("apply")}>Apply now</button>
         </span>
       </div>

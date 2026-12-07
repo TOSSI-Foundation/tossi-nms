@@ -11,62 +11,6 @@
       "service_active": null,
       "ts": 1793341340.983681
     },
-    "du-agent": {
-      "kpis": {
-        "cells_on_air": {
-          "value": 0.0,
-          "healthy": false,
-          "detail": "cells reporting scheduler metrics (1 DU(s))"
-        },
-        "ues_connected": {
-          "value": null,
-          "healthy": null,
-          "detail": "no cell on air"
-        },
-        "dl_throughput_mbps": {
-          "value": null,
-          "healthy": null,
-          "detail": "DL bitrate, all UEs, all DUs (Mbit/s)"
-        },
-        "ul_throughput_mbps": {
-          "value": null,
-          "healthy": null,
-          "detail": "UL bitrate, all UEs, all DUs (Mbit/s)"
-        },
-        "dl_harq_success": {
-          "value": null,
-          "healthy": null,
-          "detail": "no DL HARQ traffic"
-        },
-        "ul_harq_success": {
-          "value": null,
-          "healthy": null,
-          "detail": "no UL traffic"
-        },
-        "late_harqs": {
-          "value": null,
-          "healthy": null,
-          "detail": "no cell on air"
-        },
-        "ul_bler": {
-          "value": null,
-          "healthy": null,
-          "detail": "PHY UL BLER (<= 10%)"
-        },
-        "ofh_ul_on_time": {
-          "value": null,
-          "healthy": null,
-          "detail": "no split-7.2 DU reporting fronthaul"
-        },
-        "du_cpu_percent": {
-          "value": null,
-          "healthy": null,
-          "detail": "DU processes CPU usage (%, all DUs)"
-        }
-      },
-      "service_active": false,
-      "ts": 1793341341.2140563
-    },
     "infra-agent": {
       "kpis": {
         "node_ready": {
@@ -152,52 +96,6 @@
       },
       "service_active": true,
       "ts": 1793341333.2467394
-    },
-    "cu-agent": {
-      "kpis": {
-        "amf_connected": {
-          "value": 1.0,
-          "healthy": true,
-          "detail": "every CU-CP's NGAP association to the AMF (1 CU-CP)"
-        },
-        "rrc_setup_success_rate": {
-          "value": null,
-          "healthy": null,
-          "detail": "idle \u2014 no RRC setup attempts in the last 15 min"
-        },
-        "pdu_session_setup_success_rate": {
-          "value": null,
-          "healthy": null,
-          "detail": "idle \u2014 no PDU session setup completed in the last 15 min"
-        },
-        "rrc_connected_ues": {
-          "value": null,
-          "healthy": null,
-          "detail": "RRC-connected UEs (mean, all CUs, all DUs)"
-        },
-        "handover_success_rate": {
-          "value": null,
-          "healthy": null,
-          "detail": "no handovers"
-        },
-        "pdcp_dl_mbps": {
-          "value": null,
-          "healthy": null,
-          "detail": "CU-UP PDCP downlink throughput (Mbit/s, all CUs)"
-        },
-        "pdcp_ul_mbps": {
-          "value": null,
-          "healthy": null,
-          "detail": "CU-UP PDCP uplink throughput (Mbit/s, all CUs)"
-        },
-        "cu_cpu_percent": {
-          "value": 8.38935673236847,
-          "healthy": true,
-          "detail": "CU processes CPU usage (%, all CUs)"
-        }
-      },
-      "service_active": false,
-      "ts": 1793341328.909385
     },
     "tossicore-cp-agent": {
       "kpis": {
@@ -290,6 +188,102 @@
       },
       "service_active": true,
       "ts": 1793341341.1674416
+    },
+    "ran-layers-agent": {
+      "kpis": {
+        "amf_connected": {
+          "value": 1.0,
+          "healthy": true,
+          "detail": "every CU-CP's NGAP association to the AMF (1 CU-CP)"
+        },
+        "rrc_setup_success_rate": {
+          "value": null,
+          "healthy": null,
+          "detail": "idle \u2014 no RRC setup attempts in the last 15 min"
+        },
+        "pdu_session_setup_success_rate": {
+          "value": null,
+          "healthy": null,
+          "detail": "idle \u2014 no PDU session setup completed in the last 15 min"
+        },
+        "rrc_connected_ues": {
+          "value": null,
+          "healthy": null,
+          "detail": "RRC-connected UEs (mean, all CUs, all DUs)"
+        },
+        "handover_success_rate": {
+          "value": null,
+          "healthy": null,
+          "detail": "no handovers"
+        },
+        "pdcp_dl_mbps": {
+          "value": null,
+          "healthy": null,
+          "detail": "CU-UP PDCP downlink throughput (Mbit/s, all CUs)"
+        },
+        "pdcp_ul_mbps": {
+          "value": null,
+          "healthy": null,
+          "detail": "CU-UP PDCP uplink throughput (Mbit/s, all CUs)"
+        },
+        "cu_cpu_percent": {
+          "value": 8.38935673236847,
+          "healthy": true,
+          "detail": "CU processes CPU usage (%, all CUs)"
+        },
+        "cells_on_air": {
+          "value": 0.0,
+          "healthy": false,
+          "detail": "cells reporting scheduler metrics (1 DU(s))"
+        },
+        "ues_connected": {
+          "value": null,
+          "healthy": null,
+          "detail": "no cell on air"
+        },
+        "dl_throughput_mbps": {
+          "value": null,
+          "healthy": null,
+          "detail": "DL bitrate, all UEs, all DUs (Mbit/s)"
+        },
+        "ul_throughput_mbps": {
+          "value": null,
+          "healthy": null,
+          "detail": "UL bitrate, all UEs, all DUs (Mbit/s)"
+        },
+        "dl_harq_success": {
+          "value": null,
+          "healthy": null,
+          "detail": "no DL HARQ traffic"
+        },
+        "ul_harq_success": {
+          "value": null,
+          "healthy": null,
+          "detail": "no UL traffic"
+        },
+        "late_harqs": {
+          "value": null,
+          "healthy": null,
+          "detail": "no cell on air"
+        },
+        "ul_bler": {
+          "value": null,
+          "healthy": null,
+          "detail": "PHY UL BLER (<= 10%)"
+        },
+        "ofh_ul_on_time": {
+          "value": null,
+          "healthy": null,
+          "detail": "no split-7.2 DU reporting fronthaul"
+        },
+        "du_cpu_percent": {
+          "value": null,
+          "healthy": null,
+          "detail": "DU processes CPU usage (%, all DUs)"
+        }
+      },
+      "service_active": false,
+      "ts": 1793341341.2140563
     }
   }
 }

@@ -118,6 +118,7 @@ func TestAnAdminSendsIntentsModelsAndChangeDecisionsWithTheAgentsToken(t *testin
 		"/api/v1/agents/reject":                          `{"change_id":"c1"}`,
 		"/api/v1/agents/change-records/plan-1a2b/answer": `{"answers":{"accept-risks":"accept"},"run":true}`,
 		"/api/v1/agents/change-records/txn-9/cancel":     `{}`,
+		"/api/v1/agents/ran-layers":                      `{"op":"kill","on":true}`,
 	} {
 		code, out := post(path, body)
 		if code != http.StatusOK || out["auth"] != "Bearer op-token" || out["path"] != path {
@@ -129,6 +130,12 @@ func TestAnAdminSendsIntentsModelsAndChangeDecisionsWithTheAgentsToken(t *testin
 	}
 	if code, _ := post("/api/v1/agents/kb", `{"op":"delete"}`); code != http.StatusForbidden {
 		t.Fatalf("a TossiKB op the NMS does not send must be refused, got %d", code)
+	}
+	if code, _ := post("/api/v1/agents/ran-layers", `{"op":"autonomy","level":"act"}`); code != http.StatusOK {
+		t.Fatalf("the RAN layers agent's autonomy is an admin's to set, got %d", code)
+	}
+	if code, _ := post("/api/v1/agents/ran-layers", `{"op":"tools"}`); code != http.StatusForbidden {
+		t.Fatalf("a RAN layers op the NMS does not send must be refused, got %d", code)
 	}
 	if code, _ := post("/api/v1/agents/change-records/plan-1/delete", `{}`); code != http.StatusMethodNotAllowed {
 		t.Fatalf("a change operation the NMS does not send must be refused, got %d", code)

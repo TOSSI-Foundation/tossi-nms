@@ -254,7 +254,7 @@ type serviceView struct {
 var services = []struct{ name, env string }{
 	{"TOSSI Agents (master, MDO)", "TOSSI_AGENTS_URL"}, {"Core deploy agent", "TOSSI_DEPLOY_URL"},
 	{"RAN deploy agent", "TOSSI_RAN_DEPLOY_URL"}, {"RAN live backend", "TOSSI_RAN_URL"},
-	{"RAN layer agents", "TOSSI_RAN_AGENTS_URL"}, {"SMO deploy agent", "TOSSI_SMO_URL"},
+	{"SMO deploy agent", "TOSSI_SMO_URL"},
 	{"SMO ops agent (runs while an SMO does)", "TOSSI_SMO_OPS_URL"}, {"Near-RT RIC agent", "TOSSI_RIC_URL"}, {"O1 agent", "TOSSI_O1_URL"},
 }
 

@@ -39,7 +39,7 @@ var serverOpsAllowed = map[string]bool{
 // adminWrites is every action an NMS admin sends to the agents, each with the agents' operator token: the path and
 // the ops its body may carry (nil: any body). Servers (above); the AI models the agents use (tested from the agents'
 // network, then kept and applied); TossiKB, the agents' knowledge base (tested and kept the same way); an intent (a question or a change, its reading confirmed or cancelled); a change
-// approved (execute) or rejected.
+// approved (execute) or rejected; the RAN layers agent's kill switch and autonomy level.
 var adminWrites = map[string]map[string]bool{
 	"/api/v1/agents/servers": serverOpsAllowed,
 	"/api/v1/agents/models":  {"test": true, "save": true},
@@ -48,6 +48,8 @@ var adminWrites = map[string]map[string]bool{
 	"/api/v1/agents/execute": nil,
 	"/api/v1/agents/reject":  nil,
 	"/api/v1/agents/report":  nil, // the operator tells one agent a problem (it investigates)
+	// the RAN layers agent's brakes: its kill switch and its autonomy level (observe, recommend, act)
+	"/api/v1/agents/ran-layers": {"kill": true, "autonomy": true},
 }
 
 // a change's decision through the Change Engine: POST /api/v1/agents/change-records/<id>/<op>

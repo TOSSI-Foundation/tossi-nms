@@ -22,7 +22,7 @@ const FLAVOURS = [{
   desc: "The O-RAN SC Near-RT RIC platform (ric-plt/ric-dep m-release; the N release reuses it) with its own Kong (NodePorts 32180/32543, ingress class ric-kong) so that it can share a cluster with the SMO.",
   includes: RELEASES,
 }];
-const RAN_SIGNALS = ["the RAN deploy agent (tossi-ran-deploy.service) is installed", "RAN agents in the cluster: tossi-anaf/cu-agent, tossi-anaf/du-agent, tossi-nms/ran-agents, tossi-nms/ran-live", "a namespace tossi-o1 (the O1 pod of a RAN)"];
+const RAN_SIGNALS = ["the RAN deploy agent (tossi-ran-deploy.service) is installed", "RAN agents in the cluster: tossi-anaf/ran-layers-agent, tossi-nms/ran-live", "a namespace tossi-o1 (the O1 pod of a RAN)"];
 
 // the servers, as the agent sees them
 const SERVERS = {

@@ -28,7 +28,7 @@
   {
    "ts": 1793338617.5751095,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 257 in the last 303 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -41,7 +41,7 @@
   {
    "ts": 1793338604.2032118,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 257 in the last 302 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -54,7 +54,7 @@
   {
    "ts": 1793338589.7673314,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 257 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -67,7 +67,7 @@
   {
    "ts": 1793338576.7295172,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 257 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -80,7 +80,7 @@
   {
    "ts": 1793338563.4901266,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 257 in the last 303 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -93,7 +93,7 @@
   {
    "ts": 1793338550.4204884,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 222 in the last 301 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -106,7 +106,7 @@
   {
    "ts": 1793338537.4730618,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 302 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -119,7 +119,7 @@
   {
    "ts": 1793338524.3429015,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 302 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -132,7 +132,7 @@
   {
    "ts": 1793338511.5023046,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 301 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -145,7 +145,7 @@
   {
    "ts": 1793338498.7356112,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 302 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -158,7 +158,7 @@
   {
    "ts": 1793338485.7685618,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 302 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -171,7 +171,7 @@
   {
    "ts": 1793338472.940716,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 301 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -184,7 +184,7 @@
   {
    "ts": 1793338460.061298,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 302 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -197,7 +197,7 @@
   {
    "ts": 1793338447.0385935,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 301 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -210,7 +210,7 @@
   {
    "ts": 1793338434.258844,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 301 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -223,7 +223,7 @@
   {
    "ts": 1793338421.4004445,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 302 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -236,7 +236,7 @@
   {
    "ts": 1793338408.1064577,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 4, failed 297 in the last 301 s; 4 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -249,7 +249,7 @@
   {
    "ts": 1793338395.051495,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 110 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -262,7 +262,7 @@
   {
    "ts": 1793338375.7736957,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -275,7 +275,7 @@
   {
    "ts": 1793338362.9857063,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -288,7 +288,7 @@
   {
    "ts": 1793338350.2444944,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -301,7 +301,7 @@
   {
    "ts": 1793338337.300499,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -314,7 +314,7 @@
   {
    "ts": 1793338324.2418728,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 80 in the last 302 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -327,7 +327,7 @@
   {
    "ts": 1793338309.820807,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 87 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -340,7 +340,7 @@
   {
    "ts": 1793338296.8780599,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 87 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -353,7 +353,7 @@
   {
    "ts": 1793338283.908461,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 87 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -366,7 +366,7 @@
   {
    "ts": 1793338264.9979923,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 87 in the last 302 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -379,7 +379,7 @@
   {
    "ts": 1793338252.229296,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 3, failed 87 in the last 301 s; 3 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -392,7 +392,7 @@
   {
    "ts": 1793338124.7899148,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 302 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -405,7 +405,7 @@
   {
    "ts": 1793338112.1269908,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 301 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -418,7 +418,7 @@
   {
    "ts": 1793338099.3952134,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 302 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -431,7 +431,7 @@
   {
    "ts": 1793338086.8189683,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 301 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -444,7 +444,7 @@
   {
    "ts": 1793338073.9965622,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 302 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -457,7 +457,7 @@
   {
    "ts": 1793338061.2735462,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 301 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -470,7 +470,7 @@
   {
    "ts": 1793338048.603006,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 302 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -483,7 +483,7 @@
   {
    "ts": 1793338035.6618419,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 301 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -496,7 +496,7 @@
   {
    "ts": 1793338022.9566507,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 2, failed 47 in the last 301 s; 2 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -517,7 +517,7 @@
   {
    "ts": 1793338010.1364682,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 0, failed 40 in the last 302 s; 0 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -530,7 +530,7 @@
   {
    "ts": 1793337997.3498025,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 0, failed 40 in the last 303 s; 0 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -543,7 +543,7 @@
   {
    "ts": 1793337983.678339,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 0, failed 40 in the last 303 s; 0 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -556,7 +556,7 @@
   {
    "ts": 1793337968.6661727,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 303 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -569,7 +569,7 @@
   {
    "ts": 1793337955.0628428,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -582,7 +582,7 @@
   {
    "ts": 1793337940.8250816,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -595,7 +595,7 @@
   {
    "ts": 1793337928.1040018,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -608,7 +608,7 @@
   {
    "ts": 1793337915.4287162,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -621,7 +621,7 @@
   {
    "ts": 1793337901.9318156,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -634,7 +634,7 @@
   {
    "ts": 1793337889.1625936,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 300 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -647,7 +647,7 @@
   {
    "ts": 1793337876.5590832,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -660,7 +660,7 @@
   {
    "ts": 1793337864.1058092,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -673,7 +673,7 @@
   {
    "ts": 1793337851.25295,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 300 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -686,7 +686,7 @@
   {
    "ts": 1793337838.3923163,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 120 in the last 300 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -699,7 +699,7 @@
   {
    "ts": 1793337825.4095943,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -712,7 +712,7 @@
   {
    "ts": 1793337812.6820002,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -725,7 +725,7 @@
   {
    "ts": 1793337800.2926607,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -738,7 +738,7 @@
   {
    "ts": 1793337787.416475,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -751,7 +751,7 @@
   {
    "ts": 1793337773.7726994,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -764,7 +764,7 @@
   {
    "ts": 1793337760.3777194,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 300 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -777,7 +777,7 @@
   {
    "ts": 1793337747.1972358,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 301 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -790,7 +790,7 @@
   {
    "ts": 1793337734.7622538,
    "kind": "detected",
-   "agent": "du-agent",
+   "agent": "ran-layers-agent",
    "detail": "fact:du-access:1 \u2014 phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 80 in the last 302 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode \u2014 underlying cause (proven): phones try to attach but the DU cannot decode their first uplink message: Msg3 decoded 1, failed 147 in the last 179 s; 1 UE(s) created \u2014 the DU hears the random-access preamble and answers it, then the phone's Msg3 (PUSCH) fails to decode",
    "fault_id": "fact:du-access:1",
    "confidence": 0.95,
@@ -867,62 +867,6 @@
    },
    "service_active": null,
    "ts": 1793341340.983681
-  },
-  "du-agent": {
-   "kpis": {
-    "cells_on_air": {
-     "value": 0.0,
-     "healthy": false,
-     "detail": "cells reporting scheduler metrics (1 DU(s))"
-    },
-    "ues_connected": {
-     "value": null,
-     "healthy": null,
-     "detail": "no cell on air"
-    },
-    "dl_throughput_mbps": {
-     "value": null,
-     "healthy": null,
-     "detail": "DL bitrate, all UEs, all DUs (Mbit/s)"
-    },
-    "ul_throughput_mbps": {
-     "value": null,
-     "healthy": null,
-     "detail": "UL bitrate, all UEs, all DUs (Mbit/s)"
-    },
-    "dl_harq_success": {
-     "value": null,
-     "healthy": null,
-     "detail": "no DL HARQ traffic"
-    },
-    "ul_harq_success": {
-     "value": null,
-     "healthy": null,
-     "detail": "no UL traffic"
-    },
-    "late_harqs": {
-     "value": null,
-     "healthy": null,
-     "detail": "no cell on air"
-    },
-    "ul_bler": {
-     "value": null,
-     "healthy": null,
-     "detail": "PHY UL BLER (<= 10%)"
-    },
-    "ofh_ul_on_time": {
-     "value": null,
-     "healthy": null,
-     "detail": "no split-7.2 DU reporting fronthaul"
-    },
-    "du_cpu_percent": {
-     "value": null,
-     "healthy": null,
-     "detail": "DU processes CPU usage (%, all DUs)"
-    }
-   },
-   "service_active": false,
-   "ts": 1793341341.2140563
   },
   "infra-agent": {
    "kpis": {
@@ -1010,52 +954,6 @@
    "service_active": true,
    "ts": 1793341333.2467394
   },
-  "cu-agent": {
-   "kpis": {
-    "amf_connected": {
-     "value": 1.0,
-     "healthy": true,
-     "detail": "every CU-CP's NGAP association to the AMF (1 CU-CP)"
-    },
-    "rrc_setup_success_rate": {
-     "value": null,
-     "healthy": null,
-     "detail": "idle \u2014 no RRC setup attempts in the last 15 min"
-    },
-    "pdu_session_setup_success_rate": {
-     "value": null,
-     "healthy": null,
-     "detail": "idle \u2014 no PDU session setup completed in the last 15 min"
-    },
-    "rrc_connected_ues": {
-     "value": null,
-     "healthy": null,
-     "detail": "RRC-connected UEs (mean, all CUs, all DUs)"
-    },
-    "handover_success_rate": {
-     "value": null,
-     "healthy": null,
-     "detail": "no handovers"
-    },
-    "pdcp_dl_mbps": {
-     "value": null,
-     "healthy": null,
-     "detail": "CU-UP PDCP downlink throughput (Mbit/s, all CUs)"
-    },
-    "pdcp_ul_mbps": {
-     "value": null,
-     "healthy": null,
-     "detail": "CU-UP PDCP uplink throughput (Mbit/s, all CUs)"
-    },
-    "cu_cpu_percent": {
-     "value": 8.38935673236847,
-     "healthy": true,
-     "detail": "CU processes CPU usage (%, all CUs)"
-    }
-   },
-   "service_active": false,
-   "ts": 1793341328.909385
-  },
   "tossicore-cp-agent": {
    "kpis": {
     "registration_success_rate": {
@@ -1117,6 +1015,102 @@
    },
    "service_active": true,
    "ts": 1793341341.1674416
+  },
+  "ran-layers-agent": {
+   "kpis": {
+    "amf_connected": {
+     "value": 1.0,
+     "healthy": true,
+     "detail": "every CU-CP's NGAP association to the AMF (1 CU-CP)"
+    },
+    "rrc_setup_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "idle \u2014 no RRC setup attempts in the last 15 min"
+    },
+    "pdu_session_setup_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "idle \u2014 no PDU session setup completed in the last 15 min"
+    },
+    "rrc_connected_ues": {
+     "value": null,
+     "healthy": null,
+     "detail": "RRC-connected UEs (mean, all CUs, all DUs)"
+    },
+    "handover_success_rate": {
+     "value": null,
+     "healthy": null,
+     "detail": "no handovers"
+    },
+    "pdcp_dl_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "CU-UP PDCP downlink throughput (Mbit/s, all CUs)"
+    },
+    "pdcp_ul_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "CU-UP PDCP uplink throughput (Mbit/s, all CUs)"
+    },
+    "cu_cpu_percent": {
+     "value": 8.38935673236847,
+     "healthy": true,
+     "detail": "CU processes CPU usage (%, all CUs)"
+    },
+    "cells_on_air": {
+     "value": 0.0,
+     "healthy": false,
+     "detail": "cells reporting scheduler metrics (1 DU(s))"
+    },
+    "ues_connected": {
+     "value": null,
+     "healthy": null,
+     "detail": "no cell on air"
+    },
+    "dl_throughput_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "DL bitrate, all UEs, all DUs (Mbit/s)"
+    },
+    "ul_throughput_mbps": {
+     "value": null,
+     "healthy": null,
+     "detail": "UL bitrate, all UEs, all DUs (Mbit/s)"
+    },
+    "dl_harq_success": {
+     "value": null,
+     "healthy": null,
+     "detail": "no DL HARQ traffic"
+    },
+    "ul_harq_success": {
+     "value": null,
+     "healthy": null,
+     "detail": "no UL traffic"
+    },
+    "late_harqs": {
+     "value": null,
+     "healthy": null,
+     "detail": "no cell on air"
+    },
+    "ul_bler": {
+     "value": null,
+     "healthy": null,
+     "detail": "PHY UL BLER (<= 10%)"
+    },
+    "ofh_ul_on_time": {
+     "value": null,
+     "healthy": null,
+     "detail": "no split-7.2 DU reporting fronthaul"
+    },
+    "du_cpu_percent": {
+     "value": null,
+     "healthy": null,
+     "detail": "DU processes CPU usage (%, all DUs)"
+    }
+   },
+   "service_active": false,
+   "ts": 1793341341.2140563
   }
  },
  "updated": 1793341342.4114606

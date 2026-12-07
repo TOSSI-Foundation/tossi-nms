@@ -24,7 +24,7 @@ export function objectHref(source: string): string | undefined {
   if (/^[a-z_]+ #\d+$/i.test(source) || /^deploy \S+$/.test(source)) return "/deploy?view=ran";
   if (/^[\d.]+:\d+$/.test(source)) return "/ran/overview";
   if (/^ue\d+$/.test(source)) return "/ran/uesim";
-  if (source === "agents") return "/agents?view=ran";
+  if (source === "agents") return "/agents?view=ran-layers";
   return undefined;
 }
 

@@ -11,7 +11,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -24,8 +23,6 @@ import (
 //
 //	/api/ran/deploy/* -> the TOSSI RAN deploy agent (tossi-ran-helm/agent) at TOSSI_RAN_DEPLOY_URL + /api/deploy/*,
 //	                     its token (TOSSI_RAN_DEPLOY_TOKEN) added server side
-//	/api/ran/agents*  -> the TOSSI RAN layer agents (ran-agents) at TOSSI_RAN_AGENTS_URL + /api/agents*, their token
-//	                     (TOSSI_RAN_AGENTS_TOKEN) added server side: agents, agents-..., agents/... as the dev gate routes
 //	/api/ran/isac-sim/* -> the TOSSI ISAC simulation service (nms185/isac-sim, on a GPU host) at TOSSI_ISAC_SIM_URL + /*:
 //	                     scenes, scenario builder, ISAC simulations, its map module; its token (TOSSI_ISAC_SIM_TOKEN)
 //	/api/ran/*        -> the TOSSI RAN live backend at TOSSI_RAN_URL + /api/* (gNB, cells, UEs, alarms), its token
@@ -36,7 +33,6 @@ import (
 // answers 503 in plain words, so the pages say what is missing instead of failing.
 func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
 	deploy := ranUpstream("TOSSI_RAN_DEPLOY_URL", os.Getenv("TOSSI_RAN_DEPLOY_TOKEN"), "/api/ran/deploy", "/api/deploy")
-	agents := ranUpstream("TOSSI_RAN_AGENTS_URL", os.Getenv("TOSSI_RAN_AGENTS_TOKEN"), "/api/ran", "/api")
 	backend := ranUpstream("TOSSI_RAN_URL", os.Getenv("TOSSI_RAN_LIVE_TOKEN"), "/api/ran", "/api")
 	isacSim := ranUpstream("TOSSI_ISAC_SIM_URL", os.Getenv("TOSSI_ISAC_SIM_TOKEN"), "/api/ran/isac-sim", "")
 	// not set here: the RAN deploy agent that deployed the ISAC service says where it answers and its token
@@ -58,8 +54,6 @@ func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 			}
 		case p == "/deploy" || strings.HasPrefix(p, "/deploy/"):
 			target, missing = deploy, "the TOSSI RAN deploy agent is not connected to this NMS (TOSSI_RAN_DEPLOY_URL)"
-		case agentsPath.MatchString(p):
-			target, missing = agents, "the TOSSI RAN layer agents are not connected to this NMS (TOSSI_RAN_AGENTS_URL)"
 		}
 		if target == nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"ok": false, "why": missing})
@@ -91,9 +85,6 @@ func AddRanProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 	})
 	engine.Any("/api/ran/*path", handlers...)
 }
-
-// agentsPath is what the RAN layer agents answer, as frontend/live/dev.mjs routes it: /agents, /agents-..., /agents/...
-var agentsPath = regexp.MustCompile(`^/agents($|[-/])`)
 
 // ranUpstream is the reverse proxy to the URL in env (nil when it is not set or not valid): the NMS path prefix
 // `from` becomes `to` there.

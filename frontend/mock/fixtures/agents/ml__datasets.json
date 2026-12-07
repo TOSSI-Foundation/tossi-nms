@@ -147,7 +147,7 @@
     "kind": "ran",
     "label": "RAN DU agent",
     "agents": [
-     "du-agent"
+     "ran-layers-agent"
     ]
    },
    "kind": "timeseries",
@@ -382,7 +382,7 @@
      "incident": "INC-1440",
      "at": 1793338269,
      "stage": "Detected",
-     "agent": "du-agent",
+     "agent": "ran-layers-agent",
      "where": "10.10.1.113 / OCUDU",
      "text": "Phones try to attach but the DU cannot decode Msg3: decoded 3, failed 87 in the last 301 s",
      "root_cause": "du-access:1",
@@ -565,7 +565,7 @@
    },
    "kind": "events",
    "rows": 2016,
-   "rows_note": "86 fixes · 1,930 reuses",
+   "rows_note": "86 fixes \u00b7 1,930 reuses",
    "size_mb": 3.2,
    "from": 1785565627,
    "to": null,

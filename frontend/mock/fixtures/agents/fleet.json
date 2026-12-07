@@ -4,8 +4,7 @@
    "state": "bound",
    "why": "",
    "instances": [
-    "cu-agent",
-    "du-agent",
+    "ran-layers-agent",
     "infra-agent-10-10-1-113"
    ]
   },
@@ -22,18 +21,6 @@
  "errors": {},
  "at": 1793341624.9119399,
  "instances": {
-  "cu-agent": {
-   "server": "10-10-1-113",
-   "stack": "ocudu",
-   "role": "cu-agent",
-   "deploy": "cu-agent"
-  },
-  "du-agent": {
-   "server": "10-10-1-113",
-   "stack": "ocudu",
-   "role": "du-agent",
-   "deploy": "du-agent"
-  },
   "infra-agent-10-10-1-113": {
    "server": "10-10-1-113",
    "stack": "ocudu",
@@ -57,6 +44,13 @@
    "stack": "tossicore",
    "role": "infra-agent",
    "deploy": "infra-agent"
+  },
+  "ran-layers-agent": {
+   "server": "10-10-1-113",
+   "stack": "ocudu",
+   "role": "ran-layers-agent",
+   "deploy": "ran-layers-agent",
+   "agent": "ran-layers-agent"
   }
  }
 }

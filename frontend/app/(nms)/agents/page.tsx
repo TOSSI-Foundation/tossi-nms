@@ -14,7 +14,6 @@ import { Icon } from "@/components/tossi/Icon";
 import { ConMeters, ConShare, type ConPart } from "@/components/tossi/console/Console";
 import { Summary, type Tally } from "@/components/tossi/Summary";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
-import { RanAgents } from "@/components/tossi/ran/tabs/RanAgents";
 import { ViewSwitch, useView } from "@/components/tossi/ran/tabs/RanTab";
 import { SmoAgents } from "@/components/tossi/smo/SmoAgents";
 import { AgentControl } from "@/components/tossi/agents/AgentControl";
@@ -75,9 +74,8 @@ function Health({ checks, silent }: { checks: KpiReading[]; silent?: boolean }) 
 // the hierarchy inside a column: an agent's parent among the column's agents (a RAN layer agent under the DU or CU
 // agent, those under the RAN supervisor), drawn as an org chart in the RAN column
 const parentIn = (a: Agent, list: Agent[]) => (a.parent && list.some((x) => x.id === a.parent) ? a.parent : undefined);
-// the RAN in its own order: the DU, CU and RU agents, then each one's layers up the stack (PHY, MAC, RLC; PDCP/SDAP,
-// RRC); any other agent after them, by name
-const RANK = ["ran-layers-agent", "du-agent", "cu-agent", "ran-ru-agent", "ran-phy-agent", "ran-mac-agent", "ran-rlc-agent", "ran-slice-agent", "ran-pdcp-agent", "ran-rrc-agent"];
+// the RAN in its own order: the RAN layers agent first; any other agent after it, by name
+const RANK = ["ran-layers-agent"];
 const rank = (id: string) => (RANK.includes(id) ? RANK.indexOf(id) : RANK.length);
 const kidsIn = (id: string | undefined, list: Agent[]) =>
   list.filter((a) => parentIn(a, list) === id).sort((x, y) => rank(x.id) - rank(y.id) || x.name.localeCompare(y.name));
@@ -388,7 +386,7 @@ function Policy({ data, site }: { data: AgentsSnapshot; site: string }) {
     <section className="t-core-sec" aria-labelledby="agents-policy-h">
       <div className="t-core-sec__head">
         <h2 id="agents-policy-h">Agent autonomy</h2>
-        <p>What the agents do on their own, and what waits for an admin. There is no pause switch here; RAN agents have their own.</p>
+        <p>What the agents do on their own, and what waits for an admin. There is no pause switch here; the RAN layers agent has its own kill switch and autonomy level, on its tab.</p>
       </div>
       <div className="t-core-sec__body">
         <ul className="t-agent-policy">
@@ -415,12 +413,13 @@ function Policy({ data, site }: { data: AgentsSnapshot; site: string }) {
 
 function AgentsView() {
   const now = useNow(1000);
-  const [view, setView] = useView();
-  const ran = view === "ran";
+  const [raw, setView] = useView();
+  // the RAN team's agents tab (?view=ran) retired with them (2026-12-07): an old link opens the RAN layers agent
+  const view = raw === "ran" ? "ran-layers" : raw;
   // TOSSI's own agents, then each other team's agents as their own network: the RAN's and the SMO's
   const tabs = (
     <ViewSwitch value={view} onChange={setView}
-      options={[{ value: "main", label: "TOSSI Agents" }, { value: "ran-layers", label: "RAN layers agent" }, { value: "ran", label: "RAN team agents" },
+      options={[{ value: "main", label: "TOSSI Agents" }, { value: "ran-layers", label: "RAN layers agent" },
         { value: "smo", label: "SMO agents" }, { value: "control", label: "Control" }]} />
   );
   const q = useAgents();
@@ -430,10 +429,8 @@ function AgentsView() {
   const isAdmin = useAuth().user?.role === 1;
   const orch = useOrchestrators();
   const [panel, setPanel] = useOrchPanel();
-  if (ran) return <RanAgents tabs={tabs} />;
   if (view === "smo") return <SmoAgents tabs={tabs} />;
-  // the one agent per RAN stack, beside the core agents (2026-12-07); the RAN team's layer agents stay on their tab until
-  // it takes over from them
+  // the one agent per RAN stack, beside the core agents (2026-12-07): its layers, change log and brakes
   if (view === "ran-layers")
     return (
       <>
@@ -459,11 +456,9 @@ function AgentsView() {
       </>
     );
 
-  // TOSSI's own agents; the RAN team's layer agents (ran-*) are on the RAN agents tab, as their own network
-  const here = data.agents.filter((a) => !a.id.startsWith("ran-") && (a.domain === "master" || onSite(a.target, site)));
+  // TOSSI's own agents, the RAN layers agent beside the core agents
+  const here = data.agents.filter((a) => a.domain === "master" || onSite(a.target, site));
   const masters = here.filter((a) => a.domain === "master");
-  // the RAN team's layer agents (on the RAN agents tab), counted in the RAN column
-  const layers = data.agents.filter((a) => a.id.startsWith("ran-")).length;
   const reporting = here.filter((a) => a.state !== "unreachable").length;
   // the drawer follows the latest snapshot, not the agent as it was when it opened
   const cur = open ? data.agents.find((a) => a.id === open.id) ?? open : null;
@@ -488,9 +483,9 @@ function AgentsView() {
         <div className={`t-agentnet${here.some((a) => a.domain === "ran" && a.parent && here.some((p) => p.id === a.parent && p.domain === "ran")) ? " has-org" : ""}`}>
           <div className="t-agentnet__top" style={{ gap: 14, flexWrap: "wrap" }}>
             {orch.mdo && orch.shared ? (
-              // every agent the MDO oversees: this tab's and the RAN team's layer agents (PHY, MAC, RLC, PDCP ...), which
-              // live on the RAN agents tab but report to the MDO too (operator 2026-11-28: "my MDO is not showing the RAN agents")
-              <MdoTop mdo={orch.mdo} onOpen={setPanel} agents={[...here, ...data.agents.filter((a) => a.id.startsWith("ran-") && !here.some((h) => h.id === a.id)).map((a) => ({ ...a, domain: "ran" as const }))]} />
+              // every agent the MDO oversees, the RAN layers agent with the core agents (operator 2026-11-28: "my MDO is not
+              // showing the RAN agents")
+              <MdoTop mdo={orch.mdo} onOpen={setPanel} agents={here} />
             ) : (
               masters.map((a) => <AgentCard key={a.id} a={a} master onOpen={() => setOpen(a)} />)
             )}
@@ -519,7 +514,6 @@ function AgentsView() {
                       <div className="t-agentcol__sub">
                         {dom ? [dom.played_by === "ran-supervisor-agent" ? "The RAN supervisor" : "Inside the MDO", ...stacks].join(", ") : stacks.length ? stacks.join(", ") : c.sub}
                       </div>
-                      {c.domain === "ran" && layers > 0 && <div className="t-agentcol__sub">{`And ${layers} RAN layer agents, on the RAN agents tab`}</div>}
                       {c.domain === "smo" && <div className="t-agentcol__sub">And 3 deploy agents, on the SMO agents tab</div>}
                     </div>
                     <span className="t-agentcol__count">{all.length}</span>
