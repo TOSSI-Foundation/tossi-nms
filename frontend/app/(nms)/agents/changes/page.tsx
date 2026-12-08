@@ -524,6 +524,11 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
   const waitingChg = here.filter((c) => c.status === "awaiting-approval").length;
   const expiredChg = here.filter((c) => c.status === "expired").length;
   const asks = (data.approvals ?? []).filter((r) => !r.decision).length;
+  // what ran out of time: changes nobody approved and agents' requests nobody decided
+  const expiredAsks = (data.approvals ?? []).filter((r) => r.decision === "expired").length;
+  const expiredN = expiredChg + expiredAsks;
+  const expiredMeans = !expiredN ? "Not approved in time"
+    : [expiredChg ? `${expiredChg} ${expiredChg === 1 ? "change" : "changes"}` : "", expiredAsks ? `${expiredAsks} ${expiredAsks === 1 ? "request" : "requests"}` : ""].filter(Boolean).join(" and ") + (expiredAsks ? ", not decided in time" : ", not approved in time");
   const newest = here.map((c) => c.at).sort().slice(-1)[0];
   const chgTitle = active.length ? `${active.length} active ${active.length === 1 ? "change" : "changes"}${waitingChg ? `, ${waitingChg} waiting for approval` : ""}` : "No change is active";
   const chgLine = `${here.length ? `${here.length} on record${newest ? `, the newest asked ${ago(newest, now)}` : ""}.` : "None on record."} A change is checked, applied, and rolled back if its checks fail.`;
@@ -531,7 +536,7 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
     { k: "active", label: "Active", n: active.length, means: "Waiting, planned or running" },
     { k: "wait", label: "Waiting for approval", n: waitingChg, tone: waitingChg ? "warn" : undefined, means: "An admin decides" },
     { k: "finished", label: "Finished", n: here.length - active.length, means: "Done, rolled back or ended" },
-    { k: "expired", label: "Expired", n: expiredChg, tone: expiredChg ? "warn" : undefined, means: "Not approved in time" },
+    { k: "expired", label: "Expired", n: expiredN, tone: expiredN ? "warn" : undefined, means: expiredMeans },
     { k: "asks", label: "Requests for an admin", n: asks, tone: asks ? "warn" : undefined, href: "#approvals", means: asks ? "Waiting" : "None waiting" },
   ];
   const cancelBox = open && (
@@ -578,7 +583,7 @@ function ChangesInner({ tabs }: { tabs: ReactNode }) {
         value={filter === "all" ? "" : filter}
         onPick={(k) => {
           // waiting changes are active ones, expired ones finished; the requests are their own section below
-          if (k === "asks") return document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth" });
+          if (k === "asks" || (k === "expired" && !expiredChg && expiredAsks)) return document.getElementById("approvals")?.scrollIntoView({ behavior: "smooth" });
           const f: Filter = k === "active" || k === "wait" ? "active" : "finished";
           setFilter(filter === f ? "all" : f);
         }}
