@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The Topology page's drawing (plan: tossi-nms-ui-research/TOPOLOGY-DESIGN.md): the model's frames, parts and links as

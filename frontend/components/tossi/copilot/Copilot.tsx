@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI Copilot: the "TOSSI Copilot" pill on every page and its panel (operator 2026-12-06). Each question goes with what the

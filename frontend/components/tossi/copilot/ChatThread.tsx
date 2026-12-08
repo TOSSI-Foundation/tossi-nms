@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // A conversation's messages and the box to ask in, as the panel and the Copilot page both draw them (useChat holds the

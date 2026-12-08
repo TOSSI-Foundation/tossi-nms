@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // One line on every page while TOSSI Agents do not answer and the NMS shows their last known answers (operator
 // 2026-12-05: the pages work without the agents; what they show is said to be the last known, never as now).

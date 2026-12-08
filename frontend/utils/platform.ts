@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The platform parts this NMS governs (operator 2026-12-07: "the agents are part of the NMS: it controls them fully, and

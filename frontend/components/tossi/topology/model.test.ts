@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { PAD, TYPE, buildTopology, fitText, smoGroups, tally, textW, type Inputs } from "./model";
 import type { Cell, Proc } from "@/utils/ran/api";
 

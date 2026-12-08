@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 // The servers the NMS keeps, when TOSSI Agents do not answer (operator 2026-12-06: "adding servers works without the
 // agents"): listed from the NMS, and added, connected (its SSH password once: the deploy agent puts TOSSI's key there)

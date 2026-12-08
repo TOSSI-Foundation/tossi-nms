@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Every deploy job that runs, from every deploy agent, as one list (operator 2026-12-08: "show the currently running
 // job, if many then in a drop down and a number for the number of jobs", for every deployment, not only the RAN's).
 // Pure: the top bar (components/tossi/JobsBar.tsx) reads the agents and draws what this returns.

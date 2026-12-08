@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI Core › Sensing: the SenF (TS 23.137) from its own KPIs (its /metrics, read by the NMS backend in

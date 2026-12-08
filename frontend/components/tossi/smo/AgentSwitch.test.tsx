@@ -1,7 +1,7 @@
+/** @jest-environment jsdom */
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
-/** @jest-environment jsdom */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

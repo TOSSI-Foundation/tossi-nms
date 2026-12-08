@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // A filter list (Alarms, Subscribers): a heading, then one pressed-or-not button per value with its count.

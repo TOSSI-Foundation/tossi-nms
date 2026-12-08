@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Sample TOSSI Core answers the NMS backend and the core deploy agent give (mock/server.mjs routes them): the NMS's own
 // read of the core's network functions (GET /api/core/status), the sensing gNBs (GET /api/sensing/gnbs), the SenF's site
 // settings and its test (/api/deploy/senf, /api/deploy/senf/test), TOSSI Core MCX (/api/deploy/mcx) and TOSSI Agent

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The summary card that opens every TOSSI Core page (and Subscribers): the answer in one sentence, a line or two of

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The Overview on Liquid Glass (/overview?v=glass, 2026-12-04): Sasivisvan/Glass-Morphism 1.0.2 (MIT, vendored in

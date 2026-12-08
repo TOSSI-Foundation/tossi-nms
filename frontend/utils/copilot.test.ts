@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { byDay, fromServer, history, masked, suggestions, type Message } from "./copilot";
 
 describe("the copilot's page context", () => {

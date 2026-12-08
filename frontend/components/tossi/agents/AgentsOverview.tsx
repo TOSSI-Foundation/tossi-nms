@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Agents, Overview: how every agent stands, then the topology. The MDO on top with what it holds; under it one column per

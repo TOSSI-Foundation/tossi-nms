@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // A page that moved (every section's pages went under its own address, /core/, /ran/, /apps/, /smo/, /agents/,

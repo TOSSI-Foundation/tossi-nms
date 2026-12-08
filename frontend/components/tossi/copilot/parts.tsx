@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The copilot's messages as both the panel and the Copilot page (TOSSI Agents > Copilot) draw them: the model's text,
