@@ -4816,13 +4816,15 @@ button.t-orch__row {
 .t-unms-where__pick { height: 34px; width: auto; min-width: 180px; margin-left: 4px; }
 /* the RAN deploy agent's job in the top bar (RanActivity): its step over a moving bar along the bar's bottom edge */
 .t-ranjob {
-  display: inline-flex; align-items: baseline; gap: 6px; max-width: min(520px, 45vw); margin-right: auto;
+  display: inline-flex; align-items: baseline; gap: 0; max-width: min(520px, 45vw); margin-right: auto;
   padding: 4px 10px; border-radius: var(--radius-md); background: var(--info-bg, var(--surface-muted)); color: var(--text);
   font-size: 13.5px; white-space: nowrap; overflow: hidden; text-decoration: none;
   &.is-ok { background: var(--ok-bg, var(--surface-muted)); }
   &.is-bad { background: var(--danger-bg, var(--surface-muted)); }
 }
 .t-ranjob__step { overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+/* the verb, then what it is done to: a space between them, none before the step's comma */
+.t-ranjob > b + span { margin-left: 0.3em; }
 .t-ranjob__bar {
   position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; overflow: hidden; pointer-events: none;
   &::after {
@@ -4833,6 +4835,25 @@ button.t-orch__row {
   &.is-bad::after { left: 0; width: 100%; animation: none; background: var(--danger-solid); }
 }
 @keyframes t-ranjob-run { to { left: 100%; } }
+/* several deploy jobs at once (JobsBar): "3 jobs running" opens the list; each row opens its page */
+.t-jobs { margin-right: auto; }
+.t-jobs .t-ranjob { margin-right: 0; }
+.t-jobs__btn { border: 0; font: inherit; cursor: pointer; align-items: center;
+  svg { flex: 0 0 auto; margin-left: 6px; color: var(--text-muted); align-self: center; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; } }
+.t-jobs__list { list-style: none; margin: 0; padding: 0 0 4px; max-height: min(420px, 60vh); overflow-y: auto; }
+.t-jobs__row { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; color: var(--ink) !important; text-decoration: none !important;
+  border-left: 3px solid var(--accent, var(--ok-solid));
+  &.is-ok { border-left-color: var(--ok-solid); }
+  &.is-bad { border-left-color: var(--danger-solid); }
+  &:hover { background: var(--surface-hover); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+.t-jobs__row + .t-jobs__row, .t-jobs__list li + li .t-jobs__row { margin-top: 2px; }
+.t-jobs__what { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 14px; line-height: 20px;
+  b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.t-jobs__detail { font-size: 13px; line-height: 18px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-jobs__row.is-bad .t-jobs__detail { color: var(--danger-fg); }
+.t-jobs__time { flex: 0 0 auto; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .t-ranjob__bar::after { animation: none; left: 0; width: 100%; opacity: .5; } }
 .t-ranrun {
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px;

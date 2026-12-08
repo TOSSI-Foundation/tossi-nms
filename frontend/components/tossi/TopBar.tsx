@@ -3,10 +3,9 @@
 
 "use client";
 
-import { CoreJobBar } from "@/components/tossi/deploy/CoreJobBar";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/utils/auth";
 import { useAgents } from "@/utils/agents/hooks";
 import { Icon } from "./Icon";
@@ -18,49 +17,9 @@ import { Toast, ago, isUtc, setUtc } from "./ui";
 import { ChangePasswordModal } from "@/app/(nms)/system/users/modals";
 import { useMlEvaluations } from "@/utils/ml";
 import { setCoreServer } from "@/utils/core";
-import { RanJobBar } from "./ran/RanActivity";
+import { JobsBar } from "./JobsBar";
+import { Menu } from "./Menu";
 import { RAN_SAMPLE, SAMPLE, SAMPLE_PARTS } from "@/utils/sample";
-
-// One menu open at a time; a click outside, Esc or moving focus out of it closes it (Esc gives focus back to its
-// button). A disclosure, not an ARIA menu: Tab moves through its items.
-function Menu({ button, title, children, width = 320 }: { button: (open: boolean, toggle: () => void) => ReactNode; title: string; children: (close: () => void) => ReactNode; width?: number }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const k = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      ref.current?.querySelector<HTMLElement>("button")?.focus();
-    };
-    document.addEventListener("mousedown", h);
-    document.addEventListener("keydown", k);
-    return () => {
-      document.removeEventListener("mousedown", h);
-      document.removeEventListener("keydown", k);
-    };
-  }, [open]);
-  return (
-    <div
-      ref={ref}
-      style={{ position: "relative" }}
-      onBlur={(e) => {
-        if (open && e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
-    >
-      {button(open, () => setOpen((o) => !o))}
-      {open && (
-        <div className="t-popover" style={{ width }}>
-          <div className="t-popover__head">{title}</div>
-          {children(() => setOpen(false))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 // An earlier NMS passed calls on to the core's own NMS: never again (the old choice is cleared once). The TOSSI Core chip
 // that stood here is gone (operator 2026-11-13): the site selector already says which network this is.
@@ -272,7 +231,7 @@ export function SystemBar() {
 }
 
 // The app bar: the menu button, where you are (the menu section, then the page's own title or its menu name) and the
-// page's context controls: the running RAN job, the site and the sample note.
+// page's context controls: the deploy jobs that run, the site and the sample note.
 export function AppBar({ navOpen, onToggle, title }: { navOpen: boolean; onToggle: () => void; title: string }) {
   const pathname = usePathname();
   const section = pageSection(pathname);
@@ -295,8 +254,7 @@ export function AppBar({ navOpen, onToggle, title }: { navOpen: boolean; onToggl
         {name}
       </h1>
       <div className="t-appbar__tools">
-        <RanJobBar />
-        <CoreJobBar />
+        <JobsBar />
         <ClearCoreServer />
         {SAMPLE && <SampleNote />}
       </div>

@@ -297,6 +297,16 @@ const routes = [
   ["GET", /^\/api\/agent-control$/, () => agentControl("GET")],
   ["POST", /^\/api\/agent-control$/, () => agentControl("POST")],
   // the platform parts the NMS governs (Agents, Control: Installation): a sample state; a job is a timed simulation
+  // every job of the deploy agent (the app bar's JobsBar): here its platform parts, as the real agent says them
+  ["GET", /^\/api\/deploy\/jobs$/, () => {
+    platformView();
+    const jobs = Object.entries(platformJobs).map(([name, j]) => {
+      const busy = j.state === "running";
+      return { id: `platform:${name}`, kind: "platform", action: j.action, name, server: "host", state: busy ? "running" : j.state === "done" ? "ok" : "failed",
+        started: busy ? j.at : null, ended: busy ? null : j.at + 8, why: j.why || "" };
+    });
+    return [200, { ok: true, now: Date.now() / 1000, jobs }];
+  }],
   ["GET", /^\/api\/deploy\/platform$/, () => [200, platformView()]],
   ["POST", /^\/api\/deploy\/platform\/step$/, (m, b) => platformStep(String(b.step ?? ""), String(b.action ?? ""))],
   // the deploy agent (Deploy page)
