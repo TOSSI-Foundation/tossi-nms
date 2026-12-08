@@ -63,6 +63,8 @@ SPDX-License-Identifier = "Apache-2.0"
 # Files written by the TOSSI Foundation in formats without comments (JSON, images, HTML, SVG, models).
 [[annotations]]
 path = [
+    "frontend/public/servers/host.webp",
+    "frontend/public/servers/switch.webp",
     "frontend/mock/fixtures/agents/mdo.json",
     "frontend/mock/fixtures/agents/shared.json",
     ".dockerignore",
