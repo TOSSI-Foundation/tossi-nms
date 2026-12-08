@@ -470,6 +470,9 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
           >
             <Icon.play size={15} /> {unmsC.on ? "Deploy SMO + UNMS" : "Deploy SMO"}
           </button>}
+          {admin && !running && unmsC.on && !unmsQ.data?.installed && (here || unmsC.smo || !deployWhy) && unmsWhy(unmsC) && (
+            <span className="t-faint">{unmsWhy(unmsC)}</span>
+          )}
           {(here || h === "failing") && (
             <ConfirmAction
               label="Reinstall with this choice"
