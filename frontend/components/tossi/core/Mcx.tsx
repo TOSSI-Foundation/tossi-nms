@@ -41,19 +41,9 @@ async function post(path: string, body: unknown) {
   return j;
 }
 
-// the TOSSI MCX Android app, put next to the page by the NMS build (public/mcx/, Q100 operator 2026-11-28): app.json says
-// which file, its version, size and sha256. A phone opens the link (or scans the QR) without an NMS sign-in.
-type App = { file: string; version: string; size: number; sha256: string };
-const useApp = () =>
-  useQuery<App | null>({
-    queryKey: ["mcx", "app"],
-    queryFn: async () => {
-      const r = await fetch("/mcx/app.json", { cache: "no-store" });
-      return r.ok ? ((await r.json()) as App) : null;
-    },
-    retry: false,
-    staleTime: Infinity,
-  });
+// the TOSSI MCX Android app: the NMS does not carry it, the phone downloads it from tossi.org (the TOSSI Core MCX docs,
+// https://tossi.org/docs/core/mcx/android-app/)
+const APP = { version: "1.0.0", url: "https://tossi.org/downloads/mcx/tossi-core-mcx-1.0.0.apk", docs: "https://tossi.org/docs/core/mcx/android-app/" };
 
 /** a QR code, dark on white in both themes (a phone camera reads that best) */
 function useQr(text: string, width: number, level: "L" | "M") {
@@ -74,27 +64,15 @@ async function copyText(text: string) {
   document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t);
 }
 
-function InstallStep({ app, pending }: { app: App | null | undefined; pending: boolean }) {
-  const url = app && typeof window !== "undefined" ? `${window.location.origin}/mcx/${app.file}` : "";
-  const qr = useQr(url, 144, "M");
+function InstallStep() {
   return (
     <li className="t-mcx-step">
       <h3>Install the app</h3>
-      {pending ? (
-        <p>Checking for the app…</p>
-      ) : !app ? (
-        <p>This NMS was built without the TOSSI MCX app. Install it on the phone another way, then go to step 2.</p>
-      ) : (
-        <>
-          {qr && <img src={qr} width={144} height={144} alt="QR code of the app's download link" />}
-          <p>Scan the code with the phone&apos;s camera, or open the link on the phone. Android asks once to allow installs from the browser.</p>
-          <a className="t-mono t-mcx-link" href={`/mcx/${app.file}`}>{url}</a>
-          <p className="t-mcx-fine">
-            TOSSI MCX for Android {app.version}, {(app.size / 1e6).toFixed(1)} MB. SHA-256 {app.sha256.slice(0, 16)}…
-          </p>
-          <p className="t-mcx-fine">The phone must reach this NMS&apos;s address to download it.</p>
-        </>
-      )}
+      <p>Download TOSSI MCX for Android {APP.version} on the phone from this link. Android asks once to allow installs from the browser.</p>
+      <a className="t-mono t-mcx-link" href={APP.url} target="_blank" rel="noreferrer">{APP.url}</a>
+      <p className="t-mcx-fine">
+        Install steps and requirements: <a href={APP.docs} target="_blank" rel="noreferrer">TOSSI MCX Android app</a>.
+      </p>
     </li>
   );
 }
@@ -150,7 +128,6 @@ export function Mcx() {
     retry: false,
   });
   const subs = useQuery({ queryKey: ["mcx", "sims", auth.user?.authToken], queryFn: () => apiGetAllSubscribersIds(auth.user?.authToken ?? ""), enabled: !!auth.user?.authToken });
-  const app = useApp();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState<{ username: string; password: string } | null>(null);
@@ -207,7 +184,7 @@ export function Mcx() {
     ? [
         { k: "users", label: "Users", n: users.length, means: "One per SIM" },
         { k: "sims", label: "SIMs without a user", n: subs.data ? sims.length : null, means: "Can be given a user" },
-        { k: "app", label: "App for Android", n: null, text: app.data ? app.data.version : app.isPending ? "…" : "Not included", means: app.data ? "Download it below" : "In this NMS build" },
+        { k: "app", label: "App for Android", n: null, text: APP.version, means: "Download it below" },
       ]
     : [];
 
@@ -251,7 +228,7 @@ export function Mcx() {
           <p>Three steps on the phone. Its SIM must be in <Link href="/core/subscribers">Subscribers</Link>.</p>
         </div>
         <ol className="t-mcx-steps">
-          <InstallStep app={app.data} pending={app.isPending} />
+          <InstallStep />
           <ConnectStep setup={v?.setup} running={running} />
           <li className="t-mcx-step">
             <h3>Sign in</h3>
