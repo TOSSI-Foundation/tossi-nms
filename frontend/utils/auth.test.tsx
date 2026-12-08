@@ -1,4 +1,7 @@
 /** @jest-environment jsdom */
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { AuthProvider } from "@/utils/auth";

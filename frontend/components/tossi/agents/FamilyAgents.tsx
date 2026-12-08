@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // One family of TOSSI Agents on its own tab (operator 2026-12-08: "one main tab as the overview with the topology, then

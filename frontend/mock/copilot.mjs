@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The copilot as sample data (POST /api/copilot, GET /api/copilot/turn/:id, POST .../stop, POST /api/copilot/apply): a
 // scripted stand-in for TOSSI Agents' copilot (master_agent/copilot.py), so the panel can be tried without them. Its steps
 // arrive over a few seconds, as the real ones do. MOCK_DEPLOY_FAILED=1 makes the core's last deploy a failed one, which

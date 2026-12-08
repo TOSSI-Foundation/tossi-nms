@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { lanOf, netsOf } from "./lan";
 
 test("a server is on the host network that holds its address, else its /24", () => {

@@ -63,6 +63,8 @@ SPDX-License-Identifier = "Apache-2.0"
 # Files written by the TOSSI Foundation in formats without comments (JSON, images, HTML, SVG, models).
 [[annotations]]
 path = [
+    "frontend/mock/fixtures/agents/mdo.json",
+    "frontend/mock/fixtures/agents/shared.json",
     ".dockerignore",
     "docs/agents-architecture.svg",
     "frontend/.eslintrc.json",
@@ -157,3 +159,16 @@ path = [
 SPDX-FileCopyrightText = ["Overture Maps Foundation", "OpenStreetMap contributors"]
 SPDX-License-Identifier = "ODbL-1.0"
 
+# IBM Plex Sans and IBM Plex Mono (self-hosted web fonts), SIL Open Font License 1.1; see IBMPlex-LICENSE.txt.
+[[annotations]]
+path = ["frontend/public/fonts/ibm-plex-*.woff2", "frontend/public/fonts/IBMPlex-LICENSE.txt"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = '2017 IBM Corp. with Reserved Font Name "Plex"'
+SPDX-License-Identifier = "OFL-1.1"
+
+# Liquid Glass for the web (github.com/Sasivisvan/Glass-Morphism), vendored unchanged; see its LICENSE.
+[[annotations]]
+path = ["frontend/vendor/liquid-glass/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Sasivisvan and contributors"
+SPDX-License-Identifier = "MIT"

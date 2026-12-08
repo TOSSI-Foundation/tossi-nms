@@ -17,6 +17,11 @@ Other material in this repository:
 
 - frontend/public/fonts/: the Nunito font, Copyright 2014 The Nunito Project Authors,
   SIL Open Font License 1.1 (frontend/public/fonts/Nunito-LICENSE.txt, LICENSES/OFL-1.1.txt).
+- frontend/public/fonts/ibm-plex-*: the IBM Plex Sans and IBM Plex Mono fonts, Copyright 2017
+  IBM Corp. with Reserved Font Name "Plex", SIL Open Font License 1.1
+  (frontend/public/fonts/IBMPlex-LICENSE.txt, LICENSES/OFL-1.1.txt).
+- frontend/vendor/liquid-glass/: Liquid Glass for the web (https://github.com/Sasivisvan/Glass-Morphism),
+  Copyright 2026 Sasivisvan and contributors, MIT License (its LICENSE file, LICENSES/MIT.txt).
 - isac-sim/isac-tools/: two tools copied from coRAN LABS' ISAC_node_nrUE repository,
   Copyright 2026 coRAN LABS Private Limited, Apache-2.0.
 - isac-sim/sionna-map/scene_builder/calibration/: ISAC calibration results transcribed from

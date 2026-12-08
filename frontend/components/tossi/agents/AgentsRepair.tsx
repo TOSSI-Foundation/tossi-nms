@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // What an operator does when TOSSI Agents do not answer (operator 2026-12-07: "if the agents are down the NMS

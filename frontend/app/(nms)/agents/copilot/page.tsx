@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // TOSSI Agents > Copilot (operator 2026-12-08): chat with TOSSI Copilot here, and read every conversation the NMS keeps.

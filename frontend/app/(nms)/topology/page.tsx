@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // Topology (operator 2026-12-05): every part of the network and the links between them, live, arranged as data travels

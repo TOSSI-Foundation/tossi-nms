@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { apiGetAllDeviceGroupNames, getDeviceGroups } from "@/utils/deviceGroupOperations";
 import { Button, Form } from "@/components/tossi/vanilla";
 import { BodyModal as Modal } from "@/components/tossi/BodyModal";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { parseRun } from "@/utils/deployLog";
 
 test("a core add-on still starting is \"not up yet\", never FAILED, and the run is not stopped by it", () => {

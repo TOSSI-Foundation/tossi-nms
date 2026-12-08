@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { Button, Form, Input, PasswordToggle } from "@/components/tossi/vanilla"
 import { BodyModal as Modal } from "@/components/tossi/BodyModal"
 import { FormEvent, KeyboardEvent, useState } from "react"

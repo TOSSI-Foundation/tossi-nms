@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The copilot ("TOSSI Copilot", on every page): what the page shows, sent with each question, and the calls to the NMS's
 // /api/copilot (which relays to TOSSI Agents, where the copilot thinks and fixes). Operator 2026-12-06.
 // The conversations are kept by the NMS (operator 2026-12-08, backend copilot_history.go): each user's own, admins read

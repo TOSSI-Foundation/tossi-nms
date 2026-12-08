@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // Which LAN a server is on (Servers page): the network of the TOSSI Agents host that holds its address, from the last
 // LAN scan ("10.10.0.0/16", or "10.10.1.111/24" as the host's own address and prefix). An address on none of them, or
 // no scan yet, is taken as on its /24.

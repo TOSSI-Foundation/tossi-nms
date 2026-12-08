@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 /* eslint-disable @next/next/no-img-element -- the renders are small WebP files made for this page (public/servers), shown as they are */
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // One copilot conversation as the panel and the Copilot page both hold it: open a kept one (an answer still running is

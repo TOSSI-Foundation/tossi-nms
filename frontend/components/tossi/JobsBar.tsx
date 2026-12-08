@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 // The deploy jobs that run now, from every deploy agent, in the app bar on every page (operator 2026-12-08): nothing

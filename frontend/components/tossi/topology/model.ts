@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 // The Topology page's model (plan: tossi-nms-ui-research/TOPOLOGY-DESIGN.md): every part of the network and the links
 // between them, placed as a 3GPP / O-RAN reference architecture. Left to right as a packet travels: UEs, cells,
 // DU, CU (one gNB box for a monolithic gNB), the core (its functions on one service bus; AMF, SMF, UPF under it), the

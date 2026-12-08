@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client"
 
 // gNB inventory (redesign 2026-12-05, tossi-nms-ui-research/CORE-DESIGN.md): the gNBs connected to the core over N2 now,

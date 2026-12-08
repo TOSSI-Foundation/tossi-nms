@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 import { detailOf, elapsed, fromDeployAgent, fromO1, fromRan, fromRic, fromSmo, fromXapp, ranTail, shown, type RunJob, type Seen } from "./jobs";
 
 test("each agent's jobs as one kind of row: what is done, to what, where, the step, the page", () => {

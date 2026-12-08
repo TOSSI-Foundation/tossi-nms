@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client"
 
 import GnbTable from "@/app/(nms)/core/inventory/gnbs";
