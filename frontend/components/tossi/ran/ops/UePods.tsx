@@ -710,7 +710,7 @@ export function RanUePods() {
 
   return (
     <>
-      <PageHead title="UE simulator" sub="Simulated OAI UEs that attach to a running rfsim gNB. Each UE needs a subscriber on the core." />
+      <PageHead title="UE simulator" sub="Simulated UEs that attach to a running rfsim gNB. Each UE needs a subscriber on the core." />
       <Summary
         id="uesim-head"
         title={title}

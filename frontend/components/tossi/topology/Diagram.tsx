@@ -4,7 +4,7 @@
 // SVG. Each part a card in its server's colour, with a soft glow while it runs; the links smooth curves between small
 // ports. A part selected lights its links and dims the rest.
 import type { CSSProperties, KeyboardEvent } from "react";
-import { CHIP, type LinkState, type PartState, type TLink, type TNode, type Topology } from "./model";
+import { CHIP, PAD, TYPE, fitText, type LinkState, type PartState, type TLink, type TNode, type Topology } from "./model";
 
 const STATE_WORD: Record<PartState, string> = { up: "Running", down: "Not running", absent: "Not deployed", unknown: "Not read" };
 export const LINK_WORD: Record<LinkState, string> = { up: "Up", down: "Down", none: "Not connected" };
@@ -45,9 +45,6 @@ export function serverColours(t: Topology) {
 const paint = (c: Pastel | undefined, frame = false) =>
   c ? ({ "--fill": frame ? c.frame : c.box, "--line": c.line, "--edge": c.edge, "--glow": c.glow, "--chip": "#fff" } as CSSProperties) : undefined;
 
-/** a detail line cut to what is left of its card (about 4.7 units a character at 8.5px) */
-const clip = (t: string, room: number) => (t.length * 4.7 > room ? `${t.slice(0, Math.max(4, Math.floor(room / 4.7) - 1))}…` : t);
-
 function Part({ n, on, dim, pick, colour }: { n: TNode; on: boolean; dim: boolean; pick: (id: string) => void; colour?: Pastel }) {
   const x = n.x - n.w / 2, y = n.y - n.h / 2;
   const key = (e: KeyboardEvent) => {
@@ -61,14 +58,14 @@ function Part({ n, on, dim, pick, colour }: { n: TNode; on: boolean; dim: boolea
       <g {...common}>
         <rect x={x} y={y} width={n.w} height={n.h} rx={4} />
         <circle className="t-nmap-dot" cx={x + 7} cy={n.y} r={2.3} />
-        <text x={x + 12} y={n.y + 3} className="t-nmap-chip">{n.label}</text>
+        <text x={x + 12} y={n.y + 3} className="t-nmap-chip">{fitText(n.label, n.w - 15, TYPE.chip)}</text>
       </g>
     );
   if (n.kind === "ue")
     return (
       <g {...common}>
         <rect x={x} y={y} width={n.w} height={n.h} rx={n.h / 2} />
-        <text x={n.x} y={n.y + 3.4} textAnchor="middle" className="t-nmap-name">{n.label}</text>
+        <text x={n.x} y={n.y + 3.4} textAnchor="middle" className="t-nmap-name">{fitText(n.label, n.w - 10, TYPE.name)}</text>
       </g>
     );
   if (n.kind === "frame") {
@@ -97,7 +94,7 @@ function Part({ n, on, dim, pick, colour }: { n: TNode; on: boolean; dim: boolea
                   <g key={c.label} className={`t-nmap-xapp${c.up ? "" : " is-down"}`}>
                     <rect x={cx} y={cy} width={CHIP.w} height={CHIP.h} rx={3.5} />
                     <circle className="t-nmap-dot" cx={cx + 6} cy={cy + 7.5} r={2} />
-                    <text x={cx + 11} y={cy + 10.3}>{c.label.length > 15 ? `${c.label.slice(0, 14)}…` : c.label}</text>
+                    <text x={cx + 11} y={cy + 10.3}>{fitText(c.label, CHIP.w - 14, TYPE.xapp)}</text>
                   </g>
                 );
               })}
@@ -113,8 +110,8 @@ function Part({ n, on, dim, pick, colour }: { n: TNode; on: boolean; dim: boolea
     <g {...common}>
       <rect x={x} y={y} width={n.w} height={n.h} rx={6} />
       <circle className="t-nmap-dot" cx={x + 10} cy={y + 11} r={2.6} />
-      <text x={x + 17} y={y + 14.5} className="t-nmap-name">{n.label}</text>
-      {second && <text x={x + 17} y={y + 25.5} className={`t-nmap-sub${n.mono && second === n.sub ? " is-mono" : ""}${n.state === "down" ? " is-bad" : ""}`}>{clip(second, n.w - 22)}</text>}
+      <text x={x + PAD.left} y={y + 14.5} className="t-nmap-name">{fitText(n.label, n.w - PAD.left - PAD.right, TYPE.name, true)}</text>
+      {second && <text x={x + PAD.left} y={y + 25.5} className={`t-nmap-sub${n.mono && second === n.sub ? " is-mono" : ""}${n.state === "down" ? " is-bad" : ""}`}>{fitText(second, n.w - PAD.left - PAD.right, TYPE.sub)}</text>}
     </g>
   );
 }
