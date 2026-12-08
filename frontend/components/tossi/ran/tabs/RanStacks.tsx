@@ -515,6 +515,15 @@ export function Configs({ stack, onSaved, admin, why, lean = false }: { stack: s
           const v = draft[sl.key] ?? sl.value;
           // the slot's main file is edited from the button next to the dropdown
           const main = sl.files.find((f) => f.editable && f.exists);
+          if (!sl.files.length && !cfg.choices.length && !sl.own && draft[sl.key] === undefined)
+            return (
+              <div key={sl.key} className="t-box t-ran-slot">
+                <div className="t-ran-slot__label">No separate files</div>
+                <div className="t-faint">
+                  {lean ? "This stack uses the chart's own values. The config the DU starts with is shown above." : "This stack uses the chart's own values."}
+                </div>
+              </div>
+            );
           return (
             <div key={sl.key} className="t-box t-ran-slot">
               <div className="t-ran-slot__label">{sl.label}</div>
@@ -541,22 +550,24 @@ export function Configs({ stack, onSaved, admin, why, lean = false }: { stack: s
                 {!sl.files.length && <li className="t-faint">none</li>}
               </ul>
               <div className="t-row t-ran-slot__pick">
-                <select
-                  className="t-input t-mono"
-                  value=""
-                  disabled={!admin}
-                  aria-label={`Choose ${sl.label}`}
-                  onChange={(e) =>
-                    setDraft({ ...draft, [sl.key]: [e.target.value, ...(sl.key === "ML_EXTRA_CFG" ? v.split(" ").filter(Boolean) : [])].join(" ") })
-                  }
-                >
-                  <option value="" disabled>
-                    Use a config from configs/…
-                  </option>
-                  {cfg.choices.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
+                {cfg.choices.length > 0 && (
+                  <select
+                    className="t-input t-mono"
+                    value=""
+                    disabled={!admin}
+                    aria-label={`Choose ${sl.label}`}
+                    onChange={(e) =>
+                      setDraft({ ...draft, [sl.key]: [e.target.value, ...(sl.key === "ML_EXTRA_CFG" ? v.split(" ").filter(Boolean) : [])].join(" ") })
+                    }
+                  >
+                    <option value="" disabled>
+                      Use a config from configs/…
+                    </option>
+                    {cfg.choices.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
+                )}
                 {main && (
                   <button type="button" className="t-btn t-btn--sm" disabled={!admin} title={why || `Edit ${fileOf(main.name ?? main.given ?? main.path)}`} onClick={() => setEdit(main.path)}>
                     Edit
