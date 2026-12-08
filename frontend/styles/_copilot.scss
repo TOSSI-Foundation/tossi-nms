@@ -1,4 +1,4 @@
-// TOSSI Copilot (components/tossi/copilot/Copilot.tsx): the "Ask TOSSI" pill at the bottom right of every page, and its
+// TOSSI Copilot (components/tossi/copilot/Copilot.tsx): the "TOSSI Copilot" pill at the bottom right of every page, and its
 // panel down the right side. TOSSI Agents' violet marks it (the copilot thinks and fixes in TOSSI Agents); the page stays
 // usable beside it, and a window (a drawer) still opens over it.
 
@@ -96,6 +96,98 @@ $agents-tint: #f4f1fa;
   .t-btn { margin: 0; height: 36px; } }
 .t-cop-auto { display: flex; align-items: center; gap: 8px; width: auto; max-width: none; margin: 0; font-size: 12.5px; color: var(--text-muted);
   cursor: pointer; input { margin: 0; } }
+
+// code in an answer: inline, and a block with its copy button
+.t-skin .t-cop-words code, .t-cop-words code { padding: 1px 4px; border-radius: 3px; background: var(--surface-muted); font-family: var(--font-mono); font-size: 0.92em; }
+.t-cop-code { position: relative; margin: 4px 0 8px;
+  pre { margin: 0; padding: 10px 12px; padding-right: 76px; max-height: 320px; overflow: auto; border: 1px solid var(--divider); border-radius: 6px;
+    background: #f6f7f9; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; white-space: pre; }
+  pre code { padding: 0; background: none; font-size: inherit; } }
+.t-cop-code__copy { all: unset; position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px;
+  border: 1px solid var(--divider); border-radius: 4px; background: #fff; font-size: 12px; color: var(--text-muted); cursor: pointer;
+  &:hover { color: var(--ink); border-color: var(--border-strong); }
+  &:focus-visible { outline: 2px solid var(--focus); } }
+
+// under an answer: copy it, and whether it helped
+.t-cop-a__acts { display: flex; align-items: center; gap: 12px; min-height: 24px;
+  .t-cop-link { margin-left: 0; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--text-muted);
+    &:hover { color: var(--primary); } } }
+.t-cop-fb { display: inline-flex; gap: 2px; }
+.t-cop-fb__btn { all: unset; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; border-radius: 4px;
+  color: var(--text-muted); cursor: pointer;
+  &:hover { background: var(--surface-hover); color: var(--ink); }
+  &.is-on { color: $agents; background: $agents-tint; }
+  &:focus-visible { outline: 2px solid var(--focus); } }
+.t-cop-fb__said { font-size: 12.5px; color: var(--text-muted); }
+.t-cop-unkept { font-size: 12.5px; line-height: 1.4; color: var(--warn-fg); }
+.t-cop-head .t-btn.is-on { background: $agents-tint; color: #3f2a6e; }
+
+// the panel's History: the user's own conversations by day
+.t-cop-hist { display: grid; gap: 10px; align-content: start;
+  section { display: grid; gap: 2px; } }
+.t-cop-hist__bar { display: flex; gap: 8px; .t-btn { margin: 0; flex: 0 0 auto; } }
+.t-cop-hist__search { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; font: inherit;
+  font-size: 13.5px; color: var(--ink); background: #fff;
+  &:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: transparent; } }
+.t-skin .t-cop-hist__day, .t-cop-hist__day { margin: 6px 0 2px; padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--text-muted); }
+.t-cop-hist__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; li { margin: 0; } }
+.t-cop-hist__row { all: unset; box-sizing: border-box; display: grid; gap: 1px; width: 100%; padding: 7px 8px; border-radius: 5px; cursor: pointer;
+  &:hover { background: var(--surface-hover); }
+  &.is-on { background: $agents-tint; box-shadow: inset 3px 0 0 $agents; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+.t-cop-hist__title { font-size: 13.5px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-cop-hist__meta { font-size: 12px; color: var(--text-muted); }
+.t-cop-hist__none { padding: 8px; font-size: 13px; color: var(--text-muted); }
+.t-cop-hist__more { justify-self: start; margin: 0; }
+.t-cop-hist__all { justify-self: start; padding: 4px 8px; font-size: 13px; }
+
+// TOSSI Agents > Copilot (app/(nms)/agents/copilot): the conversations on the left, the one open in full on the right
+.t-copl { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.t-copl > .t-card { margin: 0; padding: 0; }
+.t-copl__list, .t-copl__view { height: calc(100vh - var(--sysbar-h) - var(--appbar-h) - 150px); min-height: 520px; overflow: hidden; display: flex;
+  flex-direction: column; }
+.t-copl__view { overflow-y: auto; }
+.t-copl-list { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.t-copl-filters { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--divider);
+  .t-input { width: 100%; max-width: none; margin: 0; height: 34px; } }
+.t-copl-filters__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  .t-input { width: auto !important; flex: 1 1 120px; } }
+.t-copl-check { display: inline-flex; align-items: center; gap: 6px; width: auto; max-width: none; margin: 0; font-size: 13px; color: var(--ink);
+  cursor: pointer; white-space: nowrap; input { margin: 0; } }
+.t-copl-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 12px; section { display: grid; } }
+.t-skin .t-copl-day, .t-copl-day { margin: 10px 0 2px; padding: 0 8px; font-size: 12px; font-weight: 600; line-height: 16px; color: var(--text-muted); }
+.t-copl-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; li { margin: 0; } }
+.t-copl-row { all: unset; box-sizing: border-box; display: grid; gap: 2px; width: 100%; padding: 8px 10px; border-radius: 5px; cursor: pointer;
+  &:hover { background: var(--surface-hover); }
+  &.is-on { background: $agents-tint; box-shadow: inset 3px 0 0 $agents; }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } }
+.t-copl-row__title { font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-copl-row__meta { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-copl-note { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 13px; color: var(--text-muted);
+  &.is-bad { color: var(--warn-fg); } svg { animation: t-cop-spin 1s linear infinite; } }
+.t-copl-more { margin: 8px; }
+
+.t-copl-conv { display: grid; align-content: start; }
+.t-copl-head { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 16px 20px 14px;
+  background: #fff; border-bottom: 1px solid var(--divider); }
+.t-copl-head__text { flex: 1 1 320px; min-width: 0; }
+.t-skin .t-copl-title, .t-copl-title { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 18px; font-weight: 600; line-height: 24px;
+  color: var(--heading); overflow-wrap: anywhere; }
+.t-copl-rename-btn { all: unset; flex: 0 0 auto; font-size: 13px; font-weight: 500; color: var(--primary); cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--focus); } }
+.t-copl-rename { width: 100%; max-width: none; margin: 0; font-size: 16px; font-weight: 600; }
+.t-skin .t-copl-meta, .t-copl-meta { margin: 4px 0 0; max-width: none; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.t-copl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; .t-btn { margin: 0; display: inline-flex; align-items: center; gap: 6px; } }
+.t-copl-msgs { list-style: none; margin: 0; padding: 16px 20px 8px; display: grid; gap: 16px; max-width: 900px; }
+.t-copl-q, .t-copl-a { margin: 0; display: grid; gap: 6px; }
+.t-copl-q__who, .t-copl-a__who { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted);
+  b { color: var(--heading); font-weight: 600; } }
+.t-copl-q__text { padding: 10px 12px; border-radius: 6px; background: var(--selected-tint); font-size: 14px; line-height: 1.5; color: var(--ink);
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.t-copl-a { padding-left: 2px; .t-cop-words, .t-cop-words p, .t-cop-words li { font-size: 14px; } }
+.t-copl-tag { margin-left: 4px; padding: 1px 6px; border-radius: 3px; background: var(--warn-bg); color: var(--warn-fg); font-size: 12px; }
+.t-skin .t-copl-foot, .t-copl-foot { margin: 0; padding: 4px 20px 20px; max-width: none; font-size: 12.5px; color: var(--text-muted); }
+@media (max-width: 1100px) { .t-copl { grid-template-columns: 1fr; } .t-copl__list { height: 420px; min-height: 0; } .t-copl__view { height: auto; } }
 
 @media (prefers-reduced-motion: reduce) {
   .t-cop-pill__busy, .t-cop-step.is-running .t-cop-step__mark svg, .t-cop-wait svg { animation: none; }

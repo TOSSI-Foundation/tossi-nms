@@ -113,6 +113,9 @@ func AddCopilot(engine *gin.Engine, secret []byte, middlewares ...gin.HandlerFun
 	with := func(h gin.HandlerFunc) []gin.HandlerFunc {
 		return append(append([]gin.HandlerFunc{}, middlewares...), h)
 	}
+	hist := newChatHistory()
+	addCopilotHistory(engine, hist, caller, with)
+	go hist.recoverRunning()
 
 	engine.POST("/api/copilot", with(func(c *gin.Context) {
 		var in struct {
@@ -127,6 +130,46 @@ func AddCopilot(engine *gin.Engine, secret []byte, middlewares ...gin.HandlerFun
 			return
 		}
 		name, admin := caller(c)
+		// the conversation, kept (copilot_history.go): its earlier turns come from what was kept, not from the browser
+		if !chatID.MatchString(in.Session) {
+			in.Session = newChatID()
+		}
+		pageTitle, _ := in.Page["title"].(string)
+		pagePath, _ := in.Page["path"].(string)
+		if pageTitle == "" {
+			pageTitle = pagePath
+		}
+		st := chatStoreNow()
+		var question *chatMsg
+		if st != nil {
+			_, earlier, q, mine, err := hist.begin(st, in.Session, name, in.Message, pageTitle, pagePath)
+			switch {
+			case !mine:
+				c.JSON(http.StatusForbidden, gin.H{"ok": false, "code": "not-yours", "error": "This conversation is someone else's: start a new one"})
+				return
+			case err != nil:
+				st = nil // the database did not answer: the copilot still answers, the conversation is only not kept
+			default:
+				question = q
+				in.History = turnHistory(earlier)
+			}
+		}
+		// the answer as it starts: kept, then followed to its end here (or finished at once)
+		ans := chatMsg{ID: newChatID(), Conv: in.Session, Owner: name, Seq: nextSeq(), Role: "assistant", At: nowMs()}
+		reply := func(out gin.H) {
+			out["session"], out["kept"] = in.Session, st != nil
+			if st != nil {
+				out["messages"] = gin.H{"question": question.ID, "answer": ans.ID}
+			}
+			c.JSON(http.StatusOK, out)
+		}
+		failed := func(out gin.H) {
+			if st != nil {
+				ans.State, ans.Failed = "failed", map[string]any{"code": out["code"], "error": out["error"]}
+				hist.answer(st, &ans)
+			}
+			reply(out)
+		}
 		// what the rules already understand needs no model: a proposal at once, even with TOSSI Agents down
 		if a, why := ruleAction(strings.TrimSpace(in.Message)); a != nil || why != "" {
 			view := gin.H{"state": "done", "steps": []any{}, "answer": why, "proposals": []any{}}
@@ -140,7 +183,11 @@ func AddCopilot(engine *gin.Engine, secret []byte, middlewares ...gin.HandlerFun
 						"label": summary}}
 				}
 			}
-			c.JSON(http.StatusOK, gin.H{"ok": true, "session": in.Session, "view": view})
+			if st != nil {
+				ans.State, ans.Text, ans.View = "done", fmt.Sprint(view["answer"]), map[string]any(view)
+				hist.answer(st, &ans)
+			}
+			reply(gin.H{"ok": true, "view": view})
 			return
 		}
 		auto := in.Auto == nil || *in.Auto
@@ -155,10 +202,17 @@ func AddCopilot(engine *gin.Engine, secret []byte, middlewares ...gin.HandlerFun
 			"user": gin.H{"name": name, "admin": admin}, "nms_actions": acts, "nms_guide": nmsGuide,
 		})
 		if err != nil || code != http.StatusOK {
-			c.JSON(http.StatusOK, copilotError(code, err))
+			failed(copilotError(code, err))
 			return
 		}
-		c.JSON(http.StatusOK, out)
+		turn, _ := out["turn"].(string)
+		if st != nil && copilotTurnID.MatchString(turn) {
+			ans.State, ans.Turn = "running", turn
+			hist.answer(st, &ans)
+			go hist.follow(st, ans)
+		}
+		delete(out, "session")
+		reply(gin.H(out))
 	})...)
 
 	engine.GET("/api/copilot/turn/:id", with(func(c *gin.Context) {
@@ -201,6 +255,7 @@ func AddCopilot(engine *gin.Engine, secret []byte, middlewares ...gin.HandlerFun
 			Runner   string         `json:"runner"`
 			Tool     string         `json:"tool"`
 			Args     map[string]any `json:"args"`
+			Message  string         `json:"message"` // the answer it was proposed in: what became of it is kept there
 		}
 		if err := c.ShouldBindJSON(&in); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "session, proposal, runner and tool are needed"})
@@ -213,16 +268,31 @@ func AddCopilot(engine *gin.Engine, secret []byte, middlewares ...gin.HandlerFun
 		}
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 90*time.Second)
 		defer cancel()
+		// what became of it, on its answer: who confirmed it, when, and the result
+		keep := func(out map[string]any) {
+			ok, _ := out["ok"].(bool)
+			text, _ := out["done"].(string)
+			if !ok {
+				text, _ = out["error"].(string)
+			}
+			hist.decide(chatStoreNow(), in.Session, in.Message, in.Proposal,
+				map[string]any{"ok": ok, "text": clipText(text, 400), "by": name, "at": nowMs(), "tool": in.Tool, "args": in.Args}, ok)
+		}
 		if in.Runner == "nms" {
-			c.JSON(http.StatusOK, runAction(ctx, c.GetHeader("Authorization"), assistAction{Name: strings.TrimPrefix(in.Tool, "nms."), Args: in.Args}))
+			out := runAction(ctx, c.GetHeader("Authorization"), assistAction{Name: strings.TrimPrefix(in.Tool, "nms."), Args: in.Args})
+			keep(out)
+			c.JSON(http.StatusOK, out)
 			return
 		}
 		code, out, err := agentsCall(ctx, http.MethodPost, "/api/v1/agents/copilot/apply",
 			gin.H{"session": in.Session, "proposal": in.Proposal, "by_user": name})
 		if err != nil || (code != http.StatusOK && code != http.StatusConflict) {
-			c.JSON(http.StatusOK, copilotError(code, err))
+			e := copilotError(code, err)
+			keep(e)
+			c.JSON(http.StatusOK, e)
 			return
 		}
+		keep(out)
 		c.JSON(http.StatusOK, out)
 	})...)
 }

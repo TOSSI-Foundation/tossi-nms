@@ -319,9 +319,6 @@ const routes = [
     if (m[1] === "status") return [200, coreDeployStatus(DEPLOY.status ?? {})];   // MOCK_DEPLOY_FAILED: a failed last deploy
     return DEPLOY[m[1]] ? [200, DEPLOY[m[1]]] : [200, {}];
   }],
-  // the copilot (sample: a scripted stand-in for TOSSI Agents' copilot)
-  ["POST", /^\/api\/copilot(\/apply|\/_mode|\/turn\/[a-f0-9]+\/stop)?$/, (m, b) => copilot("POST", "/api/copilot" + (m[1] ?? ""), b)],
-  ["GET", /^\/api\/copilot\/(turn\/[a-f0-9]+|_last)$/, (m, b) => copilot("GET", m[0], b)],
   ["POST", /^\/api\/deploy\/check$/, () => [200, DEPLOY.check]],
   // a RAN stack's TOSSI Core: the one core deployed, already the stack's (RAN Deploy, CoreLink)
   ["GET", /^\/api\/deploy\/links\/prepare$/, (m, b, q) => [200, { stack: q.get("stack") ?? "", server: q.get("server") ?? "", saved: {}, errors: [], job: null,
@@ -462,6 +459,16 @@ async function answer(req, res) {
   if (path.startsWith("/api/o1/")) {
     const [code, body] = o1(req.method, path.slice("/api/o1".length), url.searchParams, req.method === "GET" || req.method === "DELETE" ? {} : await bodyOf(req));
     res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify(body ?? {}));
+  }
+  // the copilot and its kept conversations (mock/copilot.mjs): times made at "now", so they skip fresh()
+  if (path.startsWith("/api/copilot")) {
+    const [code, body, file] = copilot(req.method, path, req.method === "GET" || req.method === "DELETE" ? {} : await bodyOf(req), url.searchParams);
+    if (typeof body === "string") {
+      res.writeHead(code, { "Content-Type": "text/markdown; charset=utf-8", "Content-Disposition": `attachment; filename="${file}"` });
+      return res.end(body);
+    }
+    res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", ...(file ? { "Content-Disposition": `attachment; filename="${file}"` } : {}) });
     return res.end(JSON.stringify(body ?? {}));
   }
   for (const [method, rx, fn] of routes) {

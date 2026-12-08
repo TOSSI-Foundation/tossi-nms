@@ -130,6 +130,7 @@ const NAV: Section[] = [
       { href: "/agents/incidents", label: "Incidents", icon: "incidents" },
       { href: "/agents/changes", label: "Changes", icon: "changes" },
       { href: "/agents/intent", label: "Intent", icon: "ask" },
+      { href: "/agents/copilot", label: "Copilot", icon: "journal" },
     ],
   },
   {
