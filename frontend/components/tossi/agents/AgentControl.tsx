@@ -4,7 +4,7 @@
 "use client";
 
 // Agents, Control (redesign 2026-12-07, operator: "very confusing, the language is hard to understand; make it like the
-// rest of the platform"): one section per product (TOSSI Agents, TOSSI Core, TOSSI RAN, SMO, NRT RIC, O1, platform
+// rest of the platform"): one section per product (TOSSI Agents, TOSSI Core, TOSSI RAN, SMO, Near-RT RIC, O1, platform
 // services), each with its parts in one table. A part shows its state in plain words and, for an admin, one on/off switch
 // (Q135, 2026-11-29: a switch, not start / restart / stop); off is asked first. A product is installed or reinstalled as
 // a whole by the core deploy agent (its platform steps). On and off go through TOSSI Agent Control (/api/agent-control:
@@ -20,19 +20,23 @@ import { platformStep, usePlatform, type Platform, type PlatformJob } from "@/ut
 
 type Tone = "ok" | "warn" | "danger" | "idle";
 /** one part as the table shows it: id is what Agent Control switches ("tossi-ran-deploy.service", "tossi-anaf/cu-agent") */
-type Part = { id: string; name: string; what: string; on: boolean; state: string; why: string; auto: boolean; switchable: boolean };
+type Part = { id: string; name: string; what: string; on: boolean; state: string; why: string; auto: boolean; switchable: boolean;
+  /** an auto part: what starts it (never counted as turned off) */
+  autoText?: string;
+  /** a part turned off asks first: what turning it off does */
+  offText?: string };
 type Product = { key: string; name: string; about: ReactNode; steps: string[]; parts: Part[] };
 
 // each Kubernetes agent by its name ("cu-agent-192-168-1-113" is "CU agent for 192.168.1.113") and what it does
 const AGENT: [RegExp, string, string][] = [
   [/^master-agent$/, "Master agent", "Combines every agent's reports into one view, opens incidents and approves repairs"],
-  [/^infra-agent/, "Infrastructure agent", "Watches a server: its health, Kubernetes and the stacks on it"],
+  [/^infra-agent/, "Infrastructure agent", "Watches a server: its Kubernetes, network, routes and the host; carries out host repairs"],
   [/^toolgateway$/, "Tool gateway", "Checks every repair an agent wants to make before it runs"],
   [/^tossi-anaf-registry$/, "Agent registry", "Lists the agents and what each one can do"],
   [/^tossi-anaf-orchestration$/, "Orchestration", "Turns an intent into a plan of agent tasks and runs it"],
   [/^tossi-anaf-sandbox$/, "Sandbox", "A closed space to try a repair before it runs for real"],
   [/^tossicore-cp-agent/, "Core control-plane agent", "Watches and repairs the core's control plane (AMF, SMF and the others)"],
-  [/^tossicore-upf-agent/, "User-plane agent", "Watches and repairs the UPF"],
+  [/^tossicore-upf-agent/, "Core user-plane agent", "Watches and repairs the UPF"],
   [/^ran-layers-agent/, "RAN layers agent", "Looks after one RAN stack: its CU, DU and every layer; each change has an undo"],
   // the CU and DU agents retired for the RAN layers agent (2026-12-07); an install from before still lists them until
   // its next install removes them
@@ -45,10 +49,16 @@ const SERVICE: Record<string, [string, string]> = {
   "tossi-ran-deploy": ["RAN deploy agent", "Installs and removes RAN stacks on the servers"],
   "tossi-smo-deploy": ["SMO deploy agent", "Installs and removes the SMO"],
   "tossi-smo-ops": ["SMO ops agent", "Watches and repairs a running SMO"],
-  "tossi-ric-deploy": ["NRT RIC deploy agent", "Installs and removes the Near-RT RIC"],
+  "tossi-ric-deploy": ["Near-RT RIC deploy agent", "Installs and removes the Near-RT RIC"],
   "tossi-xapp-deploy": ["xApp deploy agent", "Installs and removes xApps on the Near-RT RIC"],
-  "tossi-ric-ops": ["NRT RIC ops agent", "Watches and repairs a running Near-RT RIC"],
-  "tossi-o1-agent": ["O1 agent", "Connects the RAN to the SMO over O1"],
+  "tossi-ric-ops": ["Near-RT RIC ops agent", "Watches and repairs a running Near-RT RIC"],
+  "tossi-o1-agent": ["O1 integration agent", "Connects each RAN to the SMO over O1"],
+};
+// the ops agents run only while what they watch runs: their deploy agent starts them with it and stops them when it goes
+// (TOSSI-DEPLOY deps/smo-ops, deps/ric). Off then is as designed, never "turned off"
+const WITH_STACK: Record<string, { auto: string; off: string }> = {
+  "tossi-smo-ops": { auto: "Runs by itself while an SMO runs: the SMO deploy agent starts and stops it.", off: "Turn off? The running SMO is then not watched or repaired." },
+  "tossi-ric-ops": { auto: "Runs by itself while a Near-RT RIC runs: its deploy agent starts and stops it.", off: "Turn off? The running Near-RT RIC is then not watched or repaired." },
 };
 // platform parts with nothing to switch here (no service or agent of their own in the listing): shown from the deploy
 // agent's state
@@ -71,7 +81,11 @@ function agentPart(a: ControlledAgent): Part {
   const ip = n.match(/-(\d{1,3}-\d{1,3}-\d{1,3}-\d{1,3})$/)?.[1]?.replace(/-/g, ".");
   // the sandbox is off unless the install turns it on: never counted as turned off
   const optional = n === "tossi-anaf-sandbox";
-  return { id: a.name, name: ip ? `${name} for ${ip}` : name, what, on: a.on, state: a.state, why: a.why, auto: a.fleet || optional, switchable: true };
+  const infra = /^infra-agent/.test(n);
+  const label = ip ? `${name} on ${ip}` : infra ? `${name} on the TOSSI host` : name;
+  return { id: a.name, name: label, what, on: a.on, state: a.state, why: a.why, auto: a.fleet || optional, switchable: true,
+    autoText: optional ? "Off unless it is turned on in the install settings." : a.fleet ? "Runs by itself while its stack runs." : undefined,
+    offText: a.fleet ? "Turn off? The master agent starts it again while its stack runs." : undefined };
 }
 
 /** the products and their parts, from Agent Control's listing and the deploy agent's platform state */
@@ -80,7 +94,8 @@ function products(services: { name: string; on: boolean; state: string; why?: st
     const s = services.find((x) => x.name.replace(/\.service$/, "") === unit);
     if (!s) return null;
     const [name, what] = SERVICE[unit] ?? [unit, ""];
-    return { id: s.name, name, what, on: s.on, state: NORM[s.state] ?? s.state, why: s.why ?? "", auto: false, switchable: true };
+    const w = WITH_STACK[unit];
+    return { id: s.name, name, what, on: s.on, state: NORM[s.state] ?? s.state, why: s.why ?? "", auto: !!w, switchable: true, autoText: w?.auto, offText: w?.off };
   };
   const k8s = (test: (n: string) => boolean) => agents.filter((a) => test(a.name)).map(agentPart);
   const stepPart = (step: string): Part | null => {
@@ -99,16 +114,16 @@ function products(services: { name: string; on: boolean; state: string; why?: st
     { key: "agents", name: "TOSSI Agents", steps: ["agents"], parts: k8s(anaf),
       about: "Watch the core and the RAN, find faults and repair them. They carry no traffic: the network runs without them." },
     { key: "core", name: "TOSSI Core installer", steps: [], parts: has([svc("tossi-deploy")]),
-      about: <>Installs TOSSI Core when you deploy it, and installs and reinstalls the parts on this page.{where("/core/components", "The core", "TOSSI Core")}</> },
+      about: <>Installs TOSSI Core when you deploy it, and installs and reinstalls the parts on this page. It is updated with the platform (./tossi install on the server), not from here.{where("/core/components", "The core", "TOSSI Core")}</> },
     { key: "ran", name: "TOSSI RAN installer", steps: ["ran-agent"], parts: has([svc("tossi-ran-deploy")]),
       about: <>Installs RAN stacks on the servers when you deploy them.{where("/ran/overview", "The RAN", "TOSSI RAN")}</> },
     { key: "ran-services", name: "RAN services", steps: ["ran-services"], parts: has([stepPart("ran-services")]),
       about: "The live RAN data the RAN pages show." },
     { key: "smo", name: "SMO installer and ops agent", steps: ["smo-agent", "smo-ops-agent"], parts: has([svc("tossi-smo-deploy"), svc("tossi-smo-ops")]),
       about: <>Installs the SMO, then watches and repairs it while it runs.{where("/smo/overview", "The SMO", "TOSSI SMO")}</> },
-    { key: "ric", name: "NRT RIC installer and ops agent", steps: ["ric-agent"], parts: has([svc("tossi-ric-deploy"), svc("tossi-xapp-deploy"), svc("tossi-ric-ops")]),
-      about: <>Installs the Near-RT RIC and its xApps, then watches and repairs them while they run.{where("/ric/overview", "The RIC", "TOSSI NRT RIC")}</> },
-    { key: "o1", name: "O1 agent", steps: ["o1-agent"], parts: has([svc("tossi-o1-agent")]), about: "Connects the RAN to the SMO over O1." },
+    { key: "ric", name: "Near-RT RIC installer and ops agent", steps: ["ric-agent"], parts: has([svc("tossi-ric-deploy"), svc("tossi-xapp-deploy"), svc("tossi-ric-ops")]),
+      about: <>Installs the Near-RT RIC and its xApps, then watches and repairs them while they run.{where("/ric/overview", "The Near-RT RIC", "TOSSI NRT RIC")}</> },
+    { key: "o1", name: "O1 integration agent", steps: ["o1-agent"], parts: has([svc("tossi-o1-agent")]), about: "Connects each RAN to the SMO over O1." },
     { key: "platform", name: "Platform services", steps: [], about: "Shared by the parts above.",
       parts: [...has([stepPart("agent-control"), stepPart("monitoring")]), ...k8s((n) => n === "tossi-anaf/tei-embed")] },
   ];
@@ -151,7 +166,7 @@ function Switch({ p, admin, busy, onTurn }: { p: Part; admin: boolean; busy: boo
   if (asking)
     return (
       <span className="t-ctl2__ask">
-        <span>{p.auto && !p.id.endsWith("/tossi-anaf-sandbox") ? "Turn off? The master agent starts it again while its stack runs." : "Turn off? It stays off until it is turned on here."}</span>
+        <span>{p.offText ?? "Turn off? It stays off until it is turned on here."}</span>
         <button type="button" className="t-btn t-btn--danger t-btn--sm" onClick={() => { setAsking(false); onTurn("stop"); }}>Turn off</button>
         <button type="button" className="t-btn t-btn--sm" onClick={() => setAsking(false)}>Keep on</button>
       </span>
@@ -312,9 +327,11 @@ export function AgentControl({ admin }: { admin: boolean }) {
                         <td className="t-ctl2__what">
                           {p.what}
                           {p.why && <span className="t-ctl2__why">{p.why}</span>}
-                          {p.auto && <span className="t-ctl2__auto">{p.id.endsWith("/tossi-anaf-sandbox") ? "Off unless it is turned on in the install settings." : "Runs by itself while its stack runs."}</span>}
+                          {p.autoText && <span className="t-ctl2__auto">{p.autoText}</span>}
                         </td>
-                        <td className="t-ctl2__switch">{p.switchable && <Switch p={p} admin={admin} busy={!!busy} onTurn={(v) => turn(p, v)} />}</td>
+                        <td className="t-ctl2__switch">
+                          {p.switchable ? <Switch p={p} admin={admin} busy={!!busy} onTurn={(v) => turn(p, v)} /> : <span className="t-ctl2__fixed" title="Installed and removed with its product: no switch">No switch</span>}
+                        </td>
                       </tr>
                     );
                   })}

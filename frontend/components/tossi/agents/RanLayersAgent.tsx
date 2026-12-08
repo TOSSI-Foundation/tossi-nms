@@ -7,7 +7,7 @@
 // brakes, its autonomy level and its kill switch (POST /api/v1/agents/ran-layers, admins only).
 import { Fragment, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Summary, State, type Tally } from "@/components/tossi/Summary";
+import { State, type Tally } from "@/components/tossi/Summary";
 import { Icon } from "@/components/tossi/Icon";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { Toast } from "@/components/tossi/ui";
@@ -29,6 +29,7 @@ type View = { agents: Record<string, { ts?: number; shadow?: boolean; frozen?: b
   chains: Record<string, { ok: boolean; records: number; broken_at: number | null }>; demoted: Record<string, Record<string, number>>;
   control?: Control };
 
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 const LAYER: Record<string, string> = { phy: "PHY", mac: "MAC", rlc: "RLC", pdcp: "PDCP", rrc: "RRC", slice: "Slice", ru: "RU" };
 const ORDER = ["phy", "mac", "rlc", "pdcp", "rrc", "slice", "ru"];
 // each change by what it does, in plain words
@@ -257,8 +258,49 @@ function Brakes({ c, onSet, admin }: { c: Control; onSet: (body: Record<string, 
   );
 }
 
-export function RanLayersAgent() {
-  const q = useQuery({ queryKey: ["agents", "ran-layers"], queryFn: () => agentsGet("ran-layers") as Promise<View>, refetchInterval: 10_000, retry: false });
+/** the RAN layers agent's own view, from the master (GET /api/v1/agents/ran-layers) */
+export const useRanLayersView = () =>
+  useQuery({ queryKey: ["agents", "ran-layers"], queryFn: () => agentsGet("ran-layers") as Promise<View>, refetchInterval: 10_000, retry: false });
+type ViewQuery = ReturnType<typeof useRanLayersView>;
+
+const layersOf = (v?: View) => {
+  const names = Object.keys(v?.agents ?? {}).sort();
+  return names.flatMap((a) =>
+    [...(v!.agents[a].layers ?? [])].sort((x, y) => ORDER.indexOf(x.layer ?? "") - ORDER.indexOf(y.layer ?? "") || x.id.localeCompare(y.id)).map((l) => ({ a, l })),
+  );
+};
+
+/** what the RAN tab's summary adds for the layers: its lines and its figures */
+export function ranLayersSummary(q: ViewQuery): { lines: string[]; tallies: Tally[]; failing: number } {
+  const v = q.data;
+  const names = Object.keys(v?.agents ?? {});
+  const layers = layersOf(v);
+  const failing = layers.filter((x) => x.l.status === "fail");
+  const advised = layers.filter((x) => x.l.advice);
+  const changes = v?.changes ?? [];
+  const dayAgo = Date.now() / 1000 - 86400;
+  const applied = changes.filter((c) => c.kind === "change" && c.ok && c.at > dayAgo).length;
+  const rolled = changes.filter((c) => c.kind === "assurance" && c.verdict === "rolled_back" && c.at > dayAgo).length;
+  const demoted = Object.values(v?.demoted ?? {}).reduce((t, ls) => t + Object.keys(ls).length, 0);
+  return {
+    failing: failing.length,
+    lines: [
+      q.isError ? `Its layers could not be read: ${(q.error as Error).message}` : "",
+      names.some((a) => v!.agents[a].shadow) ? "Watching only: it reports what it sees and hands the master no diagnosis." : "",
+      names.some((a) => v!.agents[a].frozen) ? "Frozen by the install: it recommends and changes nothing." : "",
+      v?.control?.killed ? "The kill switch is on: it changes nothing on its own." : "",
+      advised.length ? `${plural(advised.length, "recommendation")} from the layer specialists, never applied by themselves.` : "",
+      demoted ? `${plural(demoted, "layer")} ${demoted === 1 ? "needs" : "need"} an admin's approval for every change after a rollback.` : "",
+    ],
+    tallies: [
+      { k: "fail", label: "Layers with a problem", n: v ? failing.length : null, tone: failing.length ? "danger" : undefined, means: `Of ${layers.filter((x) => x.l.status !== "n/a").length} checked` },
+      { k: "changes", label: "Layer changes today", n: v ? applied : null, means: rolled ? `${rolled} rolled back` : "None rolled back", tone: rolled ? "warn" : undefined },
+    ],
+  };
+}
+
+/** the RAN layers agent's own sections on the RAN tab: its brakes, its layers, its change log */
+export function RanLayersSections({ q, only }: { q: ViewQuery; only: "brakes" | "rest" }) {
   const [open, setOpen] = useState<string>("");
   const [toast, setToast] = useState<string | null>(null);
   const qc = useQueryClient();
@@ -272,48 +314,19 @@ export function RanLayersAgent() {
   const v = q.data;
   const names = Object.keys(v?.agents ?? {}).sort();
   const many = names.length > 1;
-  const layers = names.flatMap((a) =>
-    [...(v!.agents[a].layers ?? [])].sort((x, y) => ORDER.indexOf(x.layer ?? "") - ORDER.indexOf(y.layer ?? "") || x.id.localeCompare(y.id)).map((l) => ({ a, l })),
-  );
-  const failing = layers.filter((x) => x.l.status === "fail");
-  const advised = layers.filter((x) => x.l.advice);
+  const layers = layersOf(v);
   const changes = v?.changes ?? [];
-  const dayAgo = now / 1000 - 86400;
-  const applied = changes.filter((c) => c.kind === "change" && c.ok && c.at > dayAgo).length;
-  const rolled = changes.filter((c) => c.kind === "assurance" && c.verdict === "rolled_back" && c.at > dayAgo).length;
   const demoted = Object.entries(v?.demoted ?? {}).flatMap(([a, ls]) => Object.entries(ls).map(([layer, until]) => ({ a, layer, until })));
   const broken = Object.entries(v?.chains ?? {}).filter(([, c]) => !c.ok);
-  const watching = names.filter((a) => v!.agents[a].shadow);
-  const frozen = names.filter((a) => v!.agents[a].frozen);
-
-  const title = q.isError
-    ? "The RAN layers agent cannot be read"
-    : !v
-      ? "Reading the RAN layers agent"
-      : !names.length
-        ? "No RAN stack is watched yet"
-        : failing.length
-          ? `${failing.length} ${failing.length === 1 ? "layer has" : "layers have"} a problem`
-          : `Every RAN layer is healthy`;
-  const lines = [
-    q.isError ? `TOSSI Agents did not answer: ${(q.error as Error).message}` : "",
-    v && !names.length ? "The master starts one RAN layers agent for each RAN stack it watches. Deploy or watch a RAN stack and it shows here." : "",
-    watching.length ? "Watching only: it reports what it sees and hands the master no diagnosis." : "",
-    frozen.length ? "Frozen by the install: it recommends and changes nothing." : "",
-    v?.control?.killed ? "The kill switch is on: it changes nothing on its own." : "",
-  ];
-  const tallies: Tally[] = [
-    { k: "stacks", label: "RAN stacks", n: v ? names.length : null, means: "One agent each" },
-    { k: "fail", label: "Layers with a problem", n: v ? failing.length : null, tone: failing.length ? "danger" : undefined, means: `Of ${layers.filter((x) => x.l.status !== "n/a").length} checked` },
-    { k: "advice", label: "Recommendations", n: v ? advised.length : null, means: "Never applied by themselves" },
-    { k: "changes", label: "Changes today", n: v ? applied : null, means: rolled ? `${rolled} rolled back` : "None rolled back", tone: rolled ? "warn" : undefined },
-    { k: "approval", label: "Need approval", n: v ? demoted.length : null, tone: demoted.length ? "warn" : undefined, means: demoted.length ? "After a rollback" : "No layer" },
-  ];
 
   return (
+    only === "brakes" ? (
+      <>
+        {v?.control && <Brakes c={v.control} onSet={onSet} admin={admin} />}
+        <Toast text={toast} onDone={() => setToast(null)} />
+      </>
+    ) : (
     <div className="t-smo-page t-rl-page">
-      <Summary id="rl-head" title={title} lines={lines} tallies={tallies} />
-      {v?.control && <Brakes c={v.control} onSet={onSet} admin={admin} />}
 
       {demoted.length > 0 && (
         <section className="t-core-sec" aria-labelledby="rl-appr-h">
@@ -404,7 +417,7 @@ export function RanLayersAgent() {
           <p className="t-rl__empty">{v ? "No change yet." : "Reading…"}</p>
         )}
       </section>
-      <Toast text={toast} onDone={() => setToast(null)} />
     </div>
+    )
   );
 }

@@ -82,13 +82,13 @@ export function agentName(id: string): string {
   if (id === "ran-layers-agent") return "RAN layers agent";            // one per RAN stack, not one of the layer agents
   const layer = id.match(/^ran-([a-z0-9]+)-agent$/);
   if (layer) return `${layer[1].toUpperCase()} agent`;
-  if (id.startsWith("infra-agent@")) return `Infra agent on ${id.slice(12)}`;
+  if (id.startsWith("infra-agent@")) return `Infrastructure agent on ${id.slice(12)}`;
   if (id === "tossicore-cp-agent") return "Core control-plane agent";
   if (id === "tossicore-upf-agent") return "Core user-plane agent";
   if (id === "cu-agent") return "CU agent";
   if (id === "du-agent") return "DU agent";
-  if (id === "infra-agent") return "Infra agent on the TOSSI host";
-  if (id.startsWith("infra-agent-")) return `Infra agent on ${addrOf(id)}`;
+  if (id === "infra-agent") return "Infrastructure agent on the TOSSI host";
+  if (id.startsWith("infra-agent-")) return `Infrastructure agent on ${addrOf(id)}`;
   return id;
 }
 
@@ -535,7 +535,7 @@ const stackDomain = (label: string): Domain | undefined =>
   STACK_DOMAIN[label] ?? (/core/i.test(label) ? "core" : /ocudu|oai|ran|gnb|cu|du/i.test(label) ? "ran" : undefined);
 
 const ROLE: Record<string, string> = {
-  master: "Covers every domain: finds the one root cause across Core, RAN and Cloud and decides the repair. Runs the Core and Cloud MAOs and the shared services.",
+  master: "Covers every domain: finds the one root cause across Core, RAN and Infrastructure and decides the repair. Runs the domain MAOs and the shared services.",
   "tossicore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",
   "tossicore-upf-agent": "Looks after the core user plane: the UPF datapath, PFCP with the SMF and UE traffic.",
   "cu-agent": "Looks after the RAN CU: the NG link to the core, the F1 link to the DUs and UE contexts.",
@@ -886,7 +886,6 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
   // what they set aside as noise stays out of the incidents (and every count built on them), but is not dropped: the
   // Incidents page lists it on its own, so an operator sees what was set aside, an open one waiting for them included
   const noise: Incident[] = (problems.problems || []).filter((p: Json) => p.noise).map((p: Json) => ({ ...incident(p, rated), noise: true }));
-  const activity: Json[] = status.activity || [];
   const approvals: Json[] = status.approvals || [];
   const kpiAgents: Json = kpis.kpis || {};
 
@@ -941,7 +940,6 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
   for (const [id, v] of Object.entries(kpiAgents)) if ((v as Json)?.title) TITLES.set(id, String((v as Json).title));
   const agents: Agent[] = ids.map((id) => {
     const name = agentName(id);
-    const last = activity.filter((a) => a.agent === id || agentName(a.agent) === name).sort((a, b) => b.ts - a.ts)[0];
     const mine = incidents.filter((i) => i.agent === name);
     const waiting = approvals.some((a) => a.agent === id);
     const checks = readingsOf(id);
@@ -958,7 +956,6 @@ export async function fetchLiveSnapshot(): Promise<AgentsSnapshot> {
       server: place.address || undefined,
       stack: place.stack || undefined,
       state: silent ? "unreachable" : waiting ? "needs-you" : mine.some((i) => i.status === "fixing" && !i.parked) ? "working" : "watching",
-      lastAction: last ? { text: String(last.detail || last.kind), at: iso(last.ts) } : undefined,
       // what it fixed: an incident that cleared by itself is not a fix
       fixes24h: mine.filter((i) => i.fixedBy && i.resolvedAt && new Date(i.resolvedAt).getTime() > day).length,
       watches: checks.slice(0, 6).map((c) => c.name),

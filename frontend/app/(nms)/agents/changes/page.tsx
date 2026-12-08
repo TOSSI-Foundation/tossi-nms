@@ -16,6 +16,7 @@ import { JournalView } from "@/components/tossi/JournalView";
 import { LearnedView } from "@/components/tossi/LearnedView";
 import { MlStale, Scroll } from "@/components/tossi/ml/MlUi";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
+import { AgentRequest } from "@/components/tossi/agents/AgentRequest";
 
 type Filter = "active" | "finished" | "all";
 const ACTIVE: ChangeStatus[] = ["awaiting-approval", "paused", "planned", "running"];
@@ -302,84 +303,7 @@ function Plan({ c, d, reading, failed, now }: { c: ChangeRecord; d: ChangeDetail
   );
 }
 
-// The agents' requests for an admin: a repair that needs one first (provisioning a SIM, for example). Listed here so
-// none expires unseen; the NMS cannot answer them yet (the agents API gives it no way to).
-// what an admin gives with a request: a SIM's IMSI, K and OPc (K and OPc are on the SIM vendor's card data). They go
-// to the agent with Approve and are kept nowhere: not in this page's data, not in the browser
-const FIELDS: Record<string, { label: string; ok: RegExp; hint: string }> = {
-  imsi: { label: "IMSI", ok: /^\d{5,15}$/, hint: "5 to 15 digits" },
-  key: { label: "K", ok: /^[0-9a-fA-F]{32}$/, hint: "32 hex characters" },
-  opc: { label: "OPc", ok: /^[0-9a-fA-F]{32}$/, hint: "32 hex characters" },
-};
-
-/** One request waiting for an admin: what it asks, then Approve (with what it needs) or Decline */
-function Ask({ r, windowMin, now, isAdmin, onDone }: { r: ApprovalRequest; windowMin: number | null; now: number; isAdmin: boolean; onDone: (text: string) => void }) {
-  const needs = (r.needs ?? []).filter((n) => FIELDS[n]);
-  const [vals, setVals] = useState<Record<string, string>>(() => (r.args?.imsi ? { imsi: String(r.args.imsi) } : {}) as Record<string, string>);
-  const [busy, setBusy] = useState(false);
-  const missing = needs.filter((n) => !FIELDS[n].ok.test((vals[n] ?? "").trim()));
-  const what = r.request.replace(/^./, (x) => x.toUpperCase());
-  const send = async (op: "execute" | "reject") => {
-    setBusy(true);
-    const given = Object.fromEntries(needs.map((n) => [n, (vals[n] ?? "").trim()]));
-    const res =
-      op === "execute"
-        ? await agentsPost("execute", { approval_id: r.id, agent: r.agentId, action: r.action, args: { ...r.args, ...given }, request: r.ask })
-        : await agentsPost("reject", { approval_id: r.id, reason: "declined by an admin" });
-    setBusy(false);
-    if (res.ok !== false) setVals({});
-    const done = op === "execute" ? "Approved" : "Declined";
-    onDone(res.ok === false ? `${what}: ${res.error || "refused"}` : `${done}: ${what}${op === "execute" && res.message ? `. ${String(res.message).slice(0, 160)}` : ""}`);
-  };
-  return (
-    <div className="t-smo-note is-warn t-chg-wait">
-      <b>{what}</b>
-      {r.detail && <p>{r.detail}</p>}
-      <p className="t-smo-note__fix">{`Asked by the ${r.agent} ${ago(r.at, now)}${windowMin ? `; it expires on ${stampZ(Date.parse(r.at) + windowMin * 60e3)}` : ""}.`}</p>
-      {needs.length > 0 && (
-        <div className="t-chg-wait__fields">
-          {needs.map((n) => (
-            <label key={n}>
-              <span>{FIELDS[n].label}</span>
-              <input
-                className="t-input t-mono"
-                value={vals[n] ?? ""}
-                placeholder={FIELDS[n].hint}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={!isAdmin || busy}
-                onChange={(e) => setVals({ ...vals, [n]: e.target.value })}
-              />
-            </label>
-          ))}
-        </div>
-      )}
-      <div className="t-chg-wait__acts">
-        <ConfirmAction
-          label={r.confirm || "Approve"}
-          className="t-btn t-btn--sm t-btn--primary"
-          danger={false}
-          disabled={!isAdmin || busy || missing.length > 0}
-          title={!isAdmin ? "Only admins can decide requests" : missing.length ? `Fill in ${missing.map((n) => FIELDS[n].label).join(", ")}` : undefined}
-          question={`Approve: ${r.request}?`}
-          detail={`The ${r.agent} carries it out now.`}
-          yes="Approve"
-          onConfirm={() => send("execute")}
-        />
-        <ConfirmAction
-          label="Decline"
-          disabled={!isAdmin || busy}
-          title={!isAdmin ? "Only admins can decide requests" : undefined}
-          question={`Decline: ${r.request}?`}
-          detail="The agent does not ask again for a while."
-          yes="Decline"
-          onConfirm={() => send("reject")}
-        />
-      </div>
-    </div>
-  );
-}
-
+// The agents' requests for an admin (provisioning a SIM, for example): each with Approve or Decline (AgentRequest)
 function Requests({ list, windowMin, now, isAdmin, onDone }: { list: ApprovalRequest[]; windowMin: number | null; now: number; isAdmin: boolean; onDone: (text: string) => void }) {
   const waiting = list.filter((r) => !r.decision);
   const decided = list.filter((r) => r.decision).sort((a, b) => (b.decidedAt ?? b.at).localeCompare(a.decidedAt ?? a.at));
@@ -392,7 +316,7 @@ function Requests({ list, windowMin, now, isAdmin, onDone }: { list: ApprovalReq
       </div>
       <div className="t-chg-req">
           {waiting.map((r) => (
-            <Ask key={r.id} r={r} windowMin={windowMin} now={now} isAdmin={isAdmin} onDone={onDone} />
+            <AgentRequest key={r.id} r={r} windowMin={windowMin} now={now} isAdmin={isAdmin} onDone={onDone} />
           ))}
           {decided.length > 0 ? (
             <div className="t-alm-scroll">

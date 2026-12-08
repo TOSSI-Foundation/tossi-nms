@@ -4,27 +4,18 @@
 "use client";
 
 // The agentic layer as it is built (operator decision 2026-11-19): ONE Multi-Domain Orchestrator (MDO) on top, which
-// covers every domain and decides what must be done; ONE Multi-Agent Orchestrator (MAO) per domain, heading its column
-// (the Core and Cloud MAOs run inside the MDO, the RAN MAO is the RAN team's supervisor); and ONE set of shared services
-// under everyone (one lock, one model pool, one registry, one gate, one record), because a fault can cross domains.
-// Read from the agents' /mdo and /shared views; every box opens its panel. Agents older than these views answer 404:
-// the page then shows the master card as before.
+// covers every domain and decides what must be done; ONE Multi-Agent Orchestrator (MAO) per domain, heading its column of
+// the Overview's topology (each opens its family's tab); and ONE set of shared services under everyone (one lock, one
+// model pool, one registry, one gate, one record), because a fault can cross domains. Read from the agents' /mdo and
+// /shared views; every box opens its panel. Agents older than these views answer 404: the Overview then shows no MDO box.
+// The master names the server domain "cloud": on screen it is Infrastructure (operator 2026-12-08).
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { agentsGet } from "@/utils/agents/live";
+import { agentName, agentsGet } from "@/utils/agents/live";
 import { Drawer, Kv, ago } from "@/components/tossi/ui";
-import { useFrameworkStatus } from "@/utils/coreStatus";
 
 type Json = Record<string, any>;
-
-// an agent's place under the orchestrators (the agents' architecture.tier_of)
-export function tierOf(id: string): string | null {
-  const a = id.toLowerCase();
-  if (a === "ran-supervisor-agent" || a === "ran-all-agent") return "RAN MAO";
-  if (a.startsWith("infra-agent") || /^(tossicore-(cp|upf)-agent|cu-agent|du-agent|ru-agent|smo-ops-agent)/.test(a) || /^ran-.+-agent$/.test(a)) return "Specialist Agent";
-  return null;
-}
 
 export function useOrchestrators() {
   const mdo = useQuery({ queryKey: ["agents", "mdo"], queryFn: () => agentsGet("mdo"), refetchInterval: 15000, retry: false });
@@ -32,32 +23,29 @@ export function useOrchestrators() {
   return { mdo: mdo.data as Json | undefined, shared: shared.data as Json | undefined };
 }
 
-export type PanelId = "imf" | "cda" | "so" | "inv" | "core" | "ran" | "cloud" | "smo" | "reg" | "coord" | "ai" | "mgr" | "gate" | "audit";
-// the domain columns of the Agents page -> the MDO's domain keys
+export type PanelId = "imf" | "cda" | "so" | "inv" | "reg" | "coord" | "ai" | "mgr" | "gate" | "audit";
+// the Agents page's families -> the MDO's domain keys
 export const DOMAIN_KEY: Record<string, "core" | "ran" | "cloud" | "smo"> = { core: "core", ran: "ran", infra: "cloud", smo: "smo" };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const since = (s: unknown) => (typeof s === "number" && s > 0 ? ago(new Date(s * 1000).toISOString()) : "");
-const DOMAIN: Record<string, string> = { core: "Core", ran: "RAN", cloud: "Cloud", smo: "SMO", e2e: "End to end" };
+const DOMAIN: Record<string, string> = { core: "Core", ran: "RAN", cloud: "Infrastructure", smo: "SMO", e2e: "End to end", master: "Coordination" };
 
 // what each box is called on screen and what it does, in plain words (the agents' views carry the same jobs)
 const TITLE: Record<PanelId, string> = {
-  imf: "Intent Management",
-  cda: "Root Cause and Incidents",
-  so: "Service Orchestration",
-  inv: "Network Inventory",
-  core: "Core MAO",
-  ran: "RAN MAO",
-  cloud: "Cloud MAO",
-  smo: "SMO MAO",
-  reg: "Agent Registry",
-  coord: "Action Coordinator",
-  ai: "AI Gateway",
-  mgr: "Agent Manager",
-  gate: "Action Gateway",
-  audit: "Audit Trail",
+  imf: "Intent management",
+  cda: "Root cause and incidents",
+  so: "Service orchestration",
+  inv: "Network inventory",
+  reg: "Agent registry",
+  coord: "Action coordinator",
+  ai: "AI gateway",
+  mgr: "Agent manager",
+  gate: "Tool gateway",
+  audit: "Audit trail",
 };
-const MAO_JOB = "Orchestrates the agents of its domain: collects what they find, decides which of them owns a problem, and asks the shared lock before any of them acts";
+/** what a domain's MAO does, for its column in the topology */
+export const MAO_JOB = "Orchestrates the agents of its domain: collects what they find, decides which of them owns a problem, and asks the shared lock before any of them acts";
 
 function Tile({ name, value, bad, onOpen }: { name: string; value: string; bad?: boolean; onOpen: () => void }) {
   return (
@@ -87,56 +75,8 @@ const go = (href: string, text: string) => (
   </Link>
 );
 
-// one domain the MDO oversees, from its agents' own reports: how many, how many report, what is wrong
-type DomAgent = { id?: string; domain: string; state: string; openIncidents?: number; checks?: { healthy?: boolean | null }[] };
-const OVERSEES: { domain: string; key: PanelId; label: string }[] = [
-  { domain: "core", key: "core", label: "Core" },
-  { domain: "ran", key: "ran", label: "RAN" },
-  { domain: "infra", key: "cloud", label: "Cloud" },
-  { domain: "smo", key: "smo", label: "SMO" },
-];
-// the SMO side's own services (the SMO deploy and ops agents, the Near-RT RIC and O1 agents): the MDO orchestrates them
-// across domains too; whether each answers comes from the NMS's own check, not from an agent
-const SMO_SIDE = ["TOSSI_SMO_URL", "TOSSI_SMO_OPS_URL", "TOSSI_RIC_URL", "TOSSI_O1_URL"];
-function Oversees({ agents, onOpen }: { agents: DomAgent[]; onOpen: (p: PanelId) => void }) {
-  const fw = useFrameworkStatus();
-  const smoSide = (fw.data?.services ?? []).filter((x) => SMO_SIDE.includes(x.env) && x.set);
-  const smoDown = smoSide.filter((x) => !x.answers && !x.with_stack);   // the SMO ops agent runs only with an SMO
-  return (
-    <div className="t-mdotop__doms">
-      {OVERSEES.map((d) => {
-        const list = agents.filter((a) => a.domain === d.domain);
-        const silent = list.filter((a) => a.state === "unreachable").length;
-        const failing = list.reduce((t, a) => t + (a.checks ?? []).filter((c) => c.healthy === false).length, 0);
-        const open = list.reduce((t, a) => t + (a.openIncidents ?? 0), 0);
-        const bad = silent > 0 || failing > 0 || open > 0;
-        const words = !list.length
-          ? "No agents here"
-          : [silent ? `${silent} not reporting` : "all reporting", failing ? plural(failing, "check") + " failing" : "", open ? plural(open, "open incident") : ""]
-              .filter(Boolean)
-              .join(", ")
-              .replace(/^./, (x) => x.toUpperCase());
-        return (
-          <button key={d.domain} type="button" className={`t-mdotop__dom${bad ? " is-bad" : ""}`} onClick={() => onOpen(d.key)}>
-            <b>{d.label}</b>
-            <span>
-              {plural(list.length, "agent")}
-            </span>
-            <span className="t-mdotop__dom-state">{words}</span>
-            {d.domain === "smo" && smoSide.length > 0 && (
-              <span className={smoDown.length ? "t-mdotop__dom-state" : undefined}>
-                + {smoSide.length} SMO-side services (SMO, RIC, O1): {smoDown.length ? `${smoDown.length} not answering` : "all answer"}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// the top box: the MDO, every domain it oversees (their agents and health), then what it decides
-export function MdoTop({ mdo, onOpen, agents = [] }: { mdo: Json; onOpen: (p: PanelId) => void; agents?: DomAgent[] }) {
+// the top box: the MDO and what it decides (the domains it oversees are the columns under it)
+export function MdoTop({ mdo, onOpen }: { mdo: Json; onOpen: (p: PanelId) => void }) {
   const imf = mdo.intent_management_function ?? {};
   const open = Number(mdo.cross_domain_agent?.open_incidents ?? 0);
   const inv = mdo.network_inventory ?? {};
@@ -145,11 +85,8 @@ export function MdoTop({ mdo, onOpen, agents = [] }: { mdo: Json; onOpen: (p: Pa
     <section className="t-orch__box t-mdotop">
       <header>
         <b>Multi-Domain Orchestrator (MDO)</b>
-        <span>The top-level orchestrator. It coordinates every domain and the {plural(agents.filter((a) => a.domain !== "master").length, "agent")} below, assigns each repair, and holds the shared change lock and AI gateway.</span>
+        <span>The top-level orchestrator. It finds the one root cause across the domains below, assigns each repair, and holds the shared change lock and AI gateway.</span>
       </header>
-      <div className="t-mdotop__label">Domains</div>
-      <Oversees agents={agents} onOpen={onOpen} />
-      <div className="t-mdotop__label">Functions</div>
       <div className="t-orch__parts t-orch__parts--4">
         <Tile name={TITLE.imf} value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? `, ${waiting} awaiting operator` : ""}`} onOpen={() => onOpen("imf")} />
         <Tile name={TITLE.cda} value={open ? plural(open, "open incident") : "No open incident"} bad={open > 0} onOpen={() => onOpen("cda")} />
@@ -194,51 +131,11 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
   const aud = shared.audit_trail ?? {};
   const agentRow = (a: string, text: string) => (
     <button key={a} type="button" className="t-orch__row" onClick={() => onAgent(a)}>
-      <b>{a === "master" ? "MDO" : a}</b>
+      <b>{agentName(a)}</b>
       <span>{text}</span>
     </button>
   );
   switch (id) {
-    case "core":
-    case "ran":
-    case "cloud":
-    case "smo": {
-      const d = (mdo.domains ?? {})[id] ?? {};
-      return (
-        <>
-          <Kv
-            rows={[
-              ["Played by", d.played_by === "ran-supervisor-agent" ? "The RAN team's RAN supervisor" : "A role inside the MDO"],
-              ["Agents", `${d.reporting ?? 0} of ${(d.agents ?? []).length} reporting`],
-              ["Facts failing", String(d.failing ?? 0)],
-            ]}
-          />
-          <Section title="Its agents">
-            <Rows empty="No agent in this domain on this site.">{(d.agents ?? []).map((a: Json) => agentRow(a.agent, a.role))}</Rows>
-          </Section>
-          <Section title={`Open incidents in ${DOMAIN[id]}`}>
-            <Rows empty="None.">
-              {(d.incidents ?? []).map((i: Json) => (
-                <Link key={i.id} href={`/agents/incidents?id=${encodeURIComponent(i.id)}`} className="t-orch__row">
-                  <b>{i.title || i.root}</b>
-                  <span>{[i.agent, since(i.opened)].filter(Boolean).join(", ")}</span>
-                </Link>
-              ))}
-            </Rows>
-          </Section>
-          <Section title="Holding the shared lock now">
-            <Rows empty="No agent of this domain is changing anything.">
-              {(d.held ?? []).map((l: Json) => (
-                <div key={l.root} className="t-orch__row">
-                  <b>{l.fault || l.root}</b>
-                  <span>{[l.holder, since(l.since)].filter(Boolean).join(", ")}</span>
-                </div>
-              ))}
-            </Rows>
-          </Section>
-        </>
-      );
-    }
     case "imf":
       return (
         <Section title="Recent intents">
@@ -313,7 +210,7 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
         <Section title={`Agents, ${reg.reporting ?? 0} of ${(reg.agents ?? []).length} reporting`}>
           <Rows empty="No agent registered.">
             {(reg.agents ?? []).map((a: Json) =>
-              agentRow(a.agent, [a.role, DOMAIN[a.domain] ?? a.domain, a.server, a.reporting ? "reporting" : "not reporting"].filter(Boolean).join(", ")),
+              agentRow(a.agent, [DOMAIN[a.domain] ?? a.domain, a.server, a.reporting ? "reporting" : "not reporting"].filter(Boolean).join(", ")),
             )}
           </Rows>
         </Section>
@@ -416,9 +313,8 @@ function Body({ id, mdo, shared, onAgent }: { id: PanelId; mdo: Json; shared: Js
 
 // one panel for every box: what it does in plain words, what it holds now, where to act
 export function OrchDrawer({ panel, mdo, shared, onClose, onAgent }: { panel: PanelId | null; mdo?: Json; shared?: Json; onClose: () => void; onAgent: (a: string) => void }) {
-  const where: Record<PanelId, string> = { imf: "MDO", cda: "MDO", so: "MDO", inv: "MDO", core: "Core domain", ran: "RAN domain", cloud: "Cloud domain", smo: "SMO domain", reg: "Shared", coord: "Shared", ai: "Shared", mgr: "Shared", gate: "Shared", audit: "Shared" };
+  const where: Record<PanelId, string> = { imf: "MDO", cda: "MDO", so: "MDO", inv: "MDO", reg: "Shared", coord: "Shared", ai: "Shared", mgr: "Shared", gate: "Shared", audit: "Shared" };
   const job = (p: PanelId): string => {
-    if (p === "core" || p === "ran" || p === "cloud" || p === "smo") return MAO_JOB;
     const of: Record<string, Json | undefined> = { imf: mdo?.intent_management_function, cda: mdo?.cross_domain_agent, so: mdo?.service_orchestrator, inv: mdo?.network_inventory, reg: shared?.agent_registry, coord: shared?.action_coordinator, ai: shared?.ai_gateway, mgr: shared?.agent_manager, gate: shared?.action_gateway, audit: shared?.audit_trail };
     return String(of[p]?.job ?? "").replace(/^./, (c) => c.toUpperCase());
   };
@@ -426,7 +322,7 @@ export function OrchDrawer({ panel, mdo, shared, onClose, onAgent }: { panel: Pa
     <Drawer open={!!panel && !!mdo && !!shared} onClose={onClose} title={panel ? TITLE[panel] : ""} head={panel && <span className="t-tag">{where[panel]}</span>}>
       {panel && mdo && shared && (
         <>
-          <div style={{ fontSize: 15.5, lineHeight: 1.5 }}>{job(panel)}.</div>
+          {job(panel) && <div style={{ fontSize: 15.5, lineHeight: 1.5 }}>{`${job(panel).replace(/\.$/, "")}.`}</div>}
           <Body id={panel} mdo={mdo} shared={shared} onAgent={(a) => { onClose(); onAgent(a); }} />
         </>
       )}
