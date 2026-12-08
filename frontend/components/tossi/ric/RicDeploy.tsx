@@ -29,7 +29,7 @@ import {
   type Job, type Needs, type Report, type ServerLook, type Verdict,
 } from "@/utils/ric/api";
 
-const SUB = "Install the O-RAN SC Near-RT RIC (ric-plt/ric-dep, M release) on a server, by an agent that checks the server first, installs what is missing and repairs the first install automatically.";
+const SUB = "Install the TOSSI Near-RT RIC on a server, by an agent that checks the server first, installs what is missing and repairs the first install automatically.";
 const SUB_TAB = "Deploy the Near-RT RIC in four steps.";
 const VERDICT_TONE = { ready: "ok", prepare: "warn", incompatible: "danger" } as const;
 const JOB_TONE = { running: "idle", ok: "ok", failed: "danger", cancelled: "idle" } as const;
@@ -540,7 +540,7 @@ function RicFramework() {
       </div>
       <div className="t-core-sec__body t-smo-stepbody">
         <span className="t-faint">
-          The O-RAN SC Near-RT RIC (ric-plt/ric-dep, M release) on a server&apos;s Kubernetes, in the namespaces ricplt (the platform) and
+          The TOSSI Near-RT RIC on a server&apos;s Kubernetes, in the namespaces ricplt (the platform) and
           ricxapp (the xApps). The agent checks the server first, installs what is missing, and repairs the first install automatically.
         </span>
         <div className="t-row" style={{ gap: 6, flexWrap: "wrap" }}>
