@@ -1,0 +1,140 @@
+{
+ "name": "Multi-Domain Orchestrator",
+ "short": "MDO",
+ "handles": "every domain: Core, RAN, Cloud and SMO, end to end; it decides what must be done",
+ "intent_management_function": {
+  "id": "intent-management-function",
+  "component": "Intent Management Function",
+  "job": "turns an operator's goal into planned steps, checks it can be met, and reports how it stands",
+  "standard": "TM Forum IG1253 / TMF921; 3GPP TS 28.312",
+  "recent": [],
+  "readings_pending": 0
+ },
+ "cross_domain_agent": {
+  "id": "cross-domain-agent",
+  "component": "Cross-Domain Agent",
+  "job": "joins every agent's facts, finds the one root cause across domains, opens incidents, decides the repair",
+  "standard": "NGMN Agentic AI for Autonomous Networks (2026); ETSI ZSM E2E service management",
+  "overall": "fail",
+  "open_incidents": 0,
+  "incidents": []
+ },
+ "service_orchestrator": {
+  "id": "service-orchestrator",
+  "component": "Service Orchestrator",
+  "job": "stitches one end-to-end service across domains: a gNB matched to its core (PLMN, TAC, slice, N3 route)",
+  "standard": "ONAP SO; ETSI NFV; MEF LSO",
+  "runs_in": "the Core Deployment Agent: a gNB matched to its core (PLMN, TAC, slice, N3 route), from the Deploy page"
+ },
+ "network_inventory": {
+  "id": "network-inventory",
+  "component": "Network Inventory",
+  "job": "what runs where: NF instances, servers, deployments and the stack combinations that delivered service",
+  "standard": "TM Forum TMF639 Resource Inventory",
+  "network_functions": [
+   "amf",
+   "ausf",
+   "lmf",
+   "mongodb",
+   "nef",
+   "nrf",
+   "nssf",
+   "nwdaf",
+   "pcf",
+   "rfsim-cu",
+   "rfsim-du",
+   "senf",
+   "smf",
+   "udm",
+   "udr",
+   "upf"
+  ],
+  "servers": [
+   {
+    "name": "10-10-1-113",
+    "address": "10.10.1.113",
+    "connected": true
+   }
+  ],
+  "known_good": []
+ },
+ "domains": {
+  "core": {
+   "title": "Core",
+   "mao": "Core MAO",
+   "played_by": "inside the MDO",
+   "agents": [
+    {
+     "agent": "tossicore-cp-agent",
+     "role": "CP Agent"
+    },
+    {
+     "agent": "tossicore-upf-agent",
+     "role": "UP Agent"
+    }
+   ],
+   "reporting": 2,
+   "facts": 136,
+   "failing": 0,
+   "incidents": [],
+   "held": []
+  },
+  "ran": {
+   "title": "RAN",
+   "mao": "RAN MAO",
+   "played_by": "inside the MDO",
+   "agents": [
+    {
+     "agent": "ran-layers-agent",
+     "role": "RAN layers agent"
+    }
+   ],
+   "reporting": 1,
+   "facts": 45,
+   "failing": 0,
+   "incidents": [],
+   "held": [],
+   "state": "not connected"
+  },
+  "cloud": {
+   "title": "Cloud",
+   "mao": "Cloud MAO",
+   "played_by": "inside the MDO",
+   "agents": [
+    {
+     "agent": "infra-agent",
+     "role": "Infra Agent"
+    },
+    {
+     "agent": "infra-agent-10-10-1-113",
+     "role": "Infra Agent"
+    }
+   ],
+   "reporting": 2,
+   "facts": 54,
+   "failing": 1,
+   "incidents": [],
+   "held": []
+  },
+  "smo": {
+   "title": "SMO",
+   "mao": "SMO MAO",
+   "played_by": "inside the MDO",
+   "agents": [],
+   "reporting": 0,
+   "facts": 0,
+   "failing": 0,
+   "incidents": [],
+   "held": []
+  },
+  "e2e": {
+   "title": "End to end",
+   "incidents": [],
+   "agents": [],
+   "reporting": null,
+   "held": [],
+   "failing": 0
+  }
+ },
+ "updated": 1793341627.213
+}

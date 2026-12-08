@@ -233,3 +233,50 @@
 .t-rl-brakes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 16px;
   .t-btn { margin: 0; }
   &__levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } }
+
+/* Agents (2026-12-08): the topology's column heads and tiles, a family's agent panels, the SMO agents' cards */
+.t-agentcol__head {
+  width: 100%;
+  margin: 0 0 12px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  .t-agentcol__title, .t-agentcol__sub { display: block; }
+  &:hover, &:focus-visible { border-color: var(--selected); box-shadow: 0 0 0 3px var(--selected-tint); background: var(--selected-tint); }
+}
+.t-agent--tile .t-agent__body { gap: 8px; justify-items: start; }
+.t-agent--tile .t-agent__health { justify-self: stretch; }
+.t-agent__place { font-size: 13px; line-height: 17px; color: var(--text-muted); overflow-wrap: anywhere; }
+
+.t-agentp__head { align-items: center; }
+.t-agentp__facts { padding: 12px 16px 4px; }
+.t-skin .t-agentp__role, .t-agentp__role { margin: 0 0 8px; padding: 0; font-size: 13.5px; line-height: 20px; color: var(--text-muted); max-width: 90ch; }
+.t-agentp__checks { table-layout: fixed; width: 100%;
+  th:nth-child(1) { width: 34%; } th:nth-child(2) { width: 16%; }
+  td { vertical-align: top; } }
+.t-agentp__check { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+.t-agentp__bad { color: var(--danger-fg); font-weight: 600; }
+.t-agentp__detail { color: var(--text-muted); overflow-wrap: anywhere; }
+.t-agentp__empty { margin: 0; padding: 12px 16px; color: var(--text-muted); font-size: 13.5px; }
+.t-agentp__acts {
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--divider);
+  font-size: 13.5px;
+  ul { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 6px; }
+  li { display: flex; align-items: center; gap: 10px; > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } }
+}
+
+.t-agfam__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+  padding: 14px 16px 16px;
+}
+.t-agent--smo { cursor: default; &:hover, &:active { border-color: var(--card-edge); box-shadow: var(--card-shadow); } }
+.t-agent .t-smonet__rows { margin: 0; font-size: 13.5px; line-height: 19px;
+  dt, dd { margin: 0; padding: 0; }
+  dt { font-size: 13px; font-weight: 500; color: var(--text-faint); } dd { font-size: 13.5px; color: var(--ink); } }
+.t-agentcol__warn { color: var(--warn-fg); font-weight: 600; }
+.t-agfam__links { margin: 0; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.t-ctl2__fixed { font-size: 12.5px; color: var(--text-faint); white-space: nowrap; }

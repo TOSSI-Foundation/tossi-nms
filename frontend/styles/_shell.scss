@@ -526,7 +526,7 @@ a.t-sidebar__sign {
   overflow-x: clip;
 }
 .t-page {
-  padding: 20px 24px 48px;
+  padding: 20px 24px 88px;   /* the last row clears the Ask TOSSI pill (bottom 22px + 44px high) */
   max-width: 1520px;
 }
 .t-page > .t-card + .t-card, .t-page > .t-card + .t-grid, .t-page > .t-grid + .t-card, .t-page > .t-seg + .t-card { margin-top: 16px; }

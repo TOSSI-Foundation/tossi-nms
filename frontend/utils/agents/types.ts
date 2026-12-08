@@ -14,7 +14,6 @@ export interface Agent {
   role: string;
   target: string;
   state: AgentState;
-  lastAction?: { text: string; at: string };
   fixes24h: number;
   watches: string[];
   skills: string[];

@@ -1,0 +1,161 @@
+{
+ "name": "Shared services",
+ "short": "Shared",
+ "handles": "every agent and every MAO",
+ "agent_registry": {
+  "id": "agent-registry",
+  "component": "Agent Registry",
+  "job": "every agent's card (name, skills, address); agents find each other by name",
+  "standard": "3GPP TR 23.801-01 agent registration and discovery; TM Forum IG1253D; LFN A2A-T",
+  "agents": [
+   {
+    "agent": "tossicore-cp-agent",
+    "domain": "core",
+    "server": "10.10.1.111",
+    "reporting": true
+   },
+   {
+    "agent": "tossicore-upf-agent",
+    "domain": "core",
+    "server": "10.10.1.111",
+    "reporting": true
+   },
+   {
+    "agent": "ran-layers-agent",
+    "domain": "ran",
+    "server": "10.10.1.111",
+    "reporting": true
+   },
+   {
+    "agent": "infra-agent",
+    "domain": "cloud",
+    "server": "10.10.1.111",
+    "reporting": true
+   },
+   {
+    "agent": "infra-agent-10-10-1-113",
+    "domain": "cloud",
+    "server": "10.10.1.113",
+    "reporting": true
+   },
+   {
+    "agent": "master",
+    "domain": "master",
+    "server": "10.10.1.111",
+    "reporting": true
+   }
+  ],
+  "reporting": 6
+ },
+ "action_coordinator": {
+  "id": "action-coordinator",
+  "component": "Action Coordinator",
+  "job": "lets only one agent act on an object, or on a problem, at a time, and frees it if that agent stops",
+  "standard": "3GPP SON coordination function (TS 32.522); A2A-T Negotiation-T",
+  "leases": 0,
+  "held": [],
+  "rules": {
+   "max_parallel": 2,
+   "lease_expires_s": 900,
+   "settle_s": 90
+  }
+ },
+ "ai_gateway": {
+  "id": "ai-gateway",
+  "component": "AI Gateway",
+  "job": "the agents' governed door to the AI models: model time shared out, the outage first",
+  "standard": "industry AI gateway",
+  "models": {
+   "primary": "qwen3-coder-next"
+  },
+  "running": [],
+  "waiting": 0,
+  "configured": true
+ },
+ "agent_manager": {
+  "id": "agent-manager",
+  "component": "Agent Manager",
+  "job": "decides which agents run and where: binds each agent to the server and stack it watches, starts, stops and updates them",
+  "standard": "3GPP SA5 Rel-20 management of AI agents; NGMN agent lifecycle management",
+  "instances": [
+   {
+    "agent": "tossicore-cp-agent",
+    "server": "10-10-1-111",
+    "stack": "tossicore"
+   },
+   {
+    "agent": "tossicore-upf-agent",
+    "server": "10-10-1-111",
+    "stack": "tossicore"
+   },
+   {
+    "agent": "ran-layers-agent",
+    "server": "10-10-1-111",
+    "stack": "ocudu"
+   },
+   {
+    "agent": "infra-agent",
+    "server": "10-10-1-111",
+    "stack": "tossicore+ocudu"
+   },
+   {
+    "agent": "infra-agent-10-10-1-113",
+    "server": "10-10-1-113",
+    "stack": "tossicore+ocudu"
+   }
+  ]
+ },
+ "action_gateway": {
+  "id": "action-gateway",
+  "component": "Action Gateway",
+  "job": "the only door to change the network: typed tools, confidence and token checked, every call audited",
+  "standard": "policy enforcement point (NIST SP 800-207); industry agent gateway",
+  "enabled": true
+ },
+ "audit_trail": {
+  "id": "audit-trail",
+  "component": "Audit Trail",
+  "job": "every step and every change, who made it, why, and what happened",
+  "standard": "NGMN agentic audit",
+  "recent_changes": 9,
+  "changes": [
+   {
+    "id": "C0009",
+    "ts": 1793335935.371,
+    "by": "infra-agent",
+    "action": "fix-n3-route",
+    "target": ""
+   },
+   {
+    "id": "C0008",
+    "ts": 1793335918.347,
+    "by": "infra-agent",
+    "action": "fix-upf-gateway-neighbor",
+    "target": ""
+   },
+   {
+    "id": "C0007",
+    "ts": 1793309940.034,
+    "by": "ran-layers-agent",
+    "action": "restart-radio",
+    "target": ""
+   },
+   {
+    "id": "C0006",
+    "ts": 1793309347.195,
+    "by": "ran-layers-agent",
+    "action": "restart-radio",
+    "target": ""
+   },
+   {
+    "id": "C0005",
+    "ts": 1793298531.268,
+    "by": "infra-agent",
+    "action": "fix-upf-neighbor",
+    "target": ""
+   }
+  ],
+  "activity": []
+ },
+ "updated": 1793341627.223
+}
