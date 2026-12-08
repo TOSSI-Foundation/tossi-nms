@@ -79,7 +79,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               </div>
             </main>
           </div>
-          {/* TOSSI Copilot: the "Ask TOSSI" pill and its panel, on every page (what the page shows goes with each question) */}
+          {/* TOSSI Copilot: the "TOSSI Copilot" pill and its panel, on every page (what the page shows goes with each question) */}
           <Copilot title={title.path === pathname ? title.title : pageName(pathname) || ""} />
         </div>
       </PageTitleContext.Provider>
