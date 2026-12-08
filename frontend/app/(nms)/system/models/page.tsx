@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 import Link from "next/link";
@@ -59,7 +62,7 @@ function ModelBox({ title, meta, bar, value, onChange, disabled, probe }: {
           </div>
         </div>
         {value.mode === "local" ? (
-          <Field label="Server address" hint="IP or URL of the model server with its port, e.g. its Tailscale IP.">
+          <Field label="Server address" hint="IP or URL of the model server with its port.">
             <input className="t-input t-mono" placeholder="100.x.y.z:8000" value={value.address} onChange={(e) => set({ address: e.target.value })} disabled={disabled} />
           </Field>
         ) : (

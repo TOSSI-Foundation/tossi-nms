@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -108,7 +111,7 @@ export default function KnowledgePage() {
             </div>
             {mode !== "off" && (
               <>
-                <Field label="Address" hint="IP or URL of TOSSI KB with its port, e.g. its Tailscale IP.">
+                <Field label="Address" hint="IP or URL of TOSSI KB with its port.">
                   <input className="t-input t-mono" placeholder="100.x.y.z:16080" value={address} onChange={(e) => setAddress(e.target.value)} disabled={!isAdmin} />
                 </Field>
                 <Field label="Key" hint={keyKept ? "A key is saved for this address. Paste a new one to replace it." : "This site's TOSSI KB key. Kept by TOSSI Agents and never shown again."}>
