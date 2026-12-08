@@ -1,6 +1,6 @@
 "use client";
 
-// TOSSI Copilot: the "Ask TOSSI" pill on every page and its panel (operator 2026-12-06). Each question goes with what the
+// TOSSI Copilot: the "TOSSI Copilot" pill on every page and its panel (operator 2026-12-06). Each question goes with what the
 // page shows (utils/copilot.ts) to the NMS, which relays it to TOSSI Agents: the copilot there reads the deploy agents and
 // its own incidents, retries a deploy that failed by itself for an admin who leaves that on, and proposes every other
 // fix for an admin to confirm here. Its steps show as they happen. A failed deploy on the page turns the pill into an
@@ -267,7 +267,7 @@ export default function Copilot({ title }: { title: string }) {
         <button type="button" className={`t-cop-pill${alert ? " is-alert" : ""}`} onClick={alert ? takeOver : () => setOpen(true)}
           aria-keyshortcuts="Control+/" title="TOSSI Copilot (Ctrl+/)">
           <AgentGlyph domain="master" size={22} />
-          <span>{alert ? "Deploy failed: let TOSSI fix it" : "Ask TOSSI"}</span>
+          <span>{alert ? "Deploy failed: let TOSSI fix it" : "TOSSI Copilot"}</span>
           {turn && <span className="t-cop-pill__busy" aria-label="working" />}
         </button>
       )}

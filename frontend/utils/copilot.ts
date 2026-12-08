@@ -1,4 +1,4 @@
-// The copilot ("Ask TOSSI", on every page): what the page shows, sent with each question, and the calls to the NMS's
+// The copilot ("TOSSI Copilot", on every page): what the page shows, sent with each question, and the calls to the NMS's
 // /api/copilot (which relays to TOSSI Agents, where the copilot thinks and fixes). Operator 2026-12-06.
 
 export type Step = { kind: "read" | "auto"; tool: string; label: string; state: "running" | "ok" | "failed"; note?: string; why?: string };
