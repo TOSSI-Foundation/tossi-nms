@@ -823,9 +823,9 @@ export default function OverviewPage() {
           title: gateFail.g.failed.map((f) => `${f.label}: ${gateFail.v.results[f.key] ?? "—"}${f.unit ? ` ${f.unit}` : ""}, needs ${OP[f.op] ?? f.op} ${f.threshold}${f.unit ? ` ${f.unit}` : ""}`).join("\n"),
         }
       : failed
-      ? { text: `Run ${failed.name} failed`, short: `run ${failed.name} failed`, href: `/ml/runs?id=${encodeURIComponent(failed.id)}`, title: failed.error }
+      ? { text: `Run ${failed.name} failed`, short: `run ${failed.name} failed`, href: `/ran/ai-studio?view=runs&id=${encodeURIComponent(failed.id)}`, title: failed.error }
       : silentRun
-        ? { text: silentText, short: lowerFirst(silentText), href: `/ml/runs?id=${encodeURIComponent(silentRun.id)}` }
+        ? { text: silentText, short: lowerFirst(silentText), href: `/ran/ai-studio?view=runs&id=${encodeURIComponent(silentRun.id)}` }
         : staleDs
           ? { text: `${staleDs.name} not collecting`, short: `${staleDs.name} not collecting`, href: `/ml/datasets?id=${encodeURIComponent(staleDs.id)}`, title: staleDs.staleWhy }
           : modelQ.data?.ok === false
