@@ -1033,7 +1033,7 @@ function Builder({ w }: { w: DeployWindows }) {
                   <span className="t-cfgfacts__lead">RAN stacks and xApps are chosen above.</span>
                   <K8sChoice on={k8s} set={setK8s} />
                   <Facts title="Set by the RIC deploy agent" rows={[
-                    ["Release", ricSt?.release ? `${ricSt.release} (O-RAN SC ric-dep${ricSt.sha ? ` ${ricSt.sha.slice(0, 7)}` : ""})` : "M release (O-RAN SC ric-dep)"],
+                    ["Release", ricSt?.release ? `${ricSt.release} (TOSSI Near-RT RIC${ricSt.sha ? ` ${ricSt.sha.slice(0, 7)}` : ""})` : "TOSSI Near-RT RIC, the agent's pinned release"],
                     ...(ricSt?.ports ? [
                       ["E2 (RAN to RIC)", `SCTP port ${ricSt.ports.e2term_sctp}`] as [string, ReactNode],
                       ["RIC API (Kong)", `HTTP ${ricSt.ports.kong_http}, HTTPS ${ricSt.ports.kong_tls}`] as [string, ReactNode],
@@ -1101,7 +1101,7 @@ function Builder({ w }: { w: DeployWindows }) {
                   </>}
                   <K8sChoice on={k8s} set={setK8s} />
                   <Facts title="Set by the SMO deploy agent" rows={[
-                    ["Release", "O-RAN SC it/dep, the release the agent is pinned to"],
+                    ["Release", "TOSSI SMO, the release the agent is pinned to"],
                     ...(smoSt?.flavour ? [["Flavour", smoSt.flavour] as [string, ReactNode]] : []),
                     ...(smoSt?.image_hub ? [["Images", `docker.io/${smoSt.image_hub}`] as [string, ReactNode]] : []),
                     ["Components", "Chosen above"],

@@ -12,7 +12,7 @@ import { healthOf, notUp, since, upText, type Health } from "@/utils/smo/api";
 import { useOpsNotifications } from "@/utils/smo/ops-api";
 import { useSmoView } from "@/utils/smo/view";
 
-const SUB = "The O-RAN SC SMO on the selected server: what is installed, whether it runs, and where to open it.";
+const SUB = "The TOSSI SMO on the selected server: what is installed, whether it runs, and where to open it.";
 
 // the summary's answer, by the SMO's state
 const TITLE: Record<Health, string> = {

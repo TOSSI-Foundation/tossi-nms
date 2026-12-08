@@ -25,8 +25,8 @@ import {
   type Choice, type Job, type Needs, type Report, type Verdict,
 } from "@/utils/smo/api";
 
-const SUB_TAB = "Deploy the O-RAN SC SMO in four steps.";
-const SUB = "Install the O-RAN SC SMO (it/dep, smo-install) on a Kubernetes cluster, by an agent that checks the cluster first, installs what is missing and repairs the first install automatically.";
+const SUB_TAB = "Deploy the TOSSI SMO in four steps.";
+const SUB = "Install the TOSSI SMO on a Kubernetes cluster, by an agent that checks the cluster first, installs what is missing and repairs the first install automatically.";
 const VERDICT_TONE = { ready: "ok", prepare: "warn", incompatible: "danger" } as const;
 const JOB_TONE = { running: "idle", ok: "ok", failed: "danger", cancelled: "idle" } as const;
 const JOB_WORD = { running: "Running", ok: "Done", failed: "Failed", cancelled: "Cancelled" } as const;
@@ -68,7 +68,7 @@ function Picker({ choices, sel, onChange, disabled }: { choices: Choice[]; sel: 
           )}
           {which !== "full" && (
             <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => onChange(fullSelection(choices))}>
-              Full SMO (smo-install&apos;s default)
+              Full SMO (the default)
             </button>
           )}
         </span>
@@ -405,7 +405,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
 
       <SmoServers disabled={!!running || h === "starting"} />
 
-      <Step n={2} id="smo-s2" title="What to install" note="What smo-install puts on the cluster.">
+      <Step n={2} id="smo-s2" title="What to install" note="What the TOSSI SMO puts on the cluster.">
         {ch.isPending ? <p className="t-smo-quiet t-smo-pad">Reading the components.</p> : <Picker choices={choices} sel={sel} onChange={setPicks} disabled={!!running || h === "starting"} />}
       </Step>
 
@@ -492,7 +492,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             disabled={!admin || h === "none" || !!running}
             title={!admin ? why : h === "none" ? `No SMO is deployed on ${where}` : running ? `A ${running.action} job is running` : undefined}
             question={`Remove the SMO from ${where}?`}
-            detail="Runs the uninstall scripts of smo-install: the SMO components of the onap, nonrtric and smo namespaces are removed, and the SMO's own volumes with them. Anything that uses them stops. Kubernetes is not removed."
+            detail="Runs the TOSSI SMO&apos;s uninstall scripts: the SMO components of the onap, nonrtric and smo namespaces are removed, and the SMO's own volumes with them. Anything that uses them stops. Kubernetes is not removed."
             yes="Yes, remove it"
             onConfirm={() => run(async () => setPicked((await smoApi<Job>("/stop", { confirm: "stop" })).id))}
           />

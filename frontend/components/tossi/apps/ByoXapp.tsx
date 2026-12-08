@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardHead, Seg } from "@/components/tossi/ui";
 import { xappApi } from "@/utils/xapp/api";
+import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { DEPLOY_HREF } from "@/components/tossi/ric/RicParts";
 
 type Way = "Image" | "Descriptor";
@@ -25,6 +26,28 @@ function json(text: string, what: string): unknown {
     throw new Error(`${what} is not valid JSON`);
   }
 }
+
+export function descriptorWhy(text: string): string {
+  if (!text.trim()) return "";
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return "This is not JSON. The xApp config file is a JSON file (.json), such as config-file.json.";
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return 'The config file must be one JSON object: { "xapp_name": ..., "version": ..., "containers": [...], "messaging": {...} }.';
+  const o = v as Record<string, unknown>;
+  if (!o.xapp_name && !o.name && ("$schema" in o || "properties" in o || o.type === "object")) return "This looks like schema.json, not the config file: put it in the schema box below.";
+  const miss = [
+    o.xapp_name || o.name ? "" : "xapp_name",
+    o.version ? "" : "version",
+    Array.isArray(o.containers) && o.containers.length ? "" : "containers",
+    o.messaging && typeof o.messaging === "object" ? "" : "messaging",
+  ].filter(Boolean);
+  return miss.length ? `This JSON is not an xApp config file: ${miss.join(", ")} ${miss.length > 1 ? "are" : "is"} missing.` : "";
+}
+
+const FILE_MAX = 1_000_000;
 
 function Field({ label, children, grow = 1 }: { label: string; children: React.ReactNode; grow?: number }) {
   return (
@@ -55,6 +78,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
   // the descriptor way
   const [desc, setDesc] = useState("");
   const [schema, setSchema] = useState("");
+  const [fileErr, setFileErr] = useState("");
   // both
   const [types, setTypes] = useState("");
   const [priv, setPriv] = useState(false);
@@ -81,7 +105,14 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
     const sv = m[2].match(/^v?(\d+\.\d+\.\d+)/);
     if (!versionTouched) setVersion(sv ? sv[1] : "1.0.0");
   };
-  const ready = way === "Image" ? !!(name.trim() && version.trim() && image.trim()) : !!desc.trim();
+  const ready = way === "Image" ? !!(name.trim() && version.trim() && image.trim()) : !!desc.trim() && !descriptorWhy(desc);
+  const loadFile = async (f?: File) => {
+    setFileErr("");
+    if (!f) return;
+    if (!/\.json$/i.test(f.name)) return setFileErr(`${f.name} is not a .json file. Load the xApp's config file: a JSON file such as config-file.json.`);
+    if (f.size > FILE_MAX) return setFileErr(`${f.name} is ${Math.round(f.size / 1024)} KB: an xApp config file is a few KB. Is it the right file?`);
+    setDesc(await f.text());
+  };
   const deployNow = async () => {
     setDeploying(true);
     try {
@@ -141,7 +172,7 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
         {!compact && (
           <span className="t-faint">
             Add the xApp, then deploy it from the xApp list. It is connected like any other xApp: RMR routes, App Manager, A1 policy types.
-            It must be built on an O-RAN SC xApp framework (Go, Python or C++).
+            It must be built on an xApp framework for the TOSSI Near-RT RIC (Go, Python or C++).
           </span>
         )}
         <Seg options={["Image", "Descriptor"] as const} value={way} onChange={setWay} label="How to add the xApp" />
@@ -182,12 +213,14 @@ export function ByoXapp({ admin, agentOn, compact = false, ricUp = false, onJob,
         ) : (
           <>
             <span className="t-faint">
-              Its O-RAN SC descriptor (<span className="t-mono">config-file.json</span>): name, version, containers with their image, ports and RMR
-              messages. The chart is built from it the way the O-RAN SC onboarder builds it.
+              The xApp&apos;s config file: <b>a JSON file (.json)</b>, usually <span className="t-mono">config-file.json</span>, with
+              <span className="t-mono"> xapp_name</span>, <span className="t-mono">version</span>, <span className="t-mono">containers</span> (each with its
+              image) and <span className="t-mono">messaging</span> (its ports and RMR messages). TOSSI builds the xApp&apos;s chart from it.
             </span>
             <textarea className="t-input t-mono" rows={8} value={desc} placeholder='{ "xapp_name": "my-xapp", "version": "1.0.0", "containers": [...], "messaging": {...}, "rmr": {...} }'
-              onChange={(e) => setDesc(e.target.value)} aria-label="config-file.json" />
-            <label className="t-faint">Or load the file: <input type="file" accept=".json,application/json" onChange={(e) => e.target.files?.[0]?.text().then(setDesc)} /></label>
+              onChange={(e) => { setDesc(e.target.value); setFileErr(""); }} aria-label="config-file.json" />
+            <label className="t-faint">Or load the config file (.json): <input type="file" accept=".json,application/json" onChange={(e) => loadFile(e.target.files?.[0])} /></label>
+            <ErrLine text={fileErr || descriptorWhy(desc)} />
             <textarea className="t-input t-mono" rows={3} value={schema} placeholder='Optional schema.json, e.g. {"type": "object"}' onChange={(e) => setSchema(e.target.value)} aria-label="schema.json" />
           </>
         )}

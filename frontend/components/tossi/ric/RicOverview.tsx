@@ -12,7 +12,7 @@ import { RicE2Nodes } from "./RicE2";
 import { healthOf, notUp, serverLabel, since, upText, type Health } from "@/utils/ric/api";
 import { useRicView } from "@/utils/ric/view";
 
-const SUB = "The O-RAN SC Near-RT RIC on the selected server: whether it runs, what the SMO reads of it, and where to open it.";
+const SUB = "The TOSSI Near-RT RIC on the selected server: whether it runs, what the SMO reads of it, and where to open it.";
 const TITLE: Record<Health, string> = {
   none: "No Near-RT RIC on this server",
   starting: "The Near-RT RIC is being installed",
