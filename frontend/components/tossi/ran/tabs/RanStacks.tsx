@@ -1464,9 +1464,10 @@ function RunButton({
   live: Live;
 }) {
   const cls = `t-btn${small ? " t-btn--sm" : ""}${a.key === "all" ? " t-btn--primary" : a.key === "stop" ? " t-btn--danger" : ""}`;
-  const title = !admin ? why : busy ? `Busy: ${busy.action} ${busy.stack}` : a.hint;
+  const stopsIt = a.key === "stop" && !!busy && busy.stack === stack && busy.action !== "train";
+  const title = !admin ? why : busy && stopsIt ? `Cancels ${busy.action} ${stack}, then stops it` : busy ? `Busy: ${busy.action} ${busy.stack}` : a.hint;
   // while one action is being sent no other starts: the backend runs one job at a time
-  const off = !admin || !!busy || !!starting;
+  const off = !admin || (!!busy && !stopsIt) || !!starting;
   if (a.confirm)
     return (
       <ConfirmAction
