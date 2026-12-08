@@ -8,7 +8,7 @@ import { useAuth } from "@/utils/auth";
 import { useAgents } from "@/utils/agents/hooks";
 import type { Agent, KpiReading, LanScan, Site } from "@/utils/agents/types";
 import { copyText } from "@/utils/copy";
-import { agentsGet, isAgentsStack, serverOp } from "@/utils/agents/live";
+import { agentsGet, getNmsServers, isAgentsStack, serverOp } from "@/utils/agents/live";
 import { getTargets } from "@/utils/deploy";
 import { Drawer, Empty, Kv, PageHead, Pill, Toast, ago, stampZ, useNow } from "@/components/tossi/ui";
 import { AgentGlyph, DOMAIN_LABEL, HealthMark } from "@/components/tossi/agentsUi";
@@ -340,6 +340,7 @@ function ServersView() {
   // one Servers page: the servers TOSSI watches and the machines found on the LAN, no TOSSI/RAN switch (user, 11-03)
   const tabs = null;
   const { data, status: agentsStatus, error: agentsError } = useAgents();
+  const nmsServers = useQuery({ queryKey: ["nms", "servers"], queryFn: getNmsServers, retry: false, refetchInterval: 15000 });
   // the machine this NMS runs on, as its backend reports it: marked on that server
   const nmsHost = useNmsHost().data;
   const { user } = useAuth();
@@ -391,6 +392,7 @@ function ServersView() {
   const done = (text: string) => {
     setToast(text);
     qc.invalidateQueries({ queryKey: ["agents"] });
+    qc.invalidateQueries({ queryKey: ["nms", "servers"] });
     qc.invalidateQueries({ queryKey: ["deploy", "targets"] });
   };
   // a server added but not connected: its drawer shows the SSH login it was added with, to correct it (live 11-19: a
@@ -481,6 +483,21 @@ function ServersView() {
           .map((r): KpiReading => ({ ...r, name: `${a.name}: ${r.name}`, detail: a.state === "unreachable" ? `${r.detail ? `${r.detail}. ` : ""}Last known: ${a.name} is not reporting.` : r.detail })),
       );
       return failing.length ? { ...s, stackChecks: [...(s.stackChecks ?? []), ...failing] } : s;
+    })
+    .map((s): Site => {
+      const rec = s.host ? undefined : (nmsServers.data ?? []).find((n) => n.name === s.key);
+      if (!rec || !Array.isArray(rec.watch_stacks)) return s;
+      const chosen = rec.watch_stacks;
+      return {
+        ...s,
+        stacks: s.stacks.map((k) => {
+          if (!k.id || isAgentsStack(k.id)) return k;
+          const on = chosen.includes(k.id);
+          if (on && k.state === "not-watched") return { ...k, watched: true, state: "waiting", why: k.why || "Saved: TOSSI Agents take it up within a minute." };
+          if (!on && k.watched) return { ...k, watched: false, state: "not-watched" };
+          return k;
+        }),
+      };
     })
     .map((s): Site => {
       // on the NMS's own machine only: the same namespace on another cluster is not this NMS
