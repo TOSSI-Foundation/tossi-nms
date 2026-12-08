@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
 package webui_service
@@ -112,8 +113,8 @@ func TestServersAddConnectRemoveWithoutAgents(t *testing.T) {
 	if out["ok"] != false || out["error"] == nil {
 		t.Fatalf("a wrong password: %v", out)
 	}
-	_, out = srvCall(r, "POST", "/api/servers", map[string]any{"op": "connect", "name": "192-168-1-114", "password": "ubuntu"}, "")
-	if out["ok"] != true || asked != "192.168.1.114 four ubuntu" {
+	_, out = srvCall(r, "POST", "/api/servers", map[string]any{"op": "connect", "name": "192-168-1-114", "password": "example-password"}, "")
+	if out["ok"] != true || asked != "192.168.1.114 four example-password" {
 		t.Fatalf("connect: %v (asked %q)", out, asked)
 	}
 	_, out = srvCall(r, "GET", "/api/servers", nil, "")
