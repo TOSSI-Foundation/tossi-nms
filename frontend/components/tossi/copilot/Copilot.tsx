@@ -8,7 +8,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/utils/auth";
-import { AgentGlyph } from "@/components/tossi/agentsUi";
 import { Icon } from "@/components/tossi/Icon";
 import {
   applyProposal,
@@ -104,6 +103,23 @@ function ProposalCard({ p, admin, busy, decided, onConfirm, onDismiss }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** the copilot's own mark (operator 2026-12-08: "a nice simple elegant robot"): a line robot on a soft round tile */
+function CopilotBot({ size }: { size: number }) {
+  return (
+    <span className="t-cop-bot" style={{ width: size, height: size }} aria-hidden>
+      <svg viewBox="0 0 24 24" width={Math.round(size * 0.68)} height={Math.round(size * 0.68)} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3.6v2.6" />
+        <circle cx="12" cy="2.9" r="1.05" fill="currentColor" stroke="none" />
+        <rect x="4.6" y="6.2" width="14.8" height="12" rx="4" />
+        <path d="M2.6 10.6v3.4M21.4 10.6v3.4" />
+        <circle cx="9.2" cy="11.6" r="1.35" fill="currentColor" stroke="none" />
+        <circle cx="14.8" cy="11.6" r="1.35" fill="currentColor" stroke="none" />
+        <path d="M10 15.2c1.2.8 2.8.8 4 0" />
+      </svg>
+    </span>
   );
 }
 
@@ -266,7 +282,7 @@ export default function Copilot({ title }: { title: string }) {
       {!open && (
         <button type="button" className={`t-cop-pill${alert ? " is-alert" : ""}`} onClick={alert ? takeOver : () => setOpen(true)}
           aria-keyshortcuts="Control+/" title="TOSSI Copilot (Ctrl+/)">
-          <AgentGlyph domain="master" size={22} />
+          <CopilotBot size={28} />
           <span>{alert ? "Deploy failed: let TOSSI fix it" : "TOSSI Copilot"}</span>
           {turn && <span className="t-cop-pill__busy" aria-label="working" />}
         </button>
@@ -274,7 +290,7 @@ export default function Copilot({ title }: { title: string }) {
       {open && (
         <aside className="t-cop-panel" aria-label="TOSSI Copilot">
           <header className="t-cop-head">
-            <AgentGlyph domain="master" size={28} />
+            <CopilotBot size={32} />
             <div className="t-cop-head__text">
               <b>TOSSI Copilot</b>
               <span title="What the copilot reads with your question">Sees: {title || path}</span>
