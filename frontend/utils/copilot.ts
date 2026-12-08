@@ -1,5 +1,7 @@
 // The copilot ("TOSSI Copilot", on every page): what the page shows, sent with each question, and the calls to the NMS's
 // /api/copilot (which relays to TOSSI Agents, where the copilot thinks and fixes). Operator 2026-12-06.
+// The conversations are kept by the NMS (operator 2026-12-08, backend copilot_history.go): each user's own, admins read
+// all, kept until deleted. The browser keeps only which conversation is open.
 
 export type Step = { kind: "read" | "auto"; tool: string; label: string; state: "running" | "ok" | "failed"; note?: string; why?: string };
 export type Proposal = {
@@ -20,6 +22,9 @@ export type TurnView = {
   proposals: Proposal[];
   took_s?: number;
 };
+/** what became of a proposed fix: confirmed (ok and the result) or dismissed, by whom and when */
+export type Decision = { ok?: boolean; text?: string; dismissed?: boolean; by?: string; at?: number };
+export type Feedback = { up: boolean; by?: string; at?: number; note?: string } | null;
 /** one message of the conversation; an assistant's carries what it read, fixed and proposes */
 export type Message = {
   id: string;
@@ -27,10 +32,29 @@ export type Message = {
   text: string;
   at: number;
   page?: string;
+  path?: string;
   turn?: string;
+  /** an answer: running | done | failed | interrupted */
+  state?: string;
   view?: TurnView;
   failed?: { code?: string; error: string };
-  decided?: Record<string, { ok: boolean; text: string } | "dismissed">;
+  decided?: Record<string, Decision>;
+  feedback?: Feedback;
+};
+/** a kept conversation, as listed */
+export type Conversation = {
+  id: string;
+  owner: string;
+  title: string;
+  title_set?: boolean;
+  pinned: boolean;
+  created: number;
+  updated: number;
+  questions: number;
+  changes: number;
+  pages: string[];
+  running: boolean;
+  imported?: boolean;
 };
 export type PageContext = { path: string; title: string; text: string };
 
@@ -59,13 +83,89 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
   return j as T;
 }
 
-export type StartAnswer = { ok: boolean; turn?: string; session?: string; view?: TurnView; code?: string; error?: string };
+export type StartAnswer = {
+  ok: boolean; turn?: string; session?: string; view?: TurnView; code?: string; error?: string;
+  /** the conversation is kept, and the ids its question and answer are kept under */
+  kept?: boolean; messages?: { question: string; answer: string };
+};
 export const startTurn = (body: { message: string; history: { role: string; content: string }[]; page: PageContext; session: string; auto: boolean }) =>
   call<StartAnswer>("POST", "/api/copilot", body);
 export const readTurn = (id: string) => call<TurnView & { ok: boolean; code?: string; error?: string }>("GET", `/api/copilot/turn/${id}`);
 export const stopTurn = (id: string) => call<{ ok: boolean }>("POST", `/api/copilot/turn/${id}/stop`, {});
-export const applyProposal = (session: string, p: Proposal) =>
-  call<{ ok: boolean; done?: string; error?: string }>("POST", "/api/copilot/apply", { session, proposal: p.id, runner: p.runner, tool: p.tool, args: p.args }, 95000);
+export const applyProposal = (session: string, message: string, p: Proposal) =>
+  call<{ ok: boolean; done?: string; error?: string }>("POST", "/api/copilot/apply", { session, message, proposal: p.id, runner: p.runner, tool: p.tool, args: p.args }, 95000);
+export const dismissProposal = (session: string, message: string, proposal: string) =>
+  call<{ ok: boolean; error?: string }>("POST", "/api/copilot/dismiss", { session, message, proposal });
+export const sendFeedback = (session: string, message: string, up: boolean | null) =>
+  call<{ ok: boolean; feedback?: Feedback; error?: string }>("POST", "/api/copilot/feedback", { session, message, up });
+
+// ---- the kept conversations ----
+export type ListQuery = { q?: string; owner?: string; from?: number; to?: number; changes?: boolean; before?: number; before_id?: string; limit?: number };
+export type ListAnswer = {
+  ok: boolean; code?: string; error?: string;
+  pinned?: Conversation[]; items?: Conversation[]; next?: { before: number; before_id: string } | null; owners?: string[];
+};
+export function listConversations(q: ListQuery = {}) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "" && v !== false) p.set(k, v === true ? "1" : String(v));
+  const qs = p.toString();
+  return call<ListAnswer>("GET", `/api/copilot/conversations${qs ? `?${qs}` : ""}`);
+}
+export type ConversationAnswer = { ok: boolean; code?: string; error?: string; conversation?: Conversation; messages?: ServerMessage[]; mine?: boolean };
+export const getConversation = (id: string) => call<ConversationAnswer>("GET", `/api/copilot/conversations/${encodeURIComponent(id)}`);
+export const patchConversation = (id: string, body: { title?: string; pinned?: boolean }) =>
+  call<{ ok: boolean; error?: string; conversation?: Conversation }>("PATCH", `/api/copilot/conversations/${encodeURIComponent(id)}`, body);
+export const deleteConversation = (id: string) => call<{ ok: boolean; error?: string }>("DELETE", `/api/copilot/conversations/${encodeURIComponent(id)}`);
+export const importConversation = (session: string, messages: Message[]) =>
+  call<{ ok: boolean; already?: boolean; error?: string }>("POST", "/api/copilot/import", { session, messages });
+/** a conversation saved as a file (Markdown or JSON), with the caller's sign-in */
+export async function exportConversation(id: string, format: "md" | "json") {
+  const r = await fetch(`/api/copilot/conversations/${encodeURIComponent(id)}/export?format=${format}`, { headers: { Authorization: "Bearer " + token() } });
+  if (!r.ok) throw new Error(`the NMS answered ${r.status}`);
+  const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? `tossi-copilot.${format}`;
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** a message as the NMS keeps it */
+export type ServerMessage = {
+  id: string; role: "user" | "assistant"; text: string; at: number; page?: string; path?: string; turn?: string; state?: string;
+  view?: Partial<TurnView> & Record<string, unknown>; failed?: { code?: string; error?: string }; decided?: Record<string, Decision>; feedback?: Feedback;
+};
+export function fromServer(m: ServerMessage): Message {
+  const view = m.view
+    ? ({ state: (m.view.state as TurnView["state"]) ?? "done", steps: m.view.steps ?? [], answer: m.view.answer ?? "", error: m.view.error ?? null,
+      proposals: m.view.proposals ?? [], took_s: m.view.took_s } as TurnView)
+    : undefined;
+  return {
+    id: m.id, role: m.role, text: m.text ?? "", at: m.at, page: m.page, path: m.path, turn: m.turn, state: m.state, view,
+    failed: m.failed ? { code: m.failed.code, error: m.failed.error || "the copilot stopped" } : undefined,
+    decided: m.decided, feedback: m.feedback ?? null,
+  };
+}
+
+/** the conversations by when they were last active: Today, Yesterday, Previous 7 days, then by month */
+export function byDay<T extends { updated: number }>(items: T[], now = Date.now()): { label: string; items: T[] }[] {
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  const start = day.getTime(), D = 86400000;
+  const out: { label: string; items: T[] }[] = [];
+  const put = (label: string, it: T) => {
+    const g = out.at(-1);
+    if (g && g.label === label) g.items.push(it);
+    else out.push({ label, items: [it] });
+  };
+  for (const it of [...items].sort((a, b) => b.updated - a.updated)) {
+    const t = it.updated;
+    put(t >= start ? "Today" : t >= start - D ? "Yesterday" : t >= start - 7 * D ? "Previous 7 days"
+      : new Date(t).toLocaleDateString("en-GB", { month: "long", year: "numeric" }), it);
+  }
+  return out;
+}
 
 // a SIM key or OPc (32 hex digits) and longer secrets never leave the page, even when an admin has one on screen
 const SECRET = /\b[0-9a-fA-F]{32,}\b/g;
@@ -103,26 +203,44 @@ export function failedDeploy(path: string): string | null {
   return m ? m[0].trim().slice(0, 160) : null;
 }
 
+// what the browser keeps: which conversation is open and the auto-fix choice (an earlier NMS kept the whole
+// conversation here, under KEY: brought into the NMS once, then removed)
 const KEY = "tossi-copilot";
+const CURRENT = "tossi-copilot-current";
 export type Saved = { session: string; messages: Message[]; auto: boolean };
-
-export function load(user: string): Saved {
+export function loadCurrent(user: string): { session: string; auto: boolean } {
+  try {
+    const v = JSON.parse(localStorage.getItem(`${CURRENT}:${user}`) || "null");
+    if (v && typeof v.session === "string") return { session: v.session, auto: v.auto !== false };
+  } catch {
+    /* storage off: a new conversation */
+  }
+  return { session: newSession(), auto: true };
+}
+export function saveCurrent(user: string, v: { session: string; auto: boolean }) {
+  try {
+    localStorage.setItem(`${CURRENT}:${user}`, JSON.stringify(v));
+  } catch {
+    /* a private window: the open conversation is only not remembered */
+  }
+}
+/** the conversation an earlier NMS kept in this browser, if any, and its removal once the NMS has it */
+export function legacy(user: string): Saved | null {
   try {
     const v = JSON.parse(localStorage.getItem(`${KEY}:${user}`) || "null");
-    if (v && typeof v.session === "string" && Array.isArray(v.messages)) return { auto: true, ...v };
+    if (v && typeof v.session === "string" && Array.isArray(v.messages) && v.messages.length) return { auto: true, ...v };
   } catch {
-    /* storage off or a bad value: a new conversation */
+    /* nothing to bring in */
   }
-  return { session: newSession(), messages: [], auto: true };
+  return null;
 }
-
-export function save(user: string, s: Saved) {
+export const dropLegacy = (user: string) => {
   try {
-    localStorage.setItem(`${KEY}:${user}`, JSON.stringify({ ...s, messages: s.messages.slice(-60) }));
+    localStorage.removeItem(`${KEY}:${user}`);
   } catch {
-    /* a private window: the conversation is only not kept */
+    /* nothing */
   }
-}
+};
 
 export const newSession = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
