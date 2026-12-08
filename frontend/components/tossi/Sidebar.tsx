@@ -15,7 +15,7 @@ import { useUnmsSite } from "./unms/shared";
 // badgeText says what the badge counts, for screen readers and the folded header ("1 open").
 // badgeTone colours the badge by what it counts (the worst alarm's severity); without it the badge is neutral.
 // A badge is a count, or "?" when what it counts cannot be read.
-// every item names an icon; only the showIcon ones show it (Overview, Deploy)
+// every item names an icon; only the showIcon ones show it (Overview, Topology, Alarms, Deploy)
 // sep: a divider above the item; also: other pages that light it (the tabs of its page)
 type Item = { href: string; label: string; icon: IconName; sep?: boolean; also?: string[]; showIcon?: boolean; badge?: number | string; badgeText?: string; badgeTone?: string; adminOnly?: boolean; nested?: boolean };
 // A labelled section folds; the unlabelled first one (Overview, Deploy) always shows.
@@ -49,7 +49,7 @@ const NAV: Section[] = [
     items: [
       { href: "/overview", label: "Overview", icon: "overview", showIcon: true },
       { href: "/topology", label: "Topology", icon: "topology", showIcon: true },
-      { href: "/alarms", label: "Alarms", icon: "alert" },
+      { href: "/alarms", label: "Alarms", icon: "bell", showIcon: true },
       { href: "/deploy", label: "Deploy", icon: "play", showIcon: true },
     ],
   },
