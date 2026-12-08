@@ -112,7 +112,7 @@ func TestAnAdminSendsIntentsModelsAndChangeDecisionsWithTheAgentsToken(t *testin
 	}
 	for path, body := range map[string]string{
 		"/api/v1/agents/intent":                          `{"intent":"Is my network healthy?"}`,
-		"/api/v1/agents/models":                          `{"op":"test","main":{"url":"100.95.194.6:8084"}}`,
+		"/api/v1/agents/models":                          `{"op":"test","main":{"url":"192.0.2.10:8084"}}`,
 		"/api/v1/agents/kb":                              `{"op":"test","mode":"local","url":"100.64.0.5:16080"}`,
 		"/api/v1/agents/execute":                         `{"change_id":"c1"}`,
 		"/api/v1/agents/reject":                          `{"change_id":"c1"}`,
