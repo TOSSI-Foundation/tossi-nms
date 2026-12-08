@@ -78,7 +78,7 @@ const NAV: Section[] = [
       { href: "/ran/scenario-builder", label: "Scenario builder", icon: "plus", sep: true },
       { href: "/ran/scenes", label: "Scenes", icon: "journal" },
       { href: "/ran/isac", label: "ISAC", icon: "radio", sep: true },
-      { href: "/ran/ai-studio", label: "AI studio", icon: "dataset" },
+      { href: "/ran/ai-studio", label: "AI studio", icon: "dataset", also: ["/ml"] },
     ],
   },
   {

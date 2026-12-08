@@ -786,11 +786,11 @@ export default function OverviewPage() {
   const mlSec: Sec = (() => {
     // attention is never hidden: every branch carries it, so the tile counts add up to the queue
     const attention = mlWaiting.length ? { n: mlWaiting.length, text: `${plural(mlWaiting.length, "model")} pending approval` } : undefined;
-    const base = { key: "ml", name: "ML Training", icon: "trainRun" as IconName, href: "/ml/runs", page: "Training runs", attention };
+    const base = { key: "ml", name: "ML Training", icon: "trainRun" as IconName, href: "/ran/ai-studio?view=runs", page: "Training runs", attention };
     if (runsQ.isPending) return { ...base, tone: "idle", word: "Checking…", loading: true, facts: [] };
     // an error after an earlier answer keeps that answer, shown as stale; only an error with nothing read is "Not connected"
     if (runsQ.isError && runsQ.data === undefined)
-      return { ...base, tone: "idle", word: /: 503$/.test(runsQ.error instanceof Error ? runsQ.error.message : "") ? "Not connected" : "Not answering", cause: { text: "Runs and datasets come from TOSSI Agents", short: "", href: "/ml/runs" }, facts: [fact("Nothing read yet")] };
+      return { ...base, tone: "idle", word: /: 503$/.test(runsQ.error instanceof Error ? runsQ.error.message : "") ? "Not connected" : "Not answering", cause: { text: "Runs and datasets come from TOSSI Agents", short: "", href: "/ran/ai-studio?view=runs" }, facts: [fact("Nothing read yet")] };
     if (runsQ.data === null && !evalsQ.data) return { ...base, tone: "idle", word: "Not reported", facts: [fact("TOSSI Agents report no ML training")] };
     const runs = runsQ.data?.runs ?? [];
     const running = runs.filter((r) => r.status === "running");
@@ -843,7 +843,7 @@ export default function OverviewPage() {
         ...base,
         tone: "idle",
         word: "Not updated",
-        cause: { text: asOf ? `Not updated for ${asOf}` : "Not updated", short: "", href: "/ml/runs" },
+        cause: { text: asOf ? `Not updated for ${asOf}` : "Not updated", short: "", href: "/ran/ai-studio?view=runs" },
         lastKnown: cause ? lowerFirst(cause.text) : undefined,
         facts,
         title,
