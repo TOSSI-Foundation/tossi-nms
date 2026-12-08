@@ -13,6 +13,8 @@ $agents-tint: #f4f1fa;
   &:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   &.is-alert { border-color: var(--warn-solid); background: var(--warn-bg); color: var(--warn-fg);
     &:hover { background: var(--warn-bg); border-color: var(--warn-fg); } } }
+.t-cop-bot { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: 50%; background: #f1ecf9; color: $agents; }
+.t-cop-pill.is-alert .t-cop-bot { background: #fff; color: var(--warn-fg); }
 .t-cop-pill__busy { width: 8px; height: 8px; border-radius: 50%; background: $agents; animation: t-cop-pulse 1.2s ease-in-out infinite; }
 @keyframes t-cop-pulse { 50% { opacity: 0.3; } }
 
