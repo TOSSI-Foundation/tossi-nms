@@ -24,7 +24,10 @@ const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
 async function deployJobs() {
   const r = await fetch("/api/deploy/jobs", { headers: { Authorization: "Bearer " + token() }, cache: "no-store" });
-  if (!r.ok) throw new Error(`The core deploy agent answered ${r.status}.`);
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.why || j.detail || `The core deploy agent answered ${r.status}.`);
+  }
   return (await r.json()) as { now?: number; jobs?: DeployAgentJob[] };
 }
 
@@ -71,7 +74,10 @@ function useJobs() {
   const unread = (
     [[core, "the core deploy agent"], [ran, "the RAN deploy agent"], [ric, "the Near-RT RIC deploy agent"], [xapp, "the xApp deploy agent"],
       [smo, "the SMO deploy agent"], [o1, "the O1 agent"]] as const
-  ).filter(([q]) => q.isError && q.data === undefined).map(([, name]) => name);
+  )
+    // an agent this NMS is not set up with (its proxy says so) runs no job; one that is but does not answer may
+    .filter(([q]) => q.isError && q.data === undefined && !/not connected to this NMS/.test(q.error?.message ?? ""))
+    .map(([, name]) => name);
   return { jobs, unread };
 }
 
