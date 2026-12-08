@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Overview on Liquid Glass (/overview?v=glass, 2026-12-04). The panes are the library's `.lg .lg--tinted` surfaces
-// (vendor/liquid-glass/liquid-glass.css), refracted by its script (app/(nms)/overview/glass.tsx), over the operator's
-// cell-tower photograph. Dark glass, white text: the operator's choice for this page only; the app stays light.
+// (vendor/liquid-glass/liquid-glass.css), refracted by its script (app/(nms)/overview/glass.tsx), over a dark teal
+// gradient. Dark glass, white text: the operator's choice for this page only; the app stays light.
 // Plan: tossi-nms-ui-research/OVERVIEW-GLASS-DESIGN.md.
 
-/* ---- the backdrop: the photograph fills the window and stays put while the panes scroll over it */
+/* ---- the backdrop: a gradient fills the window and stays put while the panes scroll over it */
 .t-glass-field { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: #123c4d; }
-.t-glass-field__photo { position: sticky; top: 0; height: 100vh; background: url("/overview-glass/tower.jpg") 50% 30% / cover no-repeat; }
+.t-glass-field__photo { position: sticky; top: 0; height: 100vh; background: linear-gradient(160deg, #1d5a70 0%, #123c4d 55%, #0b2532 100%); }
 
 /* ---- the panes: the library's tinted glass in the banner's slate, its big corners. `.lg.` because the library's own
    variant classes load after this file and would win at one class */

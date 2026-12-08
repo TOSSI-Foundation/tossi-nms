@@ -4,8 +4,8 @@
 "use client";
 
 // The Overview on Liquid Glass (/overview?v=glass, 2026-12-04): Sasivisvan/Glass-Morphism 1.0.2 (MIT, vendored in
-// vendor/liquid-glass) refracts what lies behind each pane's rim. Behind the panes, a photograph of a cell tower
-// (public/overview-glass/tower.jpg, chosen by the operator) stays put in the window while the panes scroll over it.
+// vendor/liquid-glass) refracts what lies behind each pane's rim. Behind the panes, a dark teal gradient
+// stays put in the window while the panes scroll over it.
 // Dark glass with white text, as in the library's demos (operator's choice; this page only, the app stays light).
 // Refraction is Chromium only; other browsers get the library's frosted blur.
 
