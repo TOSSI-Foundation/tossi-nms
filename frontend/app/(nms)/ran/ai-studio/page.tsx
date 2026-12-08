@@ -6,12 +6,14 @@ import { Card, Empty, PageHead } from "@/components/tossi/ui";
 import { Datalake } from "@/components/tossi/ai/Datalake";
 import { Training } from "@/components/tossi/ai/Training";
 import { AiSim } from "@/components/tossi/ai/AiSim";
+import { TrainingRuns } from "@/components/tossi/ml/TrainingRuns";
 
 // TOSSI RAN, AI studio: the data lake of every run's datasets, training AI-RAN models on them, and simulation runs
 // that feed it (components/tossi/ai)
 const TABS = [
   { value: "main", label: "Datalake" },
   { value: "training", label: "ML model training" },
+  { value: "runs", label: "Training runs" },
   { value: "sim", label: "Simulation" },
 ];
 
@@ -25,6 +27,8 @@ function View() {
         <Datalake />
       ) : view === "training" ? (
         <Training />
+      ) : view === "runs" ? (
+        <TrainingRuns base="/ran/ai-studio?view=runs" heading={false} />
       ) : view === "sim" ? (
         <AiSim />
       ) : (
