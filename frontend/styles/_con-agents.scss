@@ -34,9 +34,6 @@
   text-decoration: none;
 }
 
-/* agents: a silent agent's checks are its last report, faded as last known readings are elsewhere */
-.t-agent__health.is-stale .t-segs { opacity: 0.45; }
-.t-agent__health.is-stale + div .t-agent__reading { color: var(--text-faint); }
 
 /* changes: a change read in full, its run log, and the key to its statuses */
 .t-chg-sec {
@@ -157,7 +154,6 @@
 
 /* TOSSI Agents pages (redesign 2026-12-06): the summary's charts in three columns; the incident list one line a row */
 .t-sum-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
-.t-agents-net > .t-agentnet { margin: 16px; }
 .t-inc-sec__seg { margin-left: auto; align-self: center; .t-seg { margin: 0; } }
 .t-inc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--divider); background: var(--surface-muted); }
 .t-inc-bar__k { margin-right: 6px; font-size: 13px; color: var(--text-muted); }
@@ -234,24 +230,18 @@
   .t-btn { margin: 0; }
   &__levels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } }
 
-/* Agents (2026-12-08): the topology's column heads and tiles, a family's agent panels, the SMO agents' cards */
-.t-agentcol__head {
-  width: 100%;
-  margin: 0 0 12px;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  .t-agentcol__title, .t-agentcol__sub { display: block; }
-  &:hover, &:focus-visible { border-color: var(--selected); box-shadow: 0 0 0 3px var(--selected-tint); background: var(--selected-tint); }
-}
-.t-agent--tile .t-agent__body { gap: 8px; justify-items: start; }
-.t-agent--tile .t-agent__health { justify-self: stretch; }
-.t-agent__place { font-size: 13px; line-height: 17px; color: var(--text-muted); overflow-wrap: anywhere; }
-
+/* Agents (2026-12-08): a family's agent panels */
 .t-agentp__head { align-items: center; }
-.t-agentp__facts { padding: 12px 16px 4px; }
-.t-skin .t-agentp__role, .t-agentp__role { margin: 0 0 8px; padding: 0; font-size: 13.5px; line-height: 20px; color: var(--text-muted); max-width: 90ch; }
+.t-skin .t-agentp__role, .t-agentp__role { margin: 0; padding: 12px 16px 0; font-size: 13.5px; line-height: 20px; color: var(--text-muted); max-width: 90ch; }
+/* an agent's four facts in one strip, as the topology's figures */
+.t-agentp__facts {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 16px 14px; border: 1px solid var(--divider); border-radius: var(--radius-sm);
+  > div { padding: 8px 14px; border-left: 1px solid var(--divider); min-width: 0; &:first-child { border-left: 0; } }
+  dt, dd { margin: 0; padding: 0; }
+  dt { font-size: 12.5px; line-height: 16px; color: var(--text-muted); }
+  dd { font-size: 13.5px; line-height: 19px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+}
+@media (max-width: 1100px) { .t-agentp__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .t-agentp__checks { table-layout: fixed; width: 100%;
   th:nth-child(1) { width: 34%; } th:nth-child(2) { width: 16%; }
   td { vertical-align: top; } }
@@ -267,16 +257,75 @@
   li { display: flex; align-items: center; gap: 10px; > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } }
 }
 
-.t-agfam__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 14px;
-  padding: 14px 16px 16px;
-}
-.t-agent--smo { cursor: default; &:hover, &:active { border-color: var(--card-edge); box-shadow: var(--card-shadow); } }
-.t-agent .t-smonet__rows { margin: 0; font-size: 13.5px; line-height: 19px;
-  dt, dd { margin: 0; padding: 0; }
-  dt { font-size: 13px; font-weight: 500; color: var(--text-faint); } dd { font-size: 13.5px; color: var(--ink); } }
-.t-agentcol__warn { color: var(--warn-fg); font-weight: 600; }
 .t-agfam__links { margin: 0; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .t-ctl2__fixed { font-size: 12.5px; color: var(--text-faint); white-space: nowrap; }
+
+/* Agents, Overview: the topology (2026-12-08, operator: "no icons, more enterprise and clean"). The MDO, navy lines to
+   one column per domain, each a plain list of its agents with a status dot, the shared services at the foot. The lines
+   are the one strong element; everything else is quiet. */
+.t-topo2__body { padding: 20px 20px 22px; }
+.t-topo2__mdo, .t-topo2__col, .t-topo2__shared { border: 1px solid var(--card-edge); border-radius: var(--radius-md); background: var(--surface); }
+.t-topo2__mdo > header { padding: 12px 18px; }
+.t-skin .t-topo2 h3, .t-topo2 h3 { margin: 0; padding: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--heading); }
+.t-skin .t-topo2__mdo p, .t-topo2__mdo p { margin: 2px 0 0; padding: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.t-topo2__cells { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border-top: 1px solid var(--divider); }
+.t-topo2__cell {
+  display: grid; gap: 2px; justify-items: start; justify-content: start; align-content: start; width: 100%; margin: 0; padding: 10px 18px; border: 0; border-left: 1px solid var(--divider);
+  background: none; font: inherit; text-align: left; cursor: pointer;
+  &:first-child { border-left: 0; }
+  > span { font-size: 12.5px; line-height: 16px; color: var(--text-muted); }
+  > b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  &.is-bad > b { color: var(--warn-fg); }
+  &:hover { background: var(--surface-muted); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+}
+/* the lines: down from the MDO, across from the first column's centre to the last's, down into each column */
+.t-topo2__tree { position: relative; height: 18px; &::before { content: ""; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: var(--primary); } }
+.t-topo2__cols {
+  position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; padding-top: 18px; align-items: start;
+  &::before { content: ""; position: absolute; top: 0; left: calc((100% - 48px) / 8); right: calc((100% - 48px) / 8); height: 2px; background: var(--primary); }
+}
+.t-topo2__col { position: relative; &::before { content: ""; position: absolute; left: calc(50% - 1px); top: -18px; height: 18px; width: 2px; background: var(--primary); } }
+.t-topo2__colhead {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; width: 100%; margin: 0; padding: 11px 14px;
+  border: 0; border-bottom: 1px solid var(--divider); border-radius: var(--radius-md) var(--radius-md) 0 0; background: var(--surface-muted);
+  font: inherit; text-align: left; cursor: pointer;
+  &:hover { background: var(--selected-tint); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+}
+.t-topo2__colname { font-size: 14.5px; font-weight: 600; color: var(--heading); }
+.t-topo2__count { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.t-topo2__colstate { grid-column: 1 / -1; font-size: 12.5px; line-height: 17px; color: var(--text-muted); &.is-warn { color: var(--warn-fg); font-weight: 600; } }
+.t-topo2__agents { list-style: none; margin: 0; padding: 0; > li + li { border-top: 1px solid var(--divider); } }
+.t-topo2__agent {
+  display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; align-items: center; width: 100%; margin: 0;
+  padding: 9px 14px; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer;
+  &:hover { background: var(--surface-muted); }
+  &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+}
+.t-topo2__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-solid);
+  &.is-warn { background: var(--warn-solid); } &.is-danger { background: var(--danger-solid); } &.is-idle { background: var(--idle-solid); } }
+.t-topo2__name { font-size: 13.5px; line-height: 19px; font-weight: 500; overflow-wrap: anywhere; }
+.t-topo2__right { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.t-topo2__sub { grid-column: 2 / -1; font-size: 12.5px; line-height: 17px; color: var(--text-muted); overflow-wrap: anywhere;
+  &.is-warn { color: var(--warn-fg); } &.is-danger { color: var(--danger-fg); } }
+.t-topo2__none { padding: 10px 14px; font-size: 13px; color: var(--text-muted); }
+.t-topo2__shared { margin-top: 20px; > h3 { padding: 10px 18px; } }
+.t-skin .t-topo2__shared > h3, .t-topo2__shared > h3 { padding: 10px 18px; font-size: 13.5px; }
+.t-topo2__rules { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 24px; margin: 0; padding: 14px 16px 16px; font-size: 13.5px; line-height: 20px;
+  dt { font-weight: 600; color: var(--heading); } dd { margin: 0; color: var(--ink); } }
+@media (max-width: 1100px) {
+  .t-topo2__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); &::before { display: none; } }
+  .t-topo2__col::before, .t-topo2__tree { display: none; }
+  .t-topo2__cells { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .t-topo2__cell { border-left: 0; border-top: 1px solid var(--divider); }
+}
+
+/* Agents, SMO agents: one table per group */
+.t-smoag { table-layout: fixed; width: 100%;
+  th:nth-child(1) { width: 30%; } th:nth-child(2) { width: 22%; } th:nth-child(4) { width: 18%; }
+  td { vertical-align: top; } }
+.t-smoag__name { display: block; font-weight: 600; color: var(--ink); }
+.t-smoag__role { display: block; font-size: 13px; color: var(--text-muted); }
+.t-smoag__rows { font-size: 13.5px; line-height: 20px; > div > span { color: var(--text-muted); } }
+.t-smoag__links { white-space: nowrap; a + a { margin-left: 14px; } }

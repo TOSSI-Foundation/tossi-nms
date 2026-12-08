@@ -43,9 +43,9 @@ const TOOL: Record<string, string> = {
 };
 // the autonomy levels, as the RAN team's layer agents named them
 const LEVEL: Record<Level, [string, string]> = {
-  observe: ["Observe", "It watches and diagnoses, and changes nothing on its own."],
-  recommend: ["Recommend", "Every change it would make waits for an admin, on Changes."],
-  act: ["Act", "It makes its changes; the ones that need approval still wait for an admin."],
+  observe: ["Observe", "Monitors only. Makes no changes."],
+  recommend: ["Recommend", "Every change waits for an admin's approval."],
+  act: ["Act", "Makes changes. Risky ones still wait for approval."],
 };
 
 const instanceName = (a: string) => {
@@ -114,7 +114,7 @@ function LayerRow({ l, open, toggle, many, agent }: { l: Layer; open: boolean; t
                   </div>
                   <div>
                     <dt>Recommended change</dt>
-                    <dd>{a.change ? `${a.change.what ?? ""}${a.change.to != null ? `: ${a.change.to}` : ""}` : "No change: a diagnosis only"}</dd>
+                    <dd>{a.change ? `${a.change.what ?? ""}${a.change.to != null ? `: ${a.change.to}` : ""}` : "None, diagnosis only"}</dd>
                   </div>
                   {a.expected_effect && (
                     <div>
@@ -132,7 +132,7 @@ function LayerRow({ l, open, toggle, many, agent }: { l: Layer; open: boolean; t
                   </div>
                   <div>
                     <dt>Applied</dt>
-                    <dd>No. Recommendations are never applied by themselves.</dd>
+                    <dd>No, only on request</dd>
                   </div>
                 </>
               ) : (
@@ -220,11 +220,9 @@ function Brakes({ c, onSet, admin }: { c: Control; onSet: (body: Record<string, 
   return (
     <section className="t-core-sec" aria-labelledby="rl-brakes-h">
       <div className="t-core-sec__head">
-        <h2 id="rl-brakes-h">Autonomy and kill switch</h2>
+        <h2 id="rl-brakes-h">Autonomy</h2>
         <p>
-          {c.killed
-            ? "The kill switch is on: the agent changes nothing on its own. An admin's approval and the undo of its own last change still run."
-            : `Autonomy: ${LEVEL[c.autonomy][0]}. ${LEVEL[c.autonomy][1]}`}
+          {c.killed ? "Kill switch on. The agent makes no changes on its own." : LEVEL[c.autonomy][1]}
           {set}
         </p>
       </div>
@@ -245,12 +243,12 @@ function Brakes({ c, onSet, admin }: { c: Control; onSet: (body: Record<string, 
         </div>
         {c.killed ? (
           <ConfirmAction label="Release the kill switch" danger={false} disabled={!admin} title={notAdmin}
-            question="Release the kill switch?" detail="The autonomy stays at Observe: raise it when you are ready." yes="Release"
+            question="Release the kill switch?" detail="Autonomy stays at Observe until you change it." yes="Release"
             onConfirm={() => onSet({ op: "kill", on: false }, "Kill switch released")} />
         ) : (
           <ConfirmAction label="Kill switch" className="t-btn t-btn--sm t-btn--danger" disabled={!admin} title={notAdmin}
-            question="Stop every change the RAN layers agent makes on its own?"
-            detail="Its autonomy drops to Observe, every link adaptation policy goes back off, every active dApp is deactivated, and its waiting requests are declined."
+            question="Turn on the kill switch?"
+            detail="The agent stops making changes, link adaptation is reset, active dApps are turned off and its waiting requests are declined."
             yes="Turn the kill switch on" onConfirm={() => onSet({ op: "kill", on: true }, "Kill switch on")} />
         )}
       </div>
@@ -276,7 +274,6 @@ export function ranLayersSummary(q: ViewQuery): { lines: string[]; tallies: Tall
   const names = Object.keys(v?.agents ?? {});
   const layers = layersOf(v);
   const failing = layers.filter((x) => x.l.status === "fail");
-  const advised = layers.filter((x) => x.l.advice);
   const changes = v?.changes ?? [];
   const dayAgo = Date.now() / 1000 - 86400;
   const applied = changes.filter((c) => c.kind === "change" && c.ok && c.at > dayAgo).length;
@@ -289,12 +286,11 @@ export function ranLayersSummary(q: ViewQuery): { lines: string[]; tallies: Tall
       names.some((a) => v!.agents[a].shadow) ? "Watching only: it reports what it sees and hands the master no diagnosis." : "",
       names.some((a) => v!.agents[a].frozen) ? "Frozen by the install: it recommends and changes nothing." : "",
       v?.control?.killed ? "The kill switch is on: it changes nothing on its own." : "",
-      advised.length ? `${plural(advised.length, "recommendation")} from the layer specialists, never applied by themselves.` : "",
-      demoted ? `${plural(demoted, "layer")} ${demoted === 1 ? "needs" : "need"} an admin's approval for every change after a rollback.` : "",
+      demoted ? `${plural(demoted, "layer")} ${demoted === 1 ? "needs" : "need"} approval for every change after a rollback.` : "",
     ],
     tallies: [
-      { k: "fail", label: "Layers with a problem", n: v ? failing.length : null, tone: failing.length ? "danger" : undefined, means: `Of ${layers.filter((x) => x.l.status !== "n/a").length} checked` },
-      { k: "changes", label: "Layer changes today", n: v ? applied : null, means: rolled ? `${rolled} rolled back` : "None rolled back", tone: rolled ? "warn" : undefined },
+      { k: "fail", label: "Layer problems", n: v ? failing.length : null, tone: failing.length ? "danger" : undefined, means: `Of ${layers.filter((x) => x.l.status !== "n/a").length} checked` },
+      { k: "changes", label: "Layer changes, 24 h", n: v ? applied : null, means: rolled ? `${rolled} rolled back` : "None rolled back", tone: rolled ? "warn" : undefined },
     ],
   };
 }
@@ -332,7 +328,7 @@ export function RanLayersSections({ q, only }: { q: ViewQuery; only: "brakes" | 
         <section className="t-core-sec" aria-labelledby="rl-appr-h">
           <div className="t-core-sec__head">
             <h2 id="rl-appr-h">Layers that need approval</h2>
-            <p>A change on these layers made things worse and was rolled back. Until the time shown, every change on them waits for an admin.</p>
+            <p>A change made these layers worse and was rolled back. Until the time shown, every change on them needs approval.</p>
           </div>
           <table className="t-alm-table">
             <thead>
@@ -358,7 +354,7 @@ export function RanLayersSections({ q, only }: { q: ViewQuery; only: "brakes" | 
       <section className="t-core-sec" aria-labelledby="rl-layers-h">
         <div className="t-core-sec__head">
           <h2 id="rl-layers-h">Layers</h2>
-          <p>Each RAN layer as the agent last measured it. Open a row for the specialist&apos;s recommendation.</p>
+          <p>Open a row for the recommendation.</p>
         </div>
         {layers.length ? (
           <table className="t-alm-table t-rl-table">
@@ -388,10 +384,9 @@ export function RanLayersSections({ q, only }: { q: ViewQuery; only: "brakes" | 
         <div className="t-core-sec__head">
           <h2 id="rl-changes-h">Changes</h2>
           <p>
-            Every change the agent made or was refused, newest first, with how it turned out.{" "}
             {broken.length
-              ? <span className="t-rl__bad">{`The change log of ${broken.map(([a]) => instanceName(a)).join(", ")} was edited: its record from line ${broken[0][1].broken_at} on cannot be trusted.`}</span>
-              : changes.length ? "The change log is intact." : ""}
+              ? <span className="t-rl__bad">{`The change log of ${broken.map(([a]) => instanceName(a)).join(", ")} was edited. Entries from line ${broken[0][1].broken_at} on cannot be trusted.`}</span>
+              : changes.length ? "Newest first. The log has not been altered." : "Newest first."}
           </p>
         </div>
         {changes.length ? (

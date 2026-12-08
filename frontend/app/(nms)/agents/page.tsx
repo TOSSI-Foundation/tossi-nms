@@ -26,7 +26,7 @@ import { DOMAIN_KEY, OrchDrawer, useOrchPanel, useOrchestrators } from "@/compon
 
 const SUB = (
   <>
-    Every <Term t="TOSSI Agents">agent</Term>: what it watches, how it stands and what it did.
+    Status and activity of every <Term t="TOSSI Agents">agent</Term>.
   </>
 );
 
