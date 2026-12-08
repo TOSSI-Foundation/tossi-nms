@@ -869,7 +869,7 @@ function HostProcesses({ admin, why, alarms }: { admin: boolean; why: string; al
   );
 }
 
-export function Components({ stack, comps, failed }: { stack: string; comps: Comp[] | undefined; failed: boolean }) {
+export function Components({ stack, comps, failed, waiting }: { stack: string; comps: Comp[] | undefined; failed: boolean; waiting?: string }) {
   // a pod, or one container of a pod of several ("pod|container": the FAPI split's DU runs du, odu-low and xfapi)
   const [pick, setPick] = useState("");
   const [pod, cont] = pick.split("|");
@@ -920,7 +920,8 @@ export function Components({ stack, comps, failed }: { stack: string; comps: Com
               );
             }),
           )}
-        {comps && !comps.length && <span className="t-faint">Not deployed.</span>}
+        {waiting && <span className="t-faint">{waiting}</span>}
+        {comps && !comps.length && !waiting && <span className="t-faint">Not deployed.</span>}
         {!comps && <span className="t-faint">{failed ? "Could not be read." : "Reading…"}</span>}
       </div>
       {pick && <Term key={pick} title={`${cont ? `${pod} › ${cont}` : pod}, last 400 lines`} text={log.data?.log ?? (log.isError ? "Could not read its log." : "Reading…")} />}
@@ -2431,7 +2432,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
   const stacks = (data?.stacks ?? []).filter((s) => (s.group === "ISAC") === isac && s.group !== "UE simulator");
   const stack = sel === NEW ? undefined : (stacks.find((s) => s.name === sel) ?? stacks.find((s) => s.deployed) ?? stacks[0]);
   type NtnPass = { phase: "in view" | "over" | "waiting" | "unknown"; words: string; elevation?: number | null; ue?: string | null };
-  const compsQ = useRanPoll<{ components: Comp[]; pass?: NtnPass | null }>(stack ? `/api/deploy/stacks/${stack.name}/status` : null, 5000);
+  const compsQ = useRanPoll<{ components: Comp[]; pass?: NtnPass | null; waiting?: string }>(stack ? `/api/deploy/stacks/${stack.name}/status` : null, 5000);
   // an NTN stack's satellite pass, from its LEO tracker: Running to Kubernetes says nothing of the pass (operator 2026-11-27)
   const pass = compsQ.data?.pass ?? null;
   const comps = compsQ.data?.components;
@@ -2629,6 +2630,7 @@ function RanStacksView({ tabs, isac = false }: { tabs: ReactNode; isac?: boolean
                         key={stack.name}
                         stack={stack.name}
                         comps={comps}
+                        waiting={compsQ.data?.waiting}
                         failed={compsQ.isError}
                       />
                       <HostProcesses
