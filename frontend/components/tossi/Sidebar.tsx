@@ -246,18 +246,22 @@ export default function Sidebar() {
   const alarmText = SEVERITIES.filter((s) => alarms.count[s] > 0)
     .map((s) => `${alarms.count[s]} ${SEVERITY_LABEL[s].toLowerCase()}`)
     .join(", ");
-  // the agents' requests waiting for an admin to approve or decline (Changes, Agents' requests for an admin)
+  // the agents' requests waiting for an admin to approve or decline (counted on Changes, where they are decided)
   const asks = data?.approvals?.filter((r) => !r.decision).length ?? 0;
 
   // what each badge counts; with RAN decisions waiting, the Agents item opens them
   const badges: Record<string, Partial<Item>> = {
     "/alarms": { badge: alarmCount, badgeText: `${alarmCount} active: ${alarmText}`, badgeTone: worst },
-    "/agents": { ...(asks ? { href: "/agents/changes#approvals" } : {}), badge: asks, badgeText: `${asks} ${asks === 1 ? "request waits" : "requests wait"} for an admin's decision` },
     "/agents/incidents": { badge: openIncidents, badgeText: `${openIncidents} open` },
     "/agents/changes":
       data?.changesUnread && !data.changesUnread.since
         ? { badge: "?", badgeText: "TOSSI Agents' change list cannot be read: what waits for an admin is not known" }
-        : { badge: waitingChanges, badgeText: `${waitingChanges} waiting for an admin` },
+        : {
+            // the changes and the agents' requests that wait for an admin: both are decided on Changes
+            badge: waitingChanges + asks,
+            badgeText: [waitingChanges ? `${waitingChanges} ${waitingChanges === 1 ? "change" : "changes"}` : "", asks ? `${asks} ${asks === 1 ? "request" : "requests"}` : ""]
+              .filter(Boolean).join(" and ") + (waitingChanges + asks ? " waiting for an admin" : "Nothing waiting for an admin"),
+          },
   };
   // these count every site: with one picked in the top bar, what they say names that
   const every = site === ALL_SITES ? "" : " (every site)";
