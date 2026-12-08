@@ -27,34 +27,60 @@ func AddUiService(engine *gin.Engine) {
 	if err != nil {
 		logger.WebUILog.Fatalw("Web UI files could not be loaded", "error", err)
 	}
+	engine.Use(uiFiles(staticFilesSystem))
+}
 
-	engine.Use(func(c *gin.Context) {
-		if !isApiUrlPath(c.Request.URL.Path, c.Request.Method) {
-			htmlPath := strings.TrimPrefix(c.Request.URL.Path, "/") + ".html"
-			if _, err := staticFilesSystem.Open(htmlPath); err == nil {
-				c.Request.URL.Path = htmlPath
-			}
-			// Build assets have content hashes in their names and never change;
-			// pages must be re-checked so a new UI shows up without a hard refresh.
-			if strings.HasPrefix(c.Request.URL.Path, "/_next/static/") {
-				c.Header("Cache-Control", "public, max-age=31536000, immutable")
-			} else {
-				c.Header("Cache-Control", "no-cache")
-			}
-			if strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") {
-				if body, ctype, ok := gzipped(staticFilesSystem, c.Request.URL.Path); ok {
-					c.Header("Content-Encoding", "gzip")
-					c.Header("Vary", "Accept-Encoding")
-					c.Data(http.StatusOK, ctype, body)
-					c.Abort()
-					return
-				}
-			}
-			fileServer := http.FileServer(http.FS(staticFilesSystem))
-			fileServer.ServeHTTP(c.Writer, c.Request)
-			c.Abort()
+// noListing hides a folder that has no index.html: http.FileServer would list its files (live 2026-12-08: /agents/
+// listed changes.html, incidents.html ...). Such a folder answers 404, as a missing page does.
+type noListing struct{ fs.FS }
+
+func (n noListing) Open(name string) (fs.File, error) {
+	f, err := n.FS.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := f.Stat(); err == nil && st.IsDir() {
+		if _, err := fs.Stat(n.FS, path.Join(name, "index.html")); err != nil {
+			f.Close()
+			return nil, fs.ErrNotExist
 		}
-	})
+	}
+	return f, nil
+}
+
+// uiFiles serves the exported UI: a page by its path with or without a trailing slash (/agents and /agents/ are
+// agents.html), its build assets cached for good, pages re-checked, text gzipped
+func uiFiles(files fs.FS) gin.HandlerFunc {
+	fileServer := http.FileServer(http.FS(noListing{files}))
+	return func(c *gin.Context) {
+		if isApiUrlPath(c.Request.URL.Path, c.Request.Method) {
+			return
+		}
+		page := strings.TrimSuffix(strings.TrimPrefix(c.Request.URL.Path, "/"), "/")
+		if page != "" {
+			if _, err := fs.Stat(files, page+".html"); err == nil {
+				c.Request.URL.Path = page + ".html"
+			}
+		}
+		// Build assets have content hashes in their names and never change;
+		// pages must be re-checked so a new UI shows up without a hard refresh.
+		if strings.HasPrefix(c.Request.URL.Path, "/_next/static/") {
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			c.Header("Cache-Control", "no-cache")
+		}
+		if strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") {
+			if body, ctype, ok := gzipped(files, c.Request.URL.Path); ok {
+				c.Header("Content-Encoding", "gzip")
+				c.Header("Vary", "Accept-Encoding")
+				c.Data(http.StatusOK, ctype, body)
+				c.Abort()
+				return
+			}
+		}
+		fileServer.ServeHTTP(c.Writer, c.Request)
+		c.Abort()
+	}
 }
 
 func isApiUrlPath(path string, method string) bool {
