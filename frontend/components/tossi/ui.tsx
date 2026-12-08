@@ -383,7 +383,7 @@ export const dur = (seconds: number) => {
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
 };
 
-/** A 5G or NMS term with its meaning on hover; the Glossary page lists them all. `t` is the entry in
+/** A 5G or NMS term with its meaning on hover. `t` is the entry in
  *  components/tossi/glossary.ts; the words shown are the children, or the entry's own name. */
 export function Term({ t, children }: { t: string; children?: ReactNode }) {
   const g = GLOSSARY[t];

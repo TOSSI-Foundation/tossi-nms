@@ -144,17 +144,16 @@ const NAV: Section[] = [
     ],
   },
 ];
-/** every page in the menu, plus the Glossary, with its section: what Find (components/tossi/Search.tsx) offers */
+/** every page in the menu, with its section: what Find (components/tossi/Search.tsx) offers */
 export const PAGES: { href: string; label: string; section: string; adminOnly?: boolean }[] = [
   ...NAV.flatMap((s) => allItems(s).map((it) => ({ href: it.href, label: it.label, section: s.label ?? "Start", adminOnly: it.adminOnly }))),
   { href: "/ran/kpis", label: "RAN KPIs", section: "TOSSI RAN" },
   { href: "/ran/cells", label: "Cells", section: "TOSSI RAN" },
   { href: "/ran/ues", label: "UEs", section: "TOSSI RAN" },
   { href: "/ran/deploy?view=isac", label: "ISAC deploy", section: "Start" },
-  { href: "/glossary", label: "Glossary", section: "Help" },
 ];
 // the pages that are not in the menu
-const OTHER_PAGES: Record<string, string> = { "/ran/kpis": "RAN KPIs", "/ran/cells": "Cells", "/ran/ues": "UEs", "/kpis": "KPIs", "/ml": "ML Training", "/glossary": "Glossary", "/login": "Sign in", "/initialize": "Set up" };
+const OTHER_PAGES: Record<string, string> = { "/ran/kpis": "RAN KPIs", "/ran/cells": "Cells", "/ran/ues": "UEs", "/kpis": "KPIs", "/ml": "ML Training", "/login": "Sign in", "/initialize": "Set up" };
 
 /** the menu section a page is in ("TOSSI RAN"), for the app bar; none for the first group (Overview, Alarms, Deploy) */
 export function pageSection(pathname: string): string | undefined {
@@ -379,10 +378,6 @@ export default function Sidebar() {
               <Icon.api size={16} />
               API
             </a>
-            <Link href="/glossary" title="Glossary: the words this NMS uses">
-              <Icon.info size={16} />
-              Glossary
-            </Link>
             <a href="https://tossi.org/docs" target="_blank" rel="noreferrer" title="Documentation">
               <Icon.docs size={16} />
               Docs
