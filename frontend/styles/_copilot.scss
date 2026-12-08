@@ -227,10 +227,58 @@ $agents-tint: #f4f1fa;
 .t-copo__drift { animation: t-copo-drift 16s linear infinite; }
 @keyframes t-copo-drift { to { transform: translateX(-180px); } }
 
+// the open conversation as a run log (ChatThread Turns): each question heads its turn; a line runs down from it through
+// the copilot's steps, its answer and its fixes. The question's dot is the NMS's navy, the copilot's a violet ring.
+.t-turns { display: grid; padding: 4px 0 8px; }
+.t-turn { position: relative; padding: 0 0 12px 30px;
+  &::before { content: ""; position: absolute; left: 6px; top: 16px; bottom: -2px; width: 1px; background: #dde2ea; }
+  &:last-child::before { display: none; }
+  &.is-a { padding-bottom: 28px; } }
+.t-turn__node { position: absolute; left: 1px; top: 4px; width: 11px; height: 11px; border-radius: 50%; box-sizing: border-box; }
+.t-turn.is-q .t-turn__node { background: var(--primary, #2c4b6e); box-shadow: 0 0 0 3px #e7edf4; }
+.t-turn.is-a .t-turn__node { background: #fff; border: 2px solid $agents; }
+.t-turn.is-a.is-running .t-turn__node { animation: t-cop-pulse 1.2s ease-in-out infinite; }
+.t-turn.is-a.is-failed .t-turn__node { border-color: var(--warn-solid); }
+.t-turn__who { font-size: 12.5px; line-height: 18px; color: var(--text-muted); b { color: #4a3485; font-weight: 600; } }
+.t-skin .t-turn__q, .t-turn__q { margin: 3px 0 0; padding: 0; max-width: 68ch; font-size: 16.5px; font-weight: 600 !important; line-height: 24px;
+  color: var(--heading); white-space: pre-wrap; overflow-wrap: anywhere;
+  &.is-long { font-size: 14.5px; font-weight: 500 !important; line-height: 22px; } }
+.t-turn__body { display: grid; gap: 10px; margin-top: 8px; max-width: 72ch;
+  .t-cop-steps { padding: 0; border: 0; background: none; gap: 3px; }
+  .t-cop-words, .t-cop-words p, .t-cop-words li { font-size: 14.5px; line-height: 1.6; } }
+.t-skin .t-turn__body .t-cop-words p, .t-skin .t-turn__body .t-cop-words li { font-size: 14.5px; line-height: 1.6; }
+
+// the open conversation's facts and its tools
+.t-copw__facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin: 6px 0 0; padding: 0; list-style: none;
+  li { display: inline-flex; align-items: center; margin: 0; font-size: 12.5px; line-height: 18px; color: var(--text-muted); }
+  li.is-mine, li:first-child { padding: 0 8px; border-radius: 9px; background: var(--surface-muted); color: var(--ink); font-weight: 500; }
+  li.is-mine { background: $agents-tint; color: #3f2a6e; }
+  li.is-changes { color: var(--ok-fg); font-weight: 500; } }
+.t-copw__acts { align-items: center; gap: 8px; }
+.t-copw__tools { display: inline-flex; align-items: stretch; height: 32px; border: 1px solid var(--border); border-radius: 7px; background: #fff;
+  button:not(.t-popover__item) { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; height: 100%; padding: 0 12px;
+    font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer;
+    &:hover { background: var(--surface-hover); }
+    &[aria-pressed="true"], &.is-open { background: $agents-tint; color: #3f2a6e; }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+    &:disabled { opacity: 0.5; cursor: default; } }
+  > * + button:not(.t-popover__item), > * + div > button:not(.t-popover__item) { box-shadow: inset 1px 0 0 var(--divider); }
+  > :first-child, > :first-child button:not(.t-popover__item) { border-radius: 6px 0 0 6px; }
+  > :last-child, > :last-child > button { border-radius: 0 6px 6px 0; } }
+.t-skin .t-copw__delete, .t-copw__delete { height: 32px; margin: 0; padding: 0 12px; border: 1px solid var(--border); border-radius: 7px; background: #fff;
+  font-size: 13px; font-weight: 500; color: var(--ink);
+  &:hover { border-color: var(--danger-fg); color: var(--danger-fg); background: #fff; } }
+
+// who a conversation is of (admins): an initial beside its title
+.t-copr-row.has-who { grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; }
+.t-copr-who { grid-row: 1 / span 2; align-self: start; margin-top: 1px; width: 26px; height: 26px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #3b4858;
+  &.is-me { color: #4a3485; } }
+
 @media (max-width: 1100px) { .t-copw { grid-template-columns: 1fr; height: auto; } .t-copw__rail { height: 360px; } .t-copw__main { height: 720px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-cop-pill__busy, .t-cop-step.is-running .t-cop-step__mark svg, .t-cop-wait svg, .t-copr-live, .t-copo__drift { animation: none; }
+  .t-cop-pill__busy, .t-cop-step.is-running .t-cop-step__mark svg, .t-cop-wait svg, .t-copr-live, .t-copo__drift, .t-turn.is-a.is-running .t-turn__node { animation: none; }
 }
 @media print { .t-cop { display: none; } }
 
