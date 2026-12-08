@@ -13,7 +13,7 @@ import { Empty, PageHead, Toast, ago, stampZ } from "@/components/tossi/ui";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { Icon } from "@/components/tossi/Icon";
 import { Menu } from "@/components/tossi/Menu";
-import { Composer, Thread, type ComposerHandle } from "@/components/tossi/copilot/ChatThread";
+import { Composer, Turns, type ComposerHandle } from "@/components/tossi/copilot/ChatThread";
 import { useCopilotChat } from "@/components/tossi/copilot/useChat";
 import { byDay, deleteConversation, exportConversation, listConversations, patchConversation, type Conversation, type ListAnswer } from "@/utils/copilot";
 
@@ -71,6 +71,17 @@ function Waves() {
   );
 }
 
+// who a conversation is of, at a glance (admins see everyone's): an initial on a muted tone of its own, the caller's in violet
+const TONES = ["#e3ecf6", "#e5f2ee", "#f6ece2", "#eeeaf6", "#f4e6ec", "#ecf0e2"];
+function Who({ name, me }: { name: string; me: boolean }) {
+  const tone = me ? "#ece6f7" : TONES[name.split("").reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length];
+  return (
+    <span className={`t-copr-who${me ? " is-me" : ""}`} style={{ background: tone }} title={me ? "Yours" : name} aria-hidden>
+      {name.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 function Rail({ me, admin, selected, onSelect, onNew }: { me: string; admin: boolean; selected: string | null; onSelect: (id: string) => void; onNew: () => void }) {
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
@@ -111,7 +122,9 @@ function Rail({ me, admin, selected, onSelect, onNew }: { me: string; admin: boo
   const filtered = !!(q || changes || period !== "any" || (admin && owner));
   const row = (c: Conversation) => (
     <li key={c.id}>
-      <button type="button" className={`t-copr-row${c.id === selected ? " is-on" : ""}`} onClick={() => onSelect(c.id)} aria-current={c.id === selected ? "true" : undefined}>
+      <button type="button" className={`t-copr-row${c.id === selected ? " is-on" : ""}${admin ? " has-who" : ""}`} onClick={() => onSelect(c.id)}
+        aria-current={c.id === selected ? "true" : undefined}>
+        {admin && <Who name={c.owner} me={c.owner === me} />}
         <span className="t-copr-row__title">{c.title}</span>
         <span className="t-copr-row__meta">
           {c.running && <span className="t-copr-live" aria-hidden />}
@@ -305,38 +318,43 @@ function CopilotInner() {
                 ) : (
                   <h2 className="t-copw__title">{conv.title}</h2>
                 )}
-                <p className="t-copw__meta">
-                  {`${mine ? "Yours" : `${conv.owner}'s`}, started ${stampZ(conv.created)}, last active ${ago(new Date(conv.updated).toISOString())}. `}
-                  {`${plural(conv.questions, "question")}, ${plural(conv.changes, "change")} made`}
-                  {conv.pages.length > 0 ? `, asked from ${and(conv.pages)}.` : "."}
-                </p>
+                <ul className="t-copw__facts">
+                  <li className={mine ? "is-mine" : ""}>{mine ? "Yours" : `${conv.owner}'s`}</li>
+                  <li>{`Started ${stampZ(conv.created)}`}</li>
+                  <li>{`Last active ${ago(new Date(conv.updated).toISOString())}`}</li>
+                  <li>{plural(conv.questions, "question")}</li>
+                  <li className={conv.changes ? "is-changes" : ""}>{conv.changes ? `${plural(conv.changes, "change")} made` : "No changes"}</li>
+                  {conv.pages.length > 0 && <li>{`Asked from ${and(conv.pages)}`}</li>}
+                </ul>
               </div>
               <div className="t-copw__acts">
-                {mine && (
-                  <button type="button" className="t-btn t-btn--ghost t-btn--sm" onClick={() => setRenaming(conv.title)}>
-                    Rename
-                  </button>
-                )}
-                {mine && (
-                  <button type="button" className="t-btn t-btn--ghost t-btn--sm" onClick={pin} aria-pressed={conv.pinned}>
-                    {conv.pinned ? "Unpin" : "Pin"}
-                  </button>
-                )}
-                <Menu title="Export this conversation" width={260}
-                  button={(open, toggle) => (
-                    <button type="button" className={`t-btn t-btn--ghost t-btn--sm${open ? " is-open" : ""}`} aria-expanded={open} onClick={toggle} disabled={busy}>
-                      <Icon.download size={14} /> Export
+                <div className="t-copw__tools" role="group" aria-label="This conversation">
+                  {mine && (
+                    <button type="button" onClick={() => setRenaming(conv.title)}>
+                      Rename
                     </button>
-                  )}>
-                  {(close) => (
-                    <>
-                      <button type="button" className="t-popover__item" onClick={() => { close(); exp("md"); }}>A Markdown document</button>
-                      <button type="button" className="t-popover__item" onClick={() => { close(); exp("json"); }}>Every message and fix, as JSON</button>
-                    </>
                   )}
-                </Menu>
+                  {mine && (
+                    <button type="button" onClick={pin} aria-pressed={conv.pinned}>
+                      {conv.pinned ? "Unpin" : "Pin"}
+                    </button>
+                  )}
+                  <Menu title="Export this conversation" width={260}
+                    button={(open, toggle) => (
+                      <button type="button" className={open ? "is-open" : ""} aria-expanded={open} onClick={toggle} disabled={busy}>
+                        <Icon.download size={14} /> Export
+                      </button>
+                    )}>
+                    {(close) => (
+                      <>
+                        <button type="button" className="t-popover__item" onClick={() => { close(); exp("md"); }}>A Markdown document</button>
+                        <button type="button" className="t-popover__item" onClick={() => { close(); exp("json"); }}>Every message and fix, as JSON</button>
+                      </>
+                    )}
+                  </Menu>
+                </div>
                 {(mine || admin) && (
-                  <ConfirmAction label="Delete" className="t-btn t-btn--ghost t-btn--sm" question={`Delete "${conv.title}"?`}
+                  <ConfirmAction label="Delete" className="t-btn t-btn--sm t-copw__delete" question={`Delete "${conv.title}"?`}
                     detail={`${mine ? "It" : `${conv.owner}'s conversation`} is removed for good. Changes it made stay in Agents, Changes. The deletion is logged.`}
                     yes="Yes, delete it" disabled={!!turn}
                     onConfirm={async () => {
@@ -378,7 +396,7 @@ function CopilotInner() {
             )}
             {!loading && messages.length > 0 && (
               <div className="t-copw__thread">
-                <Thread chat={chat} admin={admin} times />
+                <Turns chat={chat} admin={admin} owner={conv?.owner ?? me} />
                 <div ref={endRef} />
               </div>
             )}

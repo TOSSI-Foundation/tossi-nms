@@ -5,60 +5,101 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { Icon } from "@/components/tossi/Icon";
 import { stamp } from "@/components/tossi/ui";
+import type { Message } from "@/utils/copilot";
 import type { Chat } from "./useChat";
 import { CopyButton, FeedbackButtons, ProposalCard, StepRow, Words } from "./parts";
 
-export function Thread({ chat, admin, times = false }: { chat: Chat; admin: boolean; times?: boolean }) {
-  const { messages, mine, turn, applying, elapsed, kept } = chat;
+/** an answer's body: the steps it took, its text (or why it stopped, or that it is working), each fix, Copy and feedback */
+function Answer({ chat, admin, m }: { chat: Chat; admin: boolean; m: Message }) {
+  const { mine, turn, applying, elapsed, kept } = chat;
   return (
     <>
-      {messages.map((m) =>
+      {(m.view?.steps.length ?? 0) > 0 && (
+        <ul className="t-cop-steps">
+          {m.view!.steps.map((s, i) => (
+            <StepRow key={i} s={s} />
+          ))}
+        </ul>
+      )}
+      {m.failed ? (
+        <div className="t-cop-fail">
+          {m.failed.error}
+          {m.failed.code === "agents-down" && <span> Check TOSSI Agents on Agents, Control.</span>}
+        </div>
+      ) : m.text ? (
+        <Words text={m.text} />
+      ) : m.state === "running" ? (
+        <div className="t-cop-wait">
+          <Icon.spinner size={14} /> {m.view?.steps.length ? "Working" : "Reading"}
+          {elapsed && m.turn === turn ? `, ${elapsed} s` : ""}
+          {mine && m.turn && turn === m.turn && (
+            <button type="button" className="t-cop-link" onClick={chat.stop}>
+              Stop
+            </button>
+          )}
+        </div>
+      ) : null}
+      {(m.view?.proposals ?? []).map((p) => (
+        <ProposalCard key={p.id} p={p} admin={admin} busy={applying === p.id} decided={m.decided?.[p.id]} readOnly={!mine}
+          onConfirm={() => chat.confirm(m, p)} onDismiss={() => chat.dismiss(m, p)} />
+      ))}
+      {m.text && !m.failed && m.state !== "running" && (
+        <div className="t-cop-a__acts">
+          <CopyButton text={m.text} />
+          {kept && <FeedbackButtons value={m.feedback} readOnly={!mine} onSet={(up) => chat.rate(m, up)} />}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** the panel's conversation: the questions as bubbles on the right, the answers below them */
+export function Thread({ chat, admin }: { chat: Chat; admin: boolean }) {
+  return (
+    <>
+      {chat.messages.map((m) =>
         m.role === "user" ? (
           <div key={m.id} className="t-cop-q">
-            {(m.page || times) && <span className="t-cop-q__page">{[m.page ? `on ${m.page}` : "", times ? stamp(m.at) : ""].filter(Boolean).join(", ")}</span>}
+            {m.page && <span className="t-cop-q__page">on {m.page}</span>}
             {m.text}
           </div>
         ) : (
           <div key={m.id} className="t-cop-a">
-            {(m.view?.steps.length ?? 0) > 0 && (
-              <ul className="t-cop-steps">
-                {m.view!.steps.map((s, i) => (
-                  <StepRow key={i} s={s} />
-                ))}
-              </ul>
-            )}
-            {m.failed ? (
-              <div className="t-cop-fail">
-                {m.failed.error}
-                {m.failed.code === "agents-down" && <span> Check TOSSI Agents on Agents, Control.</span>}
-              </div>
-            ) : m.text ? (
-              <Words text={m.text} />
-            ) : m.state === "running" ? (
-              <div className="t-cop-wait">
-                <Icon.spinner size={14} /> {m.view?.steps.length ? "Working" : "Reading"}
-                {elapsed && m.turn === turn ? `, ${elapsed} s` : ""}
-                {mine && m.turn && turn === m.turn && (
-                  <button type="button" className="t-cop-link" onClick={chat.stop}>
-                    Stop
-                  </button>
-                )}
-              </div>
-            ) : null}
-            {(m.view?.proposals ?? []).map((p) => (
-              <ProposalCard key={p.id} p={p} admin={admin} busy={applying === p.id} decided={m.decided?.[p.id]} readOnly={!mine}
-                onConfirm={() => chat.confirm(m, p)} onDismiss={() => chat.dismiss(m, p)} />
-            ))}
-            {m.text && !m.failed && m.state !== "running" && (
-              <div className="t-cop-a__acts">
-                <CopyButton text={m.text} />
-                {kept && <FeedbackButtons value={m.feedback} readOnly={!mine} onSet={(up) => chat.rate(m, up)} />}
-              </div>
-            )}
+            <Answer chat={chat} admin={admin} m={m} />
           </div>
         ),
       )}
     </>
+  );
+}
+
+/** the Copilot page's conversation, read like a run log: each question heads its turn (who asked, where, when), a line
+ *  runs down from it through the copilot's steps, its answer and what became of each fix */
+export function Turns({ chat, admin, owner }: { chat: Chat; admin: boolean; owner: string }) {
+  const took = (m: Message) => (m.view?.took_s ? `, ${Math.max(1, Math.round(m.view.took_s))} s` : "");
+  return (
+    <div className="t-turns">
+      {chat.messages.map((m) =>
+        m.role === "user" ? (
+          <div key={m.id} className="t-turn is-q">
+            <span className="t-turn__node" aria-hidden />
+            <div className="t-turn__who">{`${owner} asked${m.page ? ` on ${m.page}` : ""}, ${stamp(m.at)}`}</div>
+            <h3 className={`t-turn__q${m.text.length > 220 ? " is-long" : ""}`}>{m.text}</h3>
+          </div>
+        ) : (
+          <div key={m.id} className={`t-turn is-a${m.state === "running" ? " is-running" : ""}${m.failed ? " is-failed" : ""}`}>
+            <span className="t-turn__node" aria-hidden />
+            <div className="t-turn__who">
+              <b>TOSSI Copilot</b>
+              {m.state === "running" ? ", working" : m.state === "interrupted" ? ", interrupted" : took(m)}
+            </div>
+            <div className="t-turn__body">
+              <Answer chat={chat} admin={admin} m={m} />
+            </div>
+          </div>
+        ),
+      )}
+    </div>
   );
 }
 
