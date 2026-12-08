@@ -5,7 +5,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Icon } from "@/components/tossi/Icon";
 import { stamp } from "@/components/tossi/ui";
-import type { Decision, Feedback, Message, Proposal, TurnView } from "@/utils/copilot";
+import type { Decision, Feedback, Proposal, TurnView } from "@/utils/copilot";
 
 // TOSSI Agents write the products as one word; the NMS names them "TOSSI Core", "TOSSI RAN"
 export const named = (s: string) => s.replace(/\bTossiCore\b/g, "TOSSI Core").replace(/\bTossiRAN\b/g, "TOSSI RAN").replace(/\bTossiANAF\b/g, "TOSSI Agents");
@@ -175,33 +175,5 @@ export function CopilotBot({ size }: { size: number }) {
         <path d="M10 15.2c1.2.8 2.8.8 4 0" />
       </svg>
     </span>
-  );
-}
-
-/** a kept answer, read only (the Copilot page): its steps, its text or why it stopped, each fix and what became of it */
-export function AnswerView({ m, actions }: { m: Message; actions?: ReactNode }) {
-  return (
-    <div className="t-cop-a">
-      {(m.view?.steps.length ?? 0) > 0 && (
-        <ul className="t-cop-steps">
-          {m.view!.steps.map((s, i) => (
-            <StepRow key={i} s={s} />
-          ))}
-        </ul>
-      )}
-      {m.failed ? (
-        <div className="t-cop-fail">{m.failed.error}</div>
-      ) : m.text ? (
-        <Words text={m.text} />
-      ) : m.state === "running" ? (
-        <div className="t-cop-wait">
-          <Icon.spinner size={14} /> Still working on this answer
-        </div>
-      ) : null}
-      {(m.view?.proposals ?? []).map((p) => (
-        <ProposalCard key={p.id} p={p} decided={m.decided?.[p.id]} readOnly />
-      ))}
-      {actions}
-    </div>
   );
 }
