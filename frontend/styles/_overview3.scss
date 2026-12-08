@@ -243,6 +243,8 @@
   p { display: contents; }
   a { color: var(--ink) !important; text-underline-offset: 2px; } }
 .t-ovb-doms__why { color: var(--text-faint); }
+/* a row is a <p> (display: contents), so its text takes the paragraph's size: the page's base paragraph is larger */
+.t-skin .t-ovb-doms__quiet p, .t-ovb-doms__quiet p { margin: 0; padding: 0; font-size: 13px; line-height: 1.5; }
 
 /* action required: no tags; the request's kind leads its context line */
 .t-ovb-needs .t-ov-qrow { grid-template-columns: minmax(0, 1fr) auto; padding: 11px 16px; }

@@ -1,4 +1,4 @@
-import { buildTopology, smoGroups, tally, type Inputs } from "./model";
+import { PAD, TYPE, buildTopology, fitText, smoGroups, tally, textW, type Inputs } from "./model";
 import type { Cell, Proc } from "@/utils/ran/api";
 
 const gnb = (state: Proc["state"]): Proc =>
@@ -75,4 +75,36 @@ test("the SMO's components as its functions: one part not running marks its func
   expect(g.map((x) => x.title)).toEqual(["Non-RT RIC", "OAM", "Platform"]);
   expect(g[1].chips).toEqual([{ label: "SDNC (O1)", up: false }]);
   expect(g[2].chips.map((c) => c.label)).toEqual(["Kafka", "Other"]);
+});
+
+test("cards grow to their names: a long pod name fits, nothing overlaps, and past the widest the name is cut in its middle", () => {
+  const proc = (id: string, bin: string, endpoint: string, state: Proc["state"] = "running") =>
+    ({ id, binary: `/opt/ocudu/apps/${bin}/${bin}`, config: "c.yaml", state, endpoint, peers: { amf: "", rus: [], sdr: "", cells: [] } }) as unknown as Proc;
+  const t = buildTopology(inputs({
+    ran: { read: true, server: "10.10.1.113", procs: [proc("rfsim-cu-7c9d5b8f4-x2kqp", "cu", "127.0.0.1:8000"), proc("rfsim-du-88b9fd7c5-g95qv", "du", "127.0.0.1:8001")], cells: [cell(1, 3)] },
+  }));
+  const cards = t.nodes.filter((n) => n.kind === "box" || n.kind === "cell");
+  for (const n of cards) {
+    // the name and the line fit in the card
+    expect(PAD.left + textW(fitText(n.label, n.w - PAD.left - PAD.right, TYPE.name, true), TYPE.name) + PAD.right).toBeLessThanOrEqual(n.w);
+    expect(fitText(n.label, n.w - PAD.left - PAD.right, TYPE.name, true)).toBe(n.label);
+  }
+  // no two parts overlap
+  const parts = t.nodes.filter((n) => n.kind !== "frame");
+  for (const a of parts) for (const b of parts) {
+    if (a === b) continue;
+    const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
+    expect(apart).toBe(true);
+  }
+  // every part sits inside the drawing, and the RAN's frame holds its parts
+  const ran = t.frames.find((f) => f.id === "f-ran")!;
+  for (const n of t.nodes) expect(n.x + n.w / 2).toBeLessThanOrEqual(t.W);
+  for (const n of t.nodes.filter((n) => n.area === "ran")) expect(n.x + n.w / 2).toBeLessThanOrEqual(ran.x + ran.w);
+  // the core starts right of the RAN
+  expect(t.frames.find((f) => f.id === "f-core")!.x).toBeGreaterThan(ran.x + ran.w);
+  // a name too long for the widest card: cut in its middle, its suffix kept
+  const cut = fitText("DU #" + "a".repeat(80) + "-g95qv", 195, TYPE.name, true);
+  expect(cut).toContain("…");
+  expect(cut.endsWith("g95qv")).toBe(true);
+  expect(textW(cut, TYPE.name)).toBeLessThanOrEqual(195);
 });

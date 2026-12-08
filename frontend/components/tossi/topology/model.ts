@@ -77,8 +77,8 @@ export type McxIn = { read: boolean; deployed: boolean; running: boolean; server
 export type Inputs = { core: CoreIn; ran: RanIn; ric: RicIn; smo: SmoIn; mcx: McxIn };
 
 // ---- geometry (viewBox units; the page scales the drawing to its width, about 0.9 on a laptop) ----
-// Each frame is as big as what it holds: the RIC and SMO by their chips, the core by its functions, each RAN by its cells.
-export const W = 1240;
+// Each frame is as big as what it holds: the RIC and SMO by their chips, the core by its functions, each RAN by its cells
+// and its widest cards. The drawing is as wide as its frames.
 const TOP = 16; // the RIC and SMO band
 /** a chip in the RIC and SMO frames; three rows of them at most per group */
 export const CHIP = { w: 74, gap: 3, h: 15, row: 19, rows: 3 };
@@ -91,17 +91,42 @@ const bandSize = (gs: Group[], min: number) => ({
 });
 const ROW = 38; // one cell (and its UEs) per row
 const BOX = 32; // a part: its name and one line
-const X = { ue: 56, cell: 172, du: 316, cu: 456, gnb: 386 };
-const WID = { ue: 64, cell: 96, du: 84, cu: 84, gnb: 136 };
-const RAN = { x: 16, w: 560 };
-const CORE = { x: 680, w: 320 };
-const DN = { x: 1060, w: 164 };
+
+// ---- text: a card is as wide as its words, up to a most; past that its name is cut ----
+/** the font sizes a card's name and its line are drawn at (Diagram's styles); the name is semibold, a little wider */
+export const TYPE = { name: 10.4, sub: 8.5, chip: 8.8, xapp: 8 };
+/** about how wide `s` is drawn at `px`, in viewBox units: IBM Plex Sans, by the width of each kind of letter */
+export function textW(s: string, px: number) {
+  let em = 0;
+  for (const c of s) em += /[il.,:;|!'\s-]/.test(c) ? 0.3 : /[mwMW@…]/.test(c) ? 0.88 : /[A-Z#%&]/.test(c) ? 0.68 : /\d/.test(c) ? 0.6 : 0.56;
+  return em * px;
+}
+/** `s` as it fits in `room`: cut at its end, or in its middle (a pod's name keeps its own suffix) */
+export function fitText(s: string, room: number, px: number, middle = false) {
+  if (textW(s, px) <= room) return s;
+  for (let n = s.length - 1; n > 1; n--) {
+    const t = middle ? `${s.slice(0, Math.ceil(n / 2))}…${s.slice(s.length - Math.floor(n / 2))}` : `${s.slice(0, n)}…`;
+    if (textW(t, px) <= room) return t;
+  }
+  return "…";
+}
+/** a card's text starts this far in, and keeps this much room on its right */
+export const PAD = { left: 17, right: 8 };
+/** a card's width: its names and lines (the widest wins), at least `min`, at most `max` */
+const cardW = (min: number, max: number, names: string[], subs: string[] = []) =>
+  Math.min(max, Math.max(min, ...names.map((s) => Math.ceil(PAD.left + PAD.right + textW(s, TYPE.name))), ...subs.map((s) => Math.ceil(PAD.left + PAD.right + textW(s, TYPE.sub)))));
+const MAXW = 220; // a RAN card at its widest
 const SUPPORT = ["NRF", "AUSF", "UDM", "UDR", "PCF", "NSSF", "NEF", "NWDAF", "SENF", "LMF"];
 const UPF_NAMES = new Set(["UPF", "EUPF", "BESS", "BESS-UPF"]);
 
 const ROLE: Record<string, "gnb" | "cu" | "du"> = { gnb: "gnb", ocu: "cu", odu: "du", odu_high: "du" };
 const roleOf = (p: Proc) => ROLE[p.binary.split("/").pop() ?? ""];
 const procState = (p: Proc): PartState => (p.state === "running" ? "up" : "down");
+/** the gNBs, CUs and DUs that run or have failed: what the drawing shows */
+const drawn = (ps: Proc[]) => ps.filter((x) => roleOf(x) && (x.state === "running" || x.state === "failed"));
+const nameOf = (x: Proc) => `${{ gnb: "gNB", cu: "CU", du: "DU" }[roleOf(x)]} #${x.id}`;
+const failedWord = (x: Proc) => (x.state === "running" ? undefined : `Failed${x.exit_code != null ? `, exit ${x.exit_code}` : ""}`);
+const cellSub = (c: Cell) => (c.config ? `n${c.config.band}, ${c.config.bw_mhz} MHz` : undefined);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const mbit = (bps: number) => `${(bps / 1e6).toFixed(1)} Mbit/s`;
 const base = (s: string) => s.split("/").pop() ?? s;
@@ -161,15 +186,42 @@ export function buildTopology(inp: Inputs): Topology {
   const smoState: PartState = !smo.read ? "unknown" : smo.deployed ? (smo.phase === "failed" || smo.phase === "failing" ? "down" : "up") : "absent";
   const ricGroups: Group[] = ric.xapps.length ? [{ title: "xApps", cols: 3, chips: ric.xapps.map((x) => ({ label: x.name, up: x.up })) }] : [];
   const smoParts = smo.parts ?? [];
+
+  // ---- the columns, each as wide as its widest card: UEs, cells, DUs, CUs (a gNB over the DU and CU), then the core ----
+  const { ran } = inp;
+  const sets = [{ procs: ran.procs, cells: ran.cells }, ...(ran.others ?? []).flatMap((o) => (o.detail ? [o.detail] : []))];
+  const allProcs = sets.flatMap((s) => drawn(s.procs)), allCells = sets.flatMap((s) => s.cells);
+  const names = (r: string) => allProcs.filter((x) => roleOf(x) === r).map(nameOf);
+  const WID = {
+    ue: 64,
+    cell: cardW(96, MAXW, allCells.map((c) => `PCI ${c.pci}`), [...allCells.flatMap((c) => cellSub(c) ?? []), "Not reporting"]),
+    du: cardW(84, MAXW, names("du"), ["Not running", "10 cells"]),
+    cu: cardW(84, MAXW, names("cu"), ["Not running", "10 DUs"]),
+    gnb: cardW(136, MAXW, names("gnb"), ["CU and DU in one", "No gNB running", ...allProcs.filter((x) => roleOf(x) === "gnb").flatMap((x) => failedWord(x) ?? [])]),
+    other: cardW(184, MAXW, (ran.others ?? []).map((o) => o.stack), (ran.others ?? []).flatMap((o) => [o.group ?? "", o.state])),
+  };
+  const RAN = { x: 16, w: 0 };
+  const left = { ue: RAN.x + 8, cell: 0, du: 0, cu: 0, gnb: 0, other: 0 };
+  left.cell = left.ue + WID.ue + 36;
+  left.du = left.cell + WID.cell + 54;
+  left.cu = left.du + WID.du + 56;
+  left.gnb = left.du + 44;
+  left.other = left.du + 40;
+  /** each column's middle */
+  const X = { ue: left.ue + WID.ue / 2, cell: left.cell + WID.cell / 2, du: left.du + WID.du / 2, cu: left.cu + WID.cu / 2, gnb: left.gnb + WID.gnb / 2, other: left.other + WID.other / 2 };
+  // room on the right of the CU for the N2 and N3 names
+  RAN.w = Math.max(560, Math.max(left.cu + WID.cu, left.gnb + WID.gnb, left.other + WID.other) + 78 - RAN.x);
+  const CORE = { x: RAN.x + RAN.w + 104, w: 320 };
+  const DN = { x: CORE.x + CORE.w + 60, w: 164 };
+  const W = DN.x + DN.w + 16;
   const smoFns = smoState === "absent" ? [] : smoGroups(smoParts);
-  // the RIC ends where the RAN does, so E2 drops straight onto its CU and DU; the SMO ends at the drawing's right
-  const ricBox = bandSize(ricGroups, 280), smoBox = bandSize(smoFns, 300);
+  // the RIC ends where the RAN does, so E2 drops straight onto its CU and DU (it reaches over the DU); the SMO ends at the drawing's right
+  const ricBox = bandSize(ricGroups, Math.max(280, RAN.x + RAN.w - X.du + 20)), smoBox = bandSize(smoFns, 300);
   const RIC_F = { x: RAN.x + RAN.w - ricBox.w, w: ricBox.w, h: ricBox.h };
   const SMO_F = { x: W - 16 - smoBox.w, w: smoBox.w, h: smoBox.h };
   const BODY = TOP + Math.max(RIC_F.h, SMO_F.h) + 34; // the RAN, core and data network frames start here
 
   // ---- TOSSI RAN: one frame per RAN server, each with its gNBs (or CUs and DUs), cells and UEs ----
-  const { ran } = inp;
   type Cu = { node: TNode; address: string };
   const cus: Cu[] = []; // each CU (or gNB): where N2 and N3 leave
   let e2To: TNode[] = []; // the first RAN's first CU and DU (or gNB): where E2 arrives
@@ -177,7 +229,7 @@ export function buildTopology(inp: Inputs): Topology {
 
   /** one RAN server's RAN in full: `p` prefixes its ids (the first RAN's are bare) */
   function drawRan(p: string, server: string, read: boolean, allProcs: Proc[], allCells: Cell[]) {
-    const procs = allProcs.filter((x) => roleOf(x) && (x.state === "running" || x.state === "failed"));
+    const procs = drawn(allProcs);
     type Group = { gnb?: Proc; cus: Proc[]; dus: Proc[]; cells: Cell[] };
     const groups: Group[] = procs.filter((x) => roleOf(x) === "gnb").map((g) => ({ gnb: g, cus: [], dus: [], cells: [] }));
     const split = procs.filter((x) => roleOf(x) !== "gnb");
@@ -211,21 +263,21 @@ export function buildTopology(inp: Inputs): Topology {
       if (g.gnb) {
         const x = g.gnb;
         cuNode = node({
-          id: `${p}gnb-${x.id}`, label: `gNB #${x.id}`, sub: "CU and DU in one", kind: "box", area: "ran", state: procState(x), x: X.gnb, y: mid, w: WID.gnb, h: BOX, href: "/ran/overview",
-          word: x.state === "running" ? undefined : `Failed${x.exit_code != null ? `, exit ${x.exit_code}` : ""}`,
+          id: `${p}gnb-${x.id}`, label: nameOf(x), sub: "CU and DU in one", kind: "box", area: "ran", state: procState(x), x: X.gnb, y: mid, w: WID.gnb, h: BOX, href: "/ran/overview",
+          word: failedWord(x),
           facts: facts(x, [["Remote control", x.endpoint ?? "off"], ["AMF", x.peers?.amf ?? "not set"]]),
         });
         duNodes.push(cuNode);
       } else {
         const cu = g.cus[0];
         cuNode = node({
-          id: cu ? `${p}cu-${cu.id}` : `${tag}-cu`, label: cu ? `CU #${cu.id}` : "CU", sub: cu ? plural(g.dus.length, "DU") : "Not running", kind: "box", area: "ran", state: cu ? procState(cu) : "absent", x: X.cu, y: mid, w: WID.cu, h: BOX,
+          id: cu ? `${p}cu-${cu.id}` : `${tag}-cu`, label: cu ? nameOf(cu) : "CU", sub: cu ? plural(g.dus.length, "DU") : "Not running", kind: "box", area: "ran", state: cu ? procState(cu) : "absent", x: X.cu, y: mid, w: WID.cu, h: BOX,
           href: "/ran/overview", facts: cu ? facts(cu, [["AMF", cu.peers?.amf ?? "not set"]]) : [],
         });
         const dus = g.dus.length ? g.dus : [undefined];
         dus.forEach((d, i) => {
           const dn = node({
-            id: d ? `${p}du-${d.id}` : `${tag}-du`, label: d ? `DU #${d.id}` : "DU", sub: d ? plural(g.cells.filter((c) => c.endpoint === d.endpoint).length || (dus.length === 1 ? g.cells.length : 0), "cell") : "Not running", kind: "box", area: "ran", state: d ? procState(d) : "absent",
+            id: d ? `${p}du-${d.id}` : `${tag}-du`, label: d ? nameOf(d) : "DU", sub: d ? plural(g.cells.filter((c) => c.endpoint === d.endpoint).length || (dus.length === 1 ? g.cells.length : 0), "cell") : "Not running", kind: "box", area: "ran", state: d ? procState(d) : "absent",
             x: X.du, y: dus.length === 1 ? mid : rowY(i), w: WID.du, h: BOX, href: "/ran/overview",
             facts: d ? facts(d, [["Remote control", d.endpoint ?? "off"]]) : [],
           });
@@ -243,7 +295,7 @@ export function buildTopology(inp: Inputs): Topology {
         const cy = rowY(i);
         const cfg = c.config;
         const cell = node({
-          id: `${p}cell-${c.endpoint}-${c.pci}`, label: `PCI ${c.pci}`, sub: cfg ? `n${cfg.band}, ${cfg.bw_mhz} MHz` : undefined, kind: "cell", area: "ran", state: c.stale ? "down" : "up",
+          id: `${p}cell-${c.endpoint}-${c.pci}`, label: `PCI ${c.pci}`, sub: cellSub(c), kind: "cell", area: "ran", state: c.stale ? "down" : "up",
           word: c.stale ? "Not reporting" : "On air", x: X.cell, y: cy, w: WID.cell, h: BOX, href: `/ran/cells?ep=${encodeURIComponent(c.endpoint)}&pci=${c.pci}`,
           facts: [["Downlink", mbit(c.dl_bps)], ["Uplink", mbit(c.ul_bps)], ["UEs", String(c.ues.length)], ...(cfg ? ([["Band", `n${cfg.band}, ${cfg.bw_mhz} MHz`]] as Fact[]) : []), ["Server", server || "not known"]],
         });
@@ -272,7 +324,7 @@ export function buildTopology(inp: Inputs): Topology {
         const up = o.state === "running";
         const g = node({
           id: `ran-${o.address}`, label: o.stack, sub: o.group, kind: "box", area: "ran", state: up ? "up" : "down", word: up ? undefined : o.state.charAt(0).toUpperCase() + o.state.slice(1),
-          x: X.gnb + 20, y: y + 12 + ROW / 2, w: WID.gnb + 48, h: BOX, href: "/ran/deploy",
+          x: X.other, y: y + 12 + ROW / 2, w: WID.other, h: BOX, href: "/ran/deploy",
           facts: [["Stack", o.stack], ["Server", `${o.address}${o.server && o.server !== o.address ? ` (${o.server})` : ""}`], ["Read from", "The RAN deploy agent's list of running stacks"], ["Cells and UEs", "Not read: this NMS reads them from one RAN server"]],
         });
         cus.push({ node: g, address: o.address });
@@ -324,7 +376,7 @@ export function buildTopology(inp: Inputs): Topology {
     facts: [["Server", core.server || "not known"], ["PDU sessions", core.sessions == null ? "Not read" : String(core.sessions)]],
   });
   const upf = node({
-    id: "nf-UPF", label: "UPF", sub: core.upf ? core.upf : "User plane", kind: "box", area: "core", state: st("UPF"), x: smf.x, y: upfY, w: 92, h: BOX, href: "/core/components",
+    id: "nf-UPF", label: "UPF", sub: core.upf ? core.upf : "User plane", kind: "box", area: "core", state: st("UPF"), x: smf.x, y: upfY, w: cardW(92, 136, ["UPF"], [core.upf ?? ""]), h: BOX, href: "/core/components",
     facts: [["Server", core.server || "not known"], ...(core.upf ? ([["Type", core.upf]] as Fact[]) : [])],
   });
   for (const n of [amf, smf])
@@ -348,7 +400,7 @@ export function buildTopology(inp: Inputs): Topology {
 
   // ---- the data network and MCX ----
   const dn = node({
-    id: "dn", label: "Data network", sub: core.dnn || "internet", kind: "box", area: "dn", state: core.deployed ? "up" : absentCore, word: core.pool || undefined, x: DN.x + DN.w / 2, y: upf.y, w: 120, h: BOX,
+    id: "dn", label: "Data network", sub: core.dnn || "internet", kind: "box", area: "dn", state: core.deployed ? "up" : absentCore, word: core.pool || undefined, x: DN.x + DN.w / 2, y: upf.y, w: cardW(120, DN.w - 16, ["Data network"], [core.dnn || "internet", core.pool ?? ""]), h: BOX,
     facts: [["Name", core.dnn || "internet"], ...(core.pool ? ([["UE pool", core.pool]] as Fact[]) : [])],
   });
   link({ a: upf.id, b: dn.id, iface: "N6", state: linkState(upf.state, dn.state, null), how: BOTH, points: [R(upf), L(dn)] });
