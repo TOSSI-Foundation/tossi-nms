@@ -14,7 +14,6 @@ import { queryKeys } from "@/utils/queryKeys";
 import { hex, useRanPoll } from "@/utils/ran/api";
 import { apiGetAllSubscribersIds } from "@/utils/subscriberOperations";
 import { changeWord, incidentWord } from "./agentsUi";
-import { GLOSSARY } from "./glossary";
 import { Icon, type IconName } from "./Icon";
 import { PAGES } from "./Sidebar";
 
@@ -29,7 +28,7 @@ type SimUe = { id: number; imsi: string; ip?: string | null; state: string };
 type RanCell = { pci: number; endpoint: string; ues?: unknown[]; metrics?: { nof_prbs?: number } };
 const MAX = 40;
 // the order kinds show in: what is wrong first, then the network's objects, then pages and terms
-const KINDS = ["Alarm", "SIM", "UE", "Cell", "Server", "Agent", "Incident", "Change", "Page", "Term"];
+const KINDS = ["Alarm", "SIM", "UE", "Cell", "Server", "Agent", "Incident", "Change", "Page"];
 
 function useHits(open: boolean): Hit[] {
   const { user } = useAuth();
@@ -74,8 +73,6 @@ function useHits(open: boolean): Hit[] {
   for (const i of agents?.incidents ?? []) add({ key: `inc-${i.id}`, kind: "Incident", icon: "incidents", title: i.title, detail: `${i.target} · ${incidentWord(i).toLowerCase()}`, href: `/agents/incidents?id=${encodeURIComponent(i.id)}` });
   for (const c of agents?.changes ?? []) add({ key: `chg-${c.id}`, kind: "Change", icon: "changes", title: c.title, detail: `${c.target} · ${changeWord(c.status).toLowerCase()}`, href: `/agents/changes?id=${encodeURIComponent(c.id)}` });
   for (const p of PAGES) if (!p.adminOnly || user?.role === 1) add({ key: `page-${p.href}`, kind: "Page", icon: "overview", title: p.label, detail: p.section, href: p.href });
-  for (const [k, g] of Object.entries(GLOSSARY))
-    add({ key: `term-${k}`, kind: "Term", icon: "info", title: k, detail: g.name ?? g.text, href: `/glossary#term-${k.replace(/[^A-Za-z0-9]+/g, "-")}`, words: g.text });
   return hits;
 }
 
@@ -141,9 +138,7 @@ function FindDialog({ onClose }: { onClose: () => void }) {
   const go = (h: Hit | undefined) => {
     if (!h) return;
     onClose();
-    // on the Glossary already, a pushed URL fires no hashchange: set the hash, so the page shows the term
-    if (h.kind === "Term" && window.location.pathname === "/glossary") window.location.hash = h.href.split("#")[1];
-    else router.push(h.href);
+    router.push(h.href);
   };
   const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

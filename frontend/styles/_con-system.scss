@@ -69,14 +69,6 @@
   .t-kv { grid-template-columns: 72px minmax(0, 1fr); }
 }
 
-/* Glossary: the term a link asked for (Find opens /glossary#term-PCI), marked among the terms of its row */
-.t-gloss > div.is-asked {
-  margin: -6px -10px;
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  background: var(--info-bg);
-  box-shadow: inset 0 0 0 1px var(--info-solid);
-}
 
 /* sign-in and set-up: a password typed with Caps Lock on is the commonest failed sign-in */
 .t-capslock {

@@ -4,7 +4,7 @@
 @use "tokens";
 
 /* help for the operator: glossary terms (Term in components/tossi/ui.tsx), the sample-data note in the top bar and
-   the consoles, the alarm summary in the top bar, the Glossary and Alarms pages */
+   the consoles, the alarm summary in the top bar, the Alarms page */
 
 /* a term with its meaning on hover: the dotted underline says there is more to read */
 abbr.t-abbr {
@@ -212,25 +212,4 @@ abbr.t-abbr {
 }
 .t-main:focus { outline: none; }
 
-/* Glossary page */
-.t-gloss-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 16px;
-  .t-input { flex: 1 1 240px; max-width: 360px; }
-  .t-seg { flex-wrap: wrap; }
-}
-.t-gloss {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 14px 28px;
-  margin: 0;
-  > div { scroll-margin-top: 84px; }
-  dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
-  dt b { font-weight: 700; color: var(--heading); }
-  dt span { font-size: 13px; color: var(--text-muted); }
-  dd { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--ink); }
-}
 

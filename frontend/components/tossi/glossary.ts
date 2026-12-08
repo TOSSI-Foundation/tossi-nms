@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: Apache-2.0
 
-// The words the NMS uses, in plain language. <Term t="AMF" /> shows an entry's meaning on hover; the Glossary page
-// (/glossary) lists them all, grouped by area. Keep each text to one or two short sentences an operator new to 5G can
+// The words the NMS uses, in plain language. <Term t="AMF" /> shows an entry's meaning on hover.
+// Keep each text to one or two short sentences an operator new to 5G can
 // act on. Each area has its own block below: add a term to its area's block, in the order the block uses.
 
 import { RAN_SAMPLE, SAMPLE } from "@/utils/sample";
