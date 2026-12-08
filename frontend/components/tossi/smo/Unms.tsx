@@ -42,7 +42,9 @@ export function UnmsFields({ c, set, disabled, off = false, current = false }: {
       {!off && c.aif && (
         <label className="t-optbox__field">
           <span>Owner of UNMS&apos;s agents <span className="t-faint">(optional; an email AIF records as the person they act for)</span></span>
-          <input type="email" className="t-input" placeholder={DEFAULT_OWNER} value={c.owner} disabled={disabled} onChange={(e) => set({ ...c, owner: e.target.value })} />
+          <input type="email" name="unms-agents-owner" autoComplete="off" data-lpignore="true" data-1p-ignore className="t-input"
+            placeholder={DEFAULT_OWNER} value={c.owner} disabled={disabled} onChange={(e) => set({ ...c, owner: e.target.value })} />
+          <ErrLine text={c.owner && !EMAIL.test(c.owner) ? `"${c.owner}" is not an email address: correct it or leave it empty` : ""} />
         </label>
       )}
       {!off && <label className="t-optbox__field">
