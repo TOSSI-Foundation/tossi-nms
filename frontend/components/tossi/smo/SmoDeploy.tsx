@@ -331,6 +331,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   const rep = report && (report as Report & { key?: string }).key === key ? report : null;
   const list = jobs.data ?? [];
   const running = list.find((j) => j.state === "running");
+  const runHere = !!running && running.target === (target ?? "host");
   const shown = picked ?? (w.isFirst ? list[0]?.id ?? null : null);
   const st = status.data;
   const h = healthOf(st);
@@ -360,7 +361,9 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
     : serverWhy
       ? serverWhy
       : running
-      ? `A ${running.action} job is running`
+      ? runHere
+        ? `A ${running.action} job is running`
+        : `One SMO deploy at a time: the ${running.action} on ${serverLabel(running.target)} is running. Check ${where} now, and deploy it once that one has ended`
       : bad.length
         ? "This choice cannot be installed: see the rules above"
         : h === "starting"
@@ -403,10 +406,10 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
       <ErrLine text={err} />
       <StateBanner status={st} />
 
-      <SmoServers disabled={!!running || h === "starting"} />
+      <SmoServers />
 
       <Step n={2} id="smo-s2" title="What to install" note="What the TOSSI SMO puts on the cluster.">
-        {ch.isPending ? <p className="t-smo-quiet t-smo-pad">Reading the components.</p> : <Picker choices={choices} sel={sel} onChange={setPicks} disabled={!!running || h === "starting"} />}
+        {ch.isPending ? <p className="t-smo-quiet t-smo-pad">Reading the components.</p> : <Picker choices={choices} sel={sel} onChange={setPicks} disabled={runHere || h === "starting"} />}
       </Step>
 
       <Step
@@ -470,7 +473,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
           >
             <Icon.play size={15} /> {unmsC.on ? "Deploy SMO + UNMS" : "Deploy SMO"}
           </button>}
-          {admin && !running && unmsC.on && !unmsQ.data?.installed && (here || unmsC.smo || !deployWhy) && unmsWhy(unmsC) && (
+          {admin && !runHere && unmsC.on && !unmsQ.data?.installed && (here || unmsC.smo || !deployWhy) && unmsWhy(unmsC) && (
             <span className="t-faint">{unmsWhy(unmsC)}</span>
           )}
           {(here || h === "failing") && (
@@ -496,7 +499,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             yes="Yes, remove it"
             onConfirm={() => run(async () => setPicked((await smoApi<Job>("/stop", { confirm: "stop" })).id))}
           />
-          {deployWhy && !running && !(here && !bad.length && admin) && <p className="t-smo-why">{deployWhy}</p>}
+          {deployWhy && !runHere && !(here && !bad.length && admin) && <p className="t-smo-why">{deployWhy}</p>}
         </div>
       </Step>
 
