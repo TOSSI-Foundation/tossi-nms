@@ -207,7 +207,7 @@ function components(namespaces) {
 
 const LINKS = {
   node_ip: "192.168.1.114",
-  host_ips: ["192.168.1.114", "10.8.0.28", "100.86.247.101"],
+  host_ips: ["192.168.1.114", "10.8.0.28", "100.64.0.10"],
   links: [{ label: "NONRTRIC Control Panel", url: "http://192.168.1.114:30091/", service: "controlpanel", namespace: "nonrtric" },
     { label: "SDNR Web", url: "http://192.168.1.114:30205/odlux/index.html", service: "sdnc-web", namespace: "onap" }],
   other: [{ service: "controlpanel", namespace: "nonrtric", port: 8082, node_port: 30092 }, { service: "policymanagementservice", namespace: "nonrtric", port: 8081, node_port: 30094 },

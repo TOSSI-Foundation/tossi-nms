@@ -96,15 +96,15 @@ describe("what may be chosen", () => {
 
 describe("a link to a dashboard", () => {
   const url = "http://192.168.1.114:30205/odlux/index.html";
-  const ips = ["192.168.1.114", "100.86.247.101"];
+  const ips = ["192.168.1.114", "100.64.0.10"];
   it("uses the address the page was opened by when it is one of the server's", () => {
-    expect(linkUrl(url, ips, "100.86.247.101")).toBe("http://100.86.247.101:30205/odlux/index.html");
+    expect(linkUrl(url, ips, "100.64.0.10")).toBe("http://100.64.0.10:30205/odlux/index.html");
   });
   it("keeps the cluster's own address otherwise (another machine, a name, no list)", () => {
     expect(linkUrl(url, ips, "nms.example.org")).toBe(url);
-    expect(linkUrl(url, undefined, "100.86.247.101")).toBe(url);
+    expect(linkUrl(url, undefined, "100.64.0.10")).toBe(url);
     expect(linkUrl(url, ips, "")).toBe(url);
-    expect(linkUrl("not a url", ips, "100.86.247.101")).toBe("not a url");
+    expect(linkUrl("not a url", ips, "100.64.0.10")).toBe("not a url");
   });
 });
 
