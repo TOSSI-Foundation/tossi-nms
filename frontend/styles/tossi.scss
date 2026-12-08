@@ -2200,165 +2200,7 @@ body > div:has(> .p-modal) {
 .t-drawer.t-state--warn { border-top: 3px solid var(--warn-solid); }
 .t-drawer.t-state--down { border-top: 3px solid var(--danger-solid); }
 
-/* ------------------------------------------------------- agent network */
-.t-agentnet {
-  padding: 22px 20px 24px;
-}
-.t-agentnet__top {
-  display: flex;
-  justify-content: center;
-}
-.t-agentnet__trunk {
-  width: 3px;
-  height: 26px;
-  margin: 0 auto;
-  background: var(--primary);
-}
-.t-agentnet__bus {
-  position: relative;
-  height: 3px;
-  /* runs from the first column centre to the last; 54px = 3 x the 18px column gap (four columns) */
-  margin: 0 calc((100% - 54px) / 8);
-  background: var(--primary);
-}
-.t-agentnet__cols {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
-}
-.t-agentcol {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  min-width: 0;
-}
-.t-agentcol__drop {
-  width: 3px;
-  height: 22px;
-  margin: 0 auto;
-  background: var(--primary);
-}
-/* Core, RAN and Infrastructure are told apart by glyph and label, not colour;
-   the framed head gives the drop above it an edge to land on */
-.t-agentcol__head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  margin-bottom: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-muted);
-}
-.t-agentcol__title {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--heading);
-}
-.t-agentcol__sub {
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 16px;
-  color: var(--text-muted);
-}
-.t-agentcol__count {
-  margin-left: auto;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-.t-agentcol__list {
-  display: grid;
-  gap: 14px;
-}
-.t-agentcol__empty {
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  padding: 18px;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
-/* one neutral card for every agent, the coordinator included */
-.t-agent {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  cursor: pointer;
-  color: var(--ink);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  background: var(--surface);
-  transition: border-color 0.12s ease;
-  &:hover,
-  &:active {
-    border-color: var(--border-strong);
-    background-color: var(--surface);
-  }
-}
-.t-agent__band {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px 12px;
-  border-bottom: 1px solid var(--divider);
-}
-.t-agent__name {
-  font-weight: 600;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--heading);
-}
-.t-agent__body {
-  padding: 12px 16px 12px;
-  display: grid;
-  gap: 10px;
-}
-.t-agent__health {
-  display: grid;
-  gap: 6px;
-}
-.t-agent__healthline {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-/* health bar: failing segments stand 2px taller, so they read without colour */
-.t-segs {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 9px;
-  > span {
-    flex: 1;
-    height: 7px;
-    background: var(--idle-solid);
-  }
-  > .is-ok { background: var(--ok-solid); }
-  > .is-bad {
-    height: 9px;
-    background: var(--danger-solid);
-  }
-}
+/* the agent drawer's readings */
 .t-agent__reading {
   display: flex;
   align-items: center;
@@ -2378,28 +2220,6 @@ body > div:has(> .p-modal) {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-}
-.t-agent__foot {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  font-size: 13px;
-  border-top: 1px solid var(--divider);
-  color: var(--text-muted);
-  > span:first-of-type {
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-@media (max-width: 1100px) {
-  .t-agentnet__cols { grid-template-columns: minmax(0, 1fr); }
-  .t-agentnet__bus { display: none; }
 }
 
 /* ------------------------------------------------------------ incidents */
@@ -4537,47 +4357,9 @@ select.t-input {
   }
 }
 
-/* ------------------------------------------------------------ agent boxes: alive, in the dashboard's own colours */
-/* Navy frame with a teal top edge, the grey title band, the agent's icon in teal on its tint, and "Reporting" in the
-   OK green ("Waiting" and "Not reporting" keep their amber and red). No colour here is new to the dashboard. */
-.t-agent {
-  border: 1px solid var(--card-edge);
-  box-shadow: var(--card-shadow);
-  &:hover,
-  &:active {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px var(--selected-tint);
-  }
-}
-.t-agent__band {
-  background: var(--surface-muted);
-  border-bottom: 1px solid var(--card-edge);
-}
-.t-agent__name {
-  font-weight: 800;
-}
-.t-agent .t-agent-glyph,
-.t-agentcol__head .t-agent-glyph {
-  color: var(--selected);
-}
-.t-agent .t-glyph__shape {
-  fill: var(--selected-tint);
-  stroke: var(--selected);
-}
 .t-fact--agent-watching {
   color: var(--ok-fg);
   font-weight: 600;
-}
-.t-agentcol__head {
-  border: 1px solid var(--primary);
-  background: var(--selected-tint);
-  .t-glyph__shape {
-    fill: var(--surface);
-    stroke: var(--selected);
-  }
-}
-.t-agentcol__title {
-  font-weight: 800;
 }
 
 /* ------------------------------------------------------------ console cells: whole words, ticks in their squares */
@@ -4659,10 +4441,6 @@ select.t-input {
   }
 }
 
-/* ------------------------------------------------------------ agent network: the Overview's topology columns */
-/* Each column a stack of tiles at their own height (2026-12-08: the shared rows stretched a short tile, blank on top) */
-.t-agentnet__cols { align-items: start; }
-.t-agentcol__list { display: grid; gap: 12px; }
 
 
 /* ---------------------------------------------------------------- change details: sections that read at a glance */
@@ -4719,22 +4497,6 @@ select.t-input {
   }
 }
 
-/* ------------------------------------------------------------ agents: the RAN hierarchy */
-/* An agent under another in its column (the DU agent under the RAN supervisor) sits in, behind a line; the card below
-   the network lists every level (the PHY agent under the DU agent). */
-.t-agent.t-agent--under {
-  margin-left: 20px;
-  width: calc(100% - 20px);
-  position: relative;
-  &::before {
-    content: "";
-    position: absolute;
-    left: -13px;
-    top: 0;
-    bottom: 0;
-    border-left: 2px solid var(--border-strong);
-  }
-}
 .t-agent__under {
   font-size: 13px;
   color: var(--text-muted);
@@ -4853,10 +4615,6 @@ select.t-input {
 .t-ran-where__err { color: var(--danger-fg); }
 .t-ran-running button .t-faint { margin-left: 6px; font-size: 12px; }
 
-.t-smonet__rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
-.t-smonet__rows dt { color: var(--text-faint); }
-.t-smonet__rows dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.t-smonet__links { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* TossiRAN: the Server card (Deploy > TossiRAN, top) */
 .t-ranserver .t-card__meta b { color: var(--heading); font-weight: 600; }
@@ -4882,15 +4640,12 @@ select.t-input {
 .t-topocard .t-topo__add { border-color: var(--input-border); }
 
 /* ------------------------------------------------------------ lines on every box (H2: 1px) */
-.t-agent { border: 1px solid var(--card-edge); }
-.t-agent__band { border-bottom: 1px solid var(--divider); }
 /* tiles inside a card: a 1px line in the page's grey (dashed stays dashed; selected and failing keep colour) */
 .t-choice,
 .t-found__item,
 .t-ranserver__pill,
 .t-stackchip,
 .t-chg-diff,
-.t-agentcol__head,
 .t-simcard { border-width: 1px; }
 .t-choice:not(.is-on),
 .t-found__item,
@@ -4937,132 +4692,7 @@ select.t-input {
 .t-corelink__note { font-size: 13px; color: var(--text-muted); }
 .t-corelink .t-btn { margin: 0; }
 
-/* Orchestrators (Agents page): the MDO and the MAO side by side, each part in its own box with one live value */
-.t-orch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  padding: 14px 16px 16px;
-  align-items: start;
-  @media (max-width: 1100px) {
-    grid-template-columns: 1fr;
-  }
-}
-.t-orch__box {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  overflow: hidden;
-  > header {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-    padding: 10px 14px;
-    background: var(--surface-muted);
-    border-bottom: 1px solid var(--border);
-    border-left: 4px solid var(--primary);
-    b {
-      font-size: 16px;
-      font-weight: 700;
-    }
-    span {
-      font-size: 13px;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-  }
-}
-.t-orch--mao > header {
-  border-left-color: var(--ink, #0d3144);
-}
-.t-orch__parts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px;
-}
-.t-orch__part {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px 11px;
-  display: grid;
-  gap: 3px;
-  b {
-    font-size: 13px;
-    font-weight: 700;
-  }
-  span {
-    font-size: 13.5px;
-    color: var(--text-muted);
-  }
-  &.is-bad {
-    border-left: 3px solid var(--warn-solid);
-  }
-}
 
-/* The top of the agent network (2026-11-19): the MDO and the MAO side by side in place of the master card; every part
-   is a button that opens its panel */
-.t-orchtop {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0;
-  width: 100%;
-  align-items: stretch;
-  border: 1px solid var(--card-edge);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  overflow: hidden;
-  > .t-orch__box {
-    border: 0;
-    border-radius: 0;
-  }
-  > .t-orch__box + .t-orch__box {
-    border-left: 1px solid var(--border);
-    @media (max-width: 1100px) {
-      border-left: 0;
-      border-top: 1px solid var(--border);
-    }
-  }
-  @media (max-width: 1100px) {
-    grid-template-columns: 1fr;
-  }
-  .t-orch__box > header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    span {
-      white-space: normal;
-    }
-  }
-}
-.t-orch__parts--3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  @media (max-width: 1400px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-button.t-orch__part {
-  font: inherit;
-  text-align: left;
-  justify-items: start;
-  justify-content: stretch;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  width: 100%;
-  margin: 0;
-  color: var(--ink);
-  background: var(--surface);
-  cursor: pointer;
-  &:hover {
-    border-color: var(--primary);
-    background: var(--surface-hover);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-}
 .t-orch__rows {
   display: grid;
   gap: 6px;
@@ -5099,55 +4729,7 @@ button.t-orch__row {
   }
 }
 
-/* The agentic layer (2026-11-19 final): the MDO box on top, a MAO heading each domain column, the shared services under
-   every column. */
-.t-mdotop {
-  width: 100%;
-  border: 1px solid var(--card-edge);
-  > header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    span {
-      white-space: normal;
-    }
-  }
-}
-.t-shared {
-  margin-top: 26px;
-  border-style: dashed;
-  > header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    border-left-color: var(--text-faint);
-    span {
-      white-space: normal;
-    }
-  }
-}
-.t-orch__parts--4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  @media (max-width: 1100px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.t-orch__parts--6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  @media (max-width: 1400px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.t-agentcol__head.is-mao {
-  cursor: pointer;
-  &:hover {
-    border-color: var(--primary);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-}
+
 
 /* Clearer, bolder boxes (operator 2026-11-26: "make the E2 and TossiCore boxes cleaner, borders bolder, the boxes to click
    bigger, fonts a little bigger; the same for the other boxes and the TossiCore / TossiRAN / SMO / NRT RIC switch") */
@@ -5337,7 +4919,6 @@ button.t-orch__row {
   > .is-ok { background: var(--ok-solid); }
   > .is-bad { background: var(--danger-solid); }
 }
-.t-agent__health.is-stale .t-agent__bar { opacity: 0.45; }
 /* Deploy page: the deploy agent's run as clean numbered steps and a clear DONE (operator 2026-11-27) */
 .t-term--run .t-term__body { font-weight: 400; display: block; overflow: auto; }
 .t-run__step { padding: 6px 0 8px; border-top: 1px solid var(--term-border); }

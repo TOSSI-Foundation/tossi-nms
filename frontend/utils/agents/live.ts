@@ -535,13 +535,13 @@ const stackDomain = (label: string): Domain | undefined =>
   STACK_DOMAIN[label] ?? (/core/i.test(label) ? "core" : /ocudu|oai|ran|gnb|cu|du/i.test(label) ? "ran" : undefined);
 
 const ROLE: Record<string, string> = {
-  master: "Covers every domain: finds the one root cause across Core, RAN and Infrastructure and decides the repair. Runs the domain MAOs and the shared services.",
-  "tossicore-cp-agent": "Looks after the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",
-  "tossicore-upf-agent": "Looks after the core user plane: the UPF datapath, PFCP with the SMF and UE traffic.",
+  master: "Finds the root cause across domains, opens incidents and coordinates repairs.",
+  "tossicore-cp-agent": "Monitors the core control plane: AMF, SMF, NRF, AUSF, registrations and PDU sessions.",
+  "tossicore-upf-agent": "Monitors the core user plane: the UPF data path, PFCP sessions and UE traffic.",
   "cu-agent": "Looks after the RAN CU: the NG link to the core, the F1 link to the DUs and UE contexts.",
   "du-agent": "Looks after the RAN DU: the cell, the radio and fronthaul, and the scheduler.",
-  "ran-layers-agent": "Looks after one RAN stack: its CU and DU, every RAN layer from PHY to RRC, slices and the RU; each change it makes has an undo and is measured.",
-  infra: "Looks after a server: Kubernetes, network interfaces, routes and the host itself.",
+  "ran-layers-agent": "Monitors one RAN stack: its CUs, DUs and every radio layer.",
+  infra: "Monitors a server: Kubernetes, network interfaces, routes and the host.",
 };
 
 const minsAgo = (ts: number, now: number) => {

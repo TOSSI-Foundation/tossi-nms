@@ -1,13 +1,13 @@
 "use client";
 
 // The pieces every Agents tab shares (operator 2026-12-08: an Overview with the topology, then one tab per agent family):
-// an agent's health bar, its readings, what it repaired, its last action in words, the small tile of the topology, the
-// full panel of a family's tab and the drawer with everything about one agent.
+// an agent's health bar, its readings, what it repaired, its last action in words, the full panel of a family's tab and
+// the drawer with everything about one agent.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Agent, AgentsSnapshot, JournalEntry, KpiReading } from "@/utils/agents/types";
 import { Drawer, Kv, Pill, ago, stampZ } from "@/components/tossi/ui";
-import { AgentGlyph, AgentStatePill, CheckMark, DOMAIN_LABEL, IncidentPill, actionWords } from "@/components/tossi/agentsUi";
+import { AgentStatePill, CheckMark, DOMAIN_LABEL, IncidentPill, actionWords } from "@/components/tossi/agentsUi";
 import { Icon } from "@/components/tossi/Icon";
 import { formatReading, readingLabel } from "@/app/(nms)/kpis/KpiView";
 import { ReportProblem } from "@/components/tossi/agents/ReportProblem";
@@ -35,26 +35,6 @@ export function checkCounts(checks: KpiReading[]) {
   return { ok, bad, none: checks.length - ok - bad, all: checks.length };
 }
 
-// a silent agent's checks are its last report, and read so: nothing reads them now
-export function Health({ checks, silent }: { checks: KpiReading[]; silent?: boolean }) {
-  if (!checks.length) return null;
-  const { ok, bad, none, all } = checkCounts(checks);
-  const word = bad ? `${bad} failing` : none ? `${none} idle or not measured` : "All checks healthy";
-  return (
-    <div className={`t-agent__health${silent ? " is-stale" : ""}`}>
-      <div className="t-agent__healthline">
-        <span style={{ color: bad ? "var(--danger-fg)" : undefined }}>{silent ? `Last known: ${word[0].toLowerCase()}${word.slice(1)}` : word}</span>
-        <span>{`${ok}/${all} OK`}</span>
-      </div>
-      {/* one plain bar: the share passing, the share failing (operator 2026-11-27: the segmented bars "look AI made") */}
-      <div className="t-agent__bar" title={`${ok} passing, ${bad} failing, ${none} idle or not measured`}>
-        <span className="is-ok" style={{ width: `${(ok / all) * 100}%` }} />
-        <span className="is-bad" style={{ width: `${(bad / all) * 100}%` }} />
-      </div>
-    </div>
-  );
-}
-
 // What each agent repaired in the last 24 hours: its journal actions that changed something (one that found nothing to
 // change, or failed, is no repair). The one count of repairs on every Agents tab.
 export function repairsOf(journal: JournalEntry[], now = Date.now()) {
@@ -74,27 +54,6 @@ export function lastActionOf(journal: JournalEntry[], name: string): { text: str
 
 /** where an agent runs, in words: the TOSSI host or its server */
 export const placeOf = (a: Agent) => (a.target && !/^[-–—]$/.test(a.target) ? a.target : a.server || "");
-
-/** one agent in the topology: its name, where, its state and its checks; it opens the agent's drawer */
-export function AgentTile({ a, onOpen }: { a: Agent; onOpen: () => void }) {
-  const checks = a.checks ?? [];
-  return (
-    <button type="button" className={`t-agent t-agent--tile t-dom--${a.domain}`} onClick={onOpen}>
-      <div className="t-agent__band">
-        <AgentGlyph domain={a.domain} size={34} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="t-agent__name">{a.name}</div>
-          {placeOf(a) && <div className="t-agent__place">{placeOf(a)}</div>}
-        </div>
-      </div>
-      <div className="t-agent__body">
-        <AgentStatePill state={a.state} lastSeen={a.lastSeen} />
-        <Health checks={checks} silent={a.state === "unreachable"} />
-        {(a.openIncidents ?? 0) > 0 && <span className="t-pill t-pill--warn no-dot">{plural(a.openIncidents ?? 0, "open incident")}</span>}
-      </div>
-    </button>
-  );
-}
 
 /** an agent's checks, failing first, each with what it measured */
 export function ChecksTable({ checks, stale }: { checks: KpiReading[]; stale?: boolean }) {
@@ -135,24 +94,31 @@ export function AgentPanel({ a, journal, onOpen, now }: { a: Agent; journal: Jou
   return (
     <section className={`t-core-sec t-agentp t-dom--${a.domain}`} aria-labelledby={`agent-${a.id}-h`}>
       <div className="t-core-sec__head t-agentp__head">
-        <AgentGlyph domain={a.domain} size={36} />
         <h2 id={`agent-${a.id}-h`}>{a.name}</h2>
         <AgentStatePill state={a.state} lastSeen={a.lastSeen} />
         <button type="button" className="t-btn t-btn--sm t-agentp__more" onClick={onOpen}>
           Details
         </button>
       </div>
-      <div className="t-agentp__facts">
-        <p className="t-agentp__role">{a.role}</p>
-        <Kv
-          rows={[
-            ["Runs on", a.server ? <Link key="s" href={`/system/servers?id=${encodeURIComponent(a.server)}`}>{placeOf(a)}</Link> : placeOf(a) || "Not known"],
-            ["Last report", a.lastSeen ? `${ago(a.lastSeen, now)} (${stampZ(a.lastSeen)})` : "None yet"],
-            ["Repairs in 24 h", String(repairs)],
-            ["Last action", last ? `${last.text}, ${ago(last.at, now)}` : "None recently"],
-          ]}
-        />
-      </div>
+      <p className="t-agentp__role">{a.role}</p>
+      <dl className="t-agentp__facts">
+        <div>
+          <dt>Runs on</dt>
+          <dd>{a.server ? <Link href={`/system/servers?id=${encodeURIComponent(a.server)}`}>{placeOf(a)}</Link> : placeOf(a) || "Not known"}</dd>
+        </div>
+        <div>
+          <dt>Last report</dt>
+          <dd title={a.lastSeen ? stampZ(a.lastSeen) : undefined}>{a.lastSeen ? ago(a.lastSeen, now) : "None yet"}</dd>
+        </div>
+        <div>
+          <dt>Repairs in 24 h</dt>
+          <dd>{repairs}</dd>
+        </div>
+        <div>
+          <dt>Last action</dt>
+          <dd title={last ? stampZ(last.at) : undefined}>{last ? `${last.text}, ${ago(last.at, now)}` : "None recently"}</dd>
+        </div>
+      </dl>
       <ChecksTable checks={a.checks ?? []} stale={stale} />
       {mine.length > 0 && (
         <div className="t-agentp__acts">
@@ -198,7 +164,7 @@ export function AgentDrawer({ cur, data, live, answeredAt, isAdmin, now, onClose
       open={!!cur}
       onClose={onClose}
       tone={cur?.domain}
-      title={cur && (<span className="t-row" style={{ gap: 12 }}><AgentGlyph domain={cur.domain} size={38} />{cur.name}</span>)}
+      title={cur?.name}
       head={cur && (<span className="t-row" style={{ gap: 8 }}><AgentStatePill state={cur.state} lastSeen={cur.lastSeen} /><span className="t-tag">{DOMAIN_LABEL[cur.domain]}</span></span>)}
     >
       {cur && (

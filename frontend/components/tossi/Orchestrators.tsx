@@ -33,10 +33,10 @@ const DOMAIN: Record<string, string> = { core: "Core", ran: "RAN", cloud: "Infra
 
 // what each box is called on screen and what it does, in plain words (the agents' views carry the same jobs)
 const TITLE: Record<PanelId, string> = {
-  imf: "Intent management",
-  cda: "Root cause and incidents",
+  imf: "Intents",
+  cda: "Incidents",
   so: "Service orchestration",
-  inv: "Network inventory",
+  inv: "Inventory",
   reg: "Agent registry",
   coord: "Action coordinator",
   ai: "AI gateway",
@@ -44,14 +44,13 @@ const TITLE: Record<PanelId, string> = {
   gate: "Tool gateway",
   audit: "Audit trail",
 };
-/** what a domain's MAO does, for its column in the topology */
-export const MAO_JOB = "Orchestrates the agents of its domain: collects what they find, decides which of them owns a problem, and asks the shared lock before any of them acts";
 
-function Tile({ name, value, bad, onOpen }: { name: string; value: string; bad?: boolean; onOpen: () => void }) {
+/** one figure of the MDO or of the shared services: its name, its value; it opens its panel */
+function Cell({ name, value, bad, onOpen }: { name: string; value: string; bad?: boolean; onOpen: () => void }) {
   return (
-    <button type="button" className={`t-orch__part${bad ? " is-bad" : ""}`} onClick={onOpen}>
-      <b>{name}</b>
-      <span>{value}</span>
+    <button type="button" className={`t-topo2__cell${bad ? " is-bad" : ""}`} onClick={onOpen}>
+      <span>{name}</span>
+      <b>{value}</b>
     </button>
   );
 }
@@ -75,46 +74,43 @@ const go = (href: string, text: string) => (
   </Link>
 );
 
-// the top box: the MDO and what it decides (the domains it oversees are the columns under it)
+// the top of the topology: the MDO and what it holds
 export function MdoTop({ mdo, onOpen }: { mdo: Json; onOpen: (p: PanelId) => void }) {
   const imf = mdo.intent_management_function ?? {};
   const open = Number(mdo.cross_domain_agent?.open_incidents ?? 0);
   const inv = mdo.network_inventory ?? {};
   const waiting = Number(imf.readings_pending ?? 0);
   return (
-    <section className="t-orch__box t-mdotop">
+    <section className="t-topo2__mdo">
       <header>
-        <b>Multi-Domain Orchestrator (MDO)</b>
-        <span>The top-level orchestrator. It finds the one root cause across the domains below, assigns each repair, and holds the shared change lock and AI gateway.</span>
+        <h3>Multi-Domain Orchestrator</h3>
+        <p>Finds the root cause across domains and coordinates every repair.</p>
       </header>
-      <div className="t-orch__parts t-orch__parts--4">
-        <Tile name={TITLE.imf} value={`${plural((imf.recent ?? []).length, "recent intent")}${waiting ? `, ${waiting} awaiting operator` : ""}`} onOpen={() => onOpen("imf")} />
-        <Tile name={TITLE.cda} value={open ? plural(open, "open incident") : "No open incident"} bad={open > 0} onOpen={() => onOpen("cda")} />
-        <Tile name={TITLE.so} value="gNBs matched to their core" onOpen={() => onOpen("so")} />
-        <Tile name={TITLE.inv} value={`${plural((inv.network_functions ?? []).length, "network function")}, ${plural((inv.servers ?? []).length + 1, "server")}`} onOpen={() => onOpen("inv")} />
+      <div className="t-topo2__cells">
+        <Cell name={TITLE.cda} value={open ? plural(open, "open incident") : "None open"} bad={open > 0} onOpen={() => onOpen("cda")} />
+        <Cell name={TITLE.imf} value={waiting ? `${waiting} waiting for an answer` : plural((imf.recent ?? []).length, "recent intent")} onOpen={() => onOpen("imf")} />
+        <Cell name={TITLE.inv} value={`${plural((inv.network_functions ?? []).length, "function")}, ${plural((inv.servers ?? []).length + 1, "server")}`} onOpen={() => onOpen("inv")} />
+        <Cell name={TITLE.so} value="Core deploy agent" onOpen={() => onOpen("so")} />
       </div>
     </section>
   );
 }
 
-// the strip under every column: the services every agent and every MAO share
+// the foot of the topology: what every agent shares
 export function SharedStrip({ shared, onOpen }: { shared: Json; onOpen: (p: PanelId) => void }) {
   const reg = shared.agent_registry ?? {};
   const held = Number(shared.action_coordinator?.leases ?? 0);
   const model = (shared.ai_gateway?.models ?? {}).primary as string | undefined;
   return (
-    <section className="t-orch__box t-shared">
-      <header>
-        <b>Shared services</b>
-        <span>One of each, for every agent and every MAO: a fault can cross domains.</span>
-      </header>
-      <div className="t-orch__parts t-orch__parts--6">
-        <Tile name={TITLE.coord} value={held ? `${plural(held, "repair")} holding the lock` : "Lock free"} onOpen={() => onOpen("coord")} />
-        <Tile name={TITLE.ai} value={model ?? "No model set"} bad={!model} onOpen={() => onOpen("ai")} />
-        <Tile name={TITLE.reg} value={`${reg.reporting ?? 0} of ${plural((reg.agents ?? []).length, "agent")} reporting`} onOpen={() => onOpen("reg")} />
-        <Tile name={TITLE.mgr} value={`${plural((shared.agent_manager?.instances ?? []).length, "agent")} running`} onOpen={() => onOpen("mgr")} />
-        <Tile name={TITLE.gate} value={shared.action_gateway?.enabled ? "On: every change checked" : "Off"} bad={!shared.action_gateway?.enabled} onOpen={() => onOpen("gate")} />
-        <Tile name={TITLE.audit} value={plural(Number(shared.audit_trail?.recent_changes ?? 0), "recent change")} onOpen={() => onOpen("audit")} />
+    <section className="t-topo2__shared">
+      <h3>Shared services</h3>
+      <div className="t-topo2__cells">
+        <Cell name={TITLE.coord} value={held ? `${plural(held, "repair")} running` : "No repair running"} onOpen={() => onOpen("coord")} />
+        <Cell name={TITLE.ai} value={model ?? "No model set"} bad={!model} onOpen={() => onOpen("ai")} />
+        <Cell name={TITLE.reg} value={`${reg.reporting ?? 0} of ${(reg.agents ?? []).length} reporting`} onOpen={() => onOpen("reg")} />
+        <Cell name={TITLE.mgr} value={`${plural((shared.agent_manager?.instances ?? []).length, "agent")} running`} onOpen={() => onOpen("mgr")} />
+        <Cell name={TITLE.gate} value={shared.action_gateway?.enabled ? "On" : "Off"} bad={!shared.action_gateway?.enabled} onOpen={() => onOpen("gate")} />
+        <Cell name={TITLE.audit} value={plural(Number(shared.audit_trail?.recent_changes ?? 0), "recent change")} onOpen={() => onOpen("audit")} />
       </div>
     </section>
   );

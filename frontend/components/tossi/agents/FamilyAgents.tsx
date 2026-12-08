@@ -23,24 +23,24 @@ export const FAMILY: Record<Family, { tab: string; title: string; one: string; a
     tab: "Core agents",
     title: "Core agents",
     one: "core agent",
-    about: "They watch and repair TOSSI Core: the control plane (AMF, SMF, NRF and the others) and the user plane (the UPF).",
-    none: "No core agent runs on this site. The master starts them for each TOSSI Core it watches (choose what it watches on Servers).",
+    about: "Monitor and repair TOSSI Core: the control plane and the UPF.",
+    none: "No core agents on this site. They start when a TOSSI Core is monitored (Servers).",
     links: [{ href: "/core/components", label: "Core components" }, { href: "/core/kpis", label: "Core KPIs" }],
   },
   ran: {
     tab: "RAN agents",
     title: "RAN agents",
     one: "RAN agent",
-    about: "One RAN layers agent per RAN stack: it watches and repairs the stack's CUs and DUs and every RAN layer, and each change it makes has an undo.",
-    none: "No RAN agent runs on this site. The master starts one RAN layers agent for each RAN stack it watches (choose what it watches on Servers).",
+    about: "One agent per RAN stack. It monitors and repairs the CUs, the DUs and every radio layer.",
+    none: "No RAN agents on this site. One starts for each monitored RAN stack (Servers).",
     links: [{ href: "/ran/overview", label: "RAN overview" }, { href: "/ran/kpis", label: "RAN KPIs" }],
   },
   infra: {
     tab: "Infrastructure agents",
     title: "Infrastructure agents",
     one: "infrastructure agent",
-    about: "One per server TOSSI Agents watch: its Kubernetes, network interfaces, routes and the host itself. It also carries out the host-level repairs of its server's other agents.",
-    none: "No infrastructure agent runs on this site. Each server TOSSI Agents watch gets one (Servers).",
+    about: "One agent per server. It monitors Kubernetes, networking and the host, and makes host-level repairs.",
+    none: "No infrastructure agents on this site. Each monitored server gets one (Servers).",
     links: [{ href: "/system/servers", label: "Servers" }],
   },
 };
@@ -77,7 +77,7 @@ export function FamilyAgents({ family, agents, data, live, now, isAdmin, held, o
             ? `${plural(bad, "check")} failing`
             : extra?.failing
               ? `${plural(extra.failing, "RAN layer")} ${extra.failing === 1 ? "has" : "have"} a problem`
-              : `${agents.length === 1 ? `The ${f.one} is` : `All ${agents.length} ${f.one}s are`} reporting, every check healthy`,
+              : `${agents.length === 1 ? `The ${f.one} is` : agents.length === 2 ? `Both ${f.one}s are` : `All ${agents.length} ${f.one}s are`} reporting, all checks healthy`,
     live,
   );
   const tallies: Tally[] = [
@@ -102,7 +102,6 @@ export function FamilyAgents({ family, agents, data, live, now, isAdmin, held, o
         <section id="family-asks" className="t-core-sec" aria-labelledby="family-asks-h" style={{ scrollMarginTop: 80 }}>
           <div className="t-core-sec__head">
             <h2 id="family-asks-h">Waiting for an admin</h2>
-            <p>What these agents want to do and may do only once an admin approves it.</p>
           </div>
           <div className="t-chg-req">
             {waiting.map((r) => (
@@ -123,7 +122,7 @@ export function FamilyAgents({ family, agents, data, live, now, isAdmin, held, o
       <section id="family-incidents" className="t-core-sec" aria-labelledby="family-inc-h" style={{ scrollMarginTop: 80 }}>
         <div className="t-core-sec__head">
           <h2 id="family-inc-h">Open incidents</h2>
-          <p>{incidents.length ? "What these agents are working on now, newest first." : "None: nothing these agents watch is failing."}</p>
+          {!incidents.length && <p>None.</p>}
         </div>
         {incidents.length > 0 && (
           <table className="t-alm-table">
@@ -152,8 +151,8 @@ export function FamilyAgents({ family, agents, data, live, now, isAdmin, held, o
       {held.length > 0 && (
         <section className="t-core-sec" aria-labelledby="family-lock-h">
           <div className="t-core-sec__head">
-            <h2 id="family-lock-h">Holding the shared change lock</h2>
-            <p>A repair holds the MDO&apos;s lock on what it changes, so no other agent changes it at the same time.</p>
+            <h2 id="family-lock-h">Repairs running</h2>
+            <p>Each holds the change lock on what it repairs.</p>
           </div>
           <table className="t-alm-table">
             <tbody>
