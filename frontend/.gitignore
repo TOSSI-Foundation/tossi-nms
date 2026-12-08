@@ -44,5 +44,3 @@ next-env.d.ts
 
 # binaries
 webconsole
-# the TOSSI MCX app, put in by the NMS build (Q100); never in git
-/public/mcx/
