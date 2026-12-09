@@ -12,6 +12,7 @@ import { Card, Empty, Pill, Seg, Term, AgentsOffline, ago, stamp, stampZ, useNow
 import { AgentsReading, PartBanner, actionWords, isRestart, lastKnownTitle } from "@/components/tossi/agentsUi";
 import { Icon } from "@/components/tossi/Icon";
 import { MlStale, Scroll } from "@/components/tossi/ml/MlUi";
+import { known, asWords } from "@/utils/lookup";
 
 type Who = "all" | "agent" | "user";
 type Outcome = "changed" | "noop" | "failed";
@@ -198,8 +199,8 @@ export function JournalView({ head }: { head: ReactNode }) {
                       </td>
                       <td className="t-muted t-mono">{where(j)}</td>
                       <td>
-                        <Pill tone={OUTCOME[o].tone} dot={o !== "noop"}>
-                          {o === "failed" && j.partly ? "Partly failed" : OUTCOME[o].label}
+                        <Pill tone={known(OUTCOME, o, (k) => ({ label: asWords(k), tone: "idle" as Tone })).tone} dot={o !== "noop"}>
+                          {o === "failed" && j.partly ? "Partly failed" : known(OUTCOME, o, (k) => ({ label: asWords(k), tone: "idle" as Tone })).label}
                         </Pill>
                       </td>
                       <td>

@@ -24,13 +24,15 @@ import {
   fullSelection, healthOf, notUp, ruleProblems, selection, serverLabel, sharedNotice, smoApi, whichChoice, useChoices, useFlavours, useJob, useJobs, useServers, useSmoAdmin, useSmoRefresh, useSmoStatus, useTargets, VERDICT_TEXT,
   type Choice, type Job, type Needs, type Report, type Verdict,
 } from "@/utils/smo/api";
+import { known, asWords } from "@/utils/lookup";
 
 const SUB_TAB = "Deploy the TOSSI SMO in four steps.";
 const SUB = "Install the TOSSI SMO on a Kubernetes cluster, by an agent that checks the cluster first, installs what is missing and repairs the first install automatically.";
 const VERDICT_TONE = { ready: "ok", prepare: "warn", incompatible: "danger" } as const;
 const JOB_TONE = { running: "idle", ok: "ok", failed: "danger", cancelled: "idle" } as const;
 const JOB_WORD = { running: "Running", ok: "Done", failed: "Failed", cancelled: "Cancelled" } as const;
-const ACTION_TEXT = { check: "Check", deploy: "Deploy", stop: "Stop", reinstall: "Reinstall" } as const;
+// every action the agent runs a job for (its _start(...)); one it adds later is shown as its own words
+const ACTION_TEXT: Record<string, string> = { check: "Check", deploy: "Deploy", stop: "Stop", reinstall: "Reinstall", "pms-sync": "PMS sync", "unms-deploy": "UNMS deploy", "unms-redeploy": "UNMS redeploy", "unms-destroy": "UNMS removal", "unms-password": "UNMS password" };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // the choices in groups, as the SMO is built: the Non-RT RIC components, the SMO's own services, and ONAP
@@ -183,8 +185,8 @@ function JobView({ id }: { id: string }) {
   return (
     <div className="t-stack" style={{ gap: 12 }}>
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <State tone={JOB_TONE[j.state]}>{JOB_WORD[j.state]}</State>
-        <b>{ACTION_TEXT[j.action]}</b>
+        <State tone={known(JOB_TONE, j.state, () => JOB_TONE.cancelled)}>{known(JOB_WORD, j.state, asWords)}</State>
+        <b>{known(ACTION_TEXT, j.action, asWords)}</b>
         <span className="t-faint">{`on ${addr(j.target || "host")}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
         {j.state === "running" && (
           <button
@@ -207,7 +209,7 @@ function JobView({ id }: { id: string }) {
       </div>
       <ErrLine text={err} />
       <Stepper steps={steps} />
-      <SmoTerm title={ACTION_TEXT[j.action]} state={j.state === "running" ? "running" : undefined} text={j.log ?? ""} />
+      <SmoTerm title={known(ACTION_TEXT, j.action, asWords)} state={j.state === "running" ? "running" : undefined} text={j.log ?? ""} />
     </div>
   );
 }
@@ -230,10 +232,10 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
         <tbody>
           {jobs.slice(0, 8).map((j) => (
             <tr key={j.id} className={`t-alm-row${j.id === current ? " is-open" : ""}`} onClick={() => onPick(j.id)} aria-selected={j.id === current}>
-              <td>{ACTION_TEXT[j.action]}</td>
+              <td>{known(ACTION_TEXT, j.action, asWords)}</td>
               <td className="t-mono">{addr(j.target || "host")}</td>
               <td>
-                <State tone={JOB_TONE[j.state]}>{JOB_WORD[j.state]}</State>
+                <State tone={known(JOB_TONE, j.state, () => JOB_TONE.cancelled)}>{known(JOB_WORD, j.state, asWords)}</State>
               </td>
               <td className="t-num">{dur((j.ended ?? Date.now() / 1000) - j.started)}</td>
               <td className="t-num">{stamp(j.started * 1000)}</td>
@@ -362,7 +364,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
       ? serverWhy
       : running
       ? runHere
-        ? `A ${running.action} job is running`
+        ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running`
         : `One SMO deploy at a time: the ${running.action} on ${serverLabel(running.target)} is running. Check ${where} now, and deploy it once that one has ended`
       : bad.length
         ? "This choice cannot be installed: see the rules above"
@@ -373,7 +375,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             : needsK8s
               ? `${where} has no Kubernetes: tick "Install Kubernetes" in step 3 to let the deploy install it`
               : "";
-  const reinstallWhy = !admin ? why : running ? `A ${running.action} job is running` : bad.length ? "This choice cannot be installed: see the rules above" : "";
+  const reinstallWhy = !admin ? why : running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running` : bad.length ? "This choice cannot be installed: see the rules above" : "";
 
   // the summary: what is on the chosen server, and the job
   const comps = st?.components ?? [];
@@ -382,14 +384,14 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
     h === "none" ? `No SMO on ${where} yet` : st?.stopping ? `The SMO on ${where} is stopping` : h === "starting" ? `Installing the SMO on ${where}` : h === "ok" ? `The SMO runs on ${where}` : h === "failing" ? `The SMO on ${where} is failing` : `The SMO on ${where} is up with problems`;
   const lines = [
     h === "none" ? "Choose the server, what to install, check it, then deploy." : `${st?.flavour ? `Flavour ${st.flavour}. ` : ""}${comps.length ? `${comps.length - down.length} of ${comps.length} components up.` : ""}`,
-    running ? `A ${ACTION_TEXT[running.action].toLowerCase()} job is running.` : "",
+    running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running.` : "",
   ];
   const last = list[0];
   const tallies: Tally[] = [
     { k: "server", label: "Server", n: null, text: where, means: chosen?.kind === "ours" ? "This agent's SMO is here" : chosen ? (chosen.fits ? "Can take the SMO" : "Cannot take the SMO") : "Being looked at" },
     { k: "state", label: "SMO", n: null, text: st?.stopping ? "Stopping" : HEALTH_TEXT[h], tone: h === "failing" ? "danger" : h === "partial" || h === "degraded" ? "warn" : undefined, means: h === "starting" ? `Attempt ${st?.cycle ?? 1} of ${st?.max_cycles ?? 2}` : h === "none" ? "Nothing installed" : `${comps.length - down.length} of ${comps.length} components up` },
     { k: "choice", label: "Components chosen", n: Object.values(sel).filter(Boolean).length, unit: `of ${choices.length}`, means: whichChoice(choices, sel) === "recommended" ? "The recommended choice" : whichChoice(choices, sel) === "full" ? "The full SMO" : "A custom choice" },
-    { k: "job", label: "Job", n: null, text: running ? ACTION_TEXT[running.action] : last ? JOB_WORD[last.state] : "None", tone: !running && last?.state === "failed" ? "danger" : undefined, means: running ? "Running now" : last ? `Last ${ACTION_TEXT[last.action].toLowerCase()} on ${stamp(last.started * 1000)}` : "No job yet" },
+    { k: "job", label: "Job", n: null, text: running ? known(ACTION_TEXT, running.action, asWords) : last ? known(JOB_WORD, last.state, asWords) : "None", tone: !running && last?.state === "failed" ? "danger" : undefined, means: running ? "Running now" : last ? `Last ${known(ACTION_TEXT, last.action, asWords).toLowerCase()} on ${stamp(last.started * 1000)}` : "No job yet" },
   ];
 
   return (
@@ -458,7 +460,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
               type="button"
               className="t-btn t-btn--primary"
               disabled={!admin || !!running || !!unmsWhy(unmsC)}
-              title={!admin ? why : running ? `A ${running.action} job is running` : unmsWhy(unmsC) || undefined}
+              title={!admin ? why : running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running` : unmsWhy(unmsC) || undefined}
               onClick={() => run(async () => setPicked((await smoApi<Job>("/unms/deploy", { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner, smo: here ? "" : unmsC.smo })).id))}
             >
               <Icon.play size={15} /> Deploy UNMS
@@ -493,7 +495,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             label="Stop the SMO"
             className="t-btn t-btn--stop"
             disabled={!admin || h === "none" || !!running}
-            title={!admin ? why : h === "none" ? `No SMO is deployed on ${where}` : running ? `A ${running.action} job is running` : undefined}
+            title={!admin ? why : h === "none" ? `No SMO is deployed on ${where}` : running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running` : undefined}
             question={`Remove the SMO from ${where}?`}
             detail="Runs the TOSSI SMO&apos;s uninstall scripts: the SMO components of the onap, nonrtric and smo namespaces are removed, and the SMO's own volumes with them. Anything that uses them stops. Kubernetes is not removed."
             yes="Yes, remove it"

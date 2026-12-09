@@ -10,6 +10,7 @@ import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ago, stampZ } from "@/components/tossi/ui";
 import { agentsPost } from "@/utils/agents/live";
 import type { ApprovalRequest } from "@/utils/agents/types";
+import { known, asWords } from "@/utils/lookup";
 
 // what an admin gives with a request: a SIM's IMSI, K and OPc (K and OPc are on the SIM vendor's card data). They go
 // to the agent with Approve and are kept nowhere: not in this page's data, not in the browser
@@ -21,10 +22,10 @@ const FIELDS: Record<string, { label: string; ok: RegExp; hint: string }> = {
 
 /** One request waiting for an admin: what it asks, then Approve (with what it needs) or Decline */
 export function AgentRequest({ r, windowMin, now, isAdmin, onDone }: { r: ApprovalRequest; windowMin: number | null; now: number; isAdmin: boolean; onDone: (text: string) => void }) {
-  const needs = (r.needs ?? []).filter((n) => FIELDS[n]);
+  const needs = (r.needs ?? []).filter((n) => known(FIELDS, n, (k) => ({ label: asWords(k), ok: /\S/, hint: "" })));
   const [vals, setVals] = useState<Record<string, string>>(() => (r.args?.imsi ? { imsi: String(r.args.imsi) } : {}) as Record<string, string>);
   const [busy, setBusy] = useState(false);
-  const missing = needs.filter((n) => !FIELDS[n].ok.test((vals[n] ?? "").trim()));
+  const missing = needs.filter((n) => !known(FIELDS, n, (k) => ({ label: asWords(k), ok: /\S/, hint: "" })).ok.test((vals[n] ?? "").trim()));
   const what = r.request.replace(/^./, (x) => x.toUpperCase());
   const send = async (op: "execute" | "reject") => {
     setBusy(true);
@@ -47,11 +48,11 @@ export function AgentRequest({ r, windowMin, now, isAdmin, onDone }: { r: Approv
         <div className="t-chg-wait__fields">
           {needs.map((n) => (
             <label key={n}>
-              <span>{FIELDS[n].label}</span>
+              <span>{known(FIELDS, n, (k) => ({ label: asWords(k), ok: /\S/, hint: "" })).label}</span>
               <input
                 className="t-input t-mono"
                 value={vals[n] ?? ""}
-                placeholder={FIELDS[n].hint}
+                placeholder={known(FIELDS, n, (k) => ({ label: asWords(k), ok: /\S/, hint: "" })).hint}
                 autoComplete="off"
                 spellCheck={false}
                 disabled={!isAdmin || busy}
@@ -67,7 +68,7 @@ export function AgentRequest({ r, windowMin, now, isAdmin, onDone }: { r: Approv
           className="t-btn t-btn--sm t-btn--primary"
           danger={false}
           disabled={!isAdmin || busy || missing.length > 0}
-          title={!isAdmin ? "Only admins can decide requests" : missing.length ? `Fill in ${missing.map((n) => FIELDS[n].label).join(", ")}` : undefined}
+          title={!isAdmin ? "Only admins can decide requests" : missing.length ? `Fill in ${missing.map((n) => known(FIELDS, n, (k) => ({ label: asWords(k), ok: /\S/, hint: "" })).label).join(", ")}` : undefined}
           question={`Approve: ${r.request}?`}
           detail={`The ${r.agent} carries it out now.`}
           yes="Approve"

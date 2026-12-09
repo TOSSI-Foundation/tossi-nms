@@ -1860,7 +1860,7 @@ function DeployView() {
                   ))}
                 </div>
                 <div className="t-choices">
-                  {o.upf_modes.filter((m) => UPF_TYPE_MODES[req.upf.type].includes(m.mode)).map((m) => {
+                  {o.upf_modes.filter((m) => (UPF_TYPE_MODES[req.upf.type] ?? []).includes(m.mode)).map((m) => {
                     const v = check?.upf_modes?.[m.mode]?.verdict;
                     return (
                       <button key={m.mode} className={`t-choice t-choice--rich${req.upf.mode === m.mode ? " is-on" : ""}`} aria-pressed={req.upf.mode === m.mode}

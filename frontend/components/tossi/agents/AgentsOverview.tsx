@@ -143,7 +143,7 @@ function Topology({ here, mdo, shared, onPanel, onAgent, onTab }: {
             const list = here.filter((a) => a.domain === c.domain);
             const count = c.family === "smo" ? smo.length : list.length;
             const bad = c.family === "smo" ? smo.filter(memberBad).length : list.filter((a) => agentIssue(a)[0] !== "ok").length;
-            const tab = c.family === "smo" ? "SMO agents" : FAMILY[c.family].tab;
+            const tab = c.family === "smo" ? "SMO agents" : (FAMILY[c.family]?.tab ?? c.family);
             return (
               <div key={c.family} className="t-topo2__col">
                 <button type="button" className="t-topo2__colhead" onClick={() => onTab(c.family)} title={`Open ${tab}`}>

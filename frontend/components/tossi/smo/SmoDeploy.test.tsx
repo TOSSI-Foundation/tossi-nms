@@ -5,7 +5,7 @@
 // and the chosen one can take the SMO.
 import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { Choice, ServerLook, Servers, Status } from "@/utils/smo/model";
+import type { Choice, Job, ServerLook, Servers, Status } from "@/utils/smo/model";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/smo/deploy" }));
 jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
@@ -46,5 +46,29 @@ describe("SMO Deploy button", () => {
   });
   it("is on once the chosen server is listed and fits", () => {
     expect(deployButton({ selected: "host", servers: [look({})] })).not.toContain('disabled=""');
+  });
+});
+
+// operator 2026-12-09: the page stopped ("A[eV.action] is undefined") while the agent ran a "unms-deploy" job. Every job the
+// agent runs must render, and one it adds later (a name this page has never heard of) must render as its own words.
+function withJob(action: string): string {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const job: Job = { id: "j1", action, flavour: "", target: "host", user: "admin", state: "running", rc: null, started: 1000, ended: null, steps: [{ label: "Start", state: "current" }], log: "", offset: 0 };
+  qc.setQueryData(["smo", "flavours"], { flavours: [], needs: { cpu: 20, mem_gb: 64, disk_gb: 100, k8s: "1.30", helm_min: "3.12.0", helm_max: "4.0.0" } });
+  qc.setQueryData(["smo", "components"], { components: CHOICES });
+  qc.setQueryData(["smo", "targets"], { targets: ["host"], selected: "host" });
+  qc.setQueryData(["smo", "servers"], { selected: "host", servers: [look({})] });
+  qc.setQueryData(["smo", "status", "host"], IDLE);
+  qc.setQueryData(["smo", "jobs"], [job]);
+  qc.setQueryData(["smo", "job", "j1"], job);
+  return renderToString(<QueryClientProvider client={qc}><SmoDeploy /></QueryClientProvider>);
+}
+
+describe("SMO Deploy with a running job the page has no word for", () => {
+  it.each([["unms-deploy", "unms deploy"], ["unms-destroy", "unms removal"], ["pms-sync", "pms sync"]])("renders a running %s job", (action, words) => {
+    expect(withJob(action).toLowerCase()).toContain(`a ${words} job is running.`);
+  });
+  it("renders an action no version of the page knows, as its own words", () => {
+    expect(withJob("brand-new_thing").toLowerCase()).toContain("a brand new thing job is running.");
   });
 });

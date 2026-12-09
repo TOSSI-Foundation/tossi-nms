@@ -7,14 +7,15 @@ import Link from "next/link";
 import { useAgents } from "@/utils/agents/hooks";
 import { SEVERITIES, SEVERITY_LABEL, SEVERITY_MEANS, useAlarms, type AlarmSeverity } from "@/utils/alarms";
 import { Icon } from "./Icon";
+import { known, asWords } from "@/utils/lookup";
 
 // An X.733 severity reads by its word and its own colour, never by colour alone: critical solid red, major red,
 // minor amber, warning blue. The top bar's alarm summary, the sidebar and the Alarms page use the same.
 export function SevBadge({ s, n, title }: { s: AlarmSeverity; n?: number; title?: string }) {
   return (
-    <span className={`t-sev is-${s}`} title={title ?? `${SEVERITY_LABEL[s]}: ${SEVERITY_MEANS[s].toLowerCase()}`}>
+    <span className={`t-sev is-${s}`} title={title ?? `${known(SEVERITY_LABEL, s, asWords)}: ${known(SEVERITY_MEANS, s, () => "").toLowerCase()}`}>
       {n !== undefined && <b>{n}</b>}
-      {SEVERITY_LABEL[s]}
+      {known(SEVERITY_LABEL, s, asWords)}
     </span>
   );
 }
@@ -41,7 +42,7 @@ export function AlarmBar() {
   const shown = SEVERITIES.filter((s) => count[s] > 0);
   const missing = unheard.length ? `; ${unheard.join(" and ")}` : "";
   const text = shown.length
-    ? `${shown.map((s) => `${count[s]} ${SEVERITY_LABEL[s].toLowerCase()}`).join(", ")}${missing}`
+    ? `${shown.map((s) => `${count[s]} ${known(SEVERITY_LABEL, s, asWords).toLowerCase()}`).join(", ")}${missing}`
     : quiet
       ? "no active alarms"
       : reading

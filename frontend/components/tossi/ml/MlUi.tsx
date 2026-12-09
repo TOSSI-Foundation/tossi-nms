@@ -16,6 +16,7 @@ import type { AgentsSnapshot } from "@/utils/agents/types";
 import { AgentsOffline, Card, CardHead, Empty, Pill, ago, clock, isUtc, stamp, stampZ, useNow, type Tone } from "../ui";
 import { AgentGlyph } from "../agentsUi";
 import { Icon, type IconName } from "../Icon";
+import { known, asWords } from "@/utils/lookup";
 
 // ------------------------------------------------------------------ formatting
 
@@ -104,7 +105,7 @@ const STATUS: Record<RunStatus, { label: string; tone: Tone; icon?: PillIcon }> 
   failed: { label: "Failed", tone: "danger" },
   cancelled: { label: "Cancelled", tone: "idle", icon: Stopped },
 };
-export const runStatusLabel = (s: RunStatus) => STATUS[s].label;
+export const runStatusLabel = (s: RunStatus) => known(STATUS, s, (k) => ({ label: asWords(k), tone: "idle" as Tone })).label;
 
 export function RunStatusPill({ status }: { status: RunStatus }) {
   const s = STATUS[status];

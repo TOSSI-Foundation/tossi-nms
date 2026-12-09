@@ -1044,7 +1044,7 @@ export default function OverviewPage() {
       tier: need === "" ? 6 : 4,
       at: oldest,
       id: top.id,
-      pill: { tone: need === "" ? "idle" : "rose", text: NEEDS_UI[need].pill },
+      pill: { tone: need === "" ? "idle" : "rose", text: (NEEDS_UI[need]?.pill ?? need) },
       title: g.title,
       ctx: [
         one ? <span key="id" className="t-mono">Change {top.id}</span> : `${g.list.length} change requests`,
