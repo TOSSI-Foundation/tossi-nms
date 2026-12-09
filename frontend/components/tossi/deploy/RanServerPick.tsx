@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 import { ranApi } from "@/utils/ran/api";
+import { notConnected, useDeployTargets } from "@/utils/ran/reach";
 
 type Targets = { targets: string[]; selected: string };
 const label = (t: string) => (t === "host" ? "this server" : t);
@@ -20,6 +21,7 @@ export function RanServerPick() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const q = useQuery<Targets, Error>({ queryKey: ["ran", "targets"], queryFn: () => ranApi<Targets>("/api/deploy/targets"), retry: false, refetchInterval: 30000 });
+  const deploy = useDeployTargets().data;
   if (q.isError) return <div className="t-banner t-banner--warn" style={{ marginBottom: 16 }}>Where TOSSI RAN deploys could not be read ({q.error.message}).</div>;
   if (!q.data) return null;
   const { targets, selected } = q.data;
@@ -42,8 +44,8 @@ export function RanServerPick() {
         {isAdmin ? (
           <select className="t-input" style={{ width: 260, maxWidth: "100%", flex: "0 0 auto" }} value={selected} disabled={busy} onChange={(e) => pick(e.target.value)} aria-label="The server TOSSI RAN deploys on">
             {targets.map((t) => (
-              <option key={t} value={t}>
-                {label(t)}
+              <option key={t} value={t} disabled={!!notConnected(t, deploy) && t !== selected}>
+                {notConnected(t, deploy) ? `${label(t)} (${notConnected(t, deploy).toLowerCase()})` : label(t)}
               </option>
             ))}
           </select>

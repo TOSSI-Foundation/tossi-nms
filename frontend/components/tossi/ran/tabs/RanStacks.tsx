@@ -8,6 +8,7 @@ import { RadioBox } from "@/components/tossi/ran/RadioBox";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getDeployProgress, getLinkPrepare, getLinks, getTargets, installKubernetes, runLinkPrepare, type DeployStatus } from "@/utils/deploy";
+import { notConnected } from "@/utils/ran/reach";
 import { Card, CardHead, Drawer, dur as duration, Empty, Field, PageHead, Pill, Seg, useNow, type Tone } from "@/components/tossi/ui";
 import { Icon } from "@/components/tossi/Icon";
 import { useAgents } from "@/utils/agents/hooks";
@@ -1174,7 +1175,7 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
         <span className="t-ranserver__part">{part.toUpperCase()} on</span>
         <span className="t-ranserver__pills" role="group" aria-label={`${part.toUpperCase()} server`}>
           {servers.map((c) => (
-            <button key={c} type="button" className={`t-ranserver__pill${v.placement[part] === c ? " is-on" : ""}`} aria-pressed={v.placement[part] === c} disabled={off} title={hint} onClick={() => void put({ [part]: c })}>
+            <button key={c} type="button" className={`t-ranserver__pill${v.placement[part] === c ? " is-on" : ""}`} aria-pressed={v.placement[part] === c} disabled={off || !!notConnected(c, dq.data)} title={notConnected(c, dq.data) || hint} onClick={() => void put({ [part]: c })}>
               {label(c)}
             </button>
           ))}
@@ -1189,16 +1190,19 @@ function RanServer({ stack, stacks, admin, why, onSaved, isac = false, pending, 
       </div>
       <div className="t-core-sec__body" style={{ display: "grid", gap: 14 }}>
         <div className="t-choices">
-          {servers.map((c) => (
-            <button key={c} type="button" className={`t-choice${c === current ? " is-on" : ""}`} disabled={off} title={hint} onClick={() => void pick(c)}>
-              <b className="t-ranserver__name">
-                <Icon.servers size={16} />
-                {label(c)}
-              </b>
-              {c === "host" && address(c) ? <span className="t-mono">{address(c)}</span> : <span>{c === "host" ? "TOSSI runs here" : "Managed server"}</span>}
-              <span>{runs(c)}</span>
-            </button>
-          ))}
+          {servers.map((c) => {
+            const away = notConnected(c, dq.data);
+            return (
+              <button key={c} type="button" className={`t-choice${c === current ? " is-on" : ""}`} disabled={off || !!away} title={away || hint} onClick={() => void pick(c)}>
+                <b className="t-ranserver__name">
+                  <Icon.servers size={16} />
+                  {label(c)}
+                </b>
+                {c === "host" && address(c) ? <span className="t-mono">{address(c)}</span> : <span>{c === "host" ? "TOSSI runs here" : "Managed server"}</span>}
+                <span>{away || runs(c)}</span>
+              </button>
+            );
+          })}
           {others.map((t) => {
             const a = access(t.name);
             const bare = !!a?.install;
