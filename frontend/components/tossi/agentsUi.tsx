@@ -8,6 +8,7 @@ import { SevBadge } from "./Severity";
 import { Icon } from "./Icon";
 import { Card, Pill, ago, stampZ, type Bar, type Tone } from "./ui";
 import { State } from "./Summary";
+import { known, asWords } from "@/utils/lookup";
 
 // a pill's tone as a state's dot: green, amber, red, or grey for what is on its way or done with
 const dotOf = (t: Tone): "ok" | "warn" | "danger" | "idle" => (t === "ok" ? "ok" : t === "danger" ? "danger" : t === "warn" || t === "rose" ? "warn" : "idle");
@@ -113,9 +114,9 @@ export const CHANGE_MEANS: Record<ChangeStatus, string> = {
   replaced: "A newer change took its place.",
 };
 /** a change's status in its pill's words, for a page that names it in text (Find) */
-export const changeWord = (status: ChangeStatus) => CHANGE[status].label;
+export const changeWord = (status: ChangeStatus) => known(CHANGE, status, (k) => ({ label: asWords(k), tone: "idle" as Tone })).label;
 export function ChangePill({ status }: { status: ChangeStatus }) {
-  const s = CHANGE[status];
+  const s = known(CHANGE, status, (k) => ({ label: asWords(k), tone: "idle" as Tone }));
   return (
     <span className="t-sevtag" title={CHANGE_MEANS[status]}>
       <State tone={dotOf(s.tone)}>{s.label}</State>

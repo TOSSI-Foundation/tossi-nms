@@ -28,13 +28,15 @@ import {
   RAN_RULE, VERDICT_TEXT, healthOf, notUp, orderChecks, ricApi, serverLabel, sharedNotice, useFlavours, useJob, useJobs, useRicAdmin, useRicRefresh, useRicStatus, useServers, useTargets,
   type Job, type Needs, type Report, type ServerLook, type Verdict,
 } from "@/utils/ric/api";
+import { known, asWords } from "@/utils/lookup";
 
 const SUB = "Install the TOSSI Near-RT RIC on a server, by an agent that checks the server first, installs what is missing and repairs the first install automatically.";
 const SUB_TAB = "Deploy the Near-RT RIC in four steps.";
 const VERDICT_TONE = { ready: "ok", prepare: "warn", incompatible: "danger" } as const;
 const JOB_TONE = { running: "idle", ok: "ok", failed: "danger", cancelled: "idle" } as const;
 const JOB_WORD = { running: "Running", ok: "Done", failed: "Failed", cancelled: "Cancelled" } as const;
-const ACTION_TEXT = { check: "Check", deploy: "Deploy", stop: "Stop", reinstall: "Reinstall" } as const;
+// every action the agent runs a job for (its _start(...)); one it adds later is shown as its own words
+const ACTION_TEXT: Record<string, string> = { check: "Check", deploy: "Deploy", stop: "Stop", reinstall: "Reinstall", "xapp-install": "xApp install", "xapp-config": "xApp settings", "xapp-remove": "xApp removal" };
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** Why the RIC cannot be deployed on a server of this kind, in words, or "" when the agent may try (it decides at the check). */
@@ -168,8 +170,8 @@ function JobView({ id }: { id: string }) {
   return (
     <div className="t-stack" style={{ gap: 12 }}>
       <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <State tone={JOB_TONE[j.state]}>{JOB_WORD[j.state]}</State>
-        <b>{ACTION_TEXT[j.action]}</b>
+        <State tone={known(JOB_TONE, j.state, () => JOB_TONE.cancelled)}>{known(JOB_WORD, j.state, asWords)}</State>
+        <b>{known(ACTION_TEXT, j.action, asWords)}</b>
         <span className="t-faint">{`on ${addr(j.target || "host")}, ${dur((j.ended ?? Date.now() / 1000) - j.started)}`}</span>
         {j.state === "running" && (
           <button
@@ -192,7 +194,7 @@ function JobView({ id }: { id: string }) {
       </div>
       <ErrLine text={err} />
       <Stepper steps={steps} />
-      <RicTerm title={ACTION_TEXT[j.action]} state={j.state === "running" ? "running" : undefined} text={j.log ?? ""} />
+      <RicTerm title={known(ACTION_TEXT, j.action, asWords)} state={j.state === "running" ? "running" : undefined} text={j.log ?? ""} />
     </div>
   );
 }
@@ -215,10 +217,10 @@ function PastJobs({ jobs, current, onPick }: { jobs: Job[]; current: string; onP
         <tbody>
           {jobs.slice(0, 8).map((j) => (
             <tr key={j.id} className={`t-alm-row${j.id === current ? " is-open" : ""}`} onClick={() => onPick(j.id)} aria-selected={j.id === current}>
-              <td>{ACTION_TEXT[j.action]}</td>
+              <td>{known(ACTION_TEXT, j.action, asWords)}</td>
               <td className="t-mono">{addr(j.target || "host")}</td>
               <td>
-                <State tone={JOB_TONE[j.state]}>{JOB_WORD[j.state]}</State>
+                <State tone={known(JOB_TONE, j.state, () => JOB_TONE.cancelled)}>{known(JOB_WORD, j.state, asWords)}</State>
               </td>
               <td className="t-num">{dur((j.ended ?? Date.now() / 1000) - j.started)}</td>
               <td className="t-num">{stamp(j.started * 1000)}</td>
@@ -323,7 +325,7 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
   const deployWhy = !admin
     ? why
     : running
-      ? `A ${running.action} job is running`
+      ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running`
       : sw
         ? sw
         : h === "starting"
@@ -333,8 +335,8 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             : needsK8s
               ? `${where} has no Kubernetes: tick "Install Kubernetes" in step 3 to let the deploy install it`
               : "";
-  const reinstallWhy = !admin ? why : running ? `A ${running.action} job is running` : "";
-  const keepWhy = !admin ? why : running ? `A ${running.action} job is running` : "";
+  const reinstallWhy = !admin ? why : running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running` : "";
+  const keepWhy = !admin ? why : running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running` : "";
 
   // the summary: what is on the chosen server, and the job
   const comps = st?.components ?? [];
@@ -343,14 +345,14 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
     h === "none" ? `No Near-RT RIC on ${where} yet` : st?.stopping ? `The Near-RT RIC on ${where} is stopping` : h === "starting" ? `Installing the Near-RT RIC on ${where}` : h === "ok" ? `The Near-RT RIC runs on ${where}` : h === "failing" ? `The Near-RT RIC on ${where} is failing` : `The Near-RT RIC on ${where} is up with problems`;
   const lines = [
     h === "none" ? "Choose the server, check it, then deploy." : `${st?.release ? `Release ${st.release}. ` : ""}${comps.length ? `${comps.length - down.length} of ${comps.length} components up.` : ""}`,
-    running ? `A ${ACTION_TEXT[running.action].toLowerCase()} job is running.` : "",
+    running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running.` : "",
   ];
   const last = list[0];
   const tallies: Tally[] = [
     { k: "server", label: "Server", n: null, text: where, means: chosen?.kind === "ours" ? "This agent's RIC is here" : chosen ? (chosen.fits ? "Can take the RIC" : "Cannot take the RIC") : "Being looked at" },
     { k: "state", label: "Near-RT RIC", n: null, text: st?.stopping ? "Stopping" : HEALTH_TEXT[h], tone: h === "failing" ? "danger" : h === "partial" || h === "degraded" ? "warn" : undefined, means: h === "starting" ? `Attempt ${st?.cycle ?? 1} of ${st?.max_cycles ?? 2}` : h === "none" ? "Nothing installed" : `${comps.length - down.length} of ${comps.length} components up` },
     { k: "a1", label: "A1 for the SMO", n: null, text: st?.registration ? (st.registration.available ? "Available" : "Not available") : "—", tone: st?.registration && !st.registration.available ? "warn" : undefined, means: st?.registration ? `Registered as ${st.registration.name}` : "Registered once deployed" },
-    { k: "job", label: "Job", n: null, text: running ? ACTION_TEXT[running.action] : last ? JOB_WORD[last.state] : "None", tone: !running && last?.state === "failed" ? "danger" : undefined, means: running ? "Running now" : last ? `Last ${ACTION_TEXT[last.action].toLowerCase()} on ${stamp(last.started * 1000)}` : "No job yet" },
+    { k: "job", label: "Job", n: null, text: running ? known(ACTION_TEXT, running.action, asWords) : last ? known(JOB_WORD, last.state, asWords) : "None", tone: !running && last?.state === "failed" ? "danger" : undefined, means: running ? "Running now" : last ? `Last ${known(ACTION_TEXT, last.action, asWords).toLowerCase()} on ${stamp(last.started * 1000)}` : "No job yet" },
   ];
 
   return (
@@ -479,7 +481,7 @@ function RicDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             label="Stop the RIC"
             className="t-btn t-btn--stop"
             disabled={!admin || h === "none" || !!running}
-            title={!admin ? why : h === "none" ? `No RIC of this agent is deployed on ${where}` : running ? `A ${running.action} job is running` : undefined}
+            title={!admin ? why : h === "none" ? `No RIC of this agent is deployed on ${where}` : running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running` : undefined}
             question={`Remove the RIC from ${where}?`}
             detail="Removes the RIC's Helm releases (r4-*) and its namespaces ricplt, ricinfra and ricxapp, its two volumes (pv-ricplt-*), its ingress class and the folders it made under /mnt (only on a node of that cluster). Nothing of the SMO or anything else is touched: other namespaces, volumes, the Kong CRDs and the class kong stay. Kubernetes is not removed."
             yes="Yes, remove it"

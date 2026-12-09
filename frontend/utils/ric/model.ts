@@ -107,7 +107,7 @@ export type Status = {
 export type StepState = "done" | "current" | "todo" | "failed";
 export type Job = {
   id: string;
-  action: "check" | "deploy" | "stop" | "reinstall";
+  action: string;          // check, deploy, stop, reinstall, and the agent's other jobs (UNMS, xApps, PMS sync...)
   flavour: string;
   target: string;
   user: string;

@@ -1659,7 +1659,7 @@ function imagesOf(p: Path): [string, string][] {
     ["DU L2", `tossi-ran-${r}-du-fapi`],
     ...(p.l1 === "tossi"
       ? each("L1", `tossi-ran-${r}-l1-fapi`, p.l1_accel)
-      : [["L1", `${L1S[p.l1].label} L1 (not a TOSSI image)`] as [string, string]]),
+      : [["L1", `${(L1S[p.l1]?.label ?? p.l1)} L1 (not a TOSSI image)`] as [string, string]]),
   ];
 }
 
@@ -1732,7 +1732,7 @@ const AI_REFS: Record<Ai, [string, string][]> = {
 };
 const refsOf = (p: Path) => [
   ...((p.ntn
-    ? NTNS[p.ntn].configs
+    ? (NTNS[p.ntn]?.configs ?? [])
     : REFS[
         `${p.radio}/${p.arch}/${p.option}${p.option === "fapi" ? `/${p.l1}` : ""}`
       ]) ?? []),
@@ -1859,7 +1859,7 @@ const PATHS: Row[] = (Object.keys(TREE) as Radio[]).flatMap((radio) =>
           }))
         : option !== "fapi"
           ? [{ radio, arch, option }]
-          : TREE[radio].l1.flatMap<Row>((l1) =>
+          : (TREE[radio]?.l1 ?? []).flatMap<Row>((l1) =>
               l1 === "tossi"
                 ? L1_ACCELS.map((l1_accel) => ({
                     radio,

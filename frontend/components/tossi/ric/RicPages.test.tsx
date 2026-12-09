@@ -291,3 +291,11 @@ describe("E2 nodes", () => {
     expect(t).not.toContain("001-001/00019b");
   });
 });
+
+// operator 2026-12-09: an agent job the page had no word for stopped the page. The RIC agent runs xApp jobs too.
+describe("Deploy with an xApp job or an unknown job running", () => {
+  it.each([["xapp-install", "xapp install"], ["xapp-remove", "xapp removal"], ["made-up-later", "made up later"]])("renders a running %s job", (action, words) => {
+    const t = text(page(<RicDeploy />, { jobs: [{ ...JOB, action, state: "running", rc: null, ended: null }] })).toLowerCase();
+    expect(t).toContain(`a ${words} job is running.`);
+  });
+});

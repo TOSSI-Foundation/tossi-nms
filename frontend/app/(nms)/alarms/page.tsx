@@ -25,6 +25,7 @@ import {
   type NmsAlarm,
 } from "@/utils/alarms";
 import { useAgents } from "@/utils/agents/hooks";
+import { known, asWords } from "@/utils/lookup";
 
 // Alarms: every fault in the network, from every source, in one list. The page a NOC keeps open: what is wrong, how
 // bad, where, since when, who is on it, and the page that acts on it. utils/alarms.ts says where each row comes from.
@@ -126,7 +127,7 @@ function download(rows: NmsAlarm[]) {
   ];
   const body = rows.map((a) => [
     SEVERITY_LABEL[a.severity],
-    STATE[a.state].text,
+    known(STATE, a.state, (k) => ({ text: asWords(k), slug: k, means: "" })).text,
     a.problem,
     a.object,
     a.domain,
@@ -151,9 +152,9 @@ function sourceState(s: AlarmSource, noLink: boolean) {
   if (s.token && (s.state === "none" || s.state === "lost"))
     return {
       text: s.state === "lost" ? "access token rejected" : "needs an access token",
-      tone: SOURCE_STATE[s.state].tone,
+      tone: known(SOURCE_STATE, s.state, (k) => ({ text: asWords(k), tone: "idle" })).tone,
     };
-  return SOURCE_STATE[s.state];
+  return known(SOURCE_STATE, s.state, (k) => ({ text: asWords(k), tone: "idle" }));
 }
 
 /** The network's alarm state in a sentence, the sources behind it, and the severity tallies that filter the list. */
@@ -371,11 +372,11 @@ function AlarmsView() {
   const match = (a: NmsAlarm, except?: Key) =>
     (except === "sev" || sev === "all" || a.severity === sev) &&
     (except === "dom" || dom === "all" || a.domain === dom) &&
-    (except === "h" || hSlug === "all" || STATE[a.state].slug === hSlug) &&
+    (except === "h" || hSlug === "all" || known(STATE, a.state, (k) => ({ text: asWords(k), slug: k, means: "" })).slug === hSlug) &&
     (except === "by" || by === "all" || a.reporter === by) &&
     (except === "text" ||
       !words ||
-      `${a.problem} ${a.object} ${commas(a.object)} ${a.reporter} ${a.domain} ${STATE[a.state].text}`.toLowerCase().includes(words));
+      `${a.problem} ${a.object} ${commas(a.object)} ${a.reporter} ${a.domain} ${known(STATE, a.state, (k) => ({ text: asWords(k), slug: k, means: "" })).text}`.toLowerCase().includes(words));
   const shown = base.filter((a) => match(a));
   const order = (xs: NmsAlarm[]) =>
     sort === "newest" ? [...xs].sort((a, b) => (b.raised ?? 0) - (a.raised ?? 0) || RANK[a.severity] - RANK[b.severity]) : xs; // useAlarms gives worst first, then newest
@@ -406,7 +407,7 @@ function AlarmsView() {
   const row = (a: NmsAlarm) => {
     const isOpen = open === a.key;
     const id = `alm-${a.key}`;
-    const st = STATE[a.state];
+    const st = known(STATE, a.state, (k) => ({ text: asWords(k), slug: k, means: "" }));
     const cleared = a.state === "cleared";
     const path = a.href.split("?")[0];
     return (
