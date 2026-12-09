@@ -8,6 +8,7 @@ import { Empty, PageHead, Seg, Term } from "@/components/tossi/ui";
 import { State, Summary, type Tally } from "@/components/tossi/Summary";
 import { RanProblem } from "@/components/tossi/ran/RanGate";
 import { agoS, hex, mbps, ranApi, useRanPoll, useRanRefresh, type Ue } from "@/utils/ran/api";
+import { notConnected, useDeployTargets } from "@/utils/ran/reach";
 import { Check, useDebounced, useStickToBottom } from "./shared";
 import { useRanAdmin } from "../tabs/RanTab";
 import { DeployAgentCard } from "../tabs/RanDeployAgent";
@@ -350,6 +351,7 @@ function UeConfig({ admin, why, onErr }: { admin: boolean; why: string; onErr: (
   const cq = useRanPoll<UeCfg>("/api/deploy/ues/config", 15000);
   // Q195: where the UEs run (the RAN deploy agent's server: its gNB's) and whether they run (to remove them here too)
   const tq = useRanPoll<{ targets?: string[]; selected?: string }>("/api/deploy/targets", 30000);
+  const deploy = useDeployTargets().data;
   const where = tq.data?.selected;
   const live = useRanPoll<{ deployed?: boolean }>("/api/deploy/ues", 10000).data?.deployed;
   // what the operator changed here: absent = as saved, "" = back to the default
@@ -455,8 +457,8 @@ function UeConfig({ admin, why, onErr }: { admin: boolean; why: string; onErr: (
                 >
                   {!where && <option value="">Not set</option>}
                   {servers.map((x) => (
-                    <option key={x} value={x}>
-                      {serverLabel(x)}
+                    <option key={x} value={x} disabled={!!notConnected(x, deploy) && x !== where}>
+                      {notConnected(x, deploy) ? `${serverLabel(x)} (${notConnected(x, deploy).toLowerCase()})` : serverLabel(x)}
                     </option>
                   ))}
                 </select>
