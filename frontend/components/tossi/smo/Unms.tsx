@@ -19,12 +19,13 @@ import { hereLink } from "@/utils/smo/model";
 // smo: the server whose SMO UNMS manages when it is not this one ("" = the SMO here, or the one deployed with it)
 export type UnmsChoice = { on: boolean; aif: boolean; password: string; owner: string; smo: string };
 export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: true, password: "", owner: "", smo: "" };
-const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+// any name (admin, ops.team@example.org): the deploy agent writes it into a sed command and a YAML line
+const OWNER_OK = /^[A-Za-z0-9][A-Za-z0-9._%+@-]{0,253}$/;
 // empty owner: the deploy agent uses its default identity (AIF still records an owner for every agent)
 export const DEFAULT_OWNER = "unms-operator@tossi.local";
 export const unmsWhy = (c: UnmsChoice) =>
   !c.on ? "" : c.password.length < 8 ? "UNMS needs an admin password of 8 characters or more"
-    : c.aif && c.owner && !EMAIL.test(c.owner) ? "The agents' owner must be an email address (or leave it empty)" : "";
+    : c.aif && c.owner && !OWNER_OK.test(c.owner) ? "The agents' owner may only use letters, digits and . _ % + @ - (or leave it empty)" : "";
 
 type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; aif_total?: number; host_ips?: string[]; image?: string; why?: string };
 
@@ -41,10 +42,10 @@ export function UnmsFields({ c, set, disabled, off = false, current = false }: {
       </label>
       {!off && c.aif && (
         <label className="t-optbox__field">
-          <span>Owner of UNMS&apos;s agents <span className="t-faint">(optional; an email AIF records as the person they act for)</span></span>
-          <input type="email" name="unms-agents-owner" autoComplete="off" data-lpignore="true" data-1p-ignore className="t-input"
+          <span>Owner of UNMS&apos;s agents <span className="t-faint">(optional; the name or email AIF records as the person they act for)</span></span>
+          <input type="text" name="unms-agents-owner" autoComplete="one-time-code" data-lpignore="true" data-1p-ignore className="t-input"
             placeholder={DEFAULT_OWNER} value={c.owner} disabled={disabled} onChange={(e) => set({ ...c, owner: e.target.value })} />
-          <ErrLine text={c.owner && !EMAIL.test(c.owner) ? `"${c.owner}" is not an email address: correct it or leave it empty` : ""} />
+          <ErrLine text={c.owner && !OWNER_OK.test(c.owner) ? `"${c.owner}" has a character the owner cannot use: only letters, digits and . _ % + @ -` : ""} />
         </label>
       )}
       {!off && <label className="t-optbox__field">
