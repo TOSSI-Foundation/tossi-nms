@@ -150,7 +150,7 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
         )}
         <div>
           <dt>AIF</dt>
-          <dd>{!st.aif ? "Off" : st.aif_total ? `On, ${st.aif_containers ?? 0} of ${st.aif_total} containers running` : "On"}</dd>
+          <dd>{!st.aif ? "Off" : st.aif_total ? `On, ${st.aif_containers ?? 0} of ${st.aif_total} pods running` : "On"}</dd>
         </div>
       </dl>
       <div className="t-core-sec__body t-smo-stepbody">
@@ -159,7 +159,7 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
           sure ? (
             <div className="t-stack" style={{ gap: 8 }}>
               <label className="t-row" style={{ gap: 8 }}>
-                <input type="checkbox" checked={aifToo} onChange={(e) => setAifToo(e.target.checked)} /> Remove AIF too (its containers, volumes and Fabric network)
+                <input type="checkbox" checked={aifToo} onChange={(e) => setAifToo(e.target.checked)} /> Remove AIF too (its pods and its data: identities and ledger)
               </label>
               <span className="t-faint">UNMS&apos;s release and namespace go; its data folder on the server is kept.</span>
               <div className="t-row" style={{ gap: 8 }}>
