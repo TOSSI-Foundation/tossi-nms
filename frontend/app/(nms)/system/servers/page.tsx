@@ -285,10 +285,53 @@ function SshIn({ user, setUser, port, setPort }: { user: string; setUser: (s: st
   );
 }
 
+/** The command that installs TOSSI's key line for the SSH user, run on the server as that user. The line is put in single
+ * quotes (a single quote inside it is closed, escaped and reopened), so its double quotes reach the file as they are. */
+function keyCommand(keyLine: string): string {
+  const q = "'" + keyLine.replace(/'/g, "'\\''") + "'";
+  return `mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo ${q} >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`;
+}
+
+/** The address TOSSI's key is limited to (from="..."): the TOSSI Agents host. */
+const keyFrom = (keyLine: string) => /from="([^"]+)"/.exec(keyLine)?.[1] ?? "";
+
+// The manual way, said step by step (operator 2026-12-10: the bare key line was copied and run in a terminal, where it is
+// no command; the dialog must say exactly where it goes and give the command to run)
+function KeySteps({ keyLine, user, copied, setCopied }: { keyLine: string; user: string; copied: "" | "cmd" | "line"; setCopied: (c: "" | "cmd" | "line") => void }) {
+  const who = user.trim();
+  const cmd = keyCommand(keyLine);
+  const from = keyFrom(keyLine);
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <ol className="t-muted" style={{ fontSize: 14.5, lineHeight: 1.55, margin: 0, paddingLeft: 20, display: "grid", gap: 6 }}>
+        <li>
+          Log in to the server as <b>{who || "the SSH user above"}</b>{who === "root" ? "" : <> (the key works only for that login{who ? <>: run the command as <code>{who}</code>, not with sudo</> : null})</>}.
+        </li>
+        <li>Run this command there. It adds TOSSI&apos;s key to <code>~/.ssh/authorized_keys</code>:</li>
+      </ol>
+      <textarea className="t-input t-mono" aria-label="The command to run on the server" readOnly rows={5} value={cmd} onFocus={(e) => e.target.select()} style={{ fontSize: 13, resize: "none" }} />
+      <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+        <button type="button" className="t-btn t-btn--sm t-btn--primary" onClick={() => setCopied(copyText(cmd) ? "cmd" : "")}>
+          <Icon.copy size={15} /> {copied === "cmd" ? "Copied" : "Copy the command"}
+        </button>
+        <button type="button" className="t-btn t-btn--sm" title="Only the line itself, to paste into ~/.ssh/authorized_keys with an editor" onClick={() => setCopied(copyText(keyLine) ? "line" : "")}>
+          {copied === "line" ? "Copied" : "Copy only the key line"}
+        </button>
+      </div>
+      <ol start={3} className="t-muted" style={{ fontSize: 14.5, lineHeight: 1.55, margin: 0, paddingLeft: 20 }}>
+        <li>
+          Then add the server here: TOSSI logs in with its key, no password.
+          {from ? <> The key is accepted only from the TOSSI Agents host (<code>{from}</code>), so use the server&apos;s address on that same network.</> : null}
+        </li>
+      </ol>
+    </div>
+  );
+}
+
 // How TOSSI gets onto a server: the SSH password once (TOSSI installs its own restricted key and forgets the
 // password), or the operator puts that key line into the server's authorized_keys and no password is given at all.
-function WayIn({ way, setWay, keyLine, pw, setPw }: { way: Way; setWay: (w: Way) => void; keyLine?: string; pw: string; setPw: (s: string) => void }) {
-  const [copied, setCopied] = useState(false);
+function WayIn({ way, setWay, keyLine, pw, setPw, user = "" }: { way: Way; setWay: (w: Way) => void; keyLine?: string; pw: string; setPw: (s: string) => void; user?: string }) {
+  const [copied, setCopied] = useState<"" | "cmd" | "line">("");
   // this NMS on plain http, opened from another machine: a password typed here crosses the network unencrypted
   const [plain, setPlain] = useState(false);
   useEffect(() => setPlain(window.location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)), []);
@@ -315,20 +358,7 @@ function WayIn({ way, setWay, keyLine, pw, setPw }: { way: Way; setWay: (w: Way)
           )}
         </label>
       ) : keyLine ? (
-        <div style={{ display: "grid", gap: 8 }}>
-          <div className="t-muted" style={{ fontSize: 14.5, lineHeight: 1.5 }}>
-            On the server, as the SSH user, add this one line to <code>~/.ssh/authorized_keys</code>. It only works from the TOSSI Agents host and allows no forwarding.
-          </div>
-          <textarea className="t-input t-mono" aria-label="TOSSI's key line for ~/.ssh/authorized_keys" readOnly rows={4} value={keyLine} onFocus={(e) => e.target.select()} style={{ fontSize: 13, resize: "none" }} />
-          <div className="t-row" style={{ gap: 10 }}>
-            <button type="button" className="t-btn t-btn--sm" onClick={() => setCopied(copyText(keyLine))}>
-              <Icon.copy size={15} /> {copied ? "Copied" : "Copy the line"}
-            </button>
-            <span className="t-faint" style={{ fontSize: 13 }}>
-              or on the server: <code>echo &apos;…&apos; &gt;&gt; ~/.ssh/authorized_keys</code>
-            </span>
-          </div>
-        </div>
+        <KeySteps keyLine={keyLine} user={user} copied={copied} setCopied={setCopied} />
       ) : (
         <div className="t-banner t-banner--warn">TOSSI&apos;s key is not ready yet: the infra agent makes it when it starts.</div>
       )}
@@ -873,7 +903,7 @@ function ServersView() {
                 {isAdmin ? (
                   <>
                     <SshIn user={sshUser} setUser={setSshUser} port={sshPort} setPort={setSshPort} />
-                    <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} />
+                    <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} user={sshUser} />
                   </>
                 ) : (
                   <div className="t-banner">
@@ -896,7 +926,7 @@ function ServersView() {
                 {isAdmin ? (
                   <>
                     <SshIn user={sshUser} setUser={setSshUser} port={sshPort} setPort={setSshPort} />
-                    <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} />
+                    <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} user={sshUser} />
                   </>
                 ) : (
                   <div className="t-banner">
@@ -928,7 +958,7 @@ function ServersView() {
             {!!addr.trim() && !addrOk && <span className="t-field__hint" style={{ color: "var(--danger-fg)" }}>An IPv4 address, four numbers from 0 to 255 with dots between.</span>}
           </label>
           <SshIn user={sshUser} setUser={setSshUser} port={sshPort} setPort={setSshPort} />
-          <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} />
+          <WayIn way={way} setWay={setWay} keyLine={data.serverKey?.line} pw={pw} setPw={setPw} user={sshUser} />
           <div className="t-box" style={{ padding: "10px 14px", fontSize: 14.5, lineHeight: 1.5 }}>
             <b>What adding does.</b> The agents log in over SSH with the TOSSI key (a password is used once and not stored). Then
             select the stacks to monitor.
