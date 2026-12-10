@@ -25,7 +25,13 @@ async function get(path: string): Promise<Json> {
     throw e;
   }
   if (!res.ok) throw new Error(`agents ${path}: ${res.status}`);
-  const j = await res.json();
+  let j: Json;
+  try {
+    j = await res.json();           // the time limit covers the whole answer, not only its start (live 12-10)
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new Error(`agents ${path}: no full answer in ${READ_TIMEOUT_S} s`);
+    throw new Error(`agents ${path}: the answer was cut off or not JSON`);
+  }
   markLastKnown(j && typeof j._last_known === "string" ? j._last_known : null);
   return j;
 }

@@ -108,7 +108,13 @@ export async function opsApi<T = unknown>(path: string, body?: unknown): Promise
     if (e instanceof DOMException && e.name === "TimeoutError") throw new SmoError(`The SMO ops agent did not answer in ${READ_TIMEOUT_S} s.`);
     throw new SmoError("The SMO ops agent cannot be reached.");
   }
-  const raw = await res.text();
+  let raw = "";
+  try {
+    raw = await res.text();          // the time limit covers the whole answer, not only its start (live 12-10)
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new SmoError(`The SMO ops agent did not finish its answer in ${READ_TIMEOUT_S} s.`);
+    throw new SmoError("The SMO ops agent's answer was cut off.");
+  }
   let j: Record<string, unknown> = {};
   try {
     j = raw.trim() ? JSON.parse(raw) : {};
