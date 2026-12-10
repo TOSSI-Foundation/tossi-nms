@@ -15,7 +15,7 @@ export const MISSING = "AIF, deploying, restarting, passwords and delegations";
 const WITH_AGENT = [
   "Deploy, redeploy and restart UNMS",
   "Change the operator password",
-  "AIF: its containers, restart and removal",
+  "AIF: its pods, restart and removal",
   "Agent delegations: expiry, renewal and lifetime",
   "Issues found on the server, with their fixes",
   "Job activity and logs",

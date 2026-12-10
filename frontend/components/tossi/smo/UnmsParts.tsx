@@ -101,7 +101,7 @@ export function StatusCard({ st, fresh = false }: { st: UStatus; fresh?: boolean
             <Fact k="Pod" v={p ? `${p.name} (${p.phase}${p.reason ? `, ${p.reason}` : ""})` : "—"} mono />
             <Fact k="Restarts" v={p ? p.restarts : "—"} />
             <Fact k="Up since" v={p?.since ? stamp(p.since * 1000) : "—"} />
-            <Fact k="AIF" v={st.aif ? `on (${st.aif_containers} containers)` : "off"} />
+            <Fact k="AIF" v={st.aif ? `on (${st.aif_containers} pods)` : "off"} />
             {fresh && !!st.operators?.length && <Fact k="Sign in as" v={`${operatorsText(st.operators)}, with the password set at deploy`} mono />}
           </dl>
         )}
@@ -201,7 +201,7 @@ export function DestroyBox({ st, act, onClose }: { st: UStatus; act: Act; onClos
       {st.aif_info.installed && (
         <label className="t-optbox__check">
           <input type="checkbox" checked={aifToo} onChange={(e) => setAifToo(e.target.checked)} />
-          <span>Remove AIF too (its containers, volumes and Fabric network)</span>
+          <span>Remove AIF too (its pods and its data: identities and ledger)</span>
         </label>
       )}
     </TypedPanel>

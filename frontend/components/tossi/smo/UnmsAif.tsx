@@ -15,7 +15,7 @@ function BoxTable({ rows }: { rows: AifBox[] }) {
   return (
     <div className="t-ran-scroll">
       <table className="t-table">
-        <thead><tr>{["Container", "State", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <thead><tr>{["Pod", "State", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>
           {GROUPS.map((g) => {
             const part = rows.filter((r) => r.group === g.key);
@@ -97,7 +97,7 @@ function AifActions({ act }: { act: Act }) {
         detail="The Fabric network, Keycloak, the identity service and the gateway restart one after the other." yes="Yes, restart"
         onConfirm={() => at.go(() => act.run("/aif/restart", {}))} />
       <TypedConfirm label="Remove AIF" word="destroy" question="Remove AIF?" yes="Remove AIF" gate={gate}
-        detail="Every UNMS agent loses tool access, and the delegations are gone. AIF's containers, volumes and Fabric network are removed."
+        detail="Every UNMS agent loses tool access, and the delegations are gone. AIF's pods, its Kubernetes namespace and its data folder (identities, ledger) are removed."
         onConfirm={() => act.run("/aif/destroy", { confirm: "destroy" })} />
     </div>
   );
@@ -112,7 +112,7 @@ export function AifCard({ st, act }: { st: UStatus; act: Act }) {
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
           <Pill tone={a.installed ? "ok" : "idle"} dot={false}>{a.installed ? "installed" : "not installed"}</Pill>
-          {a.installed && <span className="t-faint">{`${aifRunning(boxes)} of ${boxes.length} containers running, in ${a.home}`}</span>}
+          {a.installed && <span className="t-faint">{`${aifRunning(boxes)} of ${boxes.length} pods running, on Kubernetes (namespace tossi-aif)`}</span>}
         </div>
         {a.installed && <Delegations info={a} act={act} />}
         {a.installed && <BoxTable rows={boxes} />}
