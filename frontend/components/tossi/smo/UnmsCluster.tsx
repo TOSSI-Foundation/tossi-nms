@@ -19,7 +19,7 @@ const WITH_AGENT = [
   "Agent delegations: expiry, renewal and lifetime",
   "Issues found on the server, with their fixes",
   "Job activity and logs",
-  "Destroy UNMS and AIF",
+  "Remove UNMS and AIF",
 ];
 
 function WithAgent() {

@@ -19,7 +19,7 @@ export type InstState = "none" | "running" | "starting" | "failing";
 export const ACTION_TEXT: Record<string, string> = {
   "unms-deploy": "Deploy UNMS",
   "unms-redeploy": "Redeploy UNMS",
-  "unms-destroy": "Destroy UNMS",
+  "unms-destroy": "Remove UNMS",
   "unms-restart": "Restart UNMS",
   "unms-password": "Change the admin password",
   "aif-restart": "Restart AIF",

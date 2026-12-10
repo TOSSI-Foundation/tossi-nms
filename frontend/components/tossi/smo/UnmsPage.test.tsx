@@ -42,7 +42,7 @@ describe("UNMS page", () => {
   });
   it("shows the actions when UNMS is installed", () => {
     const h = page({ ...BASE, installed: true, ready: true, url: "http://x:3000", aif: true, aif_info: { ...BASE.aif_info, installed: true, expires: 1, containers: [{ name: "gw", state: "running", status: "Up", group: "service" }] } });
-    for (const t of ["Restart", "Redeploy", "Change password", "Destroy", "Remove AIF", "running"]) expect(h).toContain(t);
+    for (const t of ["Restart", "Redeploy", "Change password", "Remove UNMS", "Remove AIF", "running"]) expect(h).toContain(t);
     expect(h).not.toContain("Change the admin password");
     expect(h).not.toContain("current-password");
     expect(h).not.toContain("Deploy UNMS + AIF");

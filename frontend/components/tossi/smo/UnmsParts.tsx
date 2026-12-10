@@ -195,7 +195,7 @@ export function RedeployBox({ st, act, onClose }: { st: UStatus; act: Act; onClo
 export function DestroyBox({ st, act, onClose }: { st: UStatus; act: Act; onClose: () => void }) {
   const [aifToo, setAifToo] = useState(false);
   return (
-    <TypedPanel word="destroy" question="Destroy UNMS?" yes="Destroy UNMS" gate={act.gate} onClose={onClose}
+    <TypedPanel word="destroy" question="Remove UNMS?" yes="Remove UNMS" gate={act.gate} onClose={onClose}
       detail="UNMS's release and namespace go; its data folder on the server is kept. Its agents lose tool access."
       onConfirm={() => act.run("/unms/destroy", { confirm: "destroy", aif: aifToo })}>
       {st.aif_info.installed && (
@@ -230,7 +230,7 @@ export function ManageCard({ st, act }: { st: UStatus; act: Act }) {
             onConfirm={() => at.go(() => act.run("/unms/restart", {}))} />
           {btn("redeploy", "Redeploy")}
           {btn("password", "Change password")}
-          {btn("destroy", "Destroy", "t-btn t-btn--danger")}
+          {btn("destroy", "Remove UNMS", "t-btn t-btn--danger")}
         </div>
         {open === "redeploy" && <RedeployBox st={st} act={act} onClose={close} />}
         {open === "password" && <PasswordForm act={act} onClose={close} />}

@@ -127,7 +127,7 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
           </Link>
           {admin && !sure && (
             <button type="button" className="t-btn t-btn--danger t-btn--sm" onClick={() => setSure(true)}>
-              Destroy
+              Remove UNMS
             </button>
           )}
         </span>
@@ -165,7 +165,7 @@ export function UnmsCard({ admin, target, onJob }: { admin: boolean; target: str
               <span className="t-faint">UNMS&apos;s release and namespace go; its data folder on the server is kept.</span>
               <div className="t-row" style={{ gap: 8 }}>
                 <button type="button" className="t-btn t-btn--danger t-btn--sm" onClick={() => go(smoApi<{ id: string }>("/unms/destroy", { confirm: "destroy", aif: aifToo }))}>
-                  Destroy UNMS
+                  Remove UNMS
                 </button>
                 <button type="button" className="t-btn t-btn--sm" onClick={() => setSure(false)}>Keep it</button>
               </div>
