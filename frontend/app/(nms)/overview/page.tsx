@@ -71,7 +71,9 @@ const AVAIL: Record<string, string> = {
   [N2_CP]: "No gNB connected to the AMF",
   "AMF serving": "AMF is not serving",
   [N4_STABLE]: "N4 association unstable",
-  "UPF stable": "UPF keeps restarting",
+  // the agents' upf_stable: BESS routes in place and routectl programming them (not a restart count: live 12-11 it read
+  // "keeps restarting" for a UPF that never restarted, on a route check)
+  "UPF stable": "UPF routes or route control not confirmed",
   "UE pool route ok": "No route to the UE pool",
   "UE pool nat ok": "No NAT for the UE pool",
   "IP forward ok": "IP forwarding is off",
