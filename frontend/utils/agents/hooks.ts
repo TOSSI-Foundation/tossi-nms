@@ -37,7 +37,10 @@ export function useAgents() {
     useQuery<AgentsSnapshot>({
       queryKey: ["agents", "snapshot"],
       queryFn: fetchLiveSnapshot,
-      retry: false,
+      // one slow answer is not an outage (live 12-11: a single 15 s timeout put every agent page on "not answering"
+      // with its Reinstall button): asked once more after 3 s before the page says so
+      retry: 1,
+      retryDelay: 3000,
       // after a failed read it keeps asking, more slowly, so the pages come back by themselves when the agents answer
       refetchInterval: (q) => (q.state.status === "success" ? 5000 : 15000),
       refetchOnWindowFocus: false,
