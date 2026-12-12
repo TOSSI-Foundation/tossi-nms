@@ -3992,7 +3992,7 @@ select.t-input {
 /* toast: a flat overlay with an info edge */
 .t-toast {
   position: fixed;
-  bottom: 24px;
+  bottom: 80px;          /* above the TOSSI Copilot pill (bottom 22px, 44px tall) in the same corner: never under it */
   right: 24px;
   z-index: 80;
   max-width: 440px;
