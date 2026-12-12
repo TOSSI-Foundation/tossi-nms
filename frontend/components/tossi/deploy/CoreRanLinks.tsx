@@ -12,7 +12,7 @@ import { Card, CardHead } from "@/components/tossi/ui";
 import { ConfirmBox } from "@/components/tossi/ran/Confirm";
 import { useAuth } from "@/utils/auth";
 import { useRanPoll } from "@/utils/ran/api";
-import { connectLink, getLinks, type LinkOffer, type LinkRow, type LinksView } from "@/utils/deploy";
+import { connectLink, getLinks, stopLink, type LinkOffer, type LinkRow, type LinksView } from "@/utils/deploy";
 
 const STACK = (o: LinkOffer) => o.ran.stack ?? (o.ran.foreign ? `gNB of ${o.ran.releases[0] ?? "?"}` : o.ran.candidates.join(" / "));
 
@@ -171,6 +171,7 @@ export function CoreRanLinks() {
   const isAdmin = user?.role === 1;
   const [err, setErr] = useState("");
   const [hidden, setHiddenState] = useState<string[]>(() => (typeof window === "undefined" ? [] : hiddenIds()));
+  const [confirmStop, setConfirmStop] = useState(false);
   const hide = (ids: string[]) => {
     setHidden(ids);
     setHiddenState(ids);
@@ -223,6 +224,18 @@ export function CoreRanLinks() {
   const linked = mine.filter((o) => o.status === "linked");
   const job = v.job;
   const running = job?.state === "running";
+  // a running link job holds every TOSSI Core deploy back: it can be stopped here (live 12-12: "Connect UE sim" waited
+  // on a UE that could get no data, Deploy did nothing, and there was no way to stop it)
+  const stop = async () => {
+    setErr("");
+    setConfirmStop(false);
+    try {
+      await stopLink();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+    await qc.invalidateQueries({ queryKey: ["deploy", "links"] });
+  };
   const connect = async (id: string) => {
     setErr("");
     try {
@@ -237,10 +250,26 @@ export function CoreRanLinks() {
       {job && (
         <Card bar={job.state === "failed" ? "rose" : "navy"} style={{ marginBottom: 16 }}>
           <CardHead
-            title={running ? "Connecting a RAN to TOSSI Core" : job.state === "ok" ? "Connected" : "Connecting stopped"}
+            title={running ? "Connecting a RAN to TOSSI Core" : job.state === "ok" ? "Connected" : job.state === "cancelled" ? "Stopped" : "Connecting stopped"}
             meta={job.id.split("|").filter(Boolean).reverse().join(" on ")}
           />
           <div className="t-card__body">
+            {running && isAdmin && (
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
+                <span className="t-muted" style={{ marginRight: "auto" }}>
+                  TOSSI Core deploys wait until this ends. Stop ends it at its next step; what it already did stays.
+                </span>
+                {confirmStop && (
+                  <button type="button" className="t-btn t-btn--sm t-btn--ghost" onClick={() => setConfirmStop(false)}>
+                    Keep running
+                  </button>
+                )}
+                <button type="button" className={`t-btn t-btn--sm ${confirmStop ? "t-btn--danger" : ""}`}
+                  onClick={() => (confirmStop ? stop() : setConfirmStop(true))}>
+                  {confirmStop ? "Stop it" : "Stop"}
+                </button>
+              </div>
+            )}
             <pre className="t-term" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
               {job.lines.join("\n")}
             </pre>

@@ -88,7 +88,7 @@ func AddDeployProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin
 		// an agent or TOSSI service started / stopped / restarted (agent_control): an admin's
 		case method == http.MethodPost && (agentAction.MatchString(path) || path == "/change" || path == "/senf" || path == "/senf/test" || path == "/mcx" || path == "/mcx/users"):
 			adminForward(c)
-		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/prepare" || path == "/kubernetes" || path == "/plan" || path == "/plan/destroy" || path == "/plan/cancel" || path == "/cancel" || path == "/agents/install"):
+		case method == http.MethodPost && (path == "/apply" || path == "/destroy" || path == "/links/connect" || path == "/links/cancel" || path == "/links/prepare" || path == "/kubernetes" || path == "/plan" || path == "/plan/destroy" || path == "/plan/cancel" || path == "/cancel" || path == "/agents/install"):
 			adminForward(c)
 		// the platform parts the NMS governs (TOSSI Agents, metrics, the host deploy agents): one installed or redeployed
 		// alone by the deploy agent (operator 2026-12-07: "the NMS controls the agents and redeploys them when down")

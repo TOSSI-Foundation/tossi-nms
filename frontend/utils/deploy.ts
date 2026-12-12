@@ -397,7 +397,7 @@ export interface LinkAccess {
   /** no Kubernetes there: the deploy agent can install it (installKubernetes) */
   install?: boolean;
 }
-export interface LinkJob { id: string; state: "running" | "ok" | "failed"; lines: string[]; started: number; ended?: number }
+export interface LinkJob { id: string; state: "running" | "ok" | "failed" | "cancelled"; lines: string[]; started: number; ended?: number }
 export interface LinksView {
   offers: LinkOffer[];
   access?: LinkAccess[];
@@ -426,6 +426,8 @@ export type KbLocalView = {
   job: KbJob | null;
 };
 export const connectLink = (id: string) => call<{ ok: boolean; job: LinkJob }>("/links/connect", { id });
+// stop the running RAN link job (Connect / Set up): it ends at its next pause; what it already did stays
+export const stopLink = () => call<{ ok: boolean; job: LinkJob }>("/links/cancel", { confirm: "stop" });
 // a RAN stack set up for a deployed TOSSI Core before its deploy (ranlink prepare): the cores it can use, the values each
 // gives it (never a key), and whether its saved settings already reach one
 export type PrepareCore = { server: string; where: string; settings: Record<string, string>; same_server: boolean; matches: boolean };

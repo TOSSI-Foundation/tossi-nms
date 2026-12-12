@@ -82,6 +82,15 @@ func TestCoreRanLinksAreReadByAllAndConnectedByAdminsOnly(t *testing.T) {
 	if res.StatusCode != http.StatusForbidden {
 		t.Fatalf("connect by a non-admin: %d, want 403", res.StatusCode)
 	}
+	// stopping a running link job is forwarded like connecting one, for admins only (live 12-12: no way to stop one)
+	res, err = http.Post(srv.URL+"/api/deploy/links/cancel", "application/json", strings.NewReader(`{"confirm":"stop"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("stop by a non-admin: %d, want 403 (a route, not a 404)", res.StatusCode)
+	}
 	// a RAN stack before its deploy: the cores it can use are open to read, setting it up is an admin's
 	res, err = http.Get(srv.URL + "/api/deploy/links/prepare?stack=split72-gnb&server=three")
 	if err != nil {
