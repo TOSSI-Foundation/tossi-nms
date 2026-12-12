@@ -297,6 +297,10 @@ function incident(p: Json, rated: Record<string, string>): Incident {
   const fixNoop = !!fx && isNoop(String(fx.detail || ""));
   const fixWorked = !!fx && fx.ok !== false && !fixLate && !fixNoop;
   const learned = !!steps.learned;
+  // fixed BY a learned fix = one replayed from memory ("the learned fix worked again — reinforced"); a first fix that was
+  // learned just now ("... stored — the next time it is replayed") was the agents' own diagnosis (live 12-12: a first-time
+  // repair read "Fixed by: Learned fix")
+  const replayed = learned && /worked again|reinforced/i.test(String(steps.learned?.detail || ""));
   // closed with no fix that changed anything: the problem went away by itself or with its cause
   const cleared = status === "fixed" && !learned && (s === "cleared" || (!fx && s !== "fixed") || (!!fx && !fixWorked));
   const fixNote =
@@ -333,7 +337,7 @@ function incident(p: Json, rated: Record<string, string>): Incident {
     cleared,
     needs: status !== "fixed" && p.needs ? say(p.needs) : undefined,
     // only a fix on the record that changed something: a closed incident without one has no "fixed by"
-    fixedBy: p.closed && !cleared ? (learned ? "Learned fix" : fixWorked ? "Diagnosis" : undefined) : undefined,
+    fixedBy: p.closed && !cleared ? (replayed ? "Learned fix" : fixWorked || learned ? "Diagnosis" : undefined) : undefined,
     timeline,
     references: (p.references || []).map((r: Json) => (typeof r === "string" ? r : `${r.id ? r.id + " · " : ""}${r.title || r.source || ""}`)),
     root: root || undefined,
