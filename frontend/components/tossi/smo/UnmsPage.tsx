@@ -16,6 +16,7 @@ import { startJob, useIssues, useUJobs, useUStatus } from "./unmsApi";
 import { deployedRecently, pickJob, type UStatus } from "./unmsLogic";
 import { DeployForm, ManageCard, StatusCard, type Act } from "./UnmsParts";
 import { AifCard } from "./UnmsAif";
+import { ChartmuseumCard } from "./UnmsChartmuseum";
 import { ActivityCard, LogsCard } from "./UnmsActivity";
 import { IssueChip, IssuesDialog } from "./UnmsIssues";
 
@@ -25,6 +26,7 @@ function Body({ st, act, fresh }: { st: UStatus; act: Act; fresh: boolean }) {
       <StatusCard st={st} fresh={fresh} />
       {st.installed ? <ManageCard st={st} act={act} /> : <DeployForm st={st} act={act} />}
       {(st.aif_info.installed || st.outside.aif) && <AifCard st={st} act={act} />}
+      <ChartmuseumCard act={act} />
     </>
   );
 }

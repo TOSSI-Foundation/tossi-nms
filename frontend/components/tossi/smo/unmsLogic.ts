@@ -26,6 +26,8 @@ export const ACTION_TEXT: Record<string, string> = {
   "aif-destroy": "Remove AIF",
   "aif-delegations": "Renew AIF delegations",
   "unms-fix": "Fix an issue",
+  "unms-chartmuseum-install": "Install ChartMuseum",
+  "unms-chartmuseum-verify": "Verify ChartMuseum",
 };
 export const actionText = (j: { action: string; flavour?: string }) =>
   j.action === "unms-fix" && j.flavour ? `Fix: ${j.flavour}` : ACTION_TEXT[j.action] ?? j.action;
@@ -80,6 +82,7 @@ export function jobLabel(j: Pick<UJob, "state" | "steps">): string {
 const BAR: Record<string, string> = {
   "unms-deploy": "teal", "unms-redeploy": "violet", "unms-destroy": "rose", "aif-destroy": "rose",
   "unms-restart": "navy", "aif-restart": "navy", "aif-delegations": "navy", "unms-password": "navy", "unms-fix": "amber",
+  "unms-chartmuseum-install": "teal", "unms-chartmuseum-verify": "navy",
 };
 export const barTone = (j: Pick<UJob, "action" | "state">) => (j.state === "failed" ? "rose" : BAR[j.action] ?? "teal");
 

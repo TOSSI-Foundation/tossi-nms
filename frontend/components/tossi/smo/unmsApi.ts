@@ -14,6 +14,22 @@ export const useUStatus = (target: string, ms: number) =>
 export const useIssues = (enabled: boolean) =>
   useQuery({ queryKey: ["smo", "unms-issues"], enabled, queryFn: () => smoApi<{ issues: Issue[] }>("/unms/issues"), retry: false, refetchInterval: 10_000 });
 
+// ChartMuseum for rApp onboarding: its own card's state (SMO agent GET /unms/chartmuseum)
+export type CmStatus = {
+  state: "ready" | "incomplete" | "blocked";
+  url: string;
+  image: string;
+  running: boolean;
+  registered: boolean;
+  unms: boolean;
+  missing: string[];
+  blocked: string;
+  can_install: boolean;
+  can_verify: boolean;
+};
+export const useChartmuseum = () =>
+  useQuery({ queryKey: ["smo", "unms-chartmuseum"], queryFn: () => smoApi<CmStatus>("/unms/chartmuseum"), retry: false, refetchInterval: 15_000 });
+
 export const useUJob = (id: string | null) => useJob(id) as unknown as { data?: UJob; error: Error | null };
 export const useUJobs = () => useJobs() as unknown as { data?: UJob[] };
 
