@@ -91,7 +91,7 @@ func AddSmoProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Co
 			forward(c)
 		case method == http.MethodPost && path == "/check":
 			forward(c)
-		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || path == "/pms/sync" || path == "/a1" || path == "/unms/deploy" || path == "/unms/destroy" || path == "/unms/redeploy" || path == "/unms/restart" || path == "/unms/password" || path == "/unms/fix" || path == "/unms/chartmuseum/install" || path == "/unms/chartmuseum/verify" || path == "/aif/restart" || path == "/aif/delegations" || path == "/aif/destroy" || smoJobCancel.MatchString(path)):
+		case method == http.MethodPost && (path == "/deploy" || path == "/reinstall" || path == "/accept" || path == "/stop" || path == "/targets" || path == "/pms/sync" || path == "/a1" || path == "/unms/deploy" || path == "/unms/destroy" || path == "/unms/redeploy" || path == "/unms/restart" || path == "/unms/password" || path == "/unms/fix" || path == "/unms/chartmuseum/verify" || path == "/aif/restart" || path == "/aif/delegations" || path == "/aif/destroy" || smoJobCancel.MatchString(path)):
 			adminForward(c)
 		default:
 			c.JSON(http.StatusNotFound, gin.H{"detail": "no such SMO endpoint"})

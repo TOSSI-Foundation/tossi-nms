@@ -10,18 +10,15 @@ import { useAttempt, useChartmuseum, type CmStatus } from "./unmsApi";
 import type { Act } from "./UnmsParts";
 
 // ChartMuseum for rApp onboarding (operator 2026-12-12): UNMS uploads an rApp's Helm chart to it, the ACM Kubernetes
-// participant installs from it. Its own card on the UNMS page: its state, what is missing, Install and Verify. The job
+// participant installs from it. Its own card on the UNMS page: its state, what is missing, Verify. A prerequisite: the SMO and UNMS
+// deploys install and register it themselves (operator 12-13: no install button). The job
 // log (Activity, below) is the report.
 const PILL: Record<CmStatus["state"], { tone: "ok" | "warn" | "idle"; text: string }> = {
   ready: { tone: "ok", text: "running and allowed" },
   incomplete: { tone: "warn", text: "not ready for onboarding" },
-  blocked: { tone: "idle", text: "cannot be installed here" },
+  blocked: { tone: "idle", text: "waiting for the SMO" },
 };
 
-const INSTALL_DETAIL =
-  "Creates a 2 Gi volume, a Deployment (ghcr.io/helm/chartmuseum:v0.16.2) and a Service chartmuseum:8080 in namespace " +
-  "nonrtric, adds one repo to the ACM Kubernetes participant's allowed list and restarts the participant, then runs the four " +
-  "checks. Nothing else is installed or changed.";
 const VERIFY_DETAIL =
   "Runs the four checks: PVC, pod and Service; health and index from inside the cluster; an upload test (twice, then " +
   "listed and deleted); the participant's entry. Nothing is changed.";
@@ -57,12 +54,7 @@ export function ChartmuseumCard({ act }: { act: Act }) {
             )}
             <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
               <ErrLine text={at.err} />
-              {s.state !== "ready" && (
-                <ConfirmAction label="Install ChartMuseum" className="t-btn" danger={false}
-                  disabled={gate.off || !s.can_install} title={(!s.can_install ? s.blocked : gate.why) || undefined}
-                  question="Install ChartMuseum for rApp onboarding?" detail={INSTALL_DETAIL} yes="Yes, install"
-                  onConfirm={() => at.go(() => act.run("/unms/chartmuseum/install", {}))} />
-              )}
+              {s.state === "incomplete" && <span className="t-faint">Installed by the next SMO or UNMS deploy (a prerequisite).</span>}
               <ConfirmAction label="Verify" className="t-btn" danger={false}
                 disabled={gate.off || !s.can_verify} title={(!s.can_verify ? "ChartMuseum is not running here" : gate.why) || undefined}
                 question="Verify ChartMuseum?" detail={VERIFY_DETAIL} yes="Yes, verify"
