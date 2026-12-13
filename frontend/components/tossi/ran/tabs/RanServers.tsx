@@ -264,7 +264,7 @@ function AddServer({ onAdded, admin, why }: { onAdded: () => void; admin: boolea
             <input className="t-input" value={f.name} onChange={set("name")} placeholder="du-host-1" disabled={!admin} />
           </Field>
           <Field label="Host / IP" hint={bad.host || undefined}>
-            <input className="t-input t-mono" value={f.host} onChange={set("host")} placeholder="192.168.1.50" disabled={!admin} />
+            <input className="t-input t-mono" value={f.host} onChange={set("host")} placeholder="192.0.2.50" disabled={!admin} />
           </Field>
           <Field label="SSH user" hint={bad.user || undefined}>
             <input className="t-input" value={f.user} onChange={set("user")} placeholder="ubuntu" disabled={!admin} />
@@ -276,7 +276,7 @@ function AddServer({ onAdded, admin, why }: { onAdded: () => void; admin: boolea
             <input className="t-input" value={f.role} onChange={set("role")} placeholder="DU / CU / core" disabled={!admin} />
           </Field>
           <Field label="Remote-control endpoints" hint={bad.endpoints || "comma-separated host:port"}>
-            <input className="t-input t-mono" value={f.endpoints} onChange={set("endpoints")} placeholder="192.168.1.50:8001" disabled={!admin} />
+            <input className="t-input t-mono" value={f.endpoints} onChange={set("endpoints")} placeholder="192.0.2.50:8001" disabled={!admin} />
           </Field>
           <div className="t-ran-fields__go">
             <button type="submit" className="t-btn t-btn--primary" disabled={!admin || busy || !ready} title={why || undefined}>

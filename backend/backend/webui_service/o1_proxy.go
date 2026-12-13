@@ -94,7 +94,8 @@ func AddO1Proxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Con
 	handlers = append(handlers, func(c *gin.Context) {
 		path, method := c.Param("path"), c.Request.Method
 		switch {
-		case method == http.MethodGet && (path == "/config" || path == "/rans" || path == "/jobs" || smoJob.MatchString(path) || o1Status.MatchString(path)):
+		// /discover: the gNBs the RAN deploy agent sees, as ready "add a RAN" forms (it changes nothing; no kubeconfig in it)
+		case method == http.MethodGet && (path == "/config" || path == "/rans" || path == "/discover" || path == "/jobs" || smoJob.MatchString(path) || o1Status.MatchString(path)):
 			forward(c)
 		case method == http.MethodPost && o1Check.MatchString(path):
 			forward(c)

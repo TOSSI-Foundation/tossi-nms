@@ -4,8 +4,8 @@
 "use client";
 
 import { failed } from "@/utils/cluster/view";
-import { useState, type ReactNode } from "react";
-import { Empty, Field, PageHead } from "@/components/tossi/ui";
+import { useEffect, useState, type ReactNode } from "react";
+import { Card, CardHead, Empty, Field, Kv, PageHead, Pill } from "@/components/tossi/ui";
 import { State, Summary } from "@/components/tossi/Summary";
 import { Icon } from "@/components/tossi/Icon";
 import { ServiceSwitch } from "@/components/tossi/smo/AgentSwitch";
@@ -15,17 +15,57 @@ import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { O1Problem } from "./common";
 import { JobView, PastJobs, stateLines } from "./O1Parts";
 import {
-  EMPTY_FORM, STOP_NOTE, VERIFY_WARNING, canForget, checkRan, formOf, o1Api, ranBody, validateRan, useJobs, useO1Admin, useO1Config, useO1Refresh, useRanStatus, useRans,
-  PHASE_TEXT, type CheckReport, type Job, type PmResult, type RanForm,
+  EMPTY_FORM, STOP_NOTE, VERIFY_WARNING, canForget, checkRan, formOf, formOfFound, o1Api, ranBody, validateRan, useDiscover, useJobs, useO1Admin,
+  useO1Config, useO1Refresh, useRanStatus, useRans, PHASE_TEXT, type CheckReport, type Discovery, type Job, type PmResult, type RanForm,
 } from "@/utils/o1/api";
 
 const SUB = "Connect a RAN to the SMO over O1: add it, check it, deploy the O1 pod on its cluster, verify the data path, and set where its performance data goes.";
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const NEW = "";
 
+/** The gNBs the agent found on the RAN clusters: the one in the form is marked; another one is a click. */
+function FoundList({ d, loading, error, current, pick, disabled }: { d?: Discovery; loading: boolean; error: unknown; current: RanForm; pick: (i: number) => void; disabled: boolean }) {
+  if (loading) return <span className="t-faint">The O1 agent is looking for RANs on the RAN clusters…</span>;
+  if (error) return <span className="t-faint">{`The O1 agent could not look for RANs: ${msg(error)}. Fill the form in by hand.`}</span>;
+  if (!d) return null;
+  if (!d.available) return <span className="t-faint">{`No RANs found automatically: ${d.why}. Fill the form in by hand.`}</span>;
+  if (!d.rans.length) return <span className="t-faint">No gNB runs on the RAN clusters now. Deploy a RAN stack (TOSSI RAN, Deploy), and it shows here.</span>;
+  return (
+    <div className="t-ran-scroll">
+      <table className="t-table">
+        <thead>
+          <tr>{["Found", "Stack", "Cluster", "Node's IP", "gNB remote control", ""].map((h) => <th key={h}>{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {d.rans.map((g, i) => (
+            <tr key={`${g.server}/${g.pod}`}>
+              <td className="t-mono">{g.name}</td>
+              <td className="t-mono">{g.stack || "—"}</td>
+              <td className="t-mono">{g.server}</td>
+              <td className="t-mono">{g.node_ip}</td>
+              <td className="t-mono">{`${g.ws_host}:${g.ws_port}`}</td>
+              <td>
+                {g.added_as ? (
+                  <Pill tone="ok">{`Added as ${g.added_as}`}</Pill>
+                ) : !g.usable ? (
+                  <span className="t-faint" title={g.why}>{`Cannot be connected: ${g.why}`}</span>
+                ) : current.server === g.server && current.ws_host === g.ws_host ? (
+                  <Pill tone="ok">In the form</Pill>
+                ) : (
+                  <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => pick(i)}>Use this one</button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function FormFields({ f, set, adding, disabled }: { f: RanForm; set: (v: RanForm) => void; adding: boolean; disabled: boolean }) {
   const cfg = useO1Config();
-  const input = (k: keyof RanForm, label: string, hint?: ReactNode, ph?: string) => (
+  const input = (k: Exclude<keyof RanForm, "ws_in_cluster">, label: string, hint?: ReactNode, ph?: string) => (
     <Field label={label} hint={hint}>
       <input className="t-input t-mono" value={f[k]} placeholder={ph} disabled={disabled || (k === "name" && !adding)} onChange={(e) => set({ ...f, [k]: e.target.value })} />
     </Field>
@@ -33,12 +73,19 @@ function FormFields({ f, set, adding, disabled }: { f: RanForm; set: (v: RanForm
   return (
     <div className="t-o1-form">
       {input("name", "Name", adding ? "Lower-case letters, digits and dashes; it names the node in SDNC." : "A RAN's name does not change.", "ran1")}
-      {input("node_ip", "Node's IP", "The address SDNC reaches the RAN by (the NETCONF NodePort is on it).", "192.168.1.117")}
-      {input("ws_host", "gNB address", "Where the gNB's remote-control WebSocket answers.", "192.168.1.117")}
+      {input("node_ip", "Node's IP", "The address SDNC reaches the RAN by (the NETCONF NodePort is on it).", "192.0.2.117")}
+      {input("ws_host", "gNB address", "Where the gNB's remote-control WebSocket answers.", "192.0.2.117")}
       {input("ws_port", "gNB WebSocket port", undefined, "8001")}
       {input("pm_target", "PM consumer (optional)", cfg.data?.pm_help, cfg.data?.pm_example)}
       {adding && input("netconf_node_port", "NETCONF NodePort (optional)", "30000 to 32767; empty: the next free one.", "30830")}
-      {adding ? (
+      {adding && f.server && !f.kubeconfig ? (
+        <div className="t-o1-form__wide"><Field label="Access to the RAN's cluster" hint={`Made by the RAN deploy agent when you add the RAN: an account on ${f.server} that can work in namespace tossi-o1 only. Nothing to paste.`}>
+          <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
+            <Pill tone="ok">Automatic</Pill>
+            <button type="button" className="t-btn t-btn--sm" disabled={disabled} onClick={() => set({ ...f, server: "", stack: "", ws_in_cluster: false })}>Paste a kubeconfig instead</button>
+          </div>
+        </Field></div>
+      ) : adding ? (
         <div className="t-o1-form__wide"><Field label="The RAN cluster's kubeconfig" hint="What tools/onboard-ran.sh prints on the RAN's cluster: an account that can work in one namespace only. It is sent once and never shown again.">
           <textarea
             className="t-input t-mono"
@@ -117,6 +164,18 @@ export function O1Setup() {
   const ran = list.find((r) => r.name === current);
   const adding = current === NEW;
   const status = useRanStatus(ran?.name);
+  const cfg = useO1Config();
+  const found = useDiscover(adding && admin && !!cfg.data?.discover);
+  const firstUsable = found.data?.rans.findIndex((g) => g.usable) ?? -1;
+  // "Add a RAN": the agent fills the form in with the first gNB it found that is not connected yet (once; a pick or a typed field wins)
+  const [autoFilled, setAutoFilled] = useState(false);
+  useEffect(() => {
+    if (!adding) setAutoFilled(false);
+    else if (!autoFilled && firstUsable >= 0 && found.data && !form.name && !form.node_ip && !form.kubeconfig) {
+      setForm(formOfFound(found.data.rans[firstUsable]));
+      setAutoFilled(true);
+    }
+  }, [adding, autoFilled, firstUsable, found.data, form]);
   const jl = jobs.data ?? [];
   const running = jl.find((j) => j.state === "running");
   const shown = picked ?? jl[0]?.id ?? null;
@@ -182,6 +241,17 @@ export function O1Setup() {
 
       <Step n={1} id="o1-s1" title={adding ? "Add a RAN" : ran?.name ?? ""} note={ran ? "Its details. A change is saved here and used at the next deploy." : "The RAN's details, then Add the RAN."}>
         <div className="t-core-sec__body t-o1-stepbody">
+          {adding && cfg.data?.discover && (
+            <div className="t-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+              <span className="t-faint">Filled in by the O1 agent from the RANs it finds; check it, then Add the RAN</span>
+              <button type="button" className="t-btn t-btn--sm" disabled={found.isFetching || !admin} onClick={() => found.refetch()}>
+                <Icon.check size={15} /> {found.isFetching ? "Looking…" : "Look again"}
+              </button>
+            </div>
+          )}
+          {adding && cfg.data?.discover && admin && (
+            <FoundList d={found.data} loading={found.isPending} error={found.error} current={form} disabled={!admin} pick={(i) => found.data && setForm(formOfFound(found.data.rans[i]))} />
+          )}
           <FormFields f={f} set={(v) => { if (!adding) setEditing(current); setForm(v); }} adding={adding} disabled={!admin} />
           {problems.length > 0 && (adding ? form.name || form.node_ip || form.kubeconfig : editing === current) ? (
             <ul className="t-smo-list is-bad">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -197,6 +267,7 @@ export function O1Setup() {
                   if (adding) {
                     const r = await o1Api<{ name: string }>("/rans", ranBody(form, true));
                     setForm(EMPTY_FORM);
+                    setAutoFilled(false);
                     setSel(r.name);
                   } else {
                     await o1Api(`/rans/${current}`, ranBody(form, false), "PUT");
@@ -300,7 +371,7 @@ export function O1Setup() {
               </p>
               <div className="t-o1-pm">
               <Field label="PM consumer" hint="An http(s) address that the RAN's cluster can reach; empty switches PM off. It is applied at once if the RAN is connected.">
-                <input className="t-input t-mono" value={pm ?? ran.pm_target ?? ""} disabled={!admin} placeholder="http://192.168.1.50:8080/pm" onChange={(e) => setPm(e.target.value)} />
+                <input className="t-input t-mono" value={pm ?? ran.pm_target ?? ""} disabled={!admin} placeholder="http://192.0.2.50:8080/pm" onChange={(e) => setPm(e.target.value)} />
               </Field>
                 <button
                   type="button"

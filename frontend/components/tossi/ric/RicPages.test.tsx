@@ -40,7 +40,7 @@ const SERVERS: Servers = {
   selected: "host",
   servers: [
     look({ facts: { kubernetes: "v1.32.13", cluster: { exists: true, nodes: 1, ready: 1, cpu: 64, mem_gb: 251, free_cpu: 62, free_mem_gb: 246, shared: true, other_pods: 82, other_namespaces: ["onap", "smo"], adds: ["namespaces ricplt, ricinfra, ricxapp (14 pods)"], leaves: "onap, smo" } } }),
-    look({ name: "ran-seven", host: false, address: "192.168.1.117", kind: "has-ran", fits: true, summary: "This server runs the RAN (the RAN deploy agent is installed). The RIC and the SMO are never installed on a RAN server.", blocks: ["No RAN on this server: needs none; found: the RAN deploy agent."] }),
+    look({ name: "ran-seven", host: false, address: "192.0.2.117", kind: "has-ran", fits: true, summary: "This server runs the RAN (the RAN deploy agent is installed). The RIC and the SMO are never installed on a RAN server.", blocks: ["No RAN on this server: needs none; found: the RAN deploy agent."] }),
     look({ name: "edge-bare", host: false, address: "192.168.1.130", kind: "empty", recommended: true, summary: "No Kubernetes: the deploy can install it here." }),
   ],
 };

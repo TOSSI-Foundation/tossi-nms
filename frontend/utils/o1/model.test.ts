@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import {
-  EMPTY_FORM, HOP_ORDER, VERIFY_WARNING, canForget, firstProblem, formOf, hopCounts, mergeJob, orderHops, ranBody, since, validateRan, whoText,
+  EMPTY_FORM, HOP_ORDER, VERIFY_WARNING, canForget, firstProblem, formOf, formOfFound, hopCounts, mergeJob, orderHops, ranBody, since, validateRan, whoText,
   type Hop, type HopId, type HopState, type Job, type Ran, type RanForm,
 } from "./model";
 
 const hop = (id: HopId, state: HopState, over: Partial<Hop> = {}): Hop => ({ id, title: id, state, found: "", expected: "", evidence: "", note: "", cause: "", fix: "", who: "", ...over });
-const GOOD: RanForm = { name: "ran1", node_ip: "192.168.1.117", ws_host: "192.168.1.117", ws_port: "8001", pm_target: "", netconf_node_port: "", kubeconfig: "apiVersion: v1\nkind: Config\n" };
+const GOOD: RanForm = { name: "ran1", node_ip: "192.0.2.117", ws_host: "192.0.2.117", ws_port: "8001", pm_target: "", netconf_node_port: "", kubeconfig: "apiVersion: v1\nkind: Config\n", server: "", stack: "", ws_in_cluster: false };
 
 describe("the data path", () => {
   it("is in the agent's order, whatever order the answer lists", () => {
@@ -68,8 +68,8 @@ describe("the add form", () => {
   });
 
   it("sends the kubeconfig only when adding, and never on an edit", () => {
-    const add = ranBody({ ...GOOD, pm_target: " http://192.168.1.50:8080/pm ", netconf_node_port: "30831" }, true);
-    expect(add).toEqual({ name: "ran1", node_ip: "192.168.1.117", ws_host: "192.168.1.117", ws_port: 8001, pm_target: "http://192.168.1.50:8080/pm", kubeconfig: GOOD.kubeconfig, netconf_node_port: 30831 });
+    const add = ranBody({ ...GOOD, pm_target: " http://192.0.2.50:8080/pm ", netconf_node_port: "30831" }, true);
+    expect(add).toEqual({ name: "ran1", node_ip: "192.0.2.117", ws_host: "192.0.2.117", ws_port: 8001, pm_target: "http://192.0.2.50:8080/pm", kubeconfig: GOOD.kubeconfig, netconf_node_port: 30831 });
     const edit = ranBody({ ...GOOD, netconf_node_port: "30831" }, false);
     expect(edit).not.toHaveProperty("kubeconfig");
     expect(edit).not.toHaveProperty("name");
@@ -78,7 +78,7 @@ describe("the add form", () => {
 
   it("starts an edit from the RAN, with an empty kubeconfig (it is never read back)", () => {
     const r: Ran = { name: "ran1", node_ip: "10.0.0.5", ws_host: "10.0.0.6", ws_port: 8001, netconf_node_port: 30830, pm_target: "http://10.0.0.9/pm" };
-    expect(formOf(r)).toEqual({ name: "ran1", node_ip: "10.0.0.5", ws_host: "10.0.0.6", ws_port: "8001", pm_target: "http://10.0.0.9/pm", netconf_node_port: "30830", kubeconfig: "" });
+    expect(formOf(r)).toEqual({ name: "ran1", node_ip: "10.0.0.5", ws_host: "10.0.0.6", ws_port: "8001", pm_target: "http://10.0.0.9/pm", netconf_node_port: "30830", kubeconfig: "", server: "", stack: "", ws_in_cluster: false });
     expect(EMPTY_FORM.kubeconfig).toBe("");
   });
 });
@@ -112,5 +112,28 @@ describe("a job's log", () => {
     const a = mergeJob(undefined, job({ log: "one\n", offset: 4 }));
     expect(mergeJob(a, job({ id: "b", log: "x\n", offset: 2 })).log).toBe("x\n");
     expect(mergeJob(a, job({ log: "y\n", offset: 2 })).log).toBe("y\n");
+  });
+});
+
+describe("a RAN the agent found", () => {
+  const found = {
+    name: "rfsim-gnb", server: "kubernetes-admin@kubernetes", stack: "rfsim-gnb", pod: "rfsim-gnb-0", node_ip: "192.0.2.111", ws_host: "10.42.166.50",
+    ws_port: 8001, netconf_node_port: 30830, pm_target: "http://192.0.2.111:30892/pm", ws_in_cluster: true, usable: true, added_as: "", why: "",
+  };
+  it("fills every field in and needs no kubeconfig", () => {
+    const f = formOfFound(found);
+    expect(validateRan(f, true)).toEqual([]);
+    expect(ranBody(f, true)).toEqual({
+      name: "rfsim-gnb", node_ip: "192.0.2.111", ws_host: "10.42.166.50", ws_port: 8001, pm_target: "http://192.0.2.111:30892/pm",
+      netconf_node_port: 30830, server: "kubernetes-admin@kubernetes", stack: "rfsim-gnb", ws_in_cluster: true,
+    });
+  });
+  it("a pasted kubeconfig wins over the automatic access", () => {
+    const b = ranBody({ ...formOfFound(found), kubeconfig: "apiVersion: v1\n" }, true);
+    expect(b.kubeconfig).toBe("apiVersion: v1\n");
+    expect(b.server).toBeUndefined();
+  });
+  it("by hand, the kubeconfig is still needed", () => {
+    expect(validateRan({ ...formOfFound(found), server: "" }, true).join(" ")).toMatch(/kubeconfig is needed/);
   });
 });

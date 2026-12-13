@@ -19,11 +19,11 @@ import { O1Setup } from "./O1Setup";
 const CONFIG: O1Config = {
   images: { adapter: "docker.io/tossifoundation/ocudu-o1-adapter:0.1.0-62906ab", netconf: "docker.io/tossifoundation/ocudu-netconf:0.1.0-c3e17d3" },
   namespace: "tossi-o1",
-  pm_example: "http://192.168.1.50:8080/pm",
+  pm_example: "http://192.0.2.50:8080/pm",
   pm_help: "The address an rApp listens on for the RAN's performance data.",
   needs: ["the RAN's gNB with remote_control enabled"],
 };
-const SEVEN: Ran = { name: "ran-seven", node_ip: "192.168.1.117", ws_host: "192.168.1.117", ws_port: 8001, pm_target: "http://192.168.1.50:8080/pm", netconf_node_port: 30830, phase: "healthy" };
+const SEVEN: Ran = { name: "ran-seven", node_ip: "192.0.2.117", ws_host: "192.0.2.117", ws_port: 8001, pm_target: "http://192.0.2.50:8080/pm", netconf_node_port: 30830, phase: "healthy" };
 const LAB: Ran = { name: "ran-lab", node_ip: "192.168.1.150", ws_host: "192.168.1.150", ws_port: 8001, pm_target: "", netconf_node_port: 30831, phase: "failing" };
 const hop = (id: Hop["id"], state: Hop["state"], over: Partial<Hop> = {}): Hop => ({ id, title: { ran: "RAN (gNB)", pod: "O1 pod on the RAN", adapter: "O1 adapter", mount: "Registration in SDNC", cm: "Configuration (CM)", fm: "Faults and registration (FM, VES)", pm: "Performance data (PM)" }[id], state, found: `${id} found`, expected: `${id} expected`, evidence: "", note: "", cause: "", fix: "", who: "", ...over });
 const GOOD = (["ran", "pod", "adapter", "mount", "cm", "fm", "pm"] as const).map((id) => hop(id, "ok"));
@@ -62,7 +62,7 @@ describe("Overview", () => {
     for (const l of ["gNB", "Pod", "Adapter", "SDNC", "CM", "FM", "PM"]) expect(t).toContain(l);
     expect(t).not.toContain("fix this first");
     expect(t).toContain("ocudu-netconf:0.1.0-c3e17d3");
-    expect(t).toContain("192.168.1.117");
+    expect(t).toContain("192.0.2.117");
   });
 
   it("says the first broken link, what was found against what was expected, the cause, the fix and who does it", () => {

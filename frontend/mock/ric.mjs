@@ -31,7 +31,7 @@ const SERVERS = {
   "edge-flaky": { address: "192.168.1.131", ip: "192.168.1.131", k8s: "v1.32.8", helm: "v3.18.6", cpu: 32, mem_gb: 128, disk_gb: 400, slots: 100, flaky: true },
   "edge-tiny": { address: "192.168.1.132", ip: "192.168.1.132", k8s: "v1.32.8", helm: "v3.18.6", cpu: 1, mem_gb: 1, disk_gb: 6, slots: 12 },
   "lab-old": { address: "192.168.1.140", ip: "192.168.1.140", k8s: "v1.30.4", helm: "v3.14.4", cpu: 16, mem_gb: 64, disk_gb: 300, slots: 80, foreignRic: true, others: { pods: 20, namespaces: ["ricinfra", "ricplt", "ricxapp"] } },
-  "ran-seven": { address: "192.168.1.117", ip: "192.168.1.117", k8s: "v1.36.6", helm: "v3.18.6", cpu: 18, mem_gb: 377, disk_gb: 57, slots: 80, ran: RAN_SIGNALS, others: { pods: 30, namespaces: ["monitoring", "tossi-anaf", "tossi-nms", "tossi-o1"] } },
+  "ran-seven": { address: "192.0.2.117", ip: "192.0.2.117", k8s: "v1.36.6", helm: "v3.18.6", cpu: 18, mem_gb: 377, disk_gb: 57, slots: 80, ran: RAN_SIGNALS, others: { pods: 30, namespaces: ["monitoring", "tossi-anaf", "tossi-nms", "tossi-o1"] } },
 };
 const state = { selected: "host", ric: {}, jobs: [], seq: 0 };
 const now = () => Date.now() / 1000;

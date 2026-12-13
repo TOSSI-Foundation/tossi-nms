@@ -499,7 +499,7 @@ export default function OverviewPage() {
   const coreSite = siteOf(coreServer);
   const ranSite = siteOf(ranServer);
   // only the RAN stacks the operator watches (chosen on Servers) or deployed count: one the agents merely detected (an
-  // old test RAN) is never shown as the network's RAN (live 2026-11-13: "OAI on 192.168.1.111" and a "Healthy" RAN tile)
+  // old test RAN) is never shown as the network's RAN (live 2026-11-13: "OAI on 192.0.2.111" and a "Healthy" RAN tile)
   const ranStacks = (A?.sites ?? []).flatMap((s) => s.stacks.filter((k) => k.domain === "ran" && k.watched).map((k) => ({ name: k.name, address: s.address || s.name })));
 
   // the UEs TOSSI RAN's backend sees connected now (RAN overview's count), while it answers. After a failed read the

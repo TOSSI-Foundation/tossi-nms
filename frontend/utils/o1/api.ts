@@ -8,6 +8,7 @@
 // server and the O1 adapter) on the RAN's own cluster, the RAN mounted in SDNC, and a check of the data path. Routes:
 //   GET    /api/o1/config                  the images, and what a RAN needs
 //   GET    /api/o1/rans                    every RAN, with its phase
+//   GET    /api/o1/discover                the gNBs the RAN deploy agent sees, each a ready "add a RAN" form (nothing typed or pasted)
 //   POST   /api/o1/rans                    add one (admins): {name, kubeconfig, node_ip, ws_host, ws_port?, pm_target?, netconf_node_port?}
 //   PUT    /api/o1/rans/<name>             change its settings (admins)
 //   DELETE /api/o1/rans/<name>             forget a RAN that is stopped (admins)
@@ -24,7 +25,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/utils/auth";
 
 export * from "./model";
-import { mergeJob, type CheckReport, type Job, type O1Config, type Ran, type Status } from "./model";
+import { mergeJob, type CheckReport, type Discovery, type Job, type O1Config, type Ran, type Status } from "./model";
 
 /** The O1 agent's answer was an error: its own words (`detail`), never a bare status code. */
 export class O1Error extends Error {}
@@ -38,7 +39,7 @@ const READ_TIMEOUT_S = 15;
 /** a check or a look asks the RAN's cluster, SDNC and the gNB: it may take a while */
 const ACT_TIMEOUT_S = 120;
 
-export async function o1Api<T = unknown>(path: string, body?: unknown, method?: "GET" | "POST" | "PUT" | "DELETE"): Promise<T> {
+export async function o1Api<T = unknown>(path: string, body?: unknown, method?: "GET" | "POST" | "PUT" | "DELETE", timeoutS?: number): Promise<T> {
   const m = method ?? (body !== undefined ? "POST" : "GET");
   let res: Response;
   try {
@@ -47,7 +48,7 @@ export async function o1Api<T = unknown>(path: string, body?: unknown, method?: 
       headers: { Authorization: "Bearer " + token(), ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
-      signal: AbortSignal.timeout((m === "GET" ? READ_TIMEOUT_S : ACT_TIMEOUT_S) * 1000),
+      signal: AbortSignal.timeout((timeoutS ?? (m === "GET" ? READ_TIMEOUT_S : ACT_TIMEOUT_S)) * 1000),
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === "TimeoutError") throw new O1Error("The O1 agent did not answer in time.");
@@ -74,6 +75,10 @@ export const useO1Config = () =>
 
 export const useRans = (ms = 5000) =>
   useQuery({ queryKey: ["o1", "rans"], queryFn: () => o1Api<Ran[]>("/rans"), retry: false, refetchInterval: ms });
+
+/** The gNBs the agent found (asked while "add a RAN" is open: it looks at every RAN cluster, which can take a while). */
+export const useDiscover = (enabled: boolean) =>
+  useQuery({ queryKey: ["o1", "discover"], queryFn: () => o1Api<Discovery>("/discover", undefined, "GET", 90), enabled, retry: false, staleTime: 15_000, refetchInterval: enabled ? 30_000 : false });
 
 export const useRanStatus = (name: string | undefined, ms = 5000) =>
   useQuery({

@@ -19,7 +19,28 @@ export type O1Config = {
   pm_example: string;
   pm_help: string;
   needs: string[];
+  /** the agent can fill "add a RAN" in by itself (it knows the RAN deploy agent) */
+  discover?: boolean;
 };
+
+/** A gNB the agent found through the RAN deploy agent, as a ready "add a RAN" form (GET /discover). */
+export type Found = {
+  name: string;
+  server: string;
+  stack: string;
+  pod: string;
+  node_ip: string;
+  ws_host: string;
+  ws_port: number;
+  netconf_node_port: number | null;
+  pm_target: string;
+  ws_in_cluster: boolean;
+  /** it can be added now; else `added_as` (already connected) or `why` (the O1 pod cannot reach it) says why not */
+  usable: boolean;
+  added_as: string;
+  why: string;
+};
+export type Discovery = { available: boolean; why: string; rans: Found[]; pm: { url: string; rapp: string } | null };
 
 /** A RAN as the agent lists it. The RAN cluster's kubeconfig is never in an answer: the page can only say that one is set. */
 export type Ran = {
@@ -29,6 +50,10 @@ export type Ran = {
   ws_port: number;
   pm_target?: string;
   netconf_node_port: number;
+  /** found by the agent: the RAN cluster's name at the RAN deploy agent, and the stack */
+  server?: string;
+  stack?: string;
+  ws_in_cluster?: boolean;
   created?: number;
   phase?: Phase;
   reason?: string;
@@ -162,11 +187,24 @@ export type RanForm = {
   ws_port: string;
   pm_target: string;
   netconf_node_port: string;
-  /** the RAN cluster's kubeconfig, pasted. It is sent once, on adding, and is never read back. */
+  /** the RAN cluster's kubeconfig, pasted. It is sent once, on adding, and is never read back. Not needed for a RAN the agent found. */
   kubeconfig: string;
+  /** a RAN the agent found: its cluster as the RAN deploy agent names it (that agent makes the access), its stack, and whether the
+   * gNB's remote control is inside the RAN's cluster (a pod IP) */
+  server: string;
+  stack: string;
+  ws_in_cluster: boolean;
 };
 
-export const EMPTY_FORM: RanForm = { name: "", node_ip: "", ws_host: "", ws_port: "8001", pm_target: "", netconf_node_port: "", kubeconfig: "" };
+export const EMPTY_FORM: RanForm = { name: "", node_ip: "", ws_host: "", ws_port: "8001", pm_target: "", netconf_node_port: "", kubeconfig: "", server: "", stack: "", ws_in_cluster: false };
+
+/** A found gNB as the add form, every field filled in. */
+export function formOfFound(g: Found): RanForm {
+  return {
+    name: g.name, node_ip: g.node_ip, ws_host: g.ws_host, ws_port: String(g.ws_port), pm_target: g.pm_target,
+    netconf_node_port: g.netconf_node_port ? String(g.netconf_node_port) : "", kubeconfig: "", server: g.server, stack: g.stack, ws_in_cluster: g.ws_in_cluster,
+  };
+}
 
 export const NAME_RE = /^[a-z][a-z0-9-]{1,30}$/;
 const IP_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
@@ -185,12 +223,12 @@ export function validateRan(f: RanForm, adding: boolean): string[] {
   if (!isIp(f.ws_host)) out.push("The gNB's address: an IPv4 address.");
   const p = Number(f.ws_port || 8001);
   if (!Number.isInteger(p) || p < 1 || p > 65535) out.push("The gNB's WebSocket port: 1 to 65535.");
-  if (f.pm_target.trim() && !PM_RE.test(f.pm_target.trim())) out.push("The PM consumer: an http(s) address without a login, for example http://192.168.1.50:8080/pm.");
+  if (f.pm_target.trim() && !PM_RE.test(f.pm_target.trim())) out.push("The PM consumer: an http(s) address without a login, for example http://192.0.2.50:8080/pm.");
   if (f.netconf_node_port.trim()) {
     const n = Number(f.netconf_node_port);
     if (!Number.isInteger(n) || n < 30000 || n > 32767) out.push("The NETCONF NodePort: 30000 to 32767.");
   }
-  if (adding && !f.kubeconfig.trim()) out.push("The RAN cluster's kubeconfig is needed (what tools/onboard-ran.sh prints).");
+  if (adding && !f.server && !f.kubeconfig.trim()) out.push("The RAN cluster's kubeconfig is needed (what tools/onboard-ran.sh prints), or pick a RAN the agent found.");
   if (adding && f.kubeconfig.trim() && !/^\s*(apiVersion|kind|clusters)\s*:/m.test(f.kubeconfig)) out.push("That does not look like a kubeconfig.");
   return out;
 }
@@ -200,14 +238,19 @@ export function ranBody(f: RanForm, adding: boolean): Record<string, unknown> {
   const b: Record<string, unknown> = { node_ip: f.node_ip.trim(), ws_host: f.ws_host.trim(), ws_port: Number(f.ws_port || 8001), pm_target: f.pm_target.trim() };
   if (adding) {
     b.name = f.name.trim();
-    b.kubeconfig = f.kubeconfig;
+    if (f.server && !f.kubeconfig.trim()) {
+      // found by the agent: the RAN deploy agent makes the access to that cluster, nothing is pasted
+      b.server = f.server;
+      if (f.stack) b.stack = f.stack;
+      b.ws_in_cluster = f.ws_in_cluster;
+    } else b.kubeconfig = f.kubeconfig;
     if (f.netconf_node_port.trim()) b.netconf_node_port = Number(f.netconf_node_port);
   }
   return b;
 }
 
 export function formOf(r: Ran): RanForm {
-  return { name: r.name, node_ip: r.node_ip, ws_host: r.ws_host, ws_port: String(r.ws_port), pm_target: r.pm_target ?? "", netconf_node_port: String(r.netconf_node_port), kubeconfig: "" };
+  return { name: r.name, node_ip: r.node_ip, ws_host: r.ws_host, ws_port: String(r.ws_port), pm_target: r.pm_target ?? "", netconf_node_port: String(r.netconf_node_port), kubeconfig: "", server: r.server ?? "", stack: r.stack ?? "", ws_in_cluster: !!r.ws_in_cluster };
 }
 
 /** A job's log arrives in pieces (from the offset the agent last gave): the first read is all of it, every later one what is new. */

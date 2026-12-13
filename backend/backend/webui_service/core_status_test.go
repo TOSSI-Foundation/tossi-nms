@@ -16,8 +16,8 @@ import (
 
 const amfMetrics = `# HELP amf_ngap_associations x
 amf_ngap_associations 1
-gnb_session_profile{id="ocucp01",ip="192.168.1.111:10703",state="Connected",tac="000001"} 1
-gnb_session_profile{id="ocucp01",ip="192.168.1.111:19405",state="Disconnected",tac="000001"} 1
+gnb_session_profile{id="ocucp01",ip="192.0.2.111:10703",state="Connected",tac="000001"} 1
+gnb_session_profile{id="ocucp01",ip="192.0.2.111:19405",state="Disconnected",tac="000001"} 1
 `
 
 func TestAmfKpisFromItsOwnMetrics(t *testing.T) {
@@ -25,7 +25,7 @@ func TestAmfKpisFromItsOwnMetrics(t *testing.T) {
 	if k["gnbs_connected"] != 1.0 {
 		t.Fatalf("%v", k)
 	}
-	if g, ok := k["gnbs"].([]gin.H); !ok || len(g) != 1 || g[0]["address"] != "192.168.1.111:10703" {
+	if g, ok := k["gnbs"].([]gin.H); !ok || len(g) != 1 || g[0]["address"] != "192.0.2.111:10703" {
 		t.Fatalf("gnbs %v", k["gnbs"])
 	}
 }

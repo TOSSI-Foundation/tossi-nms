@@ -47,7 +47,7 @@ function readAsk(intent: string) {
   }
   return { first: lines[0] ?? "", params, kept, words, other };
 }
-/** "ocu-cu: cu_cp.amf.addrs: 192.168.1.115 → 192.168.1.111" as its field, old value and new value */
+/** "ocu-cu: cu_cp.amf.addrs: 192.168.1.115 → 192.0.2.111" as its field, old value and new value */
 function diffOf(p: string): { field: string; from: string; to: string } | null {
   const m = p.match(/^(.*?):\s*([^:]*?)\s*→\s*(.*)$/);
   return m ? { field: m[1], from: m[2], to: m[3] } : null;

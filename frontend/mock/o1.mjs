@@ -41,7 +41,7 @@ const BROKEN_RAN = () => [
 ];
 
 const rans = {
-  "ran-seven": { name: "ran-seven", node_ip: "192.168.1.117", ws_host: "192.168.1.117", ws_port: 8001, pm_target: "http://192.168.1.50:8080/pm", netconf_node_port: 30830, created: now() - 86400 },
+  "ran-seven": { name: "ran-seven", node_ip: "192.0.2.117", ws_host: "192.0.2.117", ws_port: 8001, pm_target: "http://192.0.2.50:8080/pm", netconf_node_port: 30830, created: now() - 86400 },
   "ran-lab": { name: "ran-lab", node_ip: "192.168.1.150", ws_host: "192.168.1.150", ws_port: 8001, pm_target: "", netconf_node_port: 30831, created: now() - 3600 },
 };
 const st = {
@@ -49,6 +49,22 @@ const st = {
   "ran-lab": { phase: "idle", since: null, reason: "", fix: "", healthy_once: false, attempts: [], hops: [], hops_at: null, events: [{ t: now() - 3600, kind: "info", text: "RAN added by admin" }] },
 };
 const state = { jobs: [], seq: 0 };
+// GET /discover: the gNBs the RAN deploy agent sees (o1-agent discover.py), one usable, one already added, one on the host network
+const PM = { url: "http://192.0.2.111:30892/pm", rapp: "congestion-rapp" };
+const GNBS = [
+  { name: "rfsim-gnb", server: "kubernetes-admin@kubernetes", stack: "rfsim-gnb", pod: "rfsim-gnb-0", node_ip: "192.0.2.111", ws_host: "10.42.166.50", ws_port: 8001, ws_in_cluster: true, usable: true, why: "" },
+  { name: "ran-seven", server: "ran7", stack: "split8-b210", pod: "b210-gnb-0", node_ip: "192.0.2.117", ws_host: "192.0.2.117", ws_port: 8001, ws_in_cluster: false, usable: true, why: "" },
+  { name: "split8-x310", server: "ran9", stack: "split8-x310", pod: "x310-gnb-0", node_ip: "192.0.2.119", ws_host: "192.0.2.119", ws_port: 8001, ws_in_cluster: false, usable: false, why: "the gNB is on the host network and keeps its remote control on the node's loopback (no login there), so the O1 pod cannot reach it" },
+];
+function discover() {
+  let port = Math.max(30829, ...Object.values(rans).map((x) => x.netconf_node_port));
+  const out = GNBS.map((g) => {
+    const have = Object.values(rans).find((r) => r.ws_host === g.ws_host && r.ws_port === g.ws_port);
+    const usable = g.usable && !have;
+    return { ...g, usable, added_as: have ? have.name : "", netconf_node_port: usable ? ++port : null, pm_target: PM.url, why: g.usable ? "" : g.why };
+  });
+  return { available: true, why: "", rans: out.sort((a, b) => Number(b.usable) - Number(a.usable)), pm: PM };
+}
 const IMAGES = { adapter: "docker.io/tossifoundation/ocudu-o1-adapter:0.1.0-62906ab", netconf: "docker.io/tossifoundation/ocudu-netconf:0.1.0-c3e17d3" };
 
 const view = (j, offset) => {
@@ -102,7 +118,7 @@ const validate = (b, base = {}) => {
   for (const k of ["node_ip", "ws_host"]) { const m = IP.exec(String(r[k] || "")); if (!m || m.slice(1).some((g) => Number(g) > 255)) throw new Error(`${k}: an IPv4 address`); }
   r.ws_port = Number(r.ws_port || 8001);
   if (!(r.ws_port >= 1 && r.ws_port <= 65535)) throw new Error("ws_port: 1-65535");
-  if (r.pm_target && !/^https?:\/\/[A-Za-z0-9.\-]+(:\d{1,5})?(\/[A-Za-z0-9._~/%\-]*)?$/.test(r.pm_target)) throw new Error("pm_target: an http(s) address without a login, for example http://192.168.1.50:8080/pm");
+  if (r.pm_target && !/^https?:\/\/[A-Za-z0-9.\-]+(:\d{1,5})?(\/[A-Za-z0-9._~/%\-]*)?$/.test(r.pm_target)) throw new Error("pm_target: an http(s) address without a login, for example http://192.0.2.50:8080/pm");
   return r;
 };
 
@@ -110,12 +126,13 @@ export function o1(method, path, q, body) {
   let m;
   const user = String(body.user || "admin");
   try {
-    if (method === "GET" && path === "/config") return [200, { images: IMAGES, namespace: "tossi-o1", pm_example: "http://192.168.1.50:8080/pm", pm_help: "The address an rApp (or any consumer) listens on for the RAN's performance data: it must be reachable from the RAN's cluster. Leave it empty to set none: PM is then off.", needs: ["the RAN's gNB with remote_control enabled (port 8001), reachable from this server and from the RAN's cluster", "a kubeconfig for the RAN's cluster, made by the onboarding script (tools/onboard-ran.sh)", "the node's IP: the address SDNC reaches the RAN by"] }];
+    if (method === "GET" && path === "/config") return [200, { images: IMAGES, namespace: "tossi-o1", pm_example: "http://192.0.2.50:8080/pm", pm_help: "The address an rApp (or any consumer) listens on for the RAN's performance data: it must be reachable from the RAN's cluster. Leave it empty to set none: PM is then off.", needs: ["the RAN's gNB with remote_control enabled (port 8001), reachable from this server and from the RAN's cluster", "a kubeconfig for the RAN's cluster, made by the onboarding script (tools/onboard-ran.sh)", "the node's IP: the address SDNC reaches the RAN by"], discover: true }];
+    if (method === "GET" && path === "/discover") return [200, discover()];
     if (method === "GET" && path === "/rans") return [200, Object.values(rans).map((r) => ({ ...publicRan(r), phase: st[r.name].phase, reason: st[r.name].reason, since: st[r.name].since }))];
     if (method === "POST" && path === "/rans") {
       const r = validate(body);
       if (rans[r.name]) return [400, { detail: "a RAN of that name exists" }];
-      if (!String(body.kubeconfig || "").trim()) return [400, { detail: "the RAN's kubeconfig is needed (what the onboarding script prints)" }];
+      if (!String(body.kubeconfig || "").trim() && !body.server) return [400, { detail: "the RAN's kubeconfig is needed (what the onboarding script prints)" }];
       r.netconf_node_port = Number(body.netconf_node_port) || Math.max(30829, ...Object.values(rans).map((x) => x.netconf_node_port)) + 1; r.created = now();
       rans[r.name] = r;
       st[r.name] = { phase: "idle", since: null, reason: "", fix: "", healthy_once: false, attempts: [], hops: [], hops_at: null, events: [{ t: now(), kind: "info", text: `RAN added by ${user}` }] };

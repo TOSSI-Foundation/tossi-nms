@@ -34,7 +34,7 @@ func asAdmin(h func(*gin.Context)) func(*gin.Context) { return h }
 // what is connected is read as the agent's own routes, with the agent's token added here and never the NMS's own token or cookie
 func TestTheO1PagesReadTheAgentWithItsOwnToken(t *testing.T) {
 	srv := o1Router(t, nil)
-	for _, path := range []string{"/config", "/rans", "/rans/ran1/status", "/jobs", "/jobs/20261119101500-ab12cd?offset=80"} {
+	for _, path := range []string{"/config", "/rans", "/discover", "/rans/ran1/status", "/jobs", "/jobs/20261119101500-ab12cd?offset=80"} {
 		code, got := smoDo(t, http.MethodGet, srv.URL+"/api/o1"+path, "")
 		route, query, _ := strings.Cut(path, "?")
 		want := "GET /api/o1" + route + "?" + query + " auth=Bearer o1-token cookie= body="
@@ -109,8 +109,8 @@ func TestO1ChecksAreForAllAndChangesForAdminsOnly(t *testing.T) {
 func TestAnAdminsRanReachesTheAgentWithItsBody(t *testing.T) {
 	srv := o1Router(t, asAdmin)
 	for _, c := range []struct{ method, path, body string }{
-		{http.MethodPost, "/rans", `{"name":"ran1","kubeconfig":"apiVersion: v1\nkind: Config","node_ip":"192.168.1.117","ws_host":"192.168.1.117"}`},
-		{http.MethodPut, "/rans/ran1", `{"pm_target":"http://192.168.1.50:8080/pm"}`},
+		{http.MethodPost, "/rans", `{"name":"ran1","kubeconfig":"apiVersion: v1\nkind: Config","node_ip":"192.0.2.117","ws_host":"192.0.2.117"}`},
+		{http.MethodPut, "/rans/ran1", `{"pm_target":"http://192.0.2.50:8080/pm"}`},
 		{http.MethodPost, "/rans/ran1/stop", `{"confirm":"stop"}`},
 		{http.MethodPost, "/rans/ran1/verify", `{"deep":true}`},
 	} {
