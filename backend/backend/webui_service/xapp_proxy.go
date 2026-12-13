@@ -20,6 +20,9 @@ import (
 // an xApp installed, removed or forgotten (admins only)
 var xappAction = regexp.MustCompile(`^/xapps/[a-z0-9-]+/(install|remove|forget)$`)
 
+// an xApp pod's log: read by admins only (a log can carry tokens and subscriber data)
+var xappLogs = regexp.MustCompile(`^/xapps/[a-z0-9-]+/logs$`)
+
 // an xApp's settings (`controls`): read by anyone, changed by admins
 var xappConfig = regexp.MustCompile(`^/xapps/[a-z0-9-]+/config$`)
 
@@ -28,7 +31,8 @@ var xappConfig = regexp.MustCompile(`^/xapps/[a-z0-9-]+/config$`)
 // (TOSSI_XAPP_TOKEN) server side. The caller's NMS token and cookie are not passed on, and only the agent's routes are
 // forwarded (operator 2026-11-29: "a deploy agent for xApps too").
 //
-// Any signed-in user reads (status, the RICs, the xApps, an xApp's settings, the jobs). Onboarding a descriptor,
+// Any signed-in user reads (status, the RICs, the xApps, an xApp's settings, the jobs); an xApp's pod log is read by admins
+// only. Onboarding a descriptor,
 // choosing the RIC, installing, removing, forgetting, changing settings and cancelling a job are for admins only.
 // Without TOSSI_XAPP_URL every call answers 503 in plain words.
 func AddXappProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.Context), middlewares ...gin.HandlerFunc) {
@@ -88,6 +92,8 @@ func AddXappProxy(engine *gin.Engine, admin func(func(*gin.Context)) func(*gin.C
 		case method == http.MethodGet && (path == "/status" || path == "/targets" || path == "/xapps" || path == "/jobs" ||
 			xappConfig.MatchString(path) || smoJob.MatchString(path)):
 			forward(c)
+		case method == http.MethodGet && xappLogs.MatchString(path):
+			adminForward(c)
 		case method == http.MethodPost && (path == "/onboard" || path == "/targets" || xappAction.MatchString(path) ||
 			xappConfig.MatchString(path) || smoJobCancel.MatchString(path)):
 			adminForward(c)

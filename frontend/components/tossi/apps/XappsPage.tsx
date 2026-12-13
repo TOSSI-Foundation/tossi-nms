@@ -19,6 +19,7 @@ import { useAuth } from "@/utils/auth";
 import { useRicView } from "@/utils/ric/view";
 import { xappApi, useXappJob, useXappList, useXappStatus } from "@/utils/xapp/api";
 import { ByoXapp } from "@/components/tossi/apps/ByoXapp";
+import { XappLogs } from "@/components/tossi/apps/XappLogs";
 import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft } from "@/components/tossi/deploy/windows";
 
 type Started = { id: string; state: string };
@@ -214,6 +215,7 @@ export function XappsPage() {
       {ricUp && <DeployTabs w={w} />}
       {ricUp && <DraftScope w={w}><DeployXapp admin={admin} agentOn={agentOn} onJob={(j, label) => w.setJob(j.id, label)} /></DraftScope>}
       <ByoXapp admin={admin} agentOn={agentOn} ricUp={ricUp} onJob={(j, label) => w.setJob(j.id, label)} />
+      {ricUp && <XappLogs admin={admin} agentOn={agentOn} />}
       {job ? <JobCard id={job} /> : ricUp && w.list.length > 1 && <span className="t-faint">This deploy has not run yet: its log shows here when it starts.</span>}
     </>
   );
