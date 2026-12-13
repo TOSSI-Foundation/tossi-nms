@@ -352,6 +352,9 @@ func importAgentsServers() {
 		}
 		n, err := importOnce(base, token)
 		if err != nil {
+			if try%30 == 0 { // once in half an hour: a failure here leaves the NMS with no servers (live 12-13, one)
+				logger.WebUILog.Warnw("servers not imported from TOSSI Agents yet", "error", err.Error())
+			}
 			continue
 		}
 		_, _ = dbadapter.WebuiDBClient.RestfulAPIPutOne(serversMetaColl, bson.M{"_id": serversImported},
@@ -359,6 +362,37 @@ func importAgentsServers() {
 		logger.WebUILog.Infow("servers imported from TOSSI Agents", "count", n)
 		return
 	}
+}
+
+// agentServer: a server as the agents list it. Their times are Unix seconds (numbers), the NMS keeps RFC 3339 text: decoded
+// as text only, one number failed the whole list, the import never happened and a server removed here stayed on the
+// map of the agents (live 12-13, one: 192.168.1.11)
+type agentServer struct {
+	serverRec
+	ConnectedAt any `json:"connected_at"`
+	AddedAt     any `json:"added_at"`
+}
+
+func (a agentServer) record() serverRec {
+	s := a.serverRec
+	s.ConnectedAt, s.AddedAt = stamp(a.ConnectedAt), stamp(a.AddedAt)
+	if s.ConnectedAt != "" {
+		s.Connected = true // the agents reach it: its key is there
+	}
+	return s
+}
+
+// stamp: Unix seconds or RFC 3339 text -> RFC 3339 text ("" for none)
+func stamp(v any) string {
+	switch t := v.(type) {
+	case float64:
+		if t > 0 {
+			return time.Unix(int64(t), 0).UTC().Format(time.RFC3339)
+		}
+	case string:
+		return t
+	}
+	return ""
 }
 
 func importOnce(base, token string) (int, error) {
@@ -375,7 +409,7 @@ func importOnce(base, token string) (int, error) {
 		return 0, fmt.Errorf("agents answered %d", res.StatusCode)
 	}
 	var l struct {
-		Servers []serverRec `json:"servers"`
+		Servers []agentServer `json:"servers"`
 	}
 	if err := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&l); err != nil {
 		return 0, err
@@ -383,7 +417,8 @@ func importOnce(base, token string) (int, error) {
 	srvMu.Lock()
 	defer srvMu.Unlock()
 	n := 0
-	for _, s := range l.Servers {
+	for _, a := range l.Servers {
+		s := a.record()
 		if s.Port == 0 {
 			s.Port = 22
 		}
