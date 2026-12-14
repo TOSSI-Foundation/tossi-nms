@@ -1592,7 +1592,6 @@ const dappPkgs = new Map([
   refPkg("ref_srs_isac_cpu", "org.ocudu.reference.srs_isac.cpu", "C", ifs(65538), "in_process", "ref_srs_isac_cpu.so", 88112, "tested", "needs periodic SRS on the cell"),
   refPkg("ref_srs_isacd_cpu", "org.ocudu.reference.srs_isacd.cpu", "C", ifs(65538), "out_of_process", "ref_srs_isacd_cpu", 412560, "tested", "separate process"),
   refPkg("ref_spectrum_observerd_cpu", "org.ocudu.reference.spectrum_observerd.cpu", "C", ifs(65537), "out_of_process", "ref_spectrum_observerd_cpu", 398024, "untested", "separate process"),
-  refPkg("ref_srs_channel_estimator_cpu", "org.ocudu.reference.srs_channel_estimator.cpu", "A", ifs(65539), "in_process", "ref_srs_channel_estimator_cpu.so", 120336, "untested", ""),
 ].map((p) => [p.id, p]));
 const dappCtrs = new Map([["c:spectrum-watch", { id: "c:spectrum-watch", name: "spectrum-watch", image: "docker.io/tossifoundation/spectrum-watch:0.2", args: ["--interval", "1"],
   env: { E3_STREAM: "classc.spectrum" }, note: "logs PRBs above -95 dB", added_at: "2026-11-24 16:20" }]]);
