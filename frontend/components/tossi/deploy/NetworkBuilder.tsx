@@ -721,6 +721,12 @@ function Builder({ w }: { w: DeployWindows }) {
 
   // core
   const [coreAt, setCoreAt] = useDraft("coreAt", "host");
+  // TossiCore runs next to its NMS only (the deploy agent refuses another server: its NFs read this NMS, which another
+  // server cannot reach yet). A draft that kept another server from before is put back here (operator 2026-12-14: the
+  // DGX deploy failed with "TossiCore on another server is not ready yet" from an old draft)
+  useEffect(() => {
+    if (coreAt !== "host") setCoreAt("host");
+  }, [coreAt, setCoreAt]);
   const coreHere = (tq.data ?? []).find((t) => t.name === coreAt);
   const was = (coreHere?.answers ?? null) as { upf_type?: string; upf_mode?: string; dnns?: { dnn: string }[] } | null;
   const [upf, setUpf] = useDraft("upf", "bess");
@@ -943,7 +949,7 @@ function Builder({ w }: { w: DeployWindows }) {
             </Section>
           )}
 
-          <Section title="TOSSI Core" meta="Required" actions={<ServerPick value={coreAt} onChange={setCoreAt} servers={servers} />}>
+          <Section title="TOSSI Core" meta="Required" actions={<ServerPick value={coreAt} onChange={setCoreAt} servers={servers.filter((x) => x.host)} />}>
             <Grid rows={[
               { key: "upf", label: "User plane", picked: [upf], onPick: (k) => { setUpf(k); if (k === "eupf" && !["af_packet", "af_xdp"].includes(mode)) setMode("af_packet"); },
                 opts: [{ k: "bess", label: "BESS UPF", hint: "Four packet I/O modes" }, { k: "eupf", label: "eUPF", hint: "eBPF/XDP user plane in the kernel" }] },
