@@ -884,7 +884,12 @@ function Builder({ w }: { w: DeployWindows }) {
   // the open window's job: its own (read by id; the newest one live), or, in the first window, the agent's newest
   const latest = job.data?.job ?? null;
   const own = usePlanJobById(w.cur.job && latest?.id !== w.cur.job && latest?.of !== w.cur.job ? w.cur.job : null);
-  const j = w.cur.job ? (latest && (latest.id === w.cur.job || latest.of === w.cur.job) ? latest : own.data?.job ?? null) : w.isFirst ? latest : null;
+  // a finished deploy closed here is not shown again in the first window (operator 2026-12-14: a failed deploy stayed on the
+  // page whatever was closed); kept in this browser only, the server keeps its history. A new deploy has a new id.
+  const [closed, setClosed] = useState<string>(() => { try { return localStorage.getItem("tossi.deploy.closed") ?? ""; } catch { return ""; } });
+  const closeJob = (id: string) => { setClosed(id); try { localStorage.setItem("tossi.deploy.closed", id); } catch { /* private window */ } };
+  const j = w.cur.job ? (latest && (latest.id === w.cur.job || latest.of === w.cur.job) ? latest : own.data?.job ?? null)
+    : w.isFirst && latest && !(latest.id === closed && latest.state !== "running") ? latest : null;
   const isLatest = !!j && j.id === latest?.id;
   const knownX = xq.data?.xapps ?? [];
   const smoRows = (keys: string[], label: string): Row | null => {
@@ -939,7 +944,8 @@ function Builder({ w }: { w: DeployWindows }) {
         <div className="t-nb__main">
           {/* a deploy that runs or ran is the first thing in its window */}
           {j && (
-            <Section title={j.kind === "destroy" ? "Last removal" : j.state === "running" ? "Deploying now" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{STATE_WORD[j.state] ?? j.state}</Pill>}>
+            <Section title={j.kind === "destroy" ? "Last removal" : j.state === "running" ? "Deploying now" : "Last deploy"} meta={<Pill tone={TONE[j.state] ?? "idle"} dot={false}>{STATE_WORD[j.state] ?? j.state}</Pill>}
+              actions={!w.cur.job && j.state !== "running" ? <button type="button" className="t-btn t-btn--sm" title="Hide this finished deploy here (nothing is removed from the server)" onClick={() => closeJob(j.id)}><Icon.x size={14} /> Close</button> : undefined}>
               <JobBanner j={j} />
               <Steps steps={j.steps} />
               {j.state === "running" && j.kind !== "destroy" && isLatest && <CancelBox admin={admin} onDone={() => qc.invalidateQueries({ queryKey: ["deploy", "plan"] })} />}
