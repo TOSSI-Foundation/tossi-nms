@@ -21,7 +21,12 @@ test("each agent's jobs as one kind of row: what is done, to what, where, the st
     ["Prepare", "rfsim", "seven", "", "/ran/deploy"],
   ]);
   expect(detailOf(core[4])).toBe("Failed: no image");
+  expect(fromDeployAgent([{ id: "core:2", kind: "core", action: "kubernetes", name: "TossiCore", server: "seven", state: "running", started: 100, ended: null, lines: [] }])[0])
+    .toMatchObject({ verb: "Install", what: "Kubernetes", server: "seven", href: "/ran/deploy" });
   expect(detailOf(core[3])).toBe("Platform");
+  const aif = (action: string) => fromDeployAgent([{ id: "platform:aif", kind: "platform", action, name: "aif", server: "host", state: "running", started: 100, ended: null }])[0];
+  expect(aif("remove")).toMatchObject({ verb: "Remove", what: "AIF for TOSSI Agents", href: "/agents?view=aif" });
+  expect(aif("block")).toMatchObject({ verb: "Block", what: "an agent in AIF" });
 
   const ran = fromRan([
     { id: "r1", stack: "rfsim-multi-ue", action: "deploy", state: "running", started: 10, ended: null },
@@ -66,6 +71,13 @@ test("the bar shows what runs, and what ended while watched for 10 s; a job alre
   expect(shown([job("a", "failed"), job("old", "ok")], seen, 1003).map((j) => j.key)).toEqual(["a"]);
   expect(shown([job("a", "failed")], seen, 1012.9).map((j) => j.key)).toEqual(["a"]);
   expect(shown([job("a", "failed")], seen, 1013).map((j) => j.key)).toEqual([]);
+});
+
+test("a job run again under the same id shows its second end too", () => {
+  const job = (state: RunJob["state"]): RunJob => ({ key: "deploy:mcx", verb: "Start", what: "MCX", domain: "", server: "", state, started: 1, ended: null, step: "", why: "", href: "/" });
+  const seen: Seen = new Map();
+  const at = (state: RunJob["state"], now: number) => shown([job(state)], seen, now).length;
+  expect([at("running", 1000), at("ok", 1003), at("ok", 1020), at("running", 1100), at("failed", 1103), at("failed", 1120)]).toEqual([1, 1, 0, 1, 1, 0]);
 });
 
 test("elapsed time", () => {

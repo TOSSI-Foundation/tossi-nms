@@ -56,7 +56,7 @@ const verbOf = (a: unknown) => VERB[String(a ?? "")] ?? cap(String(a ?? "Run").r
 
 // the platform parts and agents the core deploy agent installs, by name
 const PART: Record<string, string> = {
-  agents: "TOSSI Agents", monitoring: "Metrics", learning: "Learning memory", "agent-control": "Agent Control", "ran-agent": "RAN deploy agent",
+  agents: "TOSSI Agents", aif: "AIF for TOSSI Agents", monitoring: "Metrics", learning: "Learning memory", "agent-control": "Agent Control", "ran-agent": "RAN deploy agent",
   "ran-services": "RAN live backend", "smo-agent": "SMO deploy agent", "smo-ops-agent": "SMO ops agent", "ric-agent": "Near-RT RIC and xApp deploy agents",
   "o1-agent": "O1 agent", "tossi-ran-deploy": "RAN deploy agent", "tossi-smo-deploy": "SMO deploy agent", "tossi-smo-ops": "SMO ops agent",
   "tossi-ric-deploy": "Near-RT RIC deploy agent", "tossi-xapp-deploy": "xApp deploy agent", "tossi-ric-ops": "Near-RT RIC ops agent", "tossi-o1-agent": "O1 agent",
@@ -75,13 +75,14 @@ export function fromDeployAgent(jobs: DeployAgentJob[]): RunJob[] {
       case "core": {
         const run = parseRun(j.lines ?? []);
         const step = [...run.steps].reverse().find((x) => !x.result)?.title ?? run.steps.at(-1)?.title ?? "";
+        if (j.action === "kubernetes") return { ...base, verb: "Install", what: "Kubernetes", step, href: "/ran/deploy" };
         return { ...base, verb: verbOf(j.action), what: "TOSSI Core", step, href: "/core/deploy" };
       }
       case "plan":
         return { ...base, verb: verbOf(j.action), what: "the network", step: j.step ? `now: ${j.step}` : "", href: "/deploy" };
       case "platform":
       case "install":
-        return { ...base, verb: verbOf(j.action), what: PART[j.name] ?? j.name, domain: "Platform", href: "/agents?view=control" };
+        return { ...base, verb: verbOf(j.action), what: ["block", "restore"].includes(j.action) ? "an agent in AIF" : PART[j.name] ?? j.name, domain: "Platform", href: j.name === "aif" ? "/agents?view=aif" : "/agents?view=control" };
       case "mcx":
         return { ...base, verb: verbOf(j.action), what: "MCX", href: "/core/mcx" };
       case "link":
@@ -164,7 +165,7 @@ export function shown(jobs: RunJob[], seen: Seen, now: number, keepS = 10): RunJ
   const out: RunJob[] = [];
   for (const j of jobs) {
     const s = seen.get(j.key) ?? { ran: false };
-    if (isRunning(j)) s.ran = true;
+    if (isRunning(j)) { s.ran = true; s.endedAt = undefined; }
     else if (s.ran && s.endedAt == null) s.endedAt = now;
     seen.set(j.key, s);
     if (isRunning(j) || (s.endedAt != null && now - s.endedAt < keepS)) out.push(j);
