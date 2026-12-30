@@ -5,7 +5,7 @@
 
 // Agents (operator 2026-12-08: "one main tab as the overview with the topology diagram, then dedicated tabs for each
 // category"): Overview (how every agent stands, the topology, what they may do), then one tab per family (Core, RAN,
-// Infrastructure, SMO), then Control (install, reinstall, turn on and off). The tab is ?view= in the address, so a link
+// Infrastructure, SMO), then Control (install, reinstall, turn on and off) and AIF (optional). The tab is ?view= in the address, so a link
 // or a reload keeps it; an old link (?view=main, ran, ran-layers) opens the tab that has its content now.
 import { Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { MlStale } from "@/components/tossi/ml/MlUi";
 import { ViewSwitch, useView } from "@/components/tossi/ran/tabs/RanTab";
 import { SmoAgents } from "@/components/tossi/smo/SmoAgents";
 import { AgentControl } from "@/components/tossi/agents/AgentControl";
+import { AgentsAif } from "@/components/tossi/agents/AgentsAif";
 import { RanLayersSections, ranLayersSummary, useRanLayersView } from "@/components/tossi/agents/RanLayersAgent";
 import { AgentsOverview } from "@/components/tossi/agents/AgentsOverview";
 import { FAMILY, FamilyAgents, type Family } from "@/components/tossi/agents/FamilyAgents";
@@ -30,7 +31,7 @@ const SUB = (
   </>
 );
 
-type View = "overview" | Family | "smo" | "control";
+type View = "overview" | Family | "smo" | "control" | "aif";
 const VIEWS: { value: View; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "core", label: FAMILY.core.tab },
@@ -38,6 +39,7 @@ const VIEWS: { value: View; label: string }[] = [
   { value: "infra", label: FAMILY.infra.tab },
   { value: "smo", label: "SMO agents" },
   { value: "control", label: "Control" },
+  { value: "aif", label: "AIF" },
 ];
 const OLD: Record<string, View> = { main: "overview", "ran-layers": "ran" };
 
@@ -76,6 +78,13 @@ function AgentsView() {
       <>
         {head}
         <AgentControl admin={isAdmin} />
+      </>
+    );
+  if (view === "aif")
+    return (
+      <>
+        {head}
+        <AgentsAif admin={isAdmin} />
       </>
     );
   if (!data)

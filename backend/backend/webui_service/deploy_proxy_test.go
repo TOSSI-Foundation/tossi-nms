@@ -31,7 +31,7 @@ func deployRouter(t *testing.T) *httptest.Server {
 
 func TestTheLiveNetworkFunctionsAreReadThroughTheDeployProxy(t *testing.T) {
 	srv := deployRouter(t)
-	for path, want := range map[string]int{"/workloads": http.StatusOK, "/status": http.StatusOK, "/nothing": http.StatusNotFound} {
+	for path, want := range map[string]int{"/workloads": http.StatusOK, "/status": http.StatusOK, "/jobs/x": http.StatusNotFound, "/aif/keys": http.StatusNotFound, "/aif/logs/x": http.StatusNotFound, "/aif/alarms/x": http.StatusNotFound, "/nothing": http.StatusNotFound} {
 		res, err := http.Get(srv.URL + "/api/deploy" + path + "?target=host")
 		if err != nil {
 			t.Fatal(err)
@@ -241,7 +241,7 @@ func TestThePlatformIsReadByAllAndInstalledOrRedeployedByAdminsOnly(t *testing.T
 			return func(c *gin.Context) { c.AbortWithStatus(http.StatusForbidden) }
 		})
 		srv := httptest.NewServer(r)
-		for _, p := range []string{"/platform", "/agents/install"} {
+		for _, p := range []string{"/platform", "/agents/install", "/jobs", "/aif", "/aif/logs", "/aif/alarms"} {
 			res, err := http.Get(srv.URL + "/api/deploy" + p)
 			if err != nil {
 				t.Fatal(err)

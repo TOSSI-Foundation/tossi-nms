@@ -3,7 +3,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Card, CardHead, Empty, Pill, Seg, dur, stamp } from "@/components/tossi/ui";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { SmoTerm } from "./common";
@@ -14,8 +14,7 @@ import { LINES, actionText, barTone, isUnmsJob, issueChip, jobLabel, jobPct, log
 const JOB_TONE = { running: "info", ok: "ok", failed: "danger", cancelled: "idle" } as const;
 const VIEWS: { value: LogView; label: string }[] = [{ value: "all", label: "All" }, { value: "unms", label: "UNMS" }, { value: "aif", label: "AIF" }];
 
-export function Progress({ j }: { j: UJob }) {
-  const pct = jobPct(j);
+export function Progress({ j, pct = jobPct(j) }: { j: UJob; pct?: number }) {
   return (
     <div className="t-stack" style={{ gap: 4 }}>
       <div className="t-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
@@ -41,20 +40,20 @@ function CancelButton({ id }: { id: string }) {
   );
 }
 
-function JobHead({ j, issues }: { j: UJob; issues: number }) {
+export function JobHead({ j, issues, cancel = true }: { j: UJob; issues: number; cancel?: boolean }) {
   return (
     <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
       <Pill tone={JOB_TONE[j.state]}>{j.state === "running" ? "Running" : j.state === "ok" ? "Done" : j.state === "failed" ? "Failed" : "Cancelled"}</Pill>
       <span>{actionText(j)}</span>
       <span className="t-faint">{dur((j.ended ?? Date.now() / 1000) - j.started)}</span>
-      {j.state === "running" && <CancelButton id={j.id} />}
+      {cancel && j.state === "running" && <CancelButton id={j.id} />}
       {j.state === "failed" && issues > 0 && <Pill tone="warn" dot={false}>{issueChip(issues)}</Pill>}
     </div>
   );
 }
 
-function PastList({ jobs, current, onPick }: { jobs: UJob[]; current: string | null; onPick: (id: string) => void }) {
-  const mine = jobs.filter(isUnmsJob);
+function PastList({ jobs, current, onPick, isMine }: { jobs: UJob[]; current: string | null; onPick: (id: string) => void; isMine: (j: UJob) => boolean }) {
+  const mine = jobs.filter(isMine);
   if (!mine.length || (current && mine.length < 2)) return null;
   return (
     <div className="t-ran-scroll">
@@ -91,15 +90,17 @@ function JobBody({ id, issues }: { id: string; issues: number }) {
   );
 }
 
-export function ActivityCard({ id, jobs, onPick, issues }: { id: string | null; jobs: UJob[]; onPick: (id: string) => void; issues: number }) {
+type ActivityProps = { id: string | null; jobs: UJob[]; onPick: (id: string) => void; issues: number; meta?: string; isMine?: (j: UJob) => boolean; children?: ReactNode };
+
+export function ActivityCard({ id, jobs, onPick, issues, meta = "the UNMS and AIF jobs, as the agent runs them", isMine = isUnmsJob, children }: ActivityProps) {
   const shown = jobs.find((j) => j.id === id);
   const close = id && shown?.state !== "running" ? <button type="button" className="t-btn t-btn--sm" onClick={() => onPick("")}>Close</button> : undefined;
   return (
     <Card>
-      <CardHead title="Activity" meta="the UNMS and AIF jobs, as the agent runs them" actions={close} />
+      <CardHead title="Activity" meta={meta} actions={close} />
       <div className="t-card__body t-stack" style={{ gap: 14 }}>
-        {id && <JobBody id={id} issues={issues} />}
-        {jobs.some(isUnmsJob) ? <PastList jobs={jobs} current={id} onPick={onPick} /> : <Empty icon="play" title="No job yet">A deploy, a restart or a fix shows here: its steps and its log.</Empty>}
+        {id && (children ?? <JobBody id={id} issues={issues} />)}
+        {jobs.some(isMine) ? <PastList jobs={jobs} current={id} onPick={onPick} isMine={isMine} /> : <Empty icon="play" title="No job yet">A deploy, a restart or a fix shows here: its steps and its log.</Empty>}
       </div>
     </Card>
   );

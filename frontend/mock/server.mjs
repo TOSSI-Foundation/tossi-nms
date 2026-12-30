@@ -13,6 +13,7 @@ import { createServer } from "node:http";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { aifAlarms, aifEnded, aifJob, aifLogs, aifRefuses, aifRow, aifView } from "./aif.mjs";
 import { linkCore, ran } from "./ran.mjs";
 import { smo } from "./smo.mjs";
 import { smoOps } from "./smo-ops.mjs";
@@ -94,16 +95,22 @@ function ranLayersControl(b) {
 // the platform as ./tossi install left it (sample): every part in place but the learning memory
 const PLATFORM_STEPS = { agents: "Agents", monitoring: "Metrics", learning: "Learning memory", "agent-control": "TOSSI Agent Control",
   "ran-agent": "TOSSI RAN deploy agent", "ran-services": "TOSSI RAN services", "smo-agent": "TOSSI SMO deploy agent",
-  "smo-ops-agent": "TOSSI SMO ops agent", "ric-agent": "TOSSI Near-RT RIC deploy agent", "o1-agent": "TOSSI O1 integration agent" };
+  "smo-ops-agent": "TOSSI SMO ops agent", "ric-agent": "TOSSI Near-RT RIC deploy agent", "o1-agent": "TOSSI O1 integration agent", aif: "AIF for TOSSI Agents" };
 const platformJobs = {};
-const platformDone = new Set(Object.keys(PLATFORM_STEPS).filter((k) => k !== "learning"));
+const platformDone = new Set(Object.keys(PLATFORM_STEPS).filter((k) => k !== "learning" && k !== "aif"));
 function platformView() {
   for (const [k, j] of Object.entries(platformJobs))
-    if (j.state === "running" && Date.now() / 1000 - j.at > 8) { platformJobs[k] = { ...j, state: "done" }; platformDone.add(k); }
-  return { installed: true, steps: Object.entries(PLATFORM_STEPS).map(([step, title]) => ({ step, title, status: platformDone.has(step) ? "done" : "will-run" })), jobs: platformJobs };
+    if (j.state === "running" && Date.now() / 1000 - j.at > 8) { platformJobs[k] = { ...j, state: "done" }; if (k === "aif") aifEnded(j); else platformDone.add(k); }
+  return { installed: true, steps: Object.entries(PLATFORM_STEPS).map(([step, title]) => ({ step, title, status: platformDone.has(step) ? "done" : "will-run", ...(step === "aif" ? aifRow() : {}) })), jobs: platformJobs };
 }
-function platformStep(step, action) {
+function platformStep(step, action, body = {}) {
   if (!PLATFORM_STEPS[step]) return [400, { ok: false, why: `${step || "that"} is not a part this deploy agent installs for the NMS` }];
+  if (step === "aif") {
+    platformView();
+    const no = aifRefuses(action, body, platformJobs.aif);
+    if (!no) platformJobs.aif = aifJob(action, body, platformJobs.aif);
+    return no ?? [202, { ok: true, step, action }];
+  }
   if (!["install", "redeploy"].includes(action)) return [400, { ok: false, why: "action is install or redeploy" }];
   platformJobs[step] = { state: "running", action, why: "", at: Date.now() / 1000 };
   return [202, { ok: true, step, action }];
@@ -229,9 +236,9 @@ function subscriber(imsi) {
   };
 }
 
-function send(res, code, body) {
+function send(res, code, body, live = false) {
   res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-  res.end(body === undefined ? "" : JSON.stringify(fresh(body)));
+  res.end(body === undefined ? "" : JSON.stringify(live ? body : fresh(body)));
 }
 
 async function bodyOf(req) {
@@ -308,7 +315,10 @@ const routes = [
     return [200, { ok: true, now: Date.now() / 1000, jobs }];
   }],
   ["GET", /^\/api\/deploy\/platform$/, () => [200, platformView()]],
-  ["POST", /^\/api\/deploy\/platform\/step$/, (m, b) => platformStep(String(b.step ?? ""), String(b.action ?? ""))],
+  ["GET", /^\/api\/deploy\/aif$/, () => { platformView(); return [200, aifView(platformJobs.aif)]; }],
+  ["GET", /^\/api\/deploy\/aif\/alarms$/, () => [200, { ok: true, alarms: aifAlarms() }]],
+  ["GET", /^\/api\/deploy\/aif\/logs$/, (m, b, q) => { platformView(); return aifLogs(q.get("src") ?? "", platformJobs.aif); }],
+  ["POST", /^\/api\/deploy\/platform\/step$/, (m, b) => platformStep(String(b.step ?? ""), String(b.action ?? ""), b)],
   // the deploy agent (Deploy page)
   // status and workloads are per server: a server with no core deployed answers as one
   ["GET", /^\/api\/deploy\/([a-z-]+)$/, (m, b, q) => {
@@ -475,7 +485,7 @@ async function answer(req, res) {
     const m = path.match(rx);
     if (m && req.method === method) {
       const [code, body] = await fn(m, method === "GET" ? {} : await bodyOf(req), url.searchParams);
-      return send(res, code, body);
+      return send(res, code, body, /^\/api\/deploy\/(aif|platform)/.test(path));
     }
   }
   if (req.method !== "GET") return send(res, 200, {});

@@ -3290,6 +3290,40 @@ button.t-choice:not(.is-on):not(:disabled):hover {
 .t-term__line.is-run { color: var(--term-run); }
 .t-term__line.is-ok { color: var(--term-ok); }
 .t-term__line.is-bad { color: var(--term-bad); font-weight: 500; }
+.t-term .t-term__body.t-ran-term:has(.t-story) { max-height: 560px; }
+.t-story { white-space: normal; font-family: var(--font-sans, inherit); font-size: 14px; }
+.t-story__none { color: var(--term-dim); white-space: normal; }
+.t-story__run { margin: 0; border-bottom: 1px solid var(--term-border);
+  &:last-child { border-bottom: 0; }
+  > summary { display: flex; max-width: none; margin: 0; gap: 12px; align-items: baseline; padding: 8px 0; cursor: pointer; position: sticky; top: -10px; background: var(--term-bg); color: var(--term-dim); list-style: none;
+    &::before { content: "▸"; width: 10px; flex: none; }
+    b { color: var(--term-run); font-weight: 600; }
+    &:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } } }
+.t-story__run[open] > summary::before { content: "▾"; }
+.t-story__why { flex: 1; min-width: 0; color: var(--term-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-story__run[open] .t-story__why { white-space: normal; }
+.t-story__sum { flex: none; color: var(--term-dim); &.is-bad { color: var(--term-bad); } }
+.t-story time { font-family: var(--font-mono); font-size: 12.5px; color: var(--term-dim); white-space: nowrap; }
+.t-story__row { display: grid; grid-template-columns: 66px 78px minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 3px 0;
+  i, em { font-style: normal; color: var(--term-dim); }
+  em { color: var(--term-warn); }
+  b { font-family: var(--font-mono); font-size: 13px; font-weight: 500; }
+  &.is-ok .t-story__kind { color: var(--term-ok); }
+  &.is-warn .t-story__kind { color: var(--term-warn); }
+  &.is-bad .t-story__kind, &.is-bad .t-story__text { color: var(--term-bad); } }
+.t-story__run .t-story__row { padding-left: 22px; &:last-child { padding-bottom: 10px; } }
+.t-story__kind { color: var(--term-dim); }
+.t-story__text { min-width: 0; overflow-wrap: anywhere; &.is-wide { grid-column: 2 / span 2; } }
+.t-story__asks { font-family: var(--font-mono); font-size: 12.5px; color: var(--term-dim); }
+.t-story__end { display: flex; gap: 12px; white-space: nowrap; font-size: 13px;
+  .is-ok { color: var(--term-ok); }
+  .is-bad { color: var(--term-bad); } }
+@media (max-width: 720px) {
+  .t-story__row { grid-template-columns: 66px minmax(0, 1fr); }
+  .t-story__text, .t-story__text.is-wide, .t-story__end { grid-column: 1 / -1; }
+  .t-story__run > summary { flex-wrap: wrap; }
+  .t-story__why { flex-basis: 100%; }
+}
 
 /* ------------------------------------------------------------ login box */
 /* spacing only: 24px around the card, 16px between its title and the form */

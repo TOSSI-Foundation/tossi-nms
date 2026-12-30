@@ -111,18 +111,27 @@ const LINE: [RegExp, string][] = [
   [/^\$\s|^\.\/|^git |^kubectl |^helm /, "is-cmd"],
 ];
 
+const ANSIBLE: [RegExp, string][] = [
+  [/FAILED - RETRYING/, "is-warn"],
+  [/^\s*(TASK \[|PLAY )/, "is-head"],
+  [/^\s*✗/, "is-bad"],
+  [/^\s*(changed|ok): \[|^\s*✓|\bfailed=0\b|^\[exit 0\]/, "is-ok"],
+];
+
 /** A log on a light sheet (the terminal's colours, light): follows the end unless you scroll up. */
-export function SmoTerm({ text, title, state }: { text: string; title: ReactNode; state?: string }) {
+export function SmoTerm({ text, title, state, dark, children }: { text: string; title: ReactNode; state?: string; dark?: boolean; children?: ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
   const follow = useRef(true);
+  const marks = dark ? [...ANSIBLE, ...LINE] : LINE;
   useEffect(() => {
     if (follow.current && ref.current) ref.current.scrollTop = ref.current.scrollHeight;
   }, [text]);
   return (
-    <div className="t-term t-term--light">
-      <div className="t-term__head">
+    <div className={`t-term${dark ? "" : " t-term--light"}`}>
+      <div className="t-term__head" style={dark ? { position: "relative" } : undefined}>
         <span className="t-ran-term__title">{title}</span>
         {state && <span className="t-term__state">{state}</span>}
+        {dark && state === "running" && <span className="t-ranjob__bar" aria-hidden />}
       </div>
       <pre
         ref={ref}
@@ -134,24 +143,25 @@ export function SmoTerm({ text, title, state }: { text: string; title: ReactNode
           follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
         }}
       >
-        {text
+        {children ?? (text
           ? text.split("\n").map((l, i) => (
-              <div key={i} className={`t-term__line ${LINE.find(([re]) => re.test(l))?.[1] ?? ""}`}>
+              <div key={i} className={`t-term__line ${marks.find(([re]) => re.test(l))?.[1] ?? ""}`}>
                 {l || " "}
               </div>
             ))
-          : "—"}
+          : "—")}
       </pre>
     </div>
   );
 }
 
-export function FoldCard({ id, title, meta, children }: { id: string; title: string; meta?: ReactNode; children: ReactNode }) {
+export function FoldCard({ id, title, meta, shut = false, children }: { id: string; title: string; meta?: ReactNode; shut?: boolean; children: ReactNode }) {
   const key = `tossi.fold.${id}`;
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!shut);
   useEffect(() => {
     try {
-      if (localStorage.getItem(key) === "0") setOpen(false);
+      const kept = localStorage.getItem(key);
+      if (kept) setOpen(kept !== "0");
     } catch {}
   }, [key]);
   const flip = () => {

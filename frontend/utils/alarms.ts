@@ -8,6 +8,7 @@ import { standing, useAgents } from "@/utils/agents/hooks";
 import type { Agent, Domain, Incident, IncidentStatus, KpiReading } from "@/utils/agents/types";
 import { getTargets, getWorkloads, type LiveNf } from "@/utils/deploy";
 import { RanUnauthorized, useRanPoll, type Alarm } from "@/utils/ran/api";
+import { useAifAlarms, type AifAlarm } from "@/utils/platform";
 
 // One alarm list for the whole network, the way a NOC works it: every source's faults in one place, the worst first,
 // each with the page that acts on it. Nothing is made up here: every row is something a source reports. A source that
@@ -169,6 +170,20 @@ function fromNfs(nfs: LiveNf[], core: string): NmsAlarm[] {
   return out;
 }
 
+const fromAif = (a: AifAlarm): NmsAlarm => ({
+  key: a.key,
+  severity: SEVERITIES.find((s) => s === a.severity) ?? "minor",
+  domain: "Servers",
+  object: a.object,
+  problem: a.problem,
+  reporter: "Deploy agent",
+  raised: a.since ? a.since * 1000 : null,
+  cleared: null,
+  state: "active",
+  href: "/agents?view=aif",
+  count: 1,
+});
+
 // a source that answered before and has stopped: what it reported is now out of date
 // `since`: the source's last good answer (epoch ms), 0 when it never answered well (the time is then not known)
 const lost = (key: string, domain: AlarmDomain, object: string, problem: string, since: number, href: string): NmsAlarm => ({
@@ -200,6 +215,8 @@ export function useAlarms() {
     ["deploy", "workloads", core?.name],
     useQuery({ queryKey: ["deploy", "workloads", core?.name], queryFn: () => getWorkloads(core!.name), enabled: !!core, retry: false, refetchInterval: 15000 }),
   );
+
+  const aif = useAifAlarms();
 
   const ranToken = ran.error instanceof RanUnauthorized;
   // the RAN backend's alarms (and its silence) count only for a RAN the operator watches (chosen on Servers) or deployed:
@@ -291,6 +308,8 @@ export function useAlarms() {
     list.push(lost("lost-deploy", "Core", "Deploy agent", `Cannot read the core's network functions: ${(workQ.error as Error).message}`, 0, "/deploy"));
   else if (!targetsQ.data && targetsQ.isError)
     list.push(lost("lost-deploy", "Core", "Deploy agent", `Not answering the NMS since this page opened: ${(targetsQ.error as Error).message}`, 0, "/deploy"));
+
+  list.push(...aif.map(fromAif));
 
   const sorted = worstFirst(list);
   const active = sorted.filter(isActive);
