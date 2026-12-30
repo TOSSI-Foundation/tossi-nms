@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import { Card, CardHead, Pill, stamp } from "@/components/tossi/ui";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
-import { DEFAULT_OWNER, UNMS_DEFAULT, UnmsFields, unmsWhy, type UnmsChoice } from "./Unms";
+import { DEFAULT_OWNER, PwdInput, UNMS_DEFAULT, UnmsFields, aifPasswords, unmsWhy, type UnmsChoice } from "./Unms";
 import { useAttempt } from "./unmsApi";
 import { instState, newPasswordWhy, type InstState, type Outside, type UStatus, operatorsText } from "./unmsLogic";
 import { hereLink } from "@/utils/smo/model";
@@ -19,21 +19,6 @@ const STATE_PILL: Record<InstState, { tone: "ok" | "info" | "danger" | "idle"; t
   running: { tone: "ok", text: "running" }, starting: { tone: "info", text: "starting" },
   failing: { tone: "danger", text: "failing" }, none: { tone: "idle", text: "not installed" },
 };
-
-export function PwdInput({ label, value, onChange, disabled, current = false }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; current?: boolean }) {
-  const [show, setShow] = useState(false);
-  return (
-    <label className="t-optbox__field">
-      <span>{label}</span>
-      <span className="t-pwd">
-        <input type={show ? "text" : "password"} className="t-input" autoComplete={current ? "current-password" : "new-password"} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
-        <button type="button" className="t-pwd__eye" onClick={() => setShow(!show)} aria-pressed={show} aria-label={show ? "Hide the password" : "Show the password"}>
-          {show ? "Hide" : "Show"}
-        </button>
-      </span>
-    </label>
-  );
-}
 
 type PanelProps = {
   word: string; question: string; detail: ReactNode; yes: string; gate: Gate; valid?: boolean; onConfirm: () => Promise<void>; onClose: () => void; children?: ReactNode;
@@ -130,14 +115,14 @@ export function DeployForm({ st, act }: { st: UStatus; act: Act }) {
   const old = st.outside.aif;
   const need = !!old && c.aif;
   const why = unmsWhy(c) || (c.password !== again ? "The two passwords are not the same" : need && !replace ? "Tick the box to replace the AIF that is already installed" : "");
-  const body = { password: c.password, aif: c.aif, owner: c.aif && c.owner ? c.owner : DEFAULT_OWNER, smo: "", replace_aif: need && replace };
+  const body = { password: c.password, aif: c.aif, owner: c.aif && c.owner ? c.owner : DEFAULT_OWNER, smo: "", replace_aif: need && replace, ...aifPasswords(c) };
   return (
     <Card>
       <CardHead title="Deploy UNMS" meta="installs UNMS on this server" />
       <div className="t-card__body t-stack" style={{ gap: 14 }}>
         <ErrLine text={at.err} />
         <div className="t-optbox is-on">
-          <UnmsFields c={c} set={setC} disabled={act.gate.off} />
+          <UnmsFields c={c} set={setC} disabled={act.gate.off} aifHere={st.aif_info.installed} />
           <div className="t-optbox__fields"><PwdInput label="Confirm the admin password" value={again} onChange={setAgain} disabled={act.gate.off} /></div>
         </div>
         {need && old && <ReplaceAif home={old.home} on={replace} set={setReplace} disabled={act.gate.off} />}
@@ -186,8 +171,8 @@ export function RedeployBox({ st, act, onClose }: { st: UStatus; act: Act; onClo
   return (
     <TypedPanel word="redeploy" question="Redeploy UNMS?" yes="Redeploy UNMS" gate={act.gate} valid={!unmsWhy(c)} onClose={onClose}
       detail="UNMS is removed and installed again. Enter the current admin password, which stays the same. Turning AIF off or on changes whether its agents' tool calls are signed."
-      onConfirm={() => act.run("/unms/redeploy", { password: c.password, aif: c.aif, owner: c.aif && c.owner ? c.owner : DEFAULT_OWNER })}>
-      <UnmsFields c={c} set={setC} disabled={act.gate.off} current />
+      onConfirm={() => act.run("/unms/redeploy", { password: c.password, aif: c.aif, owner: c.aif && c.owner ? c.owner : DEFAULT_OWNER, ...aifPasswords(c) })}>
+      <UnmsFields c={c} set={setC} disabled={act.gate.off} current aifHere={st.aif_info.installed} />
     </TypedPanel>
   );
 }

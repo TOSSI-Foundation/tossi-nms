@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UStatus } from "./unmsLogic";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, replace: () => undefined }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/apps/unms" }));
-jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: { role: 1 } }) }));
+const auth = { role: 1 };
+jest.mock("@/utils/auth", () => ({ useAuth: () => ({ user: auth }) }));
 // a string render runs no effects: the deploy windows start as read (in a browser an effect reads them first)
 jest.mock("@/components/tossi/deploy/windows", () => {
   const real = jest.requireActual("@/components/tossi/deploy/windows");
@@ -36,7 +37,9 @@ describe("UNMS page", () => {
   });
   it("shows the deploy form when UNMS is not installed", () => {
     const h = page(BASE);
-    expect(h).toContain("Deploy UNMS + AIF");
+    expect(h).toContain("Optional, off by default");
+    expect(h).toContain("Only for UNMS.");
+    expect(h).not.toContain("Deploy UNMS + AIF");
     expect(h).toContain("Confirm the admin password");
     expect(h).not.toContain("Redeploy");
   });
@@ -57,16 +60,30 @@ describe("UNMS page", () => {
     expect(h).toContain("<span>30 days</span>");
     for (const t of ["Renew now", "Change lifetime", "Set and renew"]) expect(h).toContain(t);
   });
+  it.each<[string, UStatus["aif_info"]["passwords"], number, string | null]>([
+    ["defaults, to an admin", { default: true, changed: null }, 1, "Default, never changed (adminpw and provisionerpw). Redeploy UNMS can change them."],
+    ["defaults, to others without the names", { default: true, changed: null }, 0, "Default, never changed"],
+    ["the date of a change, to an admin", { default: false, changed: Date.UTC(2026, 11, 29, 12) / 1000 }, 1, "Changed on 29 Dec 2026. Redeploy UNMS can change them."],
+    ["the date of a change, to others", { default: false, changed: Date.UTC(2026, 11, 29, 12) / 1000 }, 0, "Changed on 29 Dec 2026"],
+    ["nothing when the agent does not say", undefined, 1, null],
+  ])("says of the AIF passwords: %s", (_, passwords, role, said) => {
+    auth.role = role;
+    const h = page({ ...BASE, installed: true, aif_info: { ...BASE.aif_info, installed: true, passwords } });
+    auth.role = 1;
+    expect(h.match(/Passwords<\/span><span>([^<]*)<\/span>/)?.[1] ?? null).toBe(said);
+    if (role === 0 || !said) expect(h).not.toContain("adminpw");
+    if (!said) expect(h).not.toContain("Passwords");
+  });
   it("heads the past jobs column Date", () => {
     const job = (id: string) => ({ id, action: "unms-restart", state: "ok", started: 1000, ended: 1010, steps: [], log: "" });
     const h = page({ ...BASE, installed: true }, [job("a"), job("b")]);
     expect(h).toContain("<th>Date</th>");
     expect(h).not.toContain("<th>When</th>");
   });
-  it("warns about an AIF outside and asks for a replace box", () => {
+  it("warns about an AIF outside and replaces nothing by default", () => {
     const h = page({ ...BASE, outside: { unms_units: [], aif: { home: "/srv/old-aif", running: 3, total: 9 } } });
     expect(h).toContain("/srv/old-aif");
-    expect(h).toContain("Replace it (its data is backed up first)");
+    expect(h).not.toContain("Replace it (its data is backed up first)");
     expect(h).toMatch(/<button[^>]*t-btn--primary[^>]*disabled/);
   });
 });

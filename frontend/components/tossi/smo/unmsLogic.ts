@@ -5,8 +5,8 @@ import type { Job } from "@/utils/smo/api";
 
 export type UJob = Omit<Job, "action"> & { action: string; total?: number };
 export type Pod = { name: string; phase: string; ready: boolean; restarts: number; reason: string; since: number | null };
-export type AifBox = { name: string; state: string; status: string; group: "service" | "fabric" | "chaincode" };
-export type AifInfo = { home: string; installed: boolean; expires: number | null; hours: number | null; containers: AifBox[] };
+export type AifBox = { name: string; state: string; status: string; group: "service" | "fabric" | "chaincode"; memory?: number | null };
+export type AifInfo = { home: string; installed: boolean; expires: number | null; hours: number | null; containers: AifBox[]; passwords?: { default: boolean; changed: number | null } | null };
 export type Outside = { unms_units: { name: string; active: boolean; enabled: boolean }[]; aif: null | { home: string; running: number; total: number } };
 export type UStatus = {
   target: string; installed: boolean; ready: boolean; url: string; host_ips?: string[]; image: string; aif: boolean; aif_containers: number;
@@ -41,8 +41,8 @@ export const deployedRecently = (jobs: UJob[], now = Date.now() / 1000) =>
 
 export const operatorsText = (ops: { name: string; role: string }[] | undefined) => (ops ?? []).map((o) => `${o.name} (${o.role})`).join(" · ");
 
-export function pickJob(jobs: UJob[], picked: string | null, now = Date.now() / 1000): string | null {
-  const mine = jobs.filter(isUnmsJob);
+export function pickJob(jobs: UJob[], picked: string | null, now = Date.now() / 1000, isMine: (j: UJob) => boolean = isUnmsJob): string | null {
+  const mine = jobs.filter(isMine);
   const running = mine.find((j) => j.state === "running");
   if (picked === "") return running?.id ?? null;
   const chosen = picked ? jobs.find((j) => j.id === picked) : undefined;
@@ -128,6 +128,15 @@ export function newPasswordWhy(pw: string, again: string): string {
   return pw !== again ? "The two passwords are not the same" : "";
 }
 
+export type AifPasswords = { admin: string; provisioner: string };
+const AIF_PASSWORD_OK = /^[A-Za-z0-9._~-]{8,64}$/;
+export function aifPasswordsWhy({ admin, provisioner }: AifPasswords): string {
+  if (!admin && !provisioner) return "";
+  if (!admin || !provisioner) return "Fill in both AIF passwords, or leave both empty";
+  return [admin, provisioner].every((p) => AIF_PASSWORD_OK.test(p)) ? "" : "An AIF password has 8 to 64 characters: only letters, digits and . _ ~ -";
+}
+
+export const memoryText = (b: number | null | undefined) => (b == null ? "not known" : b >= 2 ** 30 ? `${(b / 2 ** 30).toFixed(1)} GB` : `${Math.round(b / 2 ** 20)} MB`);
 export const aifRunning = (c: AifBox[]) => c.filter((x) => x.state === "running").length;
 export const GROUPS: { key: AifBox["group"]; title: string }[] = [
   { key: "service", title: "Services" }, { key: "fabric", title: "Fabric network" }, { key: "chaincode", title: "Chaincode" },

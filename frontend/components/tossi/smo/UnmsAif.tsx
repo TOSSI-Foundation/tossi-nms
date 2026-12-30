@@ -4,28 +4,30 @@
 "use client";
 
 import { useState } from "react";
-import { Card, CardHead, Pill, stamp } from "@/components/tossi/ui";
+import { Card, CardHead, Pill, stamp, stampZ } from "@/components/tossi/ui";
 import { ConfirmAction } from "@/components/tossi/ran/Confirm";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
+import { useSmoAdmin } from "@/utils/smo/api";
 import { useAttempt } from "./unmsApi";
 import { TypedConfirm, type Act } from "./UnmsParts";
-import { GROUPS, aifRunning, daysLeft, leftText, lifeDays, renewWhy, type AifBox, type UStatus } from "./unmsLogic";
+import { GROUPS, aifRunning, daysLeft, leftText, lifeDays, memoryText, renewWhy, type AifBox, type UStatus } from "./unmsLogic";
 
-function BoxTable({ rows }: { rows: AifBox[] }) {
+export function BoxTable({ rows, about }: { rows: AifBox[]; about?: Record<string, string> }) {
   return (
     <div className="t-ran-scroll">
       <table className="t-table">
-        <thead><tr>{["Pod", "State", "Status"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <thead><tr>{["Pod", "State", "Status", ...(about ? ["Memory", "What it is for"] : [])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>
           {GROUPS.map((g) => {
             const part = rows.filter((r) => r.group === g.key);
             return part.length ? [
-              <tr key={g.key}><td colSpan={3} className="t-section-title">{g.title}</td></tr>,
+              <tr key={g.key}><td colSpan={about ? 5 : 3} className="t-section-title">{g.title}</td></tr>,
               ...part.map((r) => (
                 <tr key={r.name}>
                   <td className="t-mono">{r.name}</td>
                   <td><Pill tone={r.state === "running" ? "ok" : r.state === "exited" ? "danger" : "warn"}>{r.state}</Pill></td>
                   <td className="t-faint">{r.status}</td>
+                  {about && <><td>{memoryText(r.memory)}</td><td style={{ minWidth: 260 }}>{about[r.name] ?? ""}</td></>}
                 </tr>
               )),
             ] : null;
@@ -36,10 +38,15 @@ function BoxTable({ rows }: { rows: AifBox[] }) {
   );
 }
 
+const passwordsText = (p: NonNullable<UStatus["aif_info"]["passwords"]>, admin: boolean) =>
+  (p.default ? `Default, never changed${admin ? " (adminpw and provisionerpw)" : ""}` : `Changed${p.changed ? ` on ${stampZ(p.changed * 1000).split(",")[0]}` : ""}`)
+  + (admin ? ". Redeploy UNMS can change them." : "");
+
 const RENEW_DETAIL = "Every UNMS agent gets new credentials and delegations. Running agent tasks may fail once, and UNMS restarts.";
 
 function Delegations({ info, act }: { info: UStatus["aif_info"]; act: Act }) {
   const { gate } = act;
+  const { admin } = useSmoAdmin();
   const at = useAttempt();
   const life = lifeDays(info.hours);
   const [days, setDays] = useState(String(life ?? 30));
@@ -60,6 +67,7 @@ function Delegations({ info, act }: { info: UStatus["aif_info"]; act: Act }) {
         </span>
         <span className="t-faint">Lifetime</span>
         <span>{life === null ? "not known" : `${life} ${life === 1 ? "day" : "days"}`}</span>
+        {info.passwords && <><span className="t-faint">Passwords</span><span>{passwordsText(info.passwords, admin)}</span></>}
       </div>
       <ErrLine text={at.err} />
       <div className="t-unms-deleg__actions">
@@ -108,7 +116,7 @@ export function AifCard({ st, act }: { st: UStatus; act: Act }) {
   const boxes = a.containers;
   return (
     <Card>
-      <CardHead title="AIF" meta="agent identity gateway" />
+      <CardHead title="AIF" meta="agent identity gateway, only for UNMS" />
       <div className="t-card__body t-stack" style={{ gap: 12 }}>
         <div className="t-row" style={{ gap: 10, flexWrap: "wrap" }}>
           <Pill tone={a.installed ? "ok" : "idle"} dot={false}>{a.installed ? "installed" : "not installed"}</Pill>

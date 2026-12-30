@@ -11,33 +11,67 @@ import { State } from "@/components/tossi/Summary";
 import { ErrLine } from "@/components/tossi/ran/tabs/RanTab";
 import { smoApi } from "@/utils/smo/api";
 import { hereLink } from "@/utils/smo/model";
+import { aifPasswordsWhy, type AifPasswords } from "./unmsLogic";
 
 // UNMS, the SMO operations portal with its agents, in the SMO's Deploy section (operator 2026-11-25: deployed with the SMO,
-// the same server recommended, or on its own; AIF in a box of its own, on by default; a Destroy like the other stacks).
+// the same server recommended, or on its own; AIF in a box of its own, optional and off by default; a Destroy like the other stacks).
 // The admin password is sent once to the SMO deploy agent, which keeps only its hash in UNMS's Secret.
 
 // smo: the server whose SMO UNMS manages when it is not this one ("" = the SMO here, or the one deployed with it)
-export type UnmsChoice = { on: boolean; aif: boolean; password: string; owner: string; smo: string };
-export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: true, password: "", owner: "", smo: "" };
+export type UnmsChoice = { on: boolean; aif: boolean; password: string; owner: string; smo: string; aifPw: AifPasswords };
+export const UNMS_DEFAULT: UnmsChoice = { on: false, aif: false, password: "", owner: "", smo: "", aifPw: { admin: "", provisioner: "" } };
 // any name (admin, ops.team@example.org): the deploy agent writes it into a sed command and a YAML line
 const OWNER_OK = /^[A-Za-z0-9][A-Za-z0-9._%+@-]{0,253}$/;
 // empty owner: the deploy agent uses its default identity (AIF still records an owner for every agent)
 export const DEFAULT_OWNER = "unms-operator@tossi.local";
 export const unmsWhy = (c: UnmsChoice) =>
   !c.on ? "" : c.password.length < 8 ? "UNMS needs an admin password of 8 characters or more"
-    : c.aif && c.owner && !OWNER_OK.test(c.owner) ? "The agents' owner may only use letters, digits and . _ % + @ - (or leave it empty)" : "";
+    : c.aif && c.owner && !OWNER_OK.test(c.owner) ? "The agents' owner may only use letters, digits and . _ % + @ - (or leave it empty)"
+      : c.aif ? aifPasswordsWhy(c.aifPw) : "";
+export const aifPasswords = (c: UnmsChoice) => (c.aif && (c.aifPw.admin || c.aifPw.provisioner) ? { aif_passwords: c.aifPw } : {});
 
-type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; aif_total?: number; host_ips?: string[]; image?: string; why?: string };
+type UnmsStatus = { target: string; installed: boolean; ready?: boolean; url?: string; aif?: boolean; aif_containers?: number; aif_total?: number; host_ips?: string[]; image?: string; why?: string; aif_info?: { installed: boolean } };
+
+export function PwdInput({ label, value, onChange, disabled, current = false }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean; current?: boolean }) {
+  const [show, setShow] = useState(false);
+  return (
+    <label className="t-optbox__field">
+      <span>{label}</span>
+      <span className="t-pwd">
+        <input type={show ? "text" : "password"} className="t-input" autoComplete={current ? "current-password" : "new-password"} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+        <button type="button" className="t-pwd__eye" onClick={() => setShow(!show)} aria-pressed={show} aria-label={show ? "Hide the password" : "Show the password"}>
+          {show ? "Hide" : "Show"}
+        </button>
+      </span>
+    </label>
+  );
+}
+
+function AifPasswordFields({ p, set, disabled, empty }: { p: AifPasswords; set: (p: AifPasswords) => void; disabled: boolean; empty: string }) {
+  return (
+    <div>
+      <details style={{ margin: 0, overflow: "visible" }}>
+        <summary>AIF passwords (optional)</summary>
+        <div className="t-stack" style={{ gap: 14, marginTop: 8, boxSizing: "border-box" }}>
+          <span className="t-faint">{empty}</span>
+          <PwdInput label="AIF admin password" value={p.admin} onChange={(admin) => set({ ...p, admin })} disabled={disabled} />
+          <PwdInput label="AIF provisioner password" value={p.provisioner} onChange={(provisioner) => set({ ...p, provisioner })} disabled={disabled} />
+        </div>
+      </details>
+      <ErrLine text={aifPasswordsWhy(p)} />
+    </div>
+  );
+}
 
 /** UNMS's own choices: AIF on or off, the agents' owner (optional) and its admin password. */
-export function UnmsFields({ c, set, disabled, off = false, current = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean; current?: boolean }) {
+export function UnmsFields({ c, set, disabled, off = false, current = false, aifHere = false }: { c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; off?: boolean; current?: boolean; aifHere?: boolean }) {
   const [show, setShow] = useState(false);                // the operator can check what was typed
   return (
     <div className={`t-optbox__fields${off ? " is-off" : ""}`}>
       <label className="t-optbox__check" title={off ? "Tick UNMS above first: AIF comes with UNMS" : undefined}>
         <input type="checkbox" checked={c.aif} disabled={disabled || off} onChange={(e) => set({ ...c, aif: e.target.checked })} />
         <span>
-          <b>AIF</b> (agent identity gateway): every UNMS agent tool call is checked and signed. <span className="t-faint">On by default{off ? "; comes with UNMS" : ""}.</span>
+          <b>AIF</b> (agent identity gateway): every UNMS agent tool call is checked and signed. <span className="t-faint">Optional, off by default{off ? "; needs UNMS" : ""}. Only for UNMS.</span>
         </span>
       </label>
       {!off && c.aif && (
@@ -47,6 +81,12 @@ export function UnmsFields({ c, set, disabled, off = false, current = false }: {
             placeholder={DEFAULT_OWNER} value={c.owner} disabled={disabled} onChange={(e) => set({ ...c, owner: e.target.value })} />
           <ErrLine text={c.owner && !OWNER_OK.test(c.owner) ? `"${c.owner}" has a character the owner cannot use: only letters, digits and . _ % + @ -` : ""} />
         </label>
+      )}
+      {!off && c.aif && (
+        <AifPasswordFields p={c.aifPw} set={(aifPw) => set({ ...c, aifPw })} disabled={disabled}
+          empty={!aifHere ? "Leave both empty to use the ones AIF comes with."
+            : current ? "Leave both empty to keep the ones in use. AIF is built again, and UNMS's agents get new identities."
+              : "An AIF is already on this server and keeps its passwords: leave both empty. Redeploy UNMS can change them."} />
       )}
       {!off && <label className="t-optbox__field">
         <span>UNMS admin password <span className="t-faint">(8+ characters; only its hash is kept)</span></span>
@@ -70,8 +110,8 @@ export function useUnms(target: string) {
 
 /** In the SMO's Deploy step, the one place UNMS (and AIF) is chosen (operator 2026-11-26): with a new SMO in the same
  *  deploy, or next to the SMO that already runs on this server. */
-export function UnmsWithSmo({ c, set, disabled, smoHere, others = [] }: {
-  c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; smoHere: boolean; others?: { name: string; label: string }[];
+export function UnmsWithSmo({ c, set, disabled, smoHere, aifHere, others = [] }: {
+  c: UnmsChoice; set: (c: UnmsChoice) => void; disabled: boolean; smoHere: boolean; aifHere?: boolean; others?: { name: string; label: string }[];
 }) {
   // no SMO here: UNMS can also go here alone, for an SMO that runs on another server (operator 2026-11-26)
   const alone = !smoHere && others.length > 0;
@@ -102,7 +142,7 @@ export function UnmsWithSmo({ c, set, disabled, smoHere, others = [] }: {
           </label>
         </div>
       )}
-      <UnmsFields c={c} set={set} disabled={disabled} off={!c.on} />
+      <UnmsFields c={c} set={set} disabled={disabled} off={!c.on} aifHere={aifHere} />
     </div>
   );
 }

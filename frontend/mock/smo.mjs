@@ -239,6 +239,13 @@ function status(target) {
     attempts: [{ n: 1, result: s.phase === "healthy" ? "healthy" : "failed" }], links: LINKS };
 }
 
+const UNMS_AIF = process.env.MOCK_UNMS_AIF;
+const unms = () => ({
+  target: state.selected, installed: true, ready: true, url: "http://localhost:3000", image: "unms:sample", aif: true, aif_containers: 1, outside: { unms_units: [], aif: null },
+  aif_info: { home: "/var/lib/tossi-aif/AgentIdentityFabric", installed: true, expires: now() + 20 * 86400, hours: 720, containers: [{ name: "gateway", state: "running", status: "Up 3 days", group: "service" }],
+    passwords: UNMS_AIF === "changed" ? { default: false, changed: now() - 10 * 86400 } : { default: true, changed: null } },
+});
+
 export function smo(method, path, q, body) {
   const target = (body && body.target) || q.get("target") || state.selected;
   state.jobs.forEach(tick);
@@ -283,6 +290,7 @@ export function smo(method, path, q, body) {
     return start("stop", s.sel || PRESELECTED, target, body.user);
   }
   if (method === "GET" && path === "/status") return [200, status(target)];
+  if (method === "GET" && path === "/unms" && UNMS_AIF) return [200, unms()];
   // A1: a running SMO controls each running RIC
   if (method === "GET" && path === "/a1") {
     const ours = ["healthy", "partial"].includes((state.smo[target] || {}).phase);

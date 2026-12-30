@@ -764,7 +764,7 @@ function Builder({ w }: { w: DeployWindows }) {
   // UNMS signs in as admin with a password of 8+ characters: no default can work, so it is asked (operator 2026-11-29)
   const [unmsPw, setUnmsPw] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [unmsAif, setUnmsAif] = useDraft("unmsAif", true);         // UNMS with its AI Factory (the SMO agent's own choice)
+  const [unmsAif, setUnmsAif] = useDraft("unmsAif", false);        // UNMS with its AI Factory (the SMO agent's own choice)
   // ric + xApps
   const [ric, setRic] = useDraft("ric", false);
   const [ricAt, setRicAt] = useDraft("ricAt", "host");

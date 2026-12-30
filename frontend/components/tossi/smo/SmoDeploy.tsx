@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DeployTabs, DraftScope, NewDeployButton, useDeployWindows, useDraft, type DeployWindows } from "@/components/tossi/deploy/windows";
 import { Running } from "@/components/tossi/deploy/Running";
 import { SmoA1Card } from "./A1";
-import { UNMS_DEFAULT, UnmsCard, UnmsWithSmo, unmsWhy, useUnms, type UnmsChoice } from "./Unms";
+import { UNMS_DEFAULT, UnmsCard, UnmsWithSmo, aifPasswords, unmsWhy, useUnms, type UnmsChoice } from "./Unms";
 import { Empty, PageHead, Stepper, dur, stamp, type StepState } from "@/components/tossi/ui";
 import { State, Summary, type Tally } from "@/components/tossi/Summary";
 import { Icon } from "@/components/tossi/Icon";
@@ -454,14 +454,14 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
 
       <Step n={4} id="smo-s4" title="Deploy" note={st && h !== "none" ? `On ${where}${st.flavour ? `, flavour ${st.flavour}` : ""}${h === "starting" ? `, attempt ${st.cycle ?? 1} of ${st.max_cycles ?? 2}` : ""}.` : `On ${where}.`}>
         <div className="t-core-sec__body t-smo-deploy">
-          {!unmsQ.data?.installed && <UnmsWithSmo c={unmsC} set={setUnmsC} disabled={!admin} smoHere={!!here} others={smoElsewhere} />}
+          {!unmsQ.data?.installed && <UnmsWithSmo c={unmsC} set={setUnmsC} disabled={!admin} smoHere={!!here} aifHere={unmsQ.data?.aif_info?.installed} others={smoElsewhere} />}
           {(here || !!unmsC.smo) && unmsC.on && !unmsQ.data?.installed && (
             <button
               type="button"
               className="t-btn t-btn--primary"
               disabled={!admin || !!running || !!unmsWhy(unmsC)}
               title={!admin ? why : running ? `A ${known(ACTION_TEXT, running.action, asWords).toLowerCase()} job is running` : unmsWhy(unmsC) || undefined}
-              onClick={() => run(async () => setPicked((await smoApi<Job>("/unms/deploy", { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner, smo: here ? "" : unmsC.smo })).id))}
+              onClick={() => run(async () => setPicked((await smoApi<Job>("/unms/deploy", { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner, smo: here ? "" : unmsC.smo, ...aifPasswords(unmsC) })).id))}
             >
               <Icon.play size={15} /> Deploy UNMS
             </button>
@@ -471,7 +471,7 @@ function SmoDeployWindow({ tabs, w }: { tabs?: ReactNode; w: DeployWindows }) {
             className="t-btn t-btn--primary"
             disabled={!!deployWhy || !target || !choices.length || !!unmsWhy(unmsC)}
             title={deployWhy || unmsWhy(unmsC) || undefined}
-            onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s, ...(unmsC.on ? { unms: { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner } } : {}) })).id))}
+            onClick={() => run(async () => setPicked((await smoApi<Job>("/deploy", { components: sel, install_kubernetes: installK8s, ...(unmsC.on ? { unms: { aif: unmsC.aif, password: unmsC.password, owner: unmsC.owner, ...aifPasswords(unmsC) } } : {}) })).id))}
           >
             <Icon.play size={15} /> {unmsC.on ? "Deploy SMO + UNMS" : "Deploy SMO"}
           </button>}
