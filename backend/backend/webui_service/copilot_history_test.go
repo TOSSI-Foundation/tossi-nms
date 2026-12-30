@@ -334,3 +334,26 @@ func TestRedactHidesSecretsOnly(t *testing.T) {
 		t.Fatal("a title is the first question, cut near 80 characters")
 	}
 }
+
+func TestCopilotAnAnswerSaidToBeDoneIsKeptAsDone(t *testing.T) {
+	r, st, _ := historyRig(t)
+	chatPoll = 300 * time.Millisecond
+	ana := signIn(t, "ana", 1)
+	r = copilotRouter()
+	out := copilotDo(r, "POST", "/api/copilot", ana, gin.H{"message": "Is it healthy?", "session": "conv-0009"})
+	_, aid := idsOf(t, out)
+	for i := 0; i < 200; i++ {
+		v := copilotDo(r, "GET", "/api/copilot/turn/"+out["turn"].(string), ana, nil)
+		if v["state"] == "running" {
+			time.Sleep(10 * time.Millisecond)
+			continue
+		}
+		m, _ := st.Msg(context.Background(), aid)
+		conv, _ := st.Conv(context.Background(), "conv-0009")
+		if v["state"] != "done" || m.State != "done" || conv.Running {
+			t.Fatalf("the page is told %v while the NMS still keeps %q, running %v", v["state"], m.State, conv.Running)
+		}
+		return
+	}
+	t.Fatal("never done")
+}

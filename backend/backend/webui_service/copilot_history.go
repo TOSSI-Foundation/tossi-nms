@@ -179,6 +179,17 @@ func (h *chatHistory) answer(st chatStore, m *chatMsg) {
 	_ = st.PutConv(ctx, c)
 }
 
+func (h *chatHistory) saved(turn string) {
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		h.mu.Lock()
+		following := h.follows[turn]
+		h.mu.Unlock()
+		if !following {
+			return
+		}
+	}
+}
+
 // follow: an answer read from TOSSI Agents until it ends, kept at each change, whether or not a browser still looks
 func (h *chatHistory) follow(st chatStore, m chatMsg) {
 	h.mu.Lock()

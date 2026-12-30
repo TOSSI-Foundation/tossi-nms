@@ -230,6 +230,9 @@ func AddCopilot(engine *gin.Engine, secret []byte, middlewares ...gin.HandlerFun
 			c.JSON(http.StatusOK, copilotError(code, err))
 			return
 		}
+		if out["state"] != "running" {
+			hist.saved(id)
+		}
 		nmsProposals(out)
 		c.JSON(http.StatusOK, out)
 	})...)
