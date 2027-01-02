@@ -82,6 +82,7 @@ const mcxUsers = [
   { username: "alice", mcpttId: `sip:001010000000001@${DOMAIN}` },
   { username: "bob", mcpttId: `sip:001010000000002@${DOMAIN}` },
 ];
+const mcxGroups = [{ id: `sip:demo@${DOMAIN}`, name: "Demo", members: mcxUsers.map((u) => u.mcpttId) }];
 const SETUP = Buffer.from(JSON.stringify({ v: 1, server: "10.10.1.111", domain: DOMAIN, ca: "sample" })).toString("base64url");
 
 export function mcx(method, path, body) {
@@ -89,7 +90,7 @@ export function mcx(method, path, body) {
     return [200, {
       ok: true, server: "10-10-1-111", enabled: true, running: true,
       access: { server: "10.10.1.111", sign_in: "https://10.10.1.111:8443/idms", sip_tls: "sips:10.10.1.111:5061", sip_udp: "sip:10.10.1.111:5060", domain: DOMAIN },
-      users: mcxUsers, job: { state: "done", want: "on" },
+      users: mcxUsers, groups: mcxGroups, job: { state: "done", want: "on" },
       setup: { code: SETUP, link: `tossimcx://setup?c=${SETUP}`, server: "10.10.1.111" },
     }];
   if (method === "POST" && path === "/api/deploy/mcx") return [200, { ok: false, why: SAMPLE }];
@@ -106,6 +107,16 @@ export function mcx(method, path, body) {
     if (at < 0) return [200, { ok: false, why: `${u} does not exist.` }];
     if (body.action === "remove") { mcxUsers.splice(at, 1); return [200, { ok: true }]; }
     return [200, { ok: true, username: u, password }];
+  }
+  if (method === "POST" && path === "/api/deploy/mcx/groups") {
+    const id = body.action === "create" ? `sip:${String(body.name).toLowerCase().replace(/[^a-z0-9]+/g, "-")}@${DOMAIN}` : body.group;
+    const at = mcxGroups.findIndex((g) => g.id === id);
+    if (body.action === "create") {
+      if (at >= 0) return [200, { ok: false, why: `${id} exists already` }];
+      mcxGroups.push({ id, name: body.name, members: body.imsis.map((i) => `sip:${i}@${DOMAIN}`) });
+    } else if (at < 0) return [200, { ok: false, why: `no group ${id}` }];
+    else if (body.action === "delete") mcxGroups.splice(at, 1);
+    return [200, { ok: true, group: id }];
   }
   return null;
 }

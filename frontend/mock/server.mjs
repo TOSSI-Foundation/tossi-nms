@@ -300,7 +300,7 @@ const routes = [
   ["GET", /^\/api\/core\/status$/, async () => [200, coreStatus(await simulation(), AGENTS.status.gnb, CAPTURED)]],
   ["GET", /^\/api\/sensing\/gnbs$/, (m, b) => sensing("GET", "/api/sensing/gnbs", b)],
   ["GET", /^\/api\/deploy\/(senf(?:\/test)?|mcx)$/, (m, b) => (m[1] === "mcx" ? mcx : sensing)("GET", `/api/deploy/${m[1]}`, b)],
-  ["POST", /^\/api\/deploy\/(senf(?:\/test)?|mcx(?:\/users)?)$/, (m, b) => (m[1].startsWith("mcx") ? mcx : sensing)("POST", `/api/deploy/${m[1]}`, b)],
+  ["POST", /^\/api\/deploy\/(senf(?:\/test)?|mcx(?:\/(?:users|groups))?)$/, (m, b) => (m[1].startsWith("mcx") ? mcx : sensing)("POST", `/api/deploy/${m[1]}`, b)],
   ["GET", /^\/api\/agent-control$/, () => agentControl("GET")],
   ["POST", /^\/api\/agent-control$/, () => agentControl("POST")],
   // the platform parts the NMS governs (Agents, Control: Installation): a sample state; a job is a timed simulation
