@@ -6,8 +6,8 @@
 // TOSSI CORE › MCX (operator 2026-11-28: "run MCX only when someone explicitly does, give the path to access it and the
 // usernames and passwords"): TOSSI Core MCX started or stopped here (the core deploy agent runs its step alone), where a
 // phone's TOSSI MCX app reaches it, and its users — one per SIM, a password made by the deploy agent and shown once
-// (never kept by the NMS). No TOSSI Agents needed. Redesign 2026-12-05 (tossi-nms-ui-research/CORE-DESIGN.md): the
-// summary card, setting up a phone as three numbered steps, the users as a table.
+// (never kept by the NMS), and the talk groups those users are in. No TOSSI Agents needed. Redesign 2026-12-05 (tossi-nms-ui-research/CORE-DESIGN.md): the
+// summary card, setting up a phone as three numbered steps, the users and the groups as tables.
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
@@ -19,9 +19,10 @@ import { useAuth } from "@/utils/auth";
 import { apiGetAllSubscribersIds } from "@/utils/subscriberOperations";
 
 type Access = { server: string; sign_in: string; sip_tls: string; sip_udp: string; domain: string };
+type Group = { id: string; name: string; members: string[] };
 type View = {
   ok: boolean; why?: string; server?: string; enabled: boolean; running: boolean; access: Access | null;
-  users: { username: string; mcpttId: string }[]; job?: { state: string; want?: string; why?: string };
+  users: { username: string; mcpttId: string }[]; groups?: Group[]; job?: { state: string; want?: string; why?: string };
   setup?: { code: string; link: string; server: string } | null;   // the TOSSI MCX app's setup code for this site
 };
 
@@ -135,6 +136,9 @@ export function Mcx() {
   const [imsi, setImsi] = useState("");
   const [sure, setSure] = useState("");
   const [stopping, setStopping] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);      // the new group's members, by MCPTT ID
+  const [sureGroup, setSureGroup] = useState("");
   const v = q.data;
   const job = v?.job?.state === "running";
   const running = !!v?.running;
@@ -158,7 +162,16 @@ export function Mcx() {
       setSure("");
       if (action === "add") { setName(""); setImsi(""); }
     });
+  const group = (body: { action: "create" | "delete"; group?: string; name?: string; imsis?: string[] }) =>
+    act(async () => {
+      await post("/mcx/groups", body);
+      setSureGroup("");
+      if (body.action === "create") { setGroupName(""); setPicked([]); }
+    });
   const users = v?.users ?? [];
+  const groups = v?.groups ?? [];
+  const nameOf = (mcpttId: string) => users.find((u) => u.mcpttId === mcpttId)?.username ?? simOf(mcpttId);
+  const members = picked.filter((id) => users.some((u) => u.mcpttId === id));   // a user removed meanwhile is not one
   const used = new Set(users.map((u) => simOf(u.mcpttId)));
   const sims = (subs.data ?? []).map((s) => imsiOf(s.ueId)).filter((x) => !used.has(x));
 
@@ -317,6 +330,76 @@ export function Mcx() {
               </label>
               <button type="submit" className="t-btn t-btn--primary" disabled={busy || !name.trim() || !imsi}>Add user</button>
               {subs.data && !sims.length && <span>Every SIM has a user. Add a SIM in <Link href="/core/subscribers">Subscribers</Link> first.</span>}
+            </form>
+          )}
+        </section>
+      )}
+
+      {running && v?.groups && (
+        <section className="t-alm-list t-core-sec" aria-labelledby="mcx-groups">
+          <div className="t-core-sec__head">
+            <h2 id="mcx-groups">Groups</h2>
+            <p>Phones can only call people who are in the same group.</p>
+          </div>
+          {groups.length === 0 ? (
+            <Empty icon="users" title="No groups yet">{users.length ? "Create one below." : "Add a user first."}</Empty>
+          ) : (
+            <div className="t-alm-scroll">
+              <table className="t-alm-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Group</th>
+                    <th scope="col">Members</th>
+                    <th scope="col"><span className="u-off-screen">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((g) => (
+                    <Fragment key={g.id}>
+                      <tr>
+                        <td>{g.name}</td>
+                        <td className="t-mono">{g.members.map(nameOf).join(", ")}</td>
+                        <td className="t-mcx-acts">
+                          <button type="button" className="t-btn t-btn--sm t-btn--danger" disabled={!admin || busy} aria-expanded={sureGroup === g.id} onClick={() => setSureGroup(sureGroup === g.id ? "" : g.id)}>
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                      {sureGroup === g.id && (
+                        <tr className="t-mcx-confirm">
+                          <td colSpan={3}>
+                            <ConfirmBox
+                              question={`Remove ${g.name}?`}
+                              detail="Its members can no longer talk in this group. The users stay."
+                              yes="Yes, remove group"
+                              onYes={() => group({ action: "delete", group: g.id })}
+                              onCancel={() => setSureGroup("")}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {admin && users.length > 0 && (
+            <form className="t-core-sec__foot t-mcx-add" onSubmit={(e) => { e.preventDefault(); if (groupName.trim() && members.length) group({ action: "create", name: groupName.trim(), imsis: members.map(simOf) }); }}>
+              <label>
+                Group name
+                <input className="t-input" placeholder="For example, Fire team" maxLength={40} value={groupName} onChange={(e) => setGroupName(e.target.value)} />
+              </label>
+              <div className="t-mcx-pick" role="group" aria-labelledby="mcx-pick">
+                <span id="mcx-pick">Members</span>
+                {users.map((u) => (
+                  <label key={u.mcpttId}>
+                    <input type="checkbox" checked={picked.includes(u.mcpttId)} onChange={(e) => setPicked(e.target.checked ? [...picked, u.mcpttId] : picked.filter((x) => x !== u.mcpttId))} />
+                    {u.username}
+                  </label>
+                ))}
+              </div>
+              <button type="submit" className="t-btn t-btn--primary" disabled={busy || !groupName.trim() || !members.length}>Create group</button>
             </form>
           )}
         </section>

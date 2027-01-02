@@ -109,6 +109,15 @@ func TestCoreRanLinksAreReadByAllAndConnectedByAdminsOnly(t *testing.T) {
 	if res.StatusCode != http.StatusForbidden {
 		t.Fatalf("prepare by a non-admin: %d, want 403", res.StatusCode)
 	}
+	// MCX talk groups are an admin's, like its users
+	res, err = http.Post(srv.URL+"/api/deploy/mcx/groups", "application/json", strings.NewReader(`{"action":"delete","group":"sip:demo@x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("MCX groups by a non-admin: %d, want 403 (a route, not a 404)", res.StatusCode)
+	}
 	// TossiKB is the KB team's service (Q171, 2026-11-30): the NMS never runs one, so these are no deploy endpoints any more
 	for _, p := range []string{"/api/deploy/kb", "/api/deploy/kb/run"} {
 		res, err = http.Get(srv.URL + p)

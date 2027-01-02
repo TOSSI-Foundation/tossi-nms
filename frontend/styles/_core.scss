@@ -126,6 +126,8 @@ a.t-alm-tally.is-link { text-decoration: none; &:hover .t-alm-tally__k { text-de
 .t-skin .t-alm-table .t-mcx-confirm > td, .t-mcx-confirm > td { padding-top: 0; background: var(--surface-muted); }
 .t-mcx-add { label { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--text-muted); }
   .t-input { width: 200px; height: 34px; margin: 0; } }
+.t-skin .t-mcx-add label { padding: 0; white-space: nowrap; .t-input { margin: 0; } }
+.t-mcx-pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 36px; font-size: 13px; > span { font-weight: 500; color: var(--ink); } input[type="checkbox"] { margin: 0; } }
 .t-mcx-addr { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 32px; margin: 0;
   > div { margin: 0; min-width: 0; }
   dt { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-muted); }
